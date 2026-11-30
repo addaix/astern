@@ -176,6 +176,9 @@ repeat the same <code class="docutils literal notranslate"><span class="pre">usa
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.MAX_INPUT_TEXT_CHARS" title="astern.turns.MAX_INPUT_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_INPUT_TEXT_CHARS</span></code></a></p></td>
 <td><p>How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.BRIEF_MARKERS" title="astern.turns.BRIEF_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></p></td>
+<td><p>Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -184,29 +187,39 @@ repeat the same <code class="docutils literal notranslate"><span class="pre">usa
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.clean_prompt" title="astern.turns.clean_prompt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clean_prompt</span></code></a>(text)</p></td>
 <td><p>Strip CLI wrapper tags (and their content) from a user line → prose only.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_tool_result</span></code>(msg)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.is_human_prompt" title="astern.turns.is_human_prompt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_human_prompt</span></code></a>(prompt, *[, markers])</p></td>
+<td><p>Did a person write this prompt, as opposed to a dispatch brief or a relayed message?</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_tool_result</span></code>(msg)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.is_user_prompt" title="astern.turns.is_user_prompt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_user_prompt</span></code></a>(msg)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.is_user_prompt" title="astern.turns.is_user_prompt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_user_prompt</span></code></a>(msg)</p></td>
 <td><p>A real human prompt: a <code class="docutils literal notranslate"><span class="pre">user</span></code> line that is neither meta nor a tool result.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.iter_turn_pairs" title="astern.turns.iter_turn_pairs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_turn_pairs</span></code></a>(records)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.iter_turn_pairs" title="astern.turns.iter_turn_pairs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_turn_pairs</span></code></a>(records)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(user_prompt_record,</span> <span class="pre">[records</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">turn])</span></code> up to the next real prompt.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.iter_turns" title="astern.turns.iter_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_turns</span></code></a>(records)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.iter_turns" title="astern.turns.iter_turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_turns</span></code></a>(records)</p></td>
 <td><p>Yield one JSON-able record per turn.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.session_meta" title="astern.turns.session_meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_meta</span></code></a>(records)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.session_meta" title="astern.turns.session_meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_meta</span></code></a>(records)</p></td>
 <td><p>Session-level facts from the non-conversational records (last occurrence wins).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.tool_digest" title="astern.turns.tool_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tool_digest</span></code></a>(name, inp)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.tool_digest" title="astern.turns.tool_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tool_digest</span></code></a>(name, inp)</p></td>
 <td><p>A short, comparable summary of a tool input: the command, the path, or the query.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.tool_input_text" title="astern.turns.tool_input_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tool_input_text</span></code></a>(name, inp)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.tool_input_text" title="astern.turns.tool_input_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tool_input_text</span></code></a>(name, inp)</p></td>
 <td><p>The full text of a tool input worth keeping verbatim: a command, a file body.</p></td>
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.turns.BRIEF_MARKERS">
+<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">BRIEF_MARKERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Reply</span> <span class="pre">in</span> <span class="pre">at</span> <span class="pre">most</span> <span class="pre">five</span> <span class="pre">lines',</span> <span class="pre">'&lt;task-notification',</span> <span class="pre">'&lt;cross-session-message',</span> <span class="pre">'[Message</span> <span class="pre">from',</span> <span class="pre">'status</span> <span class="pre">request</span> <span class="pre">from')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.BRIEF_MARKERS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.BRIEF_MARKERS'">¶</a></dt>
+<dd><p>Openings and phrases that mark a “user” prompt as written by an agent or the harness, not by a
+person: a dispatch brief’s reply contract, a relayed cross-session message, a background
+task’s result. Pass your own with <code class="docutils literal notranslate"><span class="pre">markers=</span></code>; matching is by substring on the cleaned prompt.</p>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.turns.KEPT_SYSTEM_SUBTYPES">
 <span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">KEPT_SYSTEM_SUBTYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('turn_duration',</span> <span class="pre">'compact_boundary',</span> <span class="pre">'away_summary',</span> <span class="pre">'stop_hook_summary')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.KEPT_SYSTEM_SUBTYPES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.KEPT_SYSTEM_SUBTYPES'">¶</a></dt>
@@ -242,6 +255,27 @@ so it carries the human’s words, not tooling noise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.turns.is_human_prompt">
+<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">is_human_prompt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">markers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('Reply</span> <span class="pre">in</span> <span class="pre">at</span> <span class="pre">most</span> <span class="pre">five</span> <span class="pre">lines',</span> <span class="pre">'&lt;task-notification',</span> <span class="pre">'&lt;cross-session-message',</span> <span class="pre">'[Message</span> <span class="pre">from',</span> <span class="pre">'status</span> <span class="pre">request</span> <span class="pre">from')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/turns.html#is_human_prompt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.is_human_prompt" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.is_human_prompt'">¶</a></dt>
+<dd><p>Did a person write this prompt, as opposed to a dispatch brief or a relayed message?</p>
+<p>Spawned sessions’ first prompts and relayed messages are <code class="docutils literal notranslate"><span class="pre">user</span></code> records too; counting
+them as questions inflates every question-shaped measurement (in one trial 706 regex hits
+were 185 human candidates).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">is_human_prompt</span><span class="p">(</span><span class="s2">"what is blocked right now?"</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">True</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">is_human_prompt</span><span class="p">(</span><span class="s2">"Do X. Reply in at most five lines to boss."</span><span class="p">)</span>
+</span><span id="line-4"><span class="go">False</span>
+</span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">is_human_prompt</span><span class="p">(</span><span class="s2">"   "</span><span class="p">)</span>
+</span><span id="line-6"><span class="go">False</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -333,11 +367,13 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.turns.BRIEF_MARKERS'" class="reference internal" href="#astern.turns.BRIEF_MARKERS"><code class="docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.KEPT_SYSTEM_SUBTYPES'" class="reference internal" href="#astern.turns.KEPT_SYSTEM_SUBTYPES"><code class="docutils literal notranslate"><span class="pre">KEPT_SYSTEM_SUBTYPES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.MAX_INPUT_TEXT_CHARS'" class="reference internal" href="#astern.turns.MAX_INPUT_TEXT_CHARS"><code class="docutils literal notranslate"><span class="pre">MAX_INPUT_TEXT_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.META_TYPES'" class="reference internal" href="#astern.turns.META_TYPES"><code class="docutils literal notranslate"><span class="pre">META_TYPES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.WRAPPER_TAGS'" class="reference internal" href="#astern.turns.WRAPPER_TAGS"><code class="docutils literal notranslate"><span class="pre">WRAPPER_TAGS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.clean_prompt'" class="reference internal" href="#astern.turns.clean_prompt"><code class="docutils literal notranslate"><span class="pre">clean_prompt()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.turns.is_human_prompt'" class="reference internal" href="#astern.turns.is_human_prompt"><code class="docutils literal notranslate"><span class="pre">is_human_prompt()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.is_user_prompt'" class="reference internal" href="#astern.turns.is_user_prompt"><code class="docutils literal notranslate"><span class="pre">is_user_prompt()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.iter_turn_pairs'" class="reference internal" href="#astern.turns.iter_turn_pairs"><code class="docutils literal notranslate"><span class="pre">iter_turn_pairs()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.iter_turns'" class="reference internal" href="#astern.turns.iter_turns"><code class="docutils literal notranslate"><span class="pre">iter_turns()</span></code></a></li>
@@ -357,7 +393,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f0357c94"></script>
+<script src="../_static/documentation_options.js?v=c7cdf6fe"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -34,23 +34,31 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 
 ### Module Attributes
 
-| [`WRAPPER_TAGS`](#astern.turns.WRAPPER_TAGS)         | XML-ish wrapper tags the CLI logs around non-prose user lines — slash-command echoes, local-command stdout, injected reminders.   |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| [`KEPT_SYSTEM_SUBTYPES`](#astern.turns.KEPT_SYSTEM_SUBTYPES) | Which `system` subtypes are kept on the turn record (others are counted only).                                                    |
-| [`META_TYPES`](#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                    |
-| [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                     |
+| [`WRAPPER_TAGS`](#astern.turns.WRAPPER_TAGS)         | XML-ish wrapper tags the CLI logs around non-prose user lines — slash-command echoes, local-command stdout, injected reminders.                                                                        |
+|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KEPT_SYSTEM_SUBTYPES`](#astern.turns.KEPT_SYSTEM_SUBTYPES) | Which `system` subtypes are kept on the turn record (others are counted only).                                                                                                                         |
+| [`META_TYPES`](#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
+| [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
+| [`BRIEF_MARKERS`](#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
 
 ### Functions
 
-| [`clean_prompt`](#astern.turns.clean_prompt)(text)         | Strip CLI wrapper tags (and their content) from a user line → prose only.         |
-|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| `is_tool_result`(msg)                                                       |                                                                                   |
-| [`is_user_prompt`](#astern.turns.is_user_prompt)(msg)        | A real human prompt: a `user` line that is neither meta nor a tool result.        |
-| [`iter_turn_pairs`](#astern.turns.iter_turn_pairs)(records)   | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.   |
-| [`iter_turns`](#astern.turns.iter_turns)(records)        | Yield one JSON-able record per turn.                                              |
-| [`session_meta`](#astern.turns.session_meta)(records)      | Session-level facts from the non-conversational records (last occurrence wins).   |
-| [`tool_digest`](#astern.turns.tool_digest)(name, inp)     | A short, comparable summary of a tool input: the command, the path, or the query. |
-| [`tool_input_text`](#astern.turns.tool_input_text)(name, inp) | The full text of a tool input worth keeping verbatim: a command, a file body.     |
+| [`clean_prompt`](#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.            |
+|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`is_human_prompt`](#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message? |
+| `is_tool_result`(msg)                                                                   |                                                                                      |
+| [`is_user_prompt`](#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.           |
+| [`iter_turn_pairs`](#astern.turns.iter_turn_pairs)(records)               | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.      |
+| [`iter_turns`](#astern.turns.iter_turns)(records)                    | Yield one JSON-able record per turn.                                                 |
+| [`session_meta`](#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).      |
+| [`tool_digest`](#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.    |
+| [`tool_input_text`](#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.        |
+
+### astern.turns.BRIEF_MARKERS *= ('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from')*
+
+Openings and phrases that mark a “user” prompt as written by an agent or the harness, not by a
+person: a dispatch brief’s reply contract, a relayed cross-session message, a background
+task’s result. Pass your own with `markers=`; matching is by substring on the cleaned prompt.
 
 ### astern.turns.KEPT_SYSTEM_SUBTYPES *= ('turn_duration', 'compact_boundary', 'away_summary', 'stop_hook_summary')*
 
@@ -83,6 +91,26 @@ Strip CLI wrapper tags (and their content) from a user line → prose only.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### astern.turns.is_human_prompt(prompt, , markers=('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from'))
+
+Did a person write this prompt, as opposed to a dispatch brief or a relayed message?
+
+Spawned sessions’ first prompts and relayed messages are `user` records too; counting
+them as questions inflates every question-shaped measurement (in one trial 706 regex hits
+were 185 human candidates).
+
+```pycon
+>>> is_human_prompt("what is blocked right now?")
+True
+>>> is_human_prompt("Do X. Reply in at most five lines to boss.")
+False
+>>> is_human_prompt("   ")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### astern.turns.is_user_prompt(msg)
 

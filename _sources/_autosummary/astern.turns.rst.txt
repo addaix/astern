@@ -12,12 +12,14 @@ astern.turns
       KEPT_SYSTEM_SUBTYPES
       META_TYPES
       MAX_INPUT_TEXT_CHARS
+      BRIEF_MARKERS
    
    .. rubric:: Functions
 
    .. autosummary::
    
       clean_prompt
+      is_human_prompt
       is_tool_result
       is_user_prompt
       iter_turn_pairs
