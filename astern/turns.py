@@ -122,6 +122,36 @@ def _blocks(msg: Mapping, kind: str) -> list[dict]:
     return [b for b in c if isinstance(b, dict) and b.get("type") == kind]
 
 
+#: Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a
+#: person: a dispatch brief's reply contract, a relayed cross-session message, a background
+#: task's result. Pass your own with ``markers=``; matching is by substring on the cleaned prompt.
+BRIEF_MARKERS = (
+    "Reply in at most five lines",
+    "<task-notification",
+    "<cross-session-message",
+    "[Message from",
+    "status request from",
+)
+
+
+def is_human_prompt(prompt: str, *, markers: tuple[str, ...] = BRIEF_MARKERS) -> bool:
+    """Did a person write this prompt, as opposed to a dispatch brief or a relayed message?
+
+    Spawned sessions' first prompts and relayed messages are ``user`` records too; counting
+    them as questions inflates every question-shaped measurement (in one trial 706 regex hits
+    were 185 human candidates).
+
+    >>> is_human_prompt("what is blocked right now?")
+    True
+    >>> is_human_prompt("Do X. Reply in at most five lines to boss.")
+    False
+    >>> is_human_prompt("   ")
+    False
+    """
+    text = (prompt or "").strip()
+    return bool(text) and not any(m in text for m in markers)
+
+
 def is_tool_result(msg: Mapping) -> bool:
     return bool(_blocks(msg, "tool_result"))
 

@@ -38,6 +38,7 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `cost` | Where do the tokens and hours go, by project / task / model? | H |
 | `timeline` | What did I work on this week, and what landed? | H→L |
 | `tooling` | Which skills/subagents/MCP tools are used, unused, or missing? | H |
+| `routing` | When the owner asked a question of kind K, did the purpose-built command answer it, or did the session improvise? | H |
 | `hygiene` | Do agents read before they edit, and does that change over time? | H |
 | `synopsis` | What was this session for, what went wrong, and what does it suggest building? | L |
 

@@ -107,6 +107,7 @@ BUILTIN_MODULES = (
     "hygiene",
     "tooling",
     "synopsis",
+    "routing",
 )
 
 
