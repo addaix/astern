@@ -10,6 +10,7 @@ The one-command test of v1: ``astern sync && astern report friction``.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections.abc import Iterable
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from astern import entire as _entire
 from astern import estimate as _estimate
+from astern import items as _items
 from astern import ledger as _ledger
 from astern import provenance as _prov
 from astern import report as _report
@@ -1209,6 +1211,47 @@ def time_ledger(
     return _timeledger.rollup(found, found_commits, bucket=bucket, windows=caps)
 
 
+def items(
+    items_file: str,
+    *,
+    store: str | None = None,
+    idle: float = _timeledger.IDLE_SECONDS,
+    owner_window: float = _items.DFLT_OWNER_WINDOW_MIN,
+) -> dict:
+    """What each item of work cost in agent work: one record per item, each with its join rule.
+
+    ``items_file`` is a JSON list of ``{"id", "branch", "text", "merged_at",
+    "trailer_sessions", "commit_messages", "kind": {...}}`` (from ``gh`` or anywhere; nothing
+    here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
+    issue number in the branch; an item no rule matches is reported with ``join_rule: null``.
+    Run ``sync`` first: this reads the store, never the transcripts.
+    """
+    with open(items_file, encoding="utf-8") as f:
+        found = json.load(f)
+    records = _items.item_records(
+        mk_store(store), found, idle=idle, owner_window=owner_window
+    )
+    return {"n": len(records), "records": records}
+
+
+def item_stats(
+    records_file: str,
+    *,
+    by: str | None = None,
+    metric: str = "agent_seconds",
+    min_n: int = _items.MIN_N,
+) -> dict:
+    """n, median and percentiles of ``metric`` per kind, from ``items`` output.
+
+    A group with fewer than ``min_n`` joined records prints its count and no percentile.
+    ``metric``: ``agent_seconds``, ``owner_minutes``, ``elapsed_seconds`` or ``tokens``.
+    """
+    with open(records_file, encoding="utf-8") as f:
+        data = json.load(f)
+    rows = data["records"] if isinstance(data, dict) else data
+    return _items.distribution(rows, by=by, metric=metric, min_n=min_n)
+
+
 _dispatch_config: dict = {}
 
 _dispatch_funcs = [
@@ -1219,6 +1262,8 @@ _dispatch_funcs = [
     lenses,
     report,
     time_ledger,
+    items,
+    item_stats,
     judge,
     estimate,
     index,
