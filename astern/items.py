@@ -35,6 +35,7 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 
 from __future__ import annotations
 
+import itertools
 import re
 import statistics
 from collections import defaultdict
@@ -146,7 +147,8 @@ def join_item(
 def _active_seconds(stamps: Sequence[datetime], *, idle: float) -> float:
     ordered = sorted(stamps)
     return sum(
-        min(max((b - a).total_seconds(), 0.0), idle) for a, b in zip(ordered, ordered[1:])
+        min(max((b - a).total_seconds(), 0.0), idle)
+        for a, b in itertools.pairwise(ordered)
     )
 
 
@@ -177,7 +179,7 @@ def item_record(
     for sid in session_ids:
         is_sub = bool(store.sessions[sid].get("parent_id"))
         stamps: list[datetime] = []
-        for turn in store.turns[sid] if sid in store.turns else ():
+        for turn in store.turns.get(sid, ()):
             when = _iso(turn.get("timestamp") or "")
             if when is None:
                 continue
@@ -188,7 +190,11 @@ def item_record(
                 tokens[model][k] += int(usage.get(k) or 0)
             tokens[model]["api_calls"] += int(usage.get("api_calls") or 0)
             prompt = turn.get("user_prompt") or ""
-            if not is_sub and prompt.strip() and not any(m in prompt for m in dispatch_markers):
+            if (
+                not is_sub
+                and prompt.strip()
+                and not any(m in prompt for m in dispatch_markers)
+            ):
                 owner_stamps.append(when)
         # gaps count within one session: two sessions' time apart is not work
         seconds += _active_seconds(stamps, idle=idle)
@@ -287,4 +293,10 @@ def distribution(
             "median": float(statistics.median(values)),
             **{f"p{int(q)}": _percentile(values, q) for q in percentiles},
         }
-    return {"metric": metric, "by": by, "min_n": min_n, "unjoined": unjoined, "groups": out}
+    return {
+        "metric": metric,
+        "by": by,
+        "min_n": min_n,
+        "unjoined": unjoined,
+        "groups": out,
+    }

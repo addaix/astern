@@ -27,7 +27,10 @@ def _store():
     s.sessions["a"] = {"git_branch": "fix/issue-12-thing", "bridge_session_id": "cse_BR1"}
     s.turns["a"] = [_turn(0, 0), _turn(1, 2, "again"), _turn(2, 60)]  # a 58-minute gap
     s.sessions["a-sub"] = {"parent_id": "a", "git_branch": ""}
-    s.turns["a-sub"] = [_turn(0, 1, "sub brief", model="m2"), _turn(1, 2, "x", model="m2")]
+    s.turns["a-sub"] = [
+        _turn(0, 1, "sub brief", model="m2"),
+        _turn(1, 2, "x", model="m2"),
+    ]
     s.sessions["b"] = {"git_branch": "other", "bridge_session_id": ""}
     s.turns["b"] = [_turn(0, 0)]
     return s
@@ -47,7 +50,11 @@ def test_branch_then_issue_rules_and_no_match():
 
 
 def test_record_caps_idle_gaps_sums_models_and_excludes_subagent_prompts():
-    item = {"id": "pr1", "trailer_sessions": ["BR1"], "merged_at": (T0 + timedelta(hours=3)).isoformat()}
+    item = {
+        "id": "pr1",
+        "trailer_sessions": ["BR1"],
+        "merged_at": (T0 + timedelta(hours=3)).isoformat(),
+    }
     r = it.item_record(_store(), item, idle=300)
     # parent: 2 min + capped 5 min; subagent: 1 min
     assert r["agent_seconds"] == 120 + 300 + 60
@@ -66,7 +73,10 @@ def test_dispatch_briefs_are_not_owner_prompts():
 
 
 def test_distribution_refuses_small_samples_and_skips_unjoined():
-    rows = [{"kind": {"s": "small"}, "sessions": ["x"], "agent_seconds": 10 * i} for i in range(1, 6)]
+    rows = [
+        {"kind": {"s": "small"}, "sessions": ["x"], "agent_seconds": 10 * i}
+        for i in range(1, 6)
+    ]
     rows += [{"kind": {"s": "small"}, "sessions": [], "agent_seconds": 0}]
     rows += [{"kind": {"s": "big"}, "sessions": ["x"], "agent_seconds": 1}]
     d = it.distribution(rows, by="s", min_n=5)
