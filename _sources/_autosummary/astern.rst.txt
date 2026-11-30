@@ -13,6 +13,7 @@
    entire
    estimate
    grep
+   items
    judge
    ledger
    lenses

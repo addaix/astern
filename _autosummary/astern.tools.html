@@ -87,6 +87,7 @@
 <li class="toctree-l3"><a class="reference internal" href="astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.estimate.html">astern.estimate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.grep.html">astern.grep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.items.html">astern.items</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.judge.html">astern.judge</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.ledger.html">astern.ledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.lenses.html">astern.lenses</a></li>
@@ -157,6 +158,12 @@ called it.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.install_skills" title="astern.tools.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>(*[, target, only, force, dry_run])</p></td>
 <td><p>Link the skills astern ships into an agent host (default <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.item_stats" title="astern.tools.item_stats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_stats</span></code></a>(records_file, *[, by, metric, min_n])</p></td>
+<td><p>n, median and percentiles of <code class="docutils literal notranslate"><span class="pre">metric</span></code> per kind, from <code class="docutils literal notranslate"><span class="pre">items</span></code> output.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.items" title="astern.tools.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(items_file, *[, store, idle, owner_window])</p></td>
+<td><p>What each item of work cost in agent work: one record per item, each with its join rule.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.judge" title="astern.tools.judge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judge</span></code></a>([lens, session_id, max_sessions, ...])</p></td>
 <td><p>Run an LLM lens over the synced sessions, newest first, under the ledger.</p></td>
@@ -272,6 +279,33 @@ re-embeds the corpus.</p>
 <dt class="sig sig-object py" id="astern.tools.install_skills">
 <span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">install_skills</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#install_skills"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.install_skills" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.install_skills'">¶</a></dt>
 <dd><p>Link the skills astern ships into an agent host (default <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.tools.item_stats">
+<span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">item_stats</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records_file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metric</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'agent_seconds'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#item_stats"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.item_stats" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.item_stats'">¶</a></dt>
+<dd><p>n, median and percentiles of <code class="docutils literal notranslate"><span class="pre">metric</span></code> per kind, from <code class="docutils literal notranslate"><span class="pre">items</span></code> output.</p>
+<p>A group with fewer than <code class="docutils literal notranslate"><span class="pre">min_n</span></code> joined records prints its count and no percentile.
+<code class="docutils literal notranslate"><span class="pre">metric</span></code>: <code class="docutils literal notranslate"><span class="pre">agent_seconds</span></code>, <code class="docutils literal notranslate"><span class="pre">owner_minutes</span></code>, <code class="docutils literal notranslate"><span class="pre">elapsed_seconds</span></code> or <code class="docutils literal notranslate"><span class="pre">tokens</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.tools.items">
+<span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">items</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items_file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner_window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#items"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.items" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.items'">¶</a></dt>
+<dd><p>What each item of work cost in agent work: one record per item, each with its join rule.</p>
+<p><code class="docutils literal notranslate"><span class="pre">items_file</span></code> is a JSON list of <code class="docutils literal notranslate"><span class="pre">{"id",</span> <span class="pre">"branch",</span> <span class="pre">"text",</span> <span class="pre">"merged_at",</span>
+<span class="pre">"trailer_sessions",</span> <span class="pre">"commit_messages",</span> <span class="pre">"kind":</span> <span class="pre">{...}}</span></code> (from <code class="docutils literal notranslate"><span class="pre">gh</span></code> or anywhere; nothing
+here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
+issue number in the branch; an item no rule matches is reported with <code class="docutils literal notranslate"><span class="pre">join_rule:</span> <span class="pre">null</span></code>.
+Run <code class="docutils literal notranslate"><span class="pre">sync</span></code> first: this reads the store, never the transcripts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
@@ -438,6 +472,8 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 <li><a :data-current="activeSection === '#astern.tools.grep'" class="reference internal" href="#astern.tools.grep"><code class="docutils literal notranslate"><span class="pre">grep()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.index'" class="reference internal" href="#astern.tools.index"><code class="docutils literal notranslate"><span class="pre">index()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.install_skills'" class="reference internal" href="#astern.tools.install_skills"><code class="docutils literal notranslate"><span class="pre">install_skills()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.tools.item_stats'" class="reference internal" href="#astern.tools.item_stats"><code class="docutils literal notranslate"><span class="pre">item_stats()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.tools.items'" class="reference internal" href="#astern.tools.items"><code class="docutils literal notranslate"><span class="pre">items()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.judge'" class="reference internal" href="#astern.tools.judge"><code class="docutils literal notranslate"><span class="pre">judge()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.lenses'" class="reference internal" href="#astern.tools.lenses"><code class="docutils literal notranslate"><span class="pre">lenses()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.recall'" class="reference internal" href="#astern.tools.recall"><code class="docutils literal notranslate"><span class="pre">recall()</span></code></a></li>
@@ -460,7 +496,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=544df88d"></script>
+<script src="../_static/documentation_options.js?v=f0357c94"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,0 +1,24 @@
+astern.items
+============
+
+.. automodule:: astern.items
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_N
+      TOKEN_KEYS
+      JOIN_RULES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      distribution
+      item_record
+      item_records
+      join_item
+      join_rule_names
+   

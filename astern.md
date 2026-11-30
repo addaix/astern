@@ -1,4 +1,4 @@
-> built 2026-11-23 04:58 UTC from 7fe499b (main) · astern 0.0.14. Details: build_info.json
+> built 2026-11-30 23:08 UTC from 70f9293 (main) · astern 0.0.15. Details: build_info.json
 
 # index.html.md
 
@@ -549,6 +549,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 |--------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)     | What will judging this batch cost? — features, a fitted model, a prediction.              |
 | [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)             | Regex search over raw transcripts, across every home, with no index to maintain.          |
+| [`items`](_autosummary/astern.items.html.md#module-astern.items)           | What one item of work (an issue, a pull request) cost in agent work.                      |
 | [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)           | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
 | [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)         | Idempotency: what has already been analyzed, so no token is spent twice.                  |
 | [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()              | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
@@ -562,6 +563,121 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)           | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
 | [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)           | From raw transcript records to one record per user→assistant turn, plus session meta.     |
 | [`views`](_autosummary/astern.views.html.md#module-astern.views)           | The compressed markdown a judge reads instead of a transcript.                            |
+
+
+# _autosummary/astern.items.html.md
+
+# astern.items
+
+What one item of work (an issue, a pull request) cost in agent work.
+
+Two grains already exist: the time ledger (hours per project folder) and the `stats`
+lens (size of one session). This is the grain between them: **one record per item**, so
+a plan that sizes an item can cite a measurement instead of “a guess”, and a
+distribution per *kind* of item (“a small PR in a Python package”) can say n, median
+and spread.
+
+Deterministic, no model call. Three steps, each usable alone:
+
+- [`join_item()`](_autosummary/astern.items.html.md#astern.items.join_item) finds the stored sessions that worked an item and says \*\*which rule
+  matched\*\*, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
+  through the bridge id), `branch` (the item’s branch is the session’s `git_branch`),
+  `issue` (the item’s issue number is a token of the session’s `git_branch`). The
+  first rule that finds anything wins; weaker rules never widen a stronger match.
+- [`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) sums the matched sessions *and their subagents*: agent active
+  seconds (consecutive turn starts, each gap capped at `idle`, the time ledger’s rule
+  at turn grain), tokens by model, the owner’s prompts and minutes (a prompt counts
+  `min(window, minutes since the previous one)`, dispatch briefs excluded), and the
+  interval from the first turn to `merged_at` so waits show apart from work.
+- [`distribution()`](_autosummary/astern.items.html.md#astern.items.distribution) groups records by a key and reports n, median and percentiles,
+  **refusing to print a percentile below a minimum n**.
+
+An *item* is a plain dict the caller supplies (from `gh`, a fixture, anything):
+`{"id", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`. Nothing
+here talks to GitHub: the merge time and the trailer live there, not in transcripts.
+
+```pycon
+>>> join_rule_names()
+('trailer', 'branch', 'issue')
+>>> sorted(_issue_numbers("fix/issue-12-and-34"))
+['12', '34']
+>>> _percentile([1, 2, 3, 4], 50)
+2.5
+```
+
+### Module Attributes
+
+| [`MIN_N`](_autosummary/astern.items.html.md#astern.items.MIN_N)      | Below this many records a distribution prints counts only, never percentiles.   |
+|-------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`TOKEN_KEYS`](_autosummary/astern.items.html.md#astern.items.TOKEN_KEYS) | Token fields summed per model; `api_calls` is kept as a count of calls.         |
+| [`JOIN_RULES`](_autosummary/astern.items.html.md#astern.items.JOIN_RULES) | pass your own `rules=` of `(name, fn(store, item))`.                            |
+
+### Functions
+
+| [`distribution`](_autosummary/astern.items.html.md#astern.items.distribution)(records, \*[, by, metric, ...])   | n, median and percentiles of `metric` per value of `kind[by]` (all if `by` is None).    |
+|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`item_record`](_autosummary/astern.items.html.md#astern.items.item_record)(store, item, \*[, idle, ...])      | The measured cost of one item: see the module docstring for each field's rule.          |
+| [`item_records`](_autosummary/astern.items.html.md#astern.items.item_records)(store, items, \*\*kw)             | [`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) for each item, in order. |
+| [`join_item`](_autosummary/astern.items.html.md#astern.items.join_item)(store, item, \*[, rules])            | `(rule, session_ids)` of the first rule that matches; subagents included.               |
+| `join_rule_names`()                                                                             |                                                                                         |
+
+### astern.items.JOIN_RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Store](_autosummary/astern.store.html.md#astern.store.Store), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]], ...]* *= (('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>))*
+
+pass your own `rules=` of `(name, fn(store, item))`.
+
+* **Type:**
+  Strongest first. The seam
+
+### astern.items.MIN_N *= 5*
+
+Below this many records a distribution prints counts only, never percentiles.
+
+### astern.items.TOKEN_KEYS *= ('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')*
+
+Token fields summed per model; `api_calls` is kept as a count of calls.
+
+### astern.items.distribution(records, , by=None, metric='agent_seconds', min_n=5, percentiles=(25, 50, 75, 90))
+
+n, median and percentiles of `metric` per value of `kind[by]` (all if `by` is None).
+
+Unjoined records (no sessions) are counted separately and never enter a sample: a zero
+for “we could not find the work” would drag every median down. A group with fewer than
+`min_n` joined records reports `n` and `"refused": "n < min_n"` and \*\*no
+percentile\*\*, because a percentile of three numbers is a story, not a measurement.
+
+```pycon
+>>> rs = [{"id": i, "kind": {"size": "s"}, "sessions": ["x"], "agent_seconds": 10 * i} for i in (1, 2, 3)]
+>>> distribution(rs, by="size", min_n=5)["groups"]["s"]
+{'n': 3, 'refused': 'n < 5'}
+>>> distribution(rs, by="size", min_n=3)["groups"]["s"]["median"]
+20.0
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.items.item_record(store, item, \*, idle=300, owner_window=5, dispatch_markers=('Reply in at most five lines', ), rules=(('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>)))
+
+The measured cost of one item: see the module docstring for each field’s rule.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.items.item_records(store, items, \*\*kw)
+
+[`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) for each item, in order.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.items.join_item(store, item, \*, rules=(('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>)))
+
+`(rule, session_ids)` of the first rule that matches; subagents included.
+
+`(None, [])` when no rule matches: the item is reported as unjoined, never guessed.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/astern.judge.html.md
@@ -1932,22 +2048,24 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                   |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                   |
-| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                    |
-| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.               |
-| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                    |
-| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                  |
-| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.               |
-| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.   |
-| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                    |
-| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                   |
-| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.      |
-| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).     |
-| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.            |
-| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date). |
-| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.        |
+| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
+| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                     |
+| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                |
+| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                     |
+| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                   |
+| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                     |
+| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule. |
+| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
+| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
+| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
+| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
+| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
+| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
+| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
+| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
+| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
 
 ### astern.tools.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
 
@@ -2026,6 +2144,29 @@ Needs the optional extra: `pip install "astern[recall]"`.
 ### astern.tools.install_skills(, target=None, only=None, force=False, dry_run=False)
 
 Link the skills astern ships into an agent host (default `~/.claude`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.tools.item_stats(records_file, , by=None, metric='agent_seconds', min_n=5)
+
+n, median and percentiles of `metric` per kind, from `items` output.
+
+A group with fewer than `min_n` joined records prints its count and no percentile.
+`metric`: `agent_seconds`, `owner_minutes`, `elapsed_seconds` or `tokens`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.tools.items(items_file, , store=None, idle=300, owner_window=5)
+
+What each item of work cost in agent work: one record per item, each with its join rule.
+
+`items_file` is a JSON list of `{"id", "branch", "text", "merged_at",
+"trailer_sessions", "commit_messages", "kind": {...}}` (from `gh` or anywhere; nothing
+here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
+issue number in the branch; an item no rule matches is reported with `join_rule: null`.
+Run `sync` first: this reads the store, never the transcripts.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2455,16 +2596,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-11-23 04:58 UTC** from commit <a href="https://github.com/addaix/astern/commit/7fe499b37741e32558679787cfcf06a54e3f777f"><code>7fe499b</code></a> on branch <code>main</code>, for **astern 0.0.14** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 23:08 UTC** from commit <a href="https://github.com/addaix/astern/commit/70f929312fa418659812fb6ce546d949dd2dac93"><code>70f9293</code></a> on branch <code>main</code>, for **astern 0.0.15** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.15) is behind the latest release on PyPI (0.0.16): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/7fe499b37741e32558679787cfcf06a54e3f777f"><code>7fe499b37741e32558679787cfcf06a54e3f777f</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/70f929312fa418659812fb6ce546d949dd2dac93"><code>70f929312fa418659812fb6ce546d949dd2dac93</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2475,15 +2618,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/45114778881">45114778881</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/46533659259">46533659259</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7fe499b37741e32558679787cfcf06a54e3f777f</code> (in the history of the built commit) |
+| Event commit | <code>70f929312fa418659812fb6ce546d949dd2dac93</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.23  |
+| epythet  | 0.2.25  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2502,14 +2645,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.14/">0.0.14</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.16/">0.0.16</a>, newer than the documented version (0.0.15).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 7fe499b37741e32558679787cfcf06a54e3f777f
-pip install "epythet==0.2.23"
+git checkout 70f929312fa418659812fb6ce546d949dd2dac93
+pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
