@@ -73,15 +73,31 @@ def mirrors_dir() -> Path:
     return Path(cache_dir or DFLT_MIRRORS_DIR).expanduser()
 
 
+def imported_homes_dir() -> Path:
+    """Where synthetic homes built from other sources live: ``<data_dir>/homes/<name>/``.
+
+    The claude.ai data export (:mod:`astern.claude_ai`) is the first.
+    """
+    from astern.store import data_dir
+
+    return data_dir() / "homes"
+
+
 def discover_homes(
-    *, root: str | Path | None = None, mirrors: str | Path | None = None
+    *,
+    root: str | Path | None = None,
+    mirrors: str | Path | None = None,
+    imported: str | Path | None = None,
 ) -> list[Home]:
     """Every home this machine can see: local accounts first, then mirrors.
 
     Local: each ``<root>/.claude*`` directory with a ``projects/`` subdir (``root``
     defaults to ``~``), named as :func:`homes` names them (``claude``,
     ``claude-iq``). Mirrors: each ``<mirrors>/<host>/`` with a ``projects/`` subdir
-    (``mirrors`` defaults to :func:`mirrors_dir`), named after the host.
+    (``mirrors`` defaults to :func:`mirrors_dir`), named after the host. Imported:
+    each ``<imported>/<name>/`` with a ``projects/`` subdir (see
+    :func:`imported_homes_dir`, the default; none when ``root`` is given and
+    ``imported`` is not, so a test pointing ``root`` at a sandbox stays in it).
 
     >>> import tempfile
     >>> with tempfile.TemporaryDirectory() as d:
@@ -94,6 +110,11 @@ def discover_homes(
 
     root = Path(root).expanduser() if root else Path.home()
     mdir = Path(mirrors).expanduser() if mirrors else mirrors_dir()
+    idir = (
+        Path(imported).expanduser()
+        if imported
+        else (None if root else imported_homes_dir())
+    )
     account = re.compile(r"\.claude(-[A-Za-z0-9_]+)?")  # not .claude.bak, .claude.json
     local = sorted(
         p
@@ -117,6 +138,10 @@ def discover_homes(
         _add(p.name.lstrip("."), p)
     if mdir.is_dir():
         for p in sorted(mdir.iterdir()):
+            if (p / "projects").is_dir():
+                _add(p.name, p)
+    if idir is not None and idir.is_dir():
+        for p in sorted(idir.iterdir()):
             if (p / "projects").is_dir():
                 _add(p.name, p)
     return out
