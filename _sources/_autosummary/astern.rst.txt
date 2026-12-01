@@ -10,6 +10,7 @@
    :toctree:
    :recursive:
 
+   claude_ai
    corrections
    entire
    estimate

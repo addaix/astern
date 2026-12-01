@@ -23,10 +23,11 @@ that is [`astern.turns`](astern.turns.html.md#module-astern.turns) (turn pairs) 
 
 ### Functions
 
-| [`discover_homes`](#astern.sources.discover_homes)(\*[, root, mirrors])              | Every home this machine can see: local accounts first, then mirrors.                         |
+| [`discover_homes`](#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                         |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | [`fast_loads`](#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                     |
 | [`homes`](#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](#astern.sources.Home). |
+| [`imported_homes_dir`](#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.             |
 | [`iter_session_files`](#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                 |
 | [`load_records`](#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                            |
 | [`mirrors_dir`](#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                 |
@@ -78,14 +79,17 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One transcript on disk, with the facts the ledger keys on (`size`, `mtime`).
 
-### astern.sources.discover_homes(, root=None, mirrors=None)
+### astern.sources.discover_homes(, root=None, mirrors=None, imported=None)
 
 Every home this machine can see: local accounts first, then mirrors.
 
 Local: each `<root>/.claude*` directory with a `projects/` subdir (`root`
 defaults to `~`), named as [`homes()`](#astern.sources.homes) names them (`claude`,
 `claude-iq`). Mirrors: each `<mirrors>/<host>/` with a `projects/` subdir
-(`mirrors` defaults to [`mirrors_dir()`](#astern.sources.mirrors_dir)), named after the host.
+(`mirrors` defaults to [`mirrors_dir()`](#astern.sources.mirrors_dir)), named after the host. Imported:
+each `<imported>/<name>/` with a `projects/` subdir (see
+[`imported_homes_dir()`](#astern.sources.imported_homes_dir), the default; none when `root` is given and
+`imported` is not, so a test pointing `root` at a sandbox stays in it).
 
 ```pycon
 >>> import tempfile
@@ -135,6 +139,15 @@ directory name with the leading dot dropped (`claude`, `claude-iq`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](#astern.sources.Home)]
+
+### astern.sources.imported_homes_dir()
+
+Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.
+
+The claude.ai data export ([`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)) is the first.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### astern.sources.iter_session_files(home=None, , since_days=None, projects=None, max_sessions=None, kinds=('session',))
 

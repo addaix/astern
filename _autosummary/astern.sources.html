@@ -84,6 +84,7 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="astern.html">astern<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="astern.claude_ai.html">astern.claude_ai</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.corrections.html">astern.corrections</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.estimate.html">astern.estimate</a></li>
@@ -163,7 +164,7 @@ that is <a class="reference internal" href="astern.turns.html#module-astern.turn
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.discover_homes" title="astern.sources.discover_homes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">discover_homes</span></code></a>(*[, root, mirrors])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.discover_homes" title="astern.sources.discover_homes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">discover_homes</span></code></a>(*[, root, mirrors, imported])</p></td>
 <td><p>Every home this machine can see: local accounts first, then mirrors.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.fast_loads" title="astern.sources.fast_loads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fast_loads</span></code></a>(line)</p></td>
@@ -172,16 +173,19 @@ that is <a class="reference internal" href="astern.turns.html#module-astern.turn
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.homes" title="astern.sources.homes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">homes</span></code></a>([home])</p></td>
 <td><p>Resolve the <code class="docutils literal notranslate"><span class="pre">home=</span></code> seam to a list of <a class="reference internal" href="#astern.sources.Home" title="astern.sources.Home"><code class="xref py py-class docutils literal notranslate"><span class="pre">Home</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.iter_session_files" title="astern.sources.iter_session_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_session_files</span></code></a>([home, since_days, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.imported_homes_dir" title="astern.sources.imported_homes_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">imported_homes_dir</span></code></a>()</p></td>
+<td><p>Where synthetic homes built from other sources live: <code class="docutils literal notranslate"><span class="pre">&lt;data_dir&gt;/homes/&lt;name&gt;/</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.iter_session_files" title="astern.sources.iter_session_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_session_files</span></code></a>([home, since_days, ...])</p></td>
 <td><p>Yield transcript files across the given homes, newest first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.load_records" title="astern.sources.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.load_records" title="astern.sources.load_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_records</span></code></a>(path, *[, loads])</p></td>
 <td><p>Parse one JSONL transcript, tolerating blank and malformed lines.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.mirrors_dir" title="astern.sources.mirrors_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mirrors_dir</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.mirrors_dir" title="astern.sources.mirrors_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mirrors_dir</span></code></a>()</p></td>
 <td><p>The directory holding mirrors of other machines' homes, one subdir per host.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.pull_mirrors" title="astern.sources.pull_mirrors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pull_mirrors</span></code></a>(*[, force, timeout, min_interval])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.pull_mirrors" title="astern.sources.pull_mirrors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pull_mirrors</span></code></a>(*[, force, timeout, min_interval])</p></td>
 <td><p>Refresh the mirrors of other machines' homes (<code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>), best effort.</p></td>
 </tr>
 </tbody>
@@ -251,12 +255,15 @@ transcript; <code class="docutils literal notranslate"><span class="pre">subagen
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.sources.discover_homes">
-<span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">discover_homes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mirrors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/sources.html#discover_homes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.discover_homes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.discover_homes'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">discover_homes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mirrors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">imported</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/sources.html#discover_homes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.discover_homes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.discover_homes'">¶</a></dt>
 <dd><p>Every home this machine can see: local accounts first, then mirrors.</p>
 <p>Local: each <code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/.claude*</span></code> directory with a <code class="docutils literal notranslate"><span class="pre">projects/</span></code> subdir (<code class="docutils literal notranslate"><span class="pre">root</span></code>
 defaults to <code class="docutils literal notranslate"><span class="pre">~</span></code>), named as <a class="reference internal" href="#astern.sources.homes" title="astern.sources.homes"><code class="xref py py-func docutils literal notranslate"><span class="pre">homes()</span></code></a> names them (<code class="docutils literal notranslate"><span class="pre">claude</span></code>,
 <code class="docutils literal notranslate"><span class="pre">claude-iq</span></code>). Mirrors: each <code class="docutils literal notranslate"><span class="pre">&lt;mirrors&gt;/&lt;host&gt;/</span></code> with a <code class="docutils literal notranslate"><span class="pre">projects/</span></code> subdir
-(<code class="docutils literal notranslate"><span class="pre">mirrors</span></code> defaults to <a class="reference internal" href="#astern.sources.mirrors_dir" title="astern.sources.mirrors_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">mirrors_dir()</span></code></a>), named after the host.</p>
+(<code class="docutils literal notranslate"><span class="pre">mirrors</span></code> defaults to <a class="reference internal" href="#astern.sources.mirrors_dir" title="astern.sources.mirrors_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">mirrors_dir()</span></code></a>), named after the host. Imported:
+each <code class="docutils literal notranslate"><span class="pre">&lt;imported&gt;/&lt;name&gt;/</span></code> with a <code class="docutils literal notranslate"><span class="pre">projects/</span></code> subdir (see
+<a class="reference internal" href="#astern.sources.imported_homes_dir" title="astern.sources.imported_homes_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">imported_homes_dir()</span></code></a>, the default; none when <code class="docutils literal notranslate"><span class="pre">root</span></code> is given and
+<code class="docutils literal notranslate"><span class="pre">imported</span></code> is not, so a test pointing <code class="docutils literal notranslate"><span class="pre">root</span></code> at a sandbox stays in it).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 </span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
 </span><span id="line-3"><span class="gp">... </span>    <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'.claude/projects'</span><span class="p">,</span> <span class="s1">'.claude-iq/projects'</span><span class="p">,</span> <span class="s1">'m/host1/projects'</span><span class="p">):</span>
@@ -307,6 +314,17 @@ directory name with the leading dot dropped (<code class="docutils literal notra
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference internal" href="#astern.sources.Home" title="astern.sources.Home"><code class="xref py py-class docutils literal notranslate"><span class="pre">Home</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.sources.imported_homes_dir">
+<span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">imported_homes_dir</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/sources.html#imported_homes_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.imported_homes_dir" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.imported_homes_dir'">¶</a></dt>
+<dd><p>Where synthetic homes built from other sources live: <code class="docutils literal notranslate"><span class="pre">&lt;data_dir&gt;/homes/&lt;name&gt;/</span></code>.</p>
+<p>The claude.ai data export (<a class="reference internal" href="astern.claude_ai.html#module-astern.claude_ai" title="astern.claude_ai"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.claude_ai</span></code></a>) is the first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -387,6 +405,7 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 <li><a :data-current="activeSection === '#astern.sources.discover_homes'" class="reference internal" href="#astern.sources.discover_homes"><code class="docutils literal notranslate"><span class="pre">discover_homes()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.fast_loads'" class="reference internal" href="#astern.sources.fast_loads"><code class="docutils literal notranslate"><span class="pre">fast_loads()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.homes'" class="reference internal" href="#astern.sources.homes"><code class="docutils literal notranslate"><span class="pre">homes()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.sources.imported_homes_dir'" class="reference internal" href="#astern.sources.imported_homes_dir"><code class="docutils literal notranslate"><span class="pre">imported_homes_dir()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.iter_session_files'" class="reference internal" href="#astern.sources.iter_session_files"><code class="docutils literal notranslate"><span class="pre">iter_session_files()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.load_records'" class="reference internal" href="#astern.sources.load_records"><code class="docutils literal notranslate"><span class="pre">load_records()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.mirrors_dir'" class="reference internal" href="#astern.sources.mirrors_dir"><code class="docutils literal notranslate"><span class="pre">mirrors_dir()</span></code></a></li>
@@ -404,7 +423,7 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=63b572e7"></script>
+<script src="../_static/documentation_options.js?v=8bafd125"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

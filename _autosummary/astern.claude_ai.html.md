@@ -1,0 +1,117 @@
+# astern.claude_ai
+
+claude.ai chats as a searchable home, from the official data export.
+
+A personal claude.ai account has no API for its chat history; the fair route is
+Settings → Privacy → Export data, which emails a ZIP holding `conversations.json`.
+This module turns such an export into a *home*: a synthetic `~/.claude`-shaped
+directory (`<data_dir>/homes/claude-ai/projects/claude-ai/<uuid>.jsonl`) whose
+transcripts use Claude Code’s record shapes. Everything astern already does over
+homes (`grep`, `sync`, `recall` through the store) then works on it unchanged;
+[`astern.sources.discover_homes()`](astern.sources.html.md#astern.sources.discover_homes) lists it as home `claude-ai`.
+
+- Every export is a full snapshot, so ingesting is idempotent: a conversation is
+  rewritten only when its `(uuid, updated_at)` changed (a manifest in the home).
+- Each session gets `cwd=''`, `title=name` and `href=https://claude.ai/chat/<uuid>`
+  (a `claude-ai-meta` record), and its file mtime is the conversation’s `updated_at`.
+- Tolerant: a message’s text is `text`, else the text blocks of `content[]`;
+  `messages` is accepted for `chat_messages`.
+
+Not this: scraping cookies or internal endpoints, or mining the desktop app’s cache.
+
+```pycon
+>>> import json, tempfile
+>>> conv = [{"uuid": "c1", "name": "Trip plan", "created_at": "2026-11-01T10:00:00Z",
+...          "updated_at": "2026-11-01T10:05:00Z", "chat_messages": [
+...   {"uuid": "m1", "sender": "human", "text": "Where to eat in Lyon?",
+...    "created_at": "2026-11-01T10:00:00Z"},
+...   {"uuid": "m2", "sender": "assistant", "text": "",
+...    "content": [{"type": "text", "text": "Try a bouchon."}],
+...    "created_at": "2026-11-01T10:01:00Z"}]}]
+>>> with tempfile.TemporaryDirectory() as d:
+...     Path(d, "conversations.json").write_text(json.dumps(conv)) and None
+...     r = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     again = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     (r["written"], again["written"], again["unchanged"])
+(1, 0, 1)
+```
+
+### Module Attributes
+
+| [`HOME_NAME`](#astern.claude_ai.HOME_NAME)   | The home's directory name under `<data_dir>/homes/`, and so the `home` of every hit.   |
+|--------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`PROJECT_DIR`](#astern.claude_ai.PROJECT_DIR) | The one project directory inside the home (claude.ai chats have no cwd).               |
+| [`HREF`](#astern.claude_ai.HREF)        | The page a conversation lives at.                                                      |
+| [`DFLT_FOLDER`](#astern.claude_ai.DFLT_FOLDER) | Where exports land unless told otherwise, and what their archive is called.            |
+
+### Functions
+
+| [`conversation_records`](#astern.claude_ai.conversation_records)(conv)                    | One conversation as Claude Code-shaped transcript records.                                                           |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`default_dest`](#astern.claude_ai.default_dest)()                                | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                       |
+| [`find_exports`](#astern.claude_ai.find_exports)([folder])                        | Export archives (`data-*.zip`) in `folder`, newest first.                                                            |
+| [`home`](#astern.claude_ai.home)([dest])                                  | The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested. |
+| [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, conversations]) | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
+| [`read_conversations`](#astern.claude_ai.read_conversations)(export)                    | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
+
+### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
+
+Where exports land unless told otherwise, and what their archive is called.
+
+### astern.claude_ai.HOME_NAME *= 'claude-ai'*
+
+The home’s directory name under `<data_dir>/homes/`, and so the `home` of every hit.
+
+### astern.claude_ai.HREF *= 'https://claude.ai/chat/{uuid}'*
+
+The page a conversation lives at.
+
+### astern.claude_ai.PROJECT_DIR *= 'claude-ai'*
+
+The one project directory inside the home (claude.ai chats have no cwd).
+
+### astern.claude_ai.conversation_records(conv)
+
+One conversation as Claude Code-shaped transcript records.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.claude_ai.default_dest()
+
+`<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### astern.claude_ai.find_exports(folder='~/Downloads')
+
+Export archives (`data-*.zip`) in `folder`, newest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
+
+### astern.claude_ai.home(dest=None)
+
+The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested.
+
+* **Return type:**
+  [`Home`](astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.claude_ai.ingest(export=None, , folder='~/Downloads', dest=None, conversations=None)
+
+Render an export into the `claude-ai` home; rewrite only what changed.
+
+`export`: a ZIP, a folder, or `conversations.json`; without one, the newest
+`data-*.zip` in `folder`. `conversations` bypasses reading (already-parsed
+list). Returns counts and the home’s path.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.claude_ai.read_conversations(export)
+
+The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

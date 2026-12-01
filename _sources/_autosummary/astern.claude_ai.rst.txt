@@ -1,0 +1,26 @@
+astern.claude\_ai
+=================
+
+.. automodule:: astern.claude_ai
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HOME_NAME
+      PROJECT_DIR
+      HREF
+      DFLT_FOLDER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      conversation_records
+      default_dest
+      find_exports
+      home
+      ingest
+      read_conversations
+   

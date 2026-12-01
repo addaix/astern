@@ -1,4 +1,4 @@
-> built 2026-12-01 00:35 UTC from fa97c01 (main) · astern 0.0.17. Details: build_info.json
+> built 2026-12-01 00:52 UTC from 3118c80 (main) · astern 0.0.18. Details: build_info.json
 
 # index.html.md
 
@@ -182,6 +182,127 @@ pytest --doctest-modules astern      # every module's own doctest
 ```
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="astern.md">astern.md</a> (Markdown, for agents).</p>
+
+
+# _autosummary/astern.claude_ai.html.md
+
+# astern.claude_ai
+
+claude.ai chats as a searchable home, from the official data export.
+
+A personal claude.ai account has no API for its chat history; the fair route is
+Settings → Privacy → Export data, which emails a ZIP holding `conversations.json`.
+This module turns such an export into a *home*: a synthetic `~/.claude`-shaped
+directory (`<data_dir>/homes/claude-ai/projects/claude-ai/<uuid>.jsonl`) whose
+transcripts use Claude Code’s record shapes. Everything astern already does over
+homes (`grep`, `sync`, `recall` through the store) then works on it unchanged;
+[`astern.sources.discover_homes()`](_autosummary/astern.sources.html.md#astern.sources.discover_homes) lists it as home `claude-ai`.
+
+- Every export is a full snapshot, so ingesting is idempotent: a conversation is
+  rewritten only when its `(uuid, updated_at)` changed (a manifest in the home).
+- Each session gets `cwd=''`, `title=name` and `href=https://claude.ai/chat/<uuid>`
+  (a `claude-ai-meta` record), and its file mtime is the conversation’s `updated_at`.
+- Tolerant: a message’s text is `text`, else the text blocks of `content[]`;
+  `messages` is accepted for `chat_messages`.
+
+Not this: scraping cookies or internal endpoints, or mining the desktop app’s cache.
+
+```pycon
+>>> import json, tempfile
+>>> conv = [{"uuid": "c1", "name": "Trip plan", "created_at": "2026-11-01T10:00:00Z",
+...          "updated_at": "2026-11-01T10:05:00Z", "chat_messages": [
+...   {"uuid": "m1", "sender": "human", "text": "Where to eat in Lyon?",
+...    "created_at": "2026-11-01T10:00:00Z"},
+...   {"uuid": "m2", "sender": "assistant", "text": "",
+...    "content": [{"type": "text", "text": "Try a bouchon."}],
+...    "created_at": "2026-11-01T10:01:00Z"}]}]
+>>> with tempfile.TemporaryDirectory() as d:
+...     Path(d, "conversations.json").write_text(json.dumps(conv)) and None
+...     r = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     again = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     (r["written"], again["written"], again["unchanged"])
+(1, 0, 1)
+```
+
+### Module Attributes
+
+| [`HOME_NAME`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.HOME_NAME)   | The home's directory name under `<data_dir>/homes/`, and so the `home` of every hit.   |
+|--------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`PROJECT_DIR`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.PROJECT_DIR) | The one project directory inside the home (claude.ai chats have no cwd).               |
+| [`HREF`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.HREF)        | The page a conversation lives at.                                                      |
+| [`DFLT_FOLDER`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.DFLT_FOLDER) | Where exports land unless told otherwise, and what their archive is called.            |
+
+### Functions
+
+| [`conversation_records`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.conversation_records)(conv)                    | One conversation as Claude Code-shaped transcript records.                                                           |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`default_dest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.default_dest)()                                | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                       |
+| [`find_exports`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.find_exports)([folder])                        | Export archives (`data-*.zip`) in `folder`, newest first.                                                            |
+| [`home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.home)([dest])                                  | The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) if an export was ingested. |
+| [`ingest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)([export, folder, dest, conversations]) | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
+| [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                    | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
+
+### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
+
+Where exports land unless told otherwise, and what their archive is called.
+
+### astern.claude_ai.HOME_NAME *= 'claude-ai'*
+
+The home’s directory name under `<data_dir>/homes/`, and so the `home` of every hit.
+
+### astern.claude_ai.HREF *= 'https://claude.ai/chat/{uuid}'*
+
+The page a conversation lives at.
+
+### astern.claude_ai.PROJECT_DIR *= 'claude-ai'*
+
+The one project directory inside the home (claude.ai chats have no cwd).
+
+### astern.claude_ai.conversation_records(conv)
+
+One conversation as Claude Code-shaped transcript records.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.claude_ai.default_dest()
+
+`<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### astern.claude_ai.find_exports(folder='~/Downloads')
+
+Export archives (`data-*.zip`) in `folder`, newest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
+
+### astern.claude_ai.home(dest=None)
+
+The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) if an export was ingested.
+
+* **Return type:**
+  [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.claude_ai.ingest(export=None, , folder='~/Downloads', dest=None, conversations=None)
+
+Render an export into the `claude-ai` home; rewrite only what changed.
+
+`export`: a ZIP, a folder, or `conversations.json`; without one, the newest
+`data-*.zip` in `folder`. `conversations` bypasses reading (already-parsed
+list). Returns counts and the home’s path.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.claude_ai.read_conversations(export)
+
+The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
 # _autosummary/astern.corrections.html.md
@@ -673,25 +794,26 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 
 ### Modules
 
-| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections)   | Corrections the user had to repeat: themes corrected in two or more sessions.             |
-|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)             | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
-| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)         | What will judging this batch cost? — features, a fitted model, a prediction.              |
-| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)                 | Regex search over raw transcripts, across every home, with no index to maintain.          |
-| [`items`](_autosummary/astern.items.html.md#module-astern.items)               | What one item of work (an issue, a pull request) cost in agent work.                      |
-| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)               | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
-| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)             | Idempotency: what has already been analyzed, so no token is spent twice.                  |
-| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                  | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
-| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)     | From a line of code back to the session turn that wrote it.                               |
-| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)             | Recall: what did past sessions already think, try and decide about X?                     |
-| [`report`](_autosummary/astern.report.html.md#module-astern.report)             | Cross-session reports: one aggregator + markdown renderer per lens.                       |
-| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)             | The skills astern ships, and the command that makes an agent host see them.               |
-| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)           | Where the transcripts are: homes, session files, raw records.                             |
-| [`store`](_autosummary/astern.store.html.md#module-astern.store)               | Where records, findings and the ledger live: one directory, several JSON stores.          |
-| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)     | Time ledger: where the owner's time and the agents' time went, per bucket, over a window. |
-| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)               | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
-| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)               | From raw transcript records to one record per user→assistant turn, plus session meta.     |
-| [`views`](_autosummary/astern.views.html.md#module-astern.views)               | The compressed markdown a judge reads instead of a transcript.                            |
+| [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                      |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.             |
+| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
+| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.              |
+| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.          |
+| [`items`](_autosummary/astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                      |
+| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
+| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |
+| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
+| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
+| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
+| [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                       |
+| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.               |
+| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                             |
+| [`store`](_autosummary/astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.          |
+| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window. |
+| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
+| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.     |
+| [`views`](_autosummary/astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                            |
 
 
 # _autosummary/astern.items.html.md
@@ -1740,10 +1862,11 @@ that is [`astern.turns`](_autosummary/astern.turns.html.md#module-astern.turns) 
 
 ### Functions
 
-| [`discover_homes`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)(\*[, root, mirrors])              | Every home this machine can see: local accounts first, then mirrors.                         |
+| [`discover_homes`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                         |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | [`fast_loads`](_autosummary/astern.sources.html.md#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                     |
 | [`homes`](_autosummary/astern.sources.html.md#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home). |
+| [`imported_homes_dir`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.             |
 | [`iter_session_files`](_autosummary/astern.sources.html.md#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                 |
 | [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                            |
 | [`mirrors_dir`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                 |
@@ -1795,14 +1918,17 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One transcript on disk, with the facts the ledger keys on (`size`, `mtime`).
 
-### astern.sources.discover_homes(, root=None, mirrors=None)
+### astern.sources.discover_homes(, root=None, mirrors=None, imported=None)
 
 Every home this machine can see: local accounts first, then mirrors.
 
 Local: each `<root>/.claude*` directory with a `projects/` subdir (`root`
 defaults to `~`), named as [`homes()`](_autosummary/astern.sources.html.md#astern.sources.homes) names them (`claude`,
 `claude-iq`). Mirrors: each `<mirrors>/<host>/` with a `projects/` subdir
-(`mirrors` defaults to [`mirrors_dir()`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)), named after the host.
+(`mirrors` defaults to [`mirrors_dir()`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)), named after the host. Imported:
+each `<imported>/<name>/` with a `projects/` subdir (see
+[`imported_homes_dir()`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir), the default; none when `root` is given and
+`imported` is not, so a test pointing `root` at a sandbox stays in it).
 
 ```pycon
 >>> import tempfile
@@ -1852,6 +1978,15 @@ directory name with the leading dot dropped (`claude`, `claude-iq`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](_autosummary/astern.sources.html.md#astern.sources.Home)]
+
+### astern.sources.imported_homes_dir()
+
+Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.
+
+The claude.ai data export ([`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)) is the first.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### astern.sources.iter_session_files(home=None, , since_days=None, projects=None, max_sessions=None, kinds=('session',))
 
@@ -2177,25 +2312,39 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...])   | Themes the user corrected in two or more sessions: rules that did not stick.             |
-|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])            | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
-| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                                | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
-| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])             | Fit the cost model on what has been judged, then price what has not.                     |
-| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])              | Regex search over the raw transcripts of every home -- no sync, no index.                |
-| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])             | Index the synced store into `ir` corpora, so `recall` can search it.                     |
-| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run])   | Link the skills astern ships into an agent host (default `~/.claude`).                   |
-| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])    | n, median and percentiles of `metric` per kind, from `items` output.                     |
-| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window])   | What each item of work cost in agent work: one record per item, each with its join rule. |
-| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])         | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
-| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                             | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
-| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])            | What past sessions already thought, tried and decided about `query`.                     |
-| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])              | Cross-session report for one lens, over what has already been synced.                    |
-| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])                | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
-| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])                 | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
-| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])              | Read new or changed transcripts into the store and run the heuristic lenses.             |
-| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])     | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
-| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])    | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+| [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                             |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.             |
+| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
+| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
+| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                     |
+| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                |
+| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                     |
+| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                   |
+| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                     |
+| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule. |
+| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
+| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
+| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
+| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
+| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
+| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
+| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
+| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
+| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+
+### astern.tools.claude_ai_import(export=None, , folder='~/Downloads')
+
+Make a claude.ai data export searchable as home `claude-ai`.
+
+`export`: the ZIP from Settings → Privacy → Export data, a folder holding it, or
+`conversations.json`; without one, the newest `data-*.zip` in `folder`
+(`~/Downloads`). Idempotent: only conversations whose `updated_at` changed are
+rewritten. Then `astern grep ... --home all` and `astern sync` see the chats
+(`sync` is what lets `recall` index them).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### astern.tools.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
 
@@ -2767,18 +2916,16 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-01 00:35 UTC** from commit <a href="https://github.com/addaix/astern/commit/fa97c0125737d0fa1031e66415ea5315cd9c9a93"><code>fa97c01</code></a> on branch <code>main</code>, for **astern 0.0.17** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 00:52 UTC** from commit <a href="https://github.com/addaix/astern/commit/3118c80940a57a53d292f5f82fc3f64a71954f4a"><code>3118c80</code></a> on branch <code>main</code>, for **astern 0.0.18** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.17) is behind the latest release on PyPI (0.0.18): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/fa97c0125737d0fa1031e66415ea5315cd9c9a93"><code>fa97c0125737d0fa1031e66415ea5315cd9c9a93</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/3118c80940a57a53d292f5f82fc3f64a71954f4a"><code>3118c80940a57a53d292f5f82fc3f64a71954f4a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2789,9 +2936,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/46546130926">46546130926</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/46548482853">46548482853</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>fa97c0125737d0fa1031e66415ea5315cd9c9a93</code> (in the history of the built commit) |
+| Event commit | <code>3118c80940a57a53d292f5f82fc3f64a71954f4a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2816,13 +2963,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.18/">0.0.18</a>, newer than the documented version (0.0.17).
+Latest release: <a href="https://pypi.org/project/astern/0.0.18/">0.0.18</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout fa97c0125737d0fa1031e66415ea5315cd9c9a93
+git checkout 3118c80940a57a53d292f5f82fc3f64a71954f4a
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

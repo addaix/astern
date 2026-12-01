@@ -8,6 +8,7 @@ astern.tools
 
    .. autosummary::
    
+      claude_ai_import
       corrections
       entire_enable
       entire_status
