@@ -45,9 +45,7 @@ def test_a_theme_in_two_sessions_is_reported_and_a_one_off_is_not():
 def test_briefs_subagents_and_long_prompts_are_not_corrections():
     assert not is_correction("Reply in at most five lines. Always report to me.")
     assert not is_correction("always " + "x " * 500)
-    store = _store(
-        [("s1", "01", DEFER, "session"), ("s2", "02", DEFER, "subagent")]
-    )
+    store = _store([("s1", "01", DEFER, "session"), ("s2", "02", DEFER, "subagent")])
     assert corrections(store=store)["n_clusters"] == 0
 
 
@@ -55,10 +53,21 @@ def test_rules_are_matched_and_recurrence_after_the_rule_is_flagged(tmp_path):
     rules = tmp_path / "rules"
     rules.mkdir()
     f = rules / "CLAUDE.md"
-    f.write_text("# R\n- Use deferred disclosure in every readme, never dump everything\n")
-    env = {"GIT_AUTHOR_DATE": "2026-11-03T00:00:00Z", "GIT_COMMITTER_DATE": "2026-11-03T00:00:00Z"}
-    for cmd in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "r"]):
-        subprocess.run(["git", *cmd], cwd=rules, check=True, env={**__import__("os").environ, **env})
+    f.write_text(
+        "# R\n- Use deferred disclosure in every readme, never dump everything\n"
+    )
+    env = {
+        "GIT_AUTHOR_DATE": "2026-11-03T00:00:00Z",
+        "GIT_COMMITTER_DATE": "2026-11-03T00:00:00Z",
+    }
+    for cmd in (
+        ["init", "-q"],
+        ["add", "."],
+        ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "r"],
+    ):
+        subprocess.run(
+            ["git", *cmd], cwd=rules, check=True, env={**__import__("os").environ, **env}
+        )
     store = _store([("s1", "01", DEFER, "session"), ("s2", "05", DEFER, "session")])
     c = corrections(store=store, rules=[str(rules)])["clusters"][0]
     assert c["rule"]["line"] == 2 and c["rule"]["date"] == "2026-11-03"
