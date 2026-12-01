@@ -64,7 +64,7 @@ MIN_PROMPT_CHARS = 20
 #: Dispatch briefs carry the reply contract; they are agent-written, never corrections.
 BRIEF_MARKERS = re.compile(
     r"reply in at most five lines|reply contract|you are worker|your ledger|\bhandoff\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 #: Cosine similarity at or above which two corrections are the same theme.
@@ -78,13 +78,128 @@ DFLT_RULE_COVERAGE = 0.5
 N_THEME_TERMS = 6
 
 _STOP = frozenset(
-    """a an and are as at be been but by can could did do does for from had has have he
-    her his how i if in into is it its just me my no not of on or our out she so some
-    than that the their them then there these they this to too up us was we were what
-    when which who will with would you your dont don t s ll re ve m d use used using
-    make made get got let one all any also more most only other over such very now new
-    always never again stop should must instead told said asked wrong want need like
-    please thanks thank yes ok okay""".split()
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "been",
+        "but",
+        "by",
+        "can",
+        "could",
+        "did",
+        "do",
+        "does",
+        "for",
+        "from",
+        "had",
+        "has",
+        "have",
+        "he",
+        "her",
+        "his",
+        "how",
+        "i",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "just",
+        "me",
+        "my",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "our",
+        "out",
+        "she",
+        "so",
+        "some",
+        "than",
+        "that",
+        "the",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "too",
+        "up",
+        "us",
+        "was",
+        "we",
+        "were",
+        "what",
+        "when",
+        "which",
+        "who",
+        "will",
+        "with",
+        "would",
+        "you",
+        "your",
+        "dont",
+        "don",
+        "t",
+        "s",
+        "ll",
+        "re",
+        "ve",
+        "m",
+        "d",
+        "use",
+        "used",
+        "using",
+        "make",
+        "made",
+        "get",
+        "got",
+        "let",
+        "one",
+        "all",
+        "any",
+        "also",
+        "more",
+        "most",
+        "only",
+        "other",
+        "over",
+        "such",
+        "very",
+        "now",
+        "new",
+        "always",
+        "never",
+        "again",
+        "stop",
+        "should",
+        "must",
+        "instead",
+        "told",
+        "said",
+        "asked",
+        "wrong",
+        "want",
+        "need",
+        "like",
+        "please",
+        "thanks",
+        "thank",
+        "yes",
+        "ok",
+        "okay",
+    ]
 )
 
 
@@ -208,10 +323,10 @@ def _cluster(
 
     if embedder is None:
         vecs, _ = _tfidf(docs)
-        sim = lambda i, j: _cos(vecs[i], vecs[j])  # noqa: E731
+        sim = lambda i, j: _cos(vecs[i], vecs[j])
     else:
         emb = embedder([r["text"] for r in rows])
-        sim = lambda i, j: sum(x * y for x, y in zip(emb[i], emb[j]))  # noqa: E731
+        sim = lambda i, j: sum(x * y for x, y in zip(emb[i], emb[j]))
     for i in range(n):
         for j in range(i + 1, n):
             if sim(i, j) >= threshold:
@@ -232,7 +347,7 @@ def _theme_terms(
 
 
 def _iter_rule_files(paths: Iterable[str | Path]) -> Iterable[Path]:
-    for p in map(lambda x: Path(x).expanduser(), paths):
+    for p in (Path(x).expanduser() for x in paths):
         if p.is_dir():
             yield from sorted(p.rglob("*.md"))
         elif p.is_file():
@@ -247,7 +362,7 @@ def _rule_lines(paths: Iterable[str | Path]) -> list[dict]:
         except OSError:
             continue
         for n, line in enumerate(lines, 1):
-            text = line.strip().lstrip("-*>#0-9. ").strip()
+            text = re.sub(r"^[-*>#\d.\s]+", "", line).strip()
             if len(text) >= MIN_PROMPT_CHARS:
                 out.append({"path": str(f), "line": n, "text": text})
     return out
@@ -263,6 +378,7 @@ def _rule_date(path: str, text: str) -> str:
             capture_output=True,
             text=True,
             timeout=20,
+            check=False,
         )
         first = r.stdout.strip().splitlines()
         if r.returncode == 0 and first:
