@@ -1,4 +1,4 @@
-> built 2026-11-30 23:11 UTC from b9865a5 (main) · astern 0.0.16. Details: build_info.json
+> built 2026-12-01 00:35 UTC from fa97c01 (main) · astern 0.0.17. Details: build_info.json
 
 # index.html.md
 
@@ -182,6 +182,133 @@ pytest --doctest-modules astern      # every module's own doctest
 ```
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="astern.md">astern.md</a> (Markdown, for agents).</p>
+
+
+# _autosummary/astern.corrections.html.md
+
+# astern.corrections
+
+Corrections the user had to repeat: themes corrected in two or more sessions.
+
+A correction that recurs is a rule that did not stick, so this is the one number the
+weekly look at an agent setup wants. Zero tokens, no API key: it reads the turn store
+(prompts the human typed), keeps the ones shaped like a correction or a restated rule
+([`CUES`](_autosummary/astern.corrections.html.md#astern.corrections.CUES); never a session’s first prompt, which is the task statement or a dispatch brief, unless `first_turns=True`), clusters them by *subject* (the owner rarely says “I already told you”;
+they restate the rule), and keeps the clusters that span at least `min_sessions`
+distinct sessions.
+
+Clustering is single-linkage over cosine similarity of tf-idf vectors. The vectors are
+a seam: pass `embedder=` (a callable `list[str] -> list[list[float]]`, unit-norm
+rows) to cluster on real embeddings instead, e.g. ir’s local MiniLM.
+
+With `rules=` (files or folders of markdown), each cluster is matched to the rule
+line that covers it best, the rule is dated from git history (first commit that added
+the line; file mtime as fallback) and a cluster whose sessions continue after that date
+is flagged `recurred_after_rule`: the rule exists and the correction came back anyway.
+
+```pycon
+>>> from astern.store import MemoryStore
+>>> store = MemoryStore()
+>>> for sid, day in (('s1', '01'), ('s2', '05')):
+...     store.sessions[sid] = {'session_id': sid, 'cwd': '/p/x', 'kind': 'session'}
+...     store.turns[sid] = [{'index': 1, 'uuid': 'u' + sid, 'timestamp': f'2026-11-{day}T10:00:00Z',
+...         'user_prompt': 'Always use deferred disclosure in the readme, never dump everything up front'}]
+>>> out = corrections(store=store)
+>>> out['n_clusters'], out['clusters'][0]['n_sessions']
+(1, 2)
+```
+
+### Module Attributes
+
+| [`CUES`](_autosummary/astern.corrections.html.md#astern.corrections.CUES)               | a restated rule, a redirect, a complaint.                                                                   |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`MAX_PROMPT_CHARS`](_autosummary/astern.corrections.html.md#astern.corrections.MAX_PROMPT_CHARS)   | Prompts above this length are briefs or pasted material, not corrections.                                   |
+| [`MIN_PROMPT_CHARS`](_autosummary/astern.corrections.html.md#astern.corrections.MIN_PROMPT_CHARS)   | Prompts below this length carry no subject.                                                                 |
+| [`BRIEF_MARKERS`](_autosummary/astern.corrections.html.md#astern.corrections.BRIEF_MARKERS)      | Dispatch briefs carry the reply contract; they are agent-written, never corrections.                        |
+| [`DFLT_THRESHOLD`](_autosummary/astern.corrections.html.md#astern.corrections.DFLT_THRESHOLD)     | Cosine similarity at or above which two corrections are the same theme.                                     |
+| [`DFLT_RULE_COVERAGE`](_autosummary/astern.corrections.html.md#astern.corrections.DFLT_RULE_COVERAGE) | A rule line matches a cluster when it covers at least this share of the cluster's top terms (idf-weighted). |
+| [`N_THEME_TERMS`](_autosummary/astern.corrections.html.md#astern.corrections.N_THEME_TERMS)      | How many terms describe a cluster's subject.                                                                |
+
+### Functions
+
+| [`corrections`](_autosummary/astern.corrections.html.md#astern.corrections.corrections)(\*[, store, project, since_days, ...])   | Themes the user corrected in at least `min_sessions` distinct sessions.   |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`is_correction`](_autosummary/astern.corrections.html.md#astern.corrections.is_correction)(prompt, \*[, cues])                    | A typed prompt that reads as a correction or a restated rule.             |
+| [`match_rule`](_autosummary/astern.corrections.html.md#astern.corrections.match_rule)(theme, idf, rule_lines, \*[, coverage])   | The rule line covering most of a theme's idf weight, if it covers enough. |
+
+### astern.corrections.BRIEF_MARKERS *= re.compile('reply in at most five lines|reply contract|you are worker|your ledger|\\\\bhandoff\\\\b', re.IGNORECASE)*
+
+Dispatch briefs carry the reply contract; they are agent-written, never corrections.
+
+### astern.corrections.CUES *= ('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b")*
+
+a restated rule, a redirect, a
+complaint. Lowercase regexes, matched against the lowercased prompt.
+
+* **Type:**
+  Phrases that make a typed prompt correction-shaped
+
+### astern.corrections.DFLT_RULE_COVERAGE *= 0.5*
+
+A rule line matches a cluster when it covers at least this share of the cluster’s
+top terms (idf-weighted).
+
+### astern.corrections.DFLT_THRESHOLD *= 0.3*
+
+Cosine similarity at or above which two corrections are the same theme.
+
+### astern.corrections.MAX_PROMPT_CHARS *= 700*
+
+Prompts above this length are briefs or pasted material, not corrections.
+
+### astern.corrections.MIN_PROMPT_CHARS *= 20*
+
+Prompts below this length carry no subject.
+
+### astern.corrections.N_THEME_TERMS *= 6*
+
+How many terms describe a cluster’s subject.
+
+### astern.corrections.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3, embedder=None, cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"), first_turns=False, max_quotes=3)
+
+Themes the user corrected in at least `min_sessions` distinct sessions.
+
+Reads only the turn store (`astern sync` first). Each cluster carries its theme
+terms, session count, dates, session ids, cwds, and a few short quotes with the
+turn they came from. With `rules` (files or folders of markdown), also the rule
+covering the theme, its date, and `recurred_after_rule`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.corrections.is_correction(prompt, , cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"))
+
+A typed prompt that reads as a correction or a restated rule.
+
+```pycon
+>>> is_correction('Please never hardcode paths, as always')
+True
+>>> is_correction('Reply in at most five lines. Always report.')
+False
+>>> is_correction('looks good, thanks for that nice work today')
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.corrections.match_rule(theme, idf, rule_lines, , coverage=0.5)
+
+The rule line covering most of a theme’s idf weight, if it covers enough.
+
+```pycon
+>>> rules = [{'path': 'p', 'line': 1, 'text': 'Use deferred disclosure in every readme'}]
+>>> match_rule(['deferred', 'disclosure', 'readme'], {}, rules)['line']
+1
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/astern.entire.html.md
@@ -546,24 +673,25 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 
 ### Modules
 
-| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)         | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
-|--------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)     | What will judging this batch cost? — features, a fitted model, a prediction.              |
-| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)             | Regex search over raw transcripts, across every home, with no index to maintain.          |
-| [`items`](_autosummary/astern.items.html.md#module-astern.items)           | What one item of work (an issue, a pull request) cost in agent work.                      |
-| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)           | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
-| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)         | Idempotency: what has already been analyzed, so no token is spent twice.                  |
-| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()              | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
-| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance) | From a line of code back to the session turn that wrote it.                               |
-| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)         | Recall: what did past sessions already think, try and decide about X?                     |
-| [`report`](_autosummary/astern.report.html.md#module-astern.report)         | Cross-session reports: one aggregator + markdown renderer per lens.                       |
-| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)         | The skills astern ships, and the command that makes an agent host see them.               |
-| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)       | Where the transcripts are: homes, session files, raw records.                             |
-| [`store`](_autosummary/astern.store.html.md#module-astern.store)           | Where records, findings and the ledger live: one directory, several JSON stores.          |
-| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger) | Time ledger: where the owner's time and the agents' time went, per bucket, over a window. |
-| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)           | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
-| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)           | From raw transcript records to one record per user→assistant turn, plus session meta.     |
-| [`views`](_autosummary/astern.views.html.md#module-astern.views)           | The compressed markdown a judge reads instead of a transcript.                            |
+| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections)   | Corrections the user had to repeat: themes corrected in two or more sessions.             |
+|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)             | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
+| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)         | What will judging this batch cost? — features, a fitted model, a prediction.              |
+| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)                 | Regex search over raw transcripts, across every home, with no index to maintain.          |
+| [`items`](_autosummary/astern.items.html.md#module-astern.items)               | What one item of work (an issue, a pull request) cost in agent work.                      |
+| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)               | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
+| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)             | Idempotency: what has already been analyzed, so no token is spent twice.                  |
+| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                  | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
+| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)     | From a line of code back to the session turn that wrote it.                               |
+| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)             | Recall: what did past sessions already think, try and decide about X?                     |
+| [`report`](_autosummary/astern.report.html.md#module-astern.report)             | Cross-session reports: one aggregator + markdown renderer per lens.                       |
+| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)             | The skills astern ships, and the command that makes an agent host see them.               |
+| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)           | Where the transcripts are: homes, session files, raw records.                             |
+| [`store`](_autosummary/astern.store.html.md#module-astern.store)               | Where records, findings and the ledger live: one directory, several JSON stores.          |
+| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)     | Time ledger: where the owner's time and the agents' time went, per bucket, over a window. |
+| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)               | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
+| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)               | From raw transcript records to one record per user→assistant turn, plus session meta.     |
+| [`views`](_autosummary/astern.views.html.md#module-astern.views)               | The compressed markdown a judge reads instead of a transcript.                            |
 
 
 # _autosummary/astern.items.html.md
@@ -2049,24 +2177,38 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
-| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                     |
-| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                |
-| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                     |
-| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                   |
-| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                     |
-| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule. |
-| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
-| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
-| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
-| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
-| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
-| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
-| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
-| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
-| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...])   | Themes the user corrected in two or more sessions: rules that did not stick.             |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])            | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
+| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                                | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
+| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])             | Fit the cost model on what has been judged, then price what has not.                     |
+| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])              | Regex search over the raw transcripts of every home -- no sync, no index.                |
+| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])             | Index the synced store into `ir` corpora, so `recall` can search it.                     |
+| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run])   | Link the skills astern ships into an agent host (default `~/.claude`).                   |
+| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])    | n, median and percentiles of `metric` per kind, from `items` output.                     |
+| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window])   | What each item of work cost in agent work: one record per item, each with its join rule. |
+| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])         | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
+| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                             | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
+| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])            | What past sessions already thought, tried and decided about `query`.                     |
+| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])              | Cross-session report for one lens, over what has already been synced.                    |
+| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])                | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
+| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns])                 | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
+| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])              | Read new or changed transcripts into the store and run the heuristic lenses.             |
+| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])     | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
+| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])    | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+
+### astern.tools.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
+
+Themes the user corrected in two or more sessions: rules that did not stick.
+
+Zero tokens, over the synced turn store (`astern sync` first). `rules`: markdown
+files or folders (comma-separated on the CLI); each theme is then matched to the rule
+covering it, the rule is dated from git, and `recurred_after_rule` says the
+correction came back after it. `threshold`: cosine similarity that makes two
+corrections one theme (lower merges more).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### astern.tools.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
 
@@ -2625,18 +2767,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-11-30 23:11 UTC** from commit <a href="https://github.com/addaix/astern/commit/b9865a5e02e11d8d009606ea7c9eb2f9107112c1"><code>b9865a5</code></a> on branch <code>main</code>, for **astern 0.0.16** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 00:35 UTC** from commit <a href="https://github.com/addaix/astern/commit/fa97c0125737d0fa1031e66415ea5315cd9c9a93"><code>fa97c01</code></a> on branch <code>main</code>, for **astern 0.0.17** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.16) is ahead of the latest release on PyPI (0.0.15): these docs describe unreleased code.
+- The documented version (0.0.17) is behind the latest release on PyPI (0.0.18): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/b9865a5e02e11d8d009606ea7c9eb2f9107112c1"><code>b9865a5e02e11d8d009606ea7c9eb2f9107112c1</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/fa97c0125737d0fa1031e66415ea5315cd9c9a93"><code>fa97c0125737d0fa1031e66415ea5315cd9c9a93</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2647,9 +2789,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/46534029043">46534029043</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/46546130926">46546130926</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b9865a5e02e11d8d009606ea7c9eb2f9107112c1</code> (in the history of the built commit) |
+| Event commit | <code>fa97c0125737d0fa1031e66415ea5315cd9c9a93</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2674,13 +2816,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.15/">0.0.15</a>, older than the documented version (0.0.16).
+Latest release: <a href="https://pypi.org/project/astern/0.0.18/">0.0.18</a>, newer than the documented version (0.0.17).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout b9865a5e02e11d8d009606ea7c9eb2f9107112c1
+git checkout fa97c0125737d0fa1031e66415ea5315cd9c9a93
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

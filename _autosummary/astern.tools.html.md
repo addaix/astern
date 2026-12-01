@@ -11,24 +11,38 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`entire_enable`](#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`entire_status`](#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
-| [`estimate`](#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                     |
-| [`grep`](#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                |
-| [`index`](#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                     |
-| [`install_skills`](#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                   |
-| [`item_stats`](#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                     |
-| [`items`](#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule. |
-| [`judge`](#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
-| [`lenses`](#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
-| [`recall`](#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
-| [`report`](#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
-| [`sessions`](#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
-| [`show`](#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
-| [`sync`](#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
-| [`time_ledger`](#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
-| [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+| [`corrections`](#astern.tools.corrections)(\*[, store, project, since_days, ...])   | Themes the user corrected in two or more sessions: rules that did not stick.             |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`entire_enable`](#astern.tools.entire_enable)([repo, push_sessions, ...])            | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
+| [`entire_status`](#astern.tools.entire_status)([repo])                                | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
+| [`estimate`](#astern.tools.estimate)(\*[, store, lens, model, home])             | Fit the cost model on what has been judged, then price what has not.                     |
+| [`grep`](#astern.tools.grep)(pattern, \*[, home, project, ...])              | Regex search over the raw transcripts of every home -- no sync, no index.                |
+| [`index`](#astern.tools.index)([grain, store, embedder, refresh])             | Index the synced store into `ir` corpora, so `recall` can search it.                     |
+| [`install_skills`](#astern.tools.install_skills)(\*[, target, only, force, dry_run])   | Link the skills astern ships into an agent host (default `~/.claude`).                   |
+| [`item_stats`](#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])    | n, median and percentiles of `metric` per kind, from `items` output.                     |
+| [`items`](#astern.tools.items)(items_file, \*[, store, idle, owner_window])   | What each item of work cost in agent work: one record per item, each with its join rule. |
+| [`judge`](#astern.tools.judge)([lens, session_id, max_sessions, ...])         | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
+| [`lenses`](#astern.tools.lenses)()                                             | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
+| [`recall`](#astern.tools.recall)(query, \*[, grains, project, ...])            | What past sessions already thought, tried and decided about `query`.                     |
+| [`report`](#astern.tools.report)(lens, \*[, store, project, ...])              | Cross-session report for one lens, over what has already been synced.                    |
+| [`sessions`](#astern.tools.sessions)(\*[, store, project, limit])                | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
+| [`show`](#astern.tools.show)(session_id, \*[, store, turns])                 | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
+| [`sync`](#astern.tools.sync)([home, since_days, projects, ...])              | Read new or changed transcripts into the store and run the heuristic lenses.             |
+| [`time_ledger`](#astern.tools.time_ledger)(since, \*[, until, home, root, ...])     | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
+| [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])    | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+
+### astern.tools.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
+
+Themes the user corrected in two or more sessions: rules that did not stick.
+
+Zero tokens, over the synced turn store (`astern sync` first). `rules`: markdown
+files or folders (comma-separated on the CLI); each theme is then matched to the rule
+covering it, the rule is dated from git, and `recurred_after_rule` says the
+correction came back after it. `threshold`: cosine similarity that makes two
+corrections one theme (lower merges more).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### astern.tools.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
 

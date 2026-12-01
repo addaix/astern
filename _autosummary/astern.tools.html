@@ -84,6 +84,7 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="astern.html">astern<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="astern.corrections.html">astern.corrections</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.estimate.html">astern.estimate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.grep.html">astern.grep</a></li>
@@ -141,59 +142,77 @@ called it.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.entire_enable" title="astern.tools.entire_enable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire_enable</span></code></a>([repo, push_sessions, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.corrections" title="astern.tools.corrections"><code class="xref py py-obj docutils literal notranslate"><span class="pre">corrections</span></code></a>(*[, store, project, since_days, ...])</p></td>
+<td><p>Themes the user corrected in two or more sessions: rules that did not stick.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.entire_enable" title="astern.tools.entire_enable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire_enable</span></code></a>([repo, push_sessions, ...])</p></td>
 <td><p>Enable the Entire CLI's Claude Code hooks in <code class="docutils literal notranslate"><span class="pre">repo</span></code>, safe by default.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.entire_status" title="astern.tools.entire_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire_status</span></code></a>([repo])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.entire_status" title="astern.tools.entire_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire_status</span></code></a>([repo])</p></td>
 <td><p>Is Entire installed and enabled in <code class="docutils literal notranslate"><span class="pre">repo</span></code>, and is it safe? Read-only.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.estimate" title="astern.tools.estimate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate</span></code></a>(*[, store, lens, model, home])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.estimate" title="astern.tools.estimate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate</span></code></a>(*[, store, lens, model, home])</p></td>
 <td><p>Fit the cost model on what has been judged, then price what has not.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.grep" title="astern.tools.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a>(pattern, *[, home, project, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.grep" title="astern.tools.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a>(pattern, *[, home, project, ...])</p></td>
 <td><p>Regex search over the raw transcripts of every home -- no sync, no index.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.index" title="astern.tools.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a>([grain, store, embedder, refresh])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.index" title="astern.tools.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a>([grain, store, embedder, refresh])</p></td>
 <td><p>Index the synced store into <code class="docutils literal notranslate"><span class="pre">ir</span></code> corpora, so <code class="docutils literal notranslate"><span class="pre">recall</span></code> can search it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.install_skills" title="astern.tools.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>(*[, target, only, force, dry_run])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.install_skills" title="astern.tools.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>(*[, target, only, force, dry_run])</p></td>
 <td><p>Link the skills astern ships into an agent host (default <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.item_stats" title="astern.tools.item_stats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_stats</span></code></a>(records_file, *[, by, metric, min_n])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.item_stats" title="astern.tools.item_stats"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_stats</span></code></a>(records_file, *[, by, metric, min_n])</p></td>
 <td><p>n, median and percentiles of <code class="docutils literal notranslate"><span class="pre">metric</span></code> per kind, from <code class="docutils literal notranslate"><span class="pre">items</span></code> output.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.items" title="astern.tools.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(items_file, *[, store, idle, owner_window])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.items" title="astern.tools.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(items_file, *[, store, idle, owner_window])</p></td>
 <td><p>What each item of work cost in agent work: one record per item, each with its join rule.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.judge" title="astern.tools.judge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judge</span></code></a>([lens, session_id, max_sessions, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.judge" title="astern.tools.judge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judge</span></code></a>([lens, session_id, max_sessions, ...])</p></td>
 <td><p>Run an LLM lens over the synced sessions, newest first, under the ledger.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.lenses" title="astern.tools.lenses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lenses</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.lenses" title="astern.tools.lenses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lenses</span></code></a>()</p></td>
 <td><p>The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.recall" title="astern.tools.recall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recall</span></code></a>(query, *[, grains, project, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.recall" title="astern.tools.recall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recall</span></code></a>(query, *[, grains, project, ...])</p></td>
 <td><p>What past sessions already thought, tried and decided about <code class="docutils literal notranslate"><span class="pre">query</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.report" title="astern.tools.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a>(lens, *[, store, project, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.report" title="astern.tools.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a>(lens, *[, store, project, ...])</p></td>
 <td><p>Cross-session report for one lens, over what has already been synced.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.sessions" title="astern.tools.sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions</span></code></a>(*[, store, project, limit])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.sessions" title="astern.tools.sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions</span></code></a>(*[, store, project, limit])</p></td>
 <td><p>List synced sessions, newest first, with title, project, turns, and lens coverage.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.show" title="astern.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session_id, *[, store, turns])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.show" title="astern.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(session_id, *[, store, turns])</p></td>
 <td><p>One session: its meta, ledger entry, and the last <code class="docutils literal notranslate"><span class="pre">turns</span></code> turns (prompt + summary).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.sync" title="astern.tools.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([home, since_days, projects, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.sync" title="astern.tools.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([home, since_days, projects, ...])</p></td>
 <td><p>Read new or changed transcripts into the store and run the heuristic lenses.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.time_ledger" title="astern.tools.time_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">time_ledger</span></code></a>(since, *[, until, home, root, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.time_ledger" title="astern.tools.time_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">time_ledger</span></code></a>(since, *[, until, home, root, ...])</p></td>
 <td><p>Where the owner's time and the agents' time went, per bucket, since <code class="docutils literal notranslate"><span class="pre">since</span></code> (ISO date).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.why" title="astern.tools.why"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why</span></code></a>(target, *[, line, commit, store, repo, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.tools.why" title="astern.tools.why"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why</span></code></a>(target, *[, line, commit, store, repo, ...])</p></td>
 <td><p>Why does this line exist? — the commit, the session, and the turn that wrote it.</p></td>
 </tr>
 </tbody>
 </table>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.tools.corrections">
+<span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">corrections</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rules</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#corrections"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.corrections" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.corrections'">¶</a></dt>
+<dd><p>Themes the user corrected in two or more sessions: rules that did not stick.</p>
+<p>Zero tokens, over the synced turn store (<code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span></code> first). <code class="docutils literal notranslate"><span class="pre">rules</span></code>: markdown
+files or folders (comma-separated on the CLI); each theme is then matched to the rule
+covering it, the rule is dated from git, and <code class="docutils literal notranslate"><span class="pre">recurred_after_rule</span></code> says the
+correction came back after it. <code class="docutils literal notranslate"><span class="pre">threshold</span></code>: cosine similarity that makes two
+corrections one theme (lower merges more).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.tools.entire_enable">
 <span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">entire_enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">push_sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">telemetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#entire_enable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.entire_enable" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.entire_enable'">¶</a></dt>
@@ -466,6 +485,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.tools.corrections'" class="reference internal" href="#astern.tools.corrections"><code class="docutils literal notranslate"><span class="pre">corrections()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.entire_enable'" class="reference internal" href="#astern.tools.entire_enable"><code class="docutils literal notranslate"><span class="pre">entire_enable()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.entire_status'" class="reference internal" href="#astern.tools.entire_status"><code class="docutils literal notranslate"><span class="pre">entire_status()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.estimate'" class="reference internal" href="#astern.tools.estimate"><code class="docutils literal notranslate"><span class="pre">estimate()</span></code></a></li>
@@ -496,7 +516,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=c7cdf6fe"></script>
+<script src="../_static/documentation_options.js?v=63b572e7"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

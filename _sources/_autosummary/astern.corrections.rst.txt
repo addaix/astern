@@ -1,0 +1,26 @@
+astern.corrections
+==================
+
+.. automodule:: astern.corrections
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CUES
+      MAX_PROMPT_CHARS
+      MIN_PROMPT_CHARS
+      BRIEF_MARKERS
+      DFLT_THRESHOLD
+      DFLT_RULE_COVERAGE
+      N_THEME_TERMS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      corrections
+      is_correction
+      match_rule
+   

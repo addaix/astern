@@ -6,6 +6,7 @@
 ## Pages in this subsection
 
 - [astern](astern.html.md): astern — look astern: mine your past Claude Code sessions.
+- [astern.corrections](astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
 - [astern.entire](astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
 - [astern.grep](astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
