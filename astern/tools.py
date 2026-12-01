@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from astern import corrections as _corrections
 from astern import entire as _entire
 from astern import estimate as _estimate
 from astern import items as _items
@@ -1252,6 +1253,35 @@ def item_stats(
     return _items.distribution(rows, by=by, metric=metric, min_n=min_n)
 
 
+def corrections(
+    *,
+    store: str | Store | None = None,
+    project: str | None = None,
+    since_days: float | None = None,
+    min_sessions: int = 2,
+    rules: str | Iterable[str] | None = None,
+    threshold: float = _corrections.DFLT_THRESHOLD,
+) -> dict:
+    """Themes the user corrected in two or more sessions: rules that did not stick.
+
+    Zero tokens, over the synced turn store (``astern sync`` first). ``rules``: markdown
+    files or folders (comma-separated on the CLI); each theme is then matched to the rule
+    covering it, the rule is dated from git, and ``recurred_after_rule`` says the
+    correction came back after it. ``threshold``: cosine similarity that makes two
+    corrections one theme (lower merges more).
+    """
+    if isinstance(rules, str):
+        rules = [r.strip() for r in rules.split(",") if r.strip()]
+    return _corrections.corrections(
+        store=store,
+        project=project,
+        since_days=since_days,
+        min_sessions=int(min_sessions),
+        rules=list(rules) if rules else None,
+        threshold=float(threshold),
+    )
+
+
 _dispatch_config: dict = {}
 
 _dispatch_funcs = [
@@ -1264,6 +1294,7 @@ _dispatch_funcs = [
     time_ledger,
     items,
     item_stats,
+    corrections,
     judge,
     estimate,
     index,
