@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
 from astern import entire as _entire
 from astern import estimate as _estimate
@@ -1282,6 +1283,20 @@ def corrections(
     )
 
 
+def claude_ai_import(
+    export: str | None = None, *, folder: str = _claude_ai.DFLT_FOLDER
+) -> dict:
+    """Make a claude.ai data export searchable as home ``claude-ai``.
+
+    ``export``: the ZIP from Settings → Privacy → Export data, a folder holding it, or
+    ``conversations.json``; without one, the newest ``data-*.zip`` in ``folder``
+    (``~/Downloads``). Idempotent: only conversations whose ``updated_at`` changed are
+    rewritten. Then ``astern grep ... --home all`` and ``astern sync`` see the chats
+    (``sync`` is what lets ``recall`` index them).
+    """
+    return _claude_ai.ingest(export, folder=folder)
+
+
 _dispatch_config: dict = {}
 
 _dispatch_funcs = [
@@ -1295,6 +1310,7 @@ _dispatch_funcs = [
     items,
     item_stats,
     corrections,
+    claude_ai_import,
     judge,
     estimate,
     index,

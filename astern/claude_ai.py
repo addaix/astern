@@ -1,0 +1,225 @@
+"""claude.ai chats as a searchable home, from the official data export.
+
+A personal claude.ai account has no API for its chat history; the fair route is
+Settings → Privacy → Export data, which emails a ZIP holding ``conversations.json``.
+This module turns such an export into a *home*: a synthetic ``~/.claude``-shaped
+directory (``<data_dir>/homes/claude-ai/projects/claude-ai/<uuid>.jsonl``) whose
+transcripts use Claude Code's record shapes. Everything astern already does over
+homes (``grep``, ``sync``, ``recall`` through the store) then works on it unchanged;
+:func:`astern.sources.discover_homes` lists it as home ``claude-ai``.
+
+- Every export is a full snapshot, so ingesting is idempotent: a conversation is
+  rewritten only when its ``(uuid, updated_at)`` changed (a manifest in the home).
+- Each session gets ``cwd=''``, ``title=name`` and ``href=https://claude.ai/chat/<uuid>``
+  (a ``claude-ai-meta`` record), and its file mtime is the conversation's ``updated_at``.
+- Tolerant: a message's text is ``text``, else the text blocks of ``content[]``;
+  ``messages`` is accepted for ``chat_messages``.
+
+Not this: scraping cookies or internal endpoints, or mining the desktop app's cache.
+
+>>> import json, tempfile
+>>> conv = [{"uuid": "c1", "name": "Trip plan", "created_at": "2026-11-01T10:00:00Z",
+...          "updated_at": "2026-11-01T10:05:00Z", "chat_messages": [
+...   {"uuid": "m1", "sender": "human", "text": "Where to eat in Lyon?",
+...    "created_at": "2026-11-01T10:00:00Z"},
+...   {"uuid": "m2", "sender": "assistant", "text": "",
+...    "content": [{"type": "text", "text": "Try a bouchon."}],
+...    "created_at": "2026-11-01T10:01:00Z"}]}]
+>>> with tempfile.TemporaryDirectory() as d:
+...     Path(d, "conversations.json").write_text(json.dumps(conv)) and None
+...     r = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     again = ingest(Path(d, "conversations.json"), dest=Path(d, "home"))
+...     (r["written"], again["written"], again["unchanged"])
+(1, 0, 1)
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import zipfile
+from collections.abc import Iterable, Iterator
+from datetime import datetime
+from pathlib import Path
+
+from astern.sources import Home
+
+#: The home's directory name under ``<data_dir>/homes/``, and so the ``home`` of every hit.
+HOME_NAME = "claude-ai"
+
+#: The one project directory inside the home (claude.ai chats have no cwd).
+PROJECT_DIR = "claude-ai"
+
+#: The page a conversation lives at.
+HREF = "https://claude.ai/chat/{uuid}"
+
+#: Where exports land unless told otherwise, and what their archive is called.
+DFLT_FOLDER = "~/Downloads"
+EXPORT_GLOB = "data-*.zip"
+
+_MANIFEST = ".manifest.json"
+_MEMBER = "conversations.json"
+
+
+def default_dest() -> Path:
+    """``<data_dir>/homes/claude-ai``: the synthetic home (follows ``$ASTERN_DATA_DIR``)."""
+    from astern.store import data_dir
+
+    return data_dir() / "homes" / HOME_NAME
+
+
+def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
+    """Export archives (``data-*.zip``) in ``folder``, newest first."""
+    found = Path(folder).expanduser().glob(EXPORT_GLOB)
+    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def read_conversations(export: str | Path) -> list[dict]:
+    """The conversation list of an export: a ZIP, a folder, or ``conversations.json`` itself."""
+    p = Path(export).expanduser()
+    if p.is_dir():
+        p = p / _MEMBER
+    if p.suffix == ".zip":
+        with zipfile.ZipFile(p) as z:
+            name = next(
+                (n for n in z.namelist() if n.rsplit("/", 1)[-1] == _MEMBER), None
+            )
+            if name is None:
+                raise ValueError(f"{p} has no {_MEMBER}")
+            data = json.load(io.TextIOWrapper(z.open(name), encoding="utf-8"))
+    else:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    if isinstance(data, dict):  # tolerate {"conversations": [...]}
+        data = data.get("conversations", [])
+    return data
+
+
+def _message_text(msg: dict) -> str:
+    if (msg.get("text") or "").strip():
+        return msg["text"]
+    blocks = msg.get("content")
+    if isinstance(blocks, str):
+        return blocks
+    parts = [
+        b.get("text", "")
+        for b in blocks or []
+        if isinstance(b, dict) and b.get("type", "text") == "text"
+    ]
+    return "\n\n".join(p for p in parts if p.strip())
+
+
+def conversation_records(conv: dict) -> Iterator[dict]:
+    """One conversation as Claude Code-shaped transcript records."""
+    sid = conv["uuid"]
+    yield {
+        "type": "claude-ai-meta",
+        "sessionId": sid,
+        "href": HREF.format(uuid=sid),
+        "created_at": conv.get("created_at"),
+        "updated_at": conv.get("updated_at"),
+    }
+    if conv.get("name"):
+        yield {"type": "ai-title", "sessionId": sid, "aiTitle": conv["name"]}
+    for msg in conv.get("chat_messages") or conv.get("messages") or []:
+        text = _message_text(msg)
+        if not text.strip():
+            continue
+        human = msg.get("sender", msg.get("role")) in ("human", "user")
+        base = {
+            "uuid": msg.get("uuid") or "",
+            "sessionId": sid,
+            "cwd": "",
+            "timestamp": msg.get("created_at") or conv.get("created_at") or "",
+        }
+        if human:
+            yield {**base, "type": "user", "message": {"role": "user", "content": text}}
+        else:
+            yield {
+                **base,
+                "type": "assistant",
+                "message": {
+                    "role": "assistant",
+                    "id": msg.get("uuid") or "",
+                    "model": "",
+                    "usage": {},
+                    "content": [{"type": "text", "text": text}],
+                },
+            }
+
+
+def _epoch(iso: str | None) -> float | None:
+    try:
+        return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def ingest(
+    export: str | Path | None = None,
+    *,
+    folder: str | Path = DFLT_FOLDER,
+    dest: str | Path | None = None,
+    conversations: Iterable[dict] | None = None,
+) -> dict:
+    """Render an export into the ``claude-ai`` home; rewrite only what changed.
+
+    ``export``: a ZIP, a folder, or ``conversations.json``; without one, the newest
+    ``data-*.zip`` in ``folder``. ``conversations`` bypasses reading (already-parsed
+    list). Returns counts and the home's path.
+    """
+    if conversations is None:
+        if export is None:
+            found = find_exports(folder)
+            if not found:
+                raise FileNotFoundError(f"no {EXPORT_GLOB} in {folder}")
+            export = found[0]
+        conversations = read_conversations(export)
+    home = Path(dest).expanduser() if dest else default_dest()
+    pdir = home / "projects" / PROJECT_DIR
+    pdir.mkdir(parents=True, exist_ok=True)
+    manifest_path = home / _MANIFEST
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        manifest = {}
+    written = unchanged = skipped = 0
+    for conv in conversations:
+        if not conv.get("uuid"):
+            skipped += 1
+            continue
+        stamp = conv.get("updated_at") or ""
+        if (
+            manifest.get(conv["uuid"]) == stamp
+            and (pdir / f"{conv['uuid']}.jsonl").exists()
+        ):
+            unchanged += 1
+            continue
+        path = pdir / f"{conv['uuid']}.jsonl"
+        path.write_text(
+            "\n".join(
+                json.dumps(r, ensure_ascii=False) for r in conversation_records(conv)
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        ts = _epoch(stamp)
+        if ts is not None:
+            os.utime(path, (ts, ts))
+        manifest[conv["uuid"]] = stamp
+        written += 1
+    manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+    return {
+        "home": str(home),
+        "export": str(export) if export else None,
+        "written": written,
+        "unchanged": unchanged,
+        "skipped": skipped,
+        "n_conversations": written + unchanged,
+    }
+
+
+def home(dest: str | Path | None = None) -> Home | None:
+    """The ``claude-ai`` :class:`~astern.sources.Home` if an export was ingested."""
+    path = Path(dest).expanduser() if dest else default_dest()
+    return Home(name=HOME_NAME, path=path) if (path / "projects").is_dir() else None
