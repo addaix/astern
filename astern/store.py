@@ -13,6 +13,7 @@ Key shapes (all end in ``.json`` on disk; keys are relative paths):
 - ``findings``   ``<lens>/<sid>``            the list of findings one lens produced for one session
 - ``ledger``     ``<sid>``                   what has been analyzed, by which lens version, through which turn
 - ``judgments``  ``<lens>/<sid>/<n>``        raw judge calls: prompt size, output, usage — the cost model's data
+- ``candidates`` ``<candidate id>``          cross-session recurring patterns (:mod:`astern.recurring`): score, detector spec, status, issue link
 
 >>> s = MemoryStore()
 >>> s.sessions['abc'] = {'title': 'x'}; s.sessions['abc']['title']
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-KINDS = ("sessions", "turns", "findings", "ledger", "judgments")
+KINDS = ("sessions", "turns", "findings", "ledger", "judgments", "candidates")
 
 
 def data_dir(root: str | Path | None = None) -> Path:
@@ -79,7 +80,7 @@ class _Suffixed(MutableMapping):
 
 @dataclass
 class Store:
-    """The five stores, lazily opened under one data directory."""
+    """The six stores, lazily opened under one data directory."""
 
     root: Path = field(default_factory=data_dir)
 
@@ -109,9 +110,13 @@ class Store:
     def judgments(self) -> MutableMapping:
         return self._open("judgments")
 
+    @cached_property
+    def candidates(self) -> MutableMapping:
+        return self._open("candidates")
+
 
 class MemoryStore(Store):
-    """The same five stores as dicts; what tests and dry runs use."""
+    """The same six stores as dicts; what tests and dry runs use."""
 
     def __init__(self):
         self.root = Path("<memory>")
