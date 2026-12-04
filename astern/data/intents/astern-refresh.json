@@ -1,0 +1,12 @@
+{
+  "key": "astern-refresh",
+  "phrases": [
+    "refresh astern",
+    "sync astern and rebuild its index",
+    "update the session store"
+  ],
+  "command": "'{python}' -m astern refresh",
+  "params": {},
+  "description": "Sync every Claude Code home into astern's store, rebuild the recall index, and exit non-zero if either is older than the threshold afterwards.",
+  "contributed_by": "astern"
+}

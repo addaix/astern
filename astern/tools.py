@@ -24,6 +24,7 @@ from astern import estimate as _estimate
 from astern import items as _items
 from astern import ledger as _ledger
 from astern import provenance as _prov
+from astern import refresh as _refresh
 from astern import report as _report
 from astern import timeledger as _timeledger
 from astern import views as _views
@@ -221,6 +222,7 @@ def sync(
             else:
                 agg["ran"] += 1
                 agg["findings"] += r["n_findings"]
+    _refresh.stamp("synced_at", store=store)
     return {
         "homes": [h.name for h in homes(home)],
         "pulled": pulled,
@@ -883,7 +885,9 @@ def index(
     """
     from astern.recall import index as _index
 
-    return _index(grain, store=store, embedder=embedder, refresh=bool(refresh))
+    out = _index(grain, store=store, embedder=embedder, refresh=bool(refresh))
+    _refresh.stamp("indexed_at", store=store)
+    return out
 
 
 def recall(
@@ -1301,6 +1305,9 @@ _dispatch_config: dict = {}
 
 _dispatch_funcs = [
     sync,
+    _refresh.refresh,
+    _refresh.status,
+    _refresh.install_schedule,
     grep,
     sessions,
     show,

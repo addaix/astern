@@ -1,0 +1,190 @@
+"""Keep astern's store and recall index fresh, and say so when they are not.
+
+The first link of the improvement chain ``sync → recurring → propose → effect``: every
+later lens assumes a fresh corpus, and on one real installation nothing ran
+``astern sync`` for 23 days while ``astern recall`` kept answering from the old index.
+
+Three verbs, all plain functions (``astern.tools`` re-exports them):
+
+- :func:`refresh` — ``sync`` over every home, then the incremental index build, then
+  :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
+  the scheduler's failure handling sees a non-zero exit).
+- :func:`status` — newest sync, newest index build, and their ages; read-only.
+- :func:`install_schedule` — register the shipped ``astern-refresh`` intent with
+  ``whenthen`` and add the nightly job. Idempotent. The clock is whenthen's: astern
+  writes no launchd plist and no crontab line.
+
+The two timestamps live in one small ``refresh.json`` beside the store (a heartbeat,
+because a sync that finds nothing new rewrites no session record, so the per-session
+``synced_at`` cannot say "I ran last night").
+
+>>> import tempfile, pathlib
+>>> d = tempfile.mkdtemp()
+>>> status(store=d)['ok']
+False
+>>> stamp('synced_at', store=d); stamp('indexed_at', store=d)
+>>> status(store=d)['ok']
+True
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from importlib import resources
+from pathlib import Path
+
+from astern.store import MemoryStore, Store, mk_store
+
+HEARTBEAT = "refresh.json"
+DFLT_MAX_AGE_HOURS = 26.0  # a nightly job plus two hours of slack
+INTENT_KEY = "astern-refresh"
+DFLT_TIME = "03:00"
+DFLT_DELAY = "30s"
+DFLT_TIMEOUT = "1h"
+
+
+class Stale(RuntimeError):
+    """The store or the index is older than the threshold (or has never been built)."""
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _path(store: Store) -> Path | None:
+    return None if isinstance(store, MemoryStore) else store.root / HEARTBEAT
+
+
+def _read(store: Store) -> dict:
+    p = _path(store)
+    if p is None or not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def stamp(key: str, *, store: str | Store | None = None) -> None:
+    """Record that ``key`` (``synced_at`` or ``indexed_at``) happened just now."""
+    store = mk_store(store)
+    p = _path(store)
+    if p is None:
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    state = _read(store)
+    state[key] = _now().isoformat(timespec="seconds")
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1))
+    tmp.replace(p)
+
+
+def _age_hours(iso: str | None) -> float | None:
+    if not iso:
+        return None
+    return round((_now() - datetime.fromisoformat(iso)).total_seconds() / 3600, 2)
+
+
+def status(
+    *,
+    max_age_hours: float = DFLT_MAX_AGE_HOURS,
+    strict: bool = False,
+    store: str | Store | None = None,
+) -> dict:
+    """Newest sync and index build with their ages; ``ok`` when both are under the limit.
+
+    ``strict=True`` raises :class:`Stale` instead of returning ``ok: False``, which is
+    what turns staleness into a non-zero exit for the scheduler.
+    """
+    store = mk_store(store)
+    state = _read(store)
+    limit = float(max_age_hours)
+    out: dict = {"max_age_hours": limit, "store": str(store.root)}
+    problems = []
+    for key in ("synced_at", "indexed_at"):
+        age = _age_hours(state.get(key))
+        out[key] = state.get(key)
+        out[key.replace("_at", "_age_hours")] = age
+        if age is None:
+            problems.append(f"{key}: never recorded (run `astern refresh`)")
+        elif age > limit:
+            problems.append(f"{key}: {age} h old, limit {limit} h")
+    out["problems"] = problems
+    out["ok"] = not problems
+    if strict and problems:
+        raise Stale("; ".join(problems))
+    return out
+
+
+def refresh(
+    *,
+    index: bool = True,
+    max_age_hours: float = DFLT_MAX_AGE_HOURS,
+    store: str | Store | None = None,
+) -> dict:
+    """``sync`` every home, then rebuild the recall index (incremental); raise if stale after.
+
+    ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
+    """
+    from astern import tools
+
+    out = {"sync": _summarize(tools.sync(store=store))}
+    if index:
+        out["index"] = tools.index(store=store)
+    out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
+    return out
+
+
+def _summarize(sync_result: dict) -> dict:
+    """Drop the per-session id list; a nightly log does not need 2,500 ids."""
+    return {k: v for k, v in sync_result.items() if k != "session_ids"}
+
+
+def _intent_text() -> str:
+    return (
+        resources.files("astern") / "data" / "intents" / f"{INTENT_KEY}.json"
+    ).read_text()
+
+
+def _whenthen(*args: str) -> dict:
+    exe = shutil.which("whenthen")
+    cmd = [exe] if exe else [sys.executable, "-m", "whenthen"]
+    r = subprocess.run([*cmd, *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"whenthen {' '.join(args[:2])} failed: {r.stderr.strip() or r.stdout.strip()}")
+    return json.loads(r.stdout) if r.stdout.strip().startswith(("{", "[")) else {"raw": r.stdout}
+
+
+def install_schedule(
+    *,
+    at: str = DFLT_TIME,
+    delay: str = DFLT_DELAY,
+    source: str | None = None,
+    quote: str | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Register the ``astern-refresh`` intent and add the nightly job to ``whenthen``. Idempotent.
+
+    ``source`` and ``quote`` are whenthen's audit pair: the session the owner spoke to
+    and their words. Pass them when the owner asked; whenthen stores them with the job.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        entry = Path(d) / f"{INTENT_KEY}.json"
+        entry.write_text(_intent_text())
+        _whenthen("intent-add", "--from", str(entry))
+    args = ["add", INTENT_KEY, "--intent", INTENT_KEY, "--times", at, "--delay", delay, "--timeout", DFLT_TIMEOUT, "--replace"]
+    if source:
+        args += ["--source", source]
+    if quote:
+        args += ["--quote", quote]
+    if dry_run:
+        args.append("--dry-run")
+    out = _whenthen(*args)
+    # the job record holds the machine's PATH and the owner's quote: report the echo only
+    return {"echo": out.get("echo"), "next": out.get("next"), "dry_run": dry_run}
