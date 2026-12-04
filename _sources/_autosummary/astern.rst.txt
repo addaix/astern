@@ -21,6 +21,7 @@
    lenses
    provenance
    recall
+   recurring
    refresh
    report
    skills

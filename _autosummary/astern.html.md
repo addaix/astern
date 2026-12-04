@@ -28,6 +28,7 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`lenses`](astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
 | [`provenance`](astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
 | [`recall`](astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
+| [`recurring`](astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.          |
 | [`refresh`](astern.refresh.html.md#module-astern.refresh)         | Keep astern's store and recall index fresh, and say so when they are not.                 |
 | [`report`](astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                       |
 | [`skills`](astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.               |

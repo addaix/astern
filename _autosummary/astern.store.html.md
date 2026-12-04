@@ -15,6 +15,7 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 - `findings`   `<lens>/<sid>`            the list of findings one lens produced for one session
 - `ledger`     `<sid>`                   what has been analyzed, by which lens version, through which turn
 - `judgments`  `<lens>/<sid>/<n>`        raw judge calls: prompt size, output, usage — the cost model’s data
+- `candidates` `<candidate id>`          cross-session recurring patterns ([`astern.recurring`](astern.recurring.html.md#module-astern.recurring)): score, detector spec, status, issue link
 
 ```pycon
 >>> s = MemoryStore()
@@ -30,21 +31,21 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 
 ### Classes
 
-| [`MemoryStore`](#astern.store.MemoryStore)()   | The same five stores as dicts; what tests and dry runs use.   |
-|------------------------------------------------------------------|---------------------------------------------------------------|
-| [`Store`](#astern.store.Store)([root])   | The five stores, lazily opened under one data directory.      |
+| [`MemoryStore`](#astern.store.MemoryStore)()   | The same six stores as dicts; what tests and dry runs use.   |
+|------------------------------------------------------------------|--------------------------------------------------------------|
+| [`Store`](#astern.store.Store)([root])   | The six stores, lazily opened under one data directory.      |
 
 ### *class* astern.store.MemoryStore
 
 Bases: [`Store`](#astern.store.Store)
 
-The same five stores as dicts; what tests and dry runs use.
+The same six stores as dicts; what tests and dry runs use.
 
 ### *class* astern.store.Store(root=data_dir())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-The five stores, lazily opened under one data directory.
+The six stores, lazily opened under one data directory.
 
 ### astern.store.data_dir(root=None)
 

@@ -1,4 +1,4 @@
-> built 2026-12-04 13:49 UTC from ce658ad (main) · astern 0.0.19. Details: build_info.json
+> built 2026-12-04 14:01 UTC from 587d9f1 (main) · astern 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -806,6 +806,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
 | [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
 | [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
+| [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.          |
 | [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)         | Keep astern's store and recall index fresh, and say so when they are not.                 |
 | [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                       |
 | [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.               |
@@ -1711,6 +1712,127 @@ Every top-level-session turn record in the default store — `ir`’s fetcher.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
+# _autosummary/astern.recurring.html.md
+
+# astern.recurring
+
+`recurring`: what keeps happening across sessions, as scored, stable candidates.
+
+Per-session lenses say “this session rewrote a script” or “this command failed”;
+nothing said “this fragment was rewritten in 62 sessions”. This module reads the
+findings the heuristic lenses already stored (plus `corrections`), groups them across
+sessions, and keeps one **candidate** per pattern in `store.candidates`. No transcript
+is re-parsed and no token is spent.
+
+Four signals (the first three come from stored findings, the last from the turn store):
+
+- `rewrite`    a `rewrites` fingerprint: the same inline script written again.
+- `error`      a `friction` `tool_error` with the same tool + normalized command.
+- `retry`      a `friction` `retry` with the same tool + normalized command.
+- `correction` a `corrections` theme: the owner corrected the same thing again.
+
+A candidate has:
+
+- a **stable id** (`signal` + a hash of the signature; corrections reuse the id of a
+  stored candidate whose theme terms overlap ≥ [`THEME_OVERLAP`](_autosummary/astern.recurring.html.md#astern.recurring.THEME_OVERLAP), since themes drift);
+- a **detector spec**, a small JSON dict that [`detect()`](_autosummary/astern.recurring.html.md#astern.recurring.detect) re-runs on *any* window
+  (this is what the `effect` lens needs: the same question asked before and after a fix);
+- a **score** = sessions × mean tokens of the affected turns (the cost, not just the count);
+- evidence pointers (session, turn index, turn uuid), and a `status`:
+  `new | filed | noise | closed | verified | recurred` with an `issue` link.
+
+The unit of “session” is the top-level session: a subagent’s hits count for its parent.
+
+Detector specs:
+
+```default
+{"signal": "rewrite", "key": "<fingerprint>"}
+{"signal": "error", "key": "<tool>:<hash>"}      # likewise "retry"
+{"signal": "correction", "terms": ["worktree", "merge", ...]}
+```
+
+```pycon
+>>> candidate_id("rewrite", "abc") == candidate_id("rewrite", "abc")
+True
+```
+
+### Module Attributes
+
+| [`THEME_OVERLAP`](_autosummary/astern.recurring.html.md#astern.recurring.THEME_OVERLAP)   | Jaccard overlap of theme terms above which a correction theme is "the same" candidate.   |
+|------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`MAX_EVIDENCE`](_autosummary/astern.recurring.html.md#astern.recurring.MAX_EVIDENCE)    | Evidence pointers kept per candidate (the rest are counted, not stored).                 |
+
+### Functions
+
+| `candidate_id`(signal, signature)                                                                   |                                                                                        |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`candidate_mark`](_autosummary/astern.recurring.html.md#astern.recurring.candidate_mark)(id, status, \*[, issue, note, ...]) | Set a candidate's `status` (and optionally its `issue` link and `note`).               |
+| [`candidates`](_autosummary/astern.recurring.html.md#astern.recurring.candidates)(\*[, status, top, signal, store])       | Stored candidates, highest score first; `status` and `signal` filter.                  |
+| [`detect`](_autosummary/astern.recurring.html.md#astern.recurring.detect)(spec, \*\*kw)                               | [`detect_many()`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many) for one spec.           |
+| [`detect_many`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many)(specs, \*[, since, until, store])      | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
+| [`recurring`](_autosummary/astern.recurring.html.md#astern.recurring.recurring)(\*[, window_days, min_sessions, ...])    | Cluster findings across sessions into scored candidates; store them; return the top.   |
+| [`scan`](_autosummary/astern.recurring.html.md#astern.recurring.scan)(store, \*[, signals, since, until])           | Every hit of the finding-based signals whose timestamp is in `[since, until)`.         |
+
+### astern.recurring.MAX_EVIDENCE *= 5*
+
+Evidence pointers kept per candidate (the rest are counted, not stored).
+
+### astern.recurring.THEME_OVERLAP *= 0.5*
+
+Jaccard overlap of theme terms above which a correction theme is “the same” candidate.
+
+### astern.recurring.candidate_mark(id, status, , issue=None, note=None, store=None)
+
+Set a candidate’s `status` (and optionally its `issue` link and `note`).
+
+`noise` is sticky: later `recurring` runs refresh numbers but never reset it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.recurring.candidates(, status=None, top=20, signal=None, store=None)
+
+Stored candidates, highest score first; `status` and `signal` filter.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.recurring.detect(spec, \*\*kw)
+
+[`detect_many()`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many) for one spec.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.recurring.detect_many(specs, , since=None, until=None, store=None)
+
+Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen.
+
+`rate_per_100` is sessions hit per 100 sessions that *started* in the window, the
+unit `effect` compares before and after a fix.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.recurring.recurring(, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
+
+Cluster findings across sessions into scored candidates; store them; return the top.
+
+Idempotent: a second run keeps every id, status, issue link and note; only counts,
+scores and evidence are refreshed. Candidates seen earlier and not in this window
+stay as they were (a pattern that fell silent is information, not garbage).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.recurring.scan(store, , signals=('rewrite', 'error', 'retry', 'correction'), since=None, until=None)
+
+Every hit of the finding-based signals whose timestamp is in `[since, until)`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+
 # _autosummary/astern.refresh.html.md
 
 # astern.refresh
@@ -2157,6 +2279,7 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 - `findings`   `<lens>/<sid>`            the list of findings one lens produced for one session
 - `ledger`     `<sid>`                   what has been analyzed, by which lens version, through which turn
 - `judgments`  `<lens>/<sid>/<n>`        raw judge calls: prompt size, output, usage — the cost model’s data
+- `candidates` `<candidate id>`          cross-session recurring patterns ([`astern.recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)): score, detector spec, status, issue link
 
 ```pycon
 >>> s = MemoryStore()
@@ -2172,21 +2295,21 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 
 ### Classes
 
-| [`MemoryStore`](_autosummary/astern.store.html.md#astern.store.MemoryStore)()   | The same five stores as dicts; what tests and dry runs use.   |
-|------------------------------------------------------------------|---------------------------------------------------------------|
-| [`Store`](_autosummary/astern.store.html.md#astern.store.Store)([root])   | The five stores, lazily opened under one data directory.      |
+| [`MemoryStore`](_autosummary/astern.store.html.md#astern.store.MemoryStore)()   | The same six stores as dicts; what tests and dry runs use.   |
+|------------------------------------------------------------------|--------------------------------------------------------------|
+| [`Store`](_autosummary/astern.store.html.md#astern.store.Store)([root])   | The six stores, lazily opened under one data directory.      |
 
 ### *class* astern.store.MemoryStore
 
 Bases: [`Store`](_autosummary/astern.store.html.md#astern.store.Store)
 
-The same five stores as dicts; what tests and dry runs use.
+The same six stores as dicts; what tests and dry runs use.
 
 ### *class* astern.store.Store(root=data_dir())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-The five stores, lazily opened under one data directory.
+The six stores, lazily opened under one data directory.
 
 ### astern.store.data_dir(root=None)
 
@@ -3007,18 +3130,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-04 13:49 UTC** from commit <a href="https://github.com/addaix/astern/commit/ce658adab79c30e733bffb7b56dc50d247a3099d"><code>ce658ad</code></a> on branch <code>main</code>, for **astern 0.0.19** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 14:01 UTC** from commit <a href="https://github.com/addaix/astern/commit/587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82"><code>587d9f1</code></a> on branch <code>main</code>, for **astern 0.0.20** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.19) is behind the latest release on PyPI (0.0.20): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.20) is behind the latest release on PyPI (0.0.21): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/ce658adab79c30e733bffb7b56dc50d247a3099d"><code>ce658adab79c30e733bffb7b56dc50d247a3099d</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82"><code>587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3029,9 +3152,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47347390376">47347390376</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47349221081">47349221081</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ce658adab79c30e733bffb7b56dc50d247a3099d</code> (in the history of the built commit) |
+| Event commit | <code>587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3056,13 +3179,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.20/">0.0.20</a>, newer than the documented version (0.0.19).
+Latest release: <a href="https://pypi.org/project/astern/0.0.21/">0.0.21</a>, newer than the documented version (0.0.20).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout ce658adab79c30e733bffb7b56dc50d247a3099d
+git checkout 587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

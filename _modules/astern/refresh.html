@@ -125,6 +125,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.lenses.html">astern.lenses</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.provenance.html">astern.provenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.recall.html">astern.recall</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.recurring.html">astern.recurring</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.refresh.html">astern.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.report.html">astern.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.skills.html">astern.skills</a></li>
@@ -380,7 +381,7 @@
 </span><span id="line-183">    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
 </span><span id="line-184">        <span class="n">entry</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">INTENT_KEY</span><span class="si">}</span><span class="s2">.json"</span>
 </span><span id="line-185">        <span class="n">entry</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">_intent_text</span><span class="p">())</span>
-</span><span id="line-186">        <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">))</span>
+</span><span id="line-186">        <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span> <span class="s2">"--replace"</span><span class="p">)</span>
 </span><span id="line-187">    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="line-188">        <span class="s2">"add"</span><span class="p">,</span>
 </span><span id="line-189">        <span class="n">INTENT_KEY</span><span class="p">,</span>
@@ -417,7 +418,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

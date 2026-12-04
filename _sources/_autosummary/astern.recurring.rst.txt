@@ -1,0 +1,25 @@
+astern.recurring
+================
+
+.. automodule:: astern.recurring
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      THEME_OVERLAP
+      MAX_EVIDENCE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      candidate_id
+      candidate_mark
+      candidates
+      detect
+      detect_many
+      recurring
+      scan
+   
