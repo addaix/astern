@@ -23,6 +23,7 @@ from astern import entire as _entire
 from astern import estimate as _estimate
 from astern import items as _items
 from astern import ledger as _ledger
+from astern import propose as _propose
 from astern import provenance as _prov
 from astern import recurring as _recurring
 from astern import refresh as _refresh
@@ -1312,6 +1313,7 @@ _dispatch_funcs = [
     _recurring.recurring,
     _recurring.candidates,
     _recurring.candidate_mark,
+    _propose.propose,
     grep,
     sessions,
     show,

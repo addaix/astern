@@ -1,0 +1,521 @@
+"""``propose``: triage new ``recurring`` candidates and file them where they belong.
+
+A candidate list nobody reads is the same as no list. For each of the top K ``new``
+candidates, one headless judge call (the ``judge=`` seam; default Sonnet) decides:
+
+- ``component_gap``  code to write once (a function, a CLI verb, a seam);
+- ``setup_gap``      a skill, rule, hook or routing document failed to fire or to route;
+- ``inferred_rule``  a behavioural rule nobody stated (goes to a human; never installed);
+- ``noise``          not a pattern worth acting on. Recorded on the candidate and
+                     never judged again.
+
+The judge is tool-less (see :mod:`astern.judge`): instead of letting it explore, this
+module hands it what an explorer would have fetched — the evidence turns' text, and the
+open issues of the target repository that already mention the pattern.
+
+Filing is a separate step through ``ge file-batch``: one batch per repository, label
+``mined``, the candidate id as the idempotency key *and* as a hidden marker in the body
+(so a lost map file cannot file a pattern twice). At most ``max_issues`` per run; the
+remaining candidates stay ``new`` for the next run.
+
+**Privacy.** Target repositories may be public. For a public (or unverifiable)
+repository the body carries only the judge's generic description, the scores and
+``candidate <id>``: no session ids, no paths, no raw snippet. For a private repository it
+also carries ``astern show`` pointers and the signature. Every body passes
+``openloops.egress.scrub`` (home paths rewritten, credentials raise).
+
+Seams (keyword arguments): ``judge``, ``file`` (a callable ``(repo, records) -> {key: url}``),
+``visibility`` (a callable ``repo -> 'public'|'private'``), ``owner_of`` (a callable
+``(kind, verdict, candidate) -> repo``), ``open_issues`` (a callable
+``(repo, terms) -> [str]``).
+
+>>> classify_prompt_key = 'x'
+>>> marker('rewrite-abc')
+'<!-- astern-candidate:rewrite-abc -->'
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+
+from astern.recurring import _iso, _now
+from astern.store import Store, mk_store
+
+KINDS = ("component_gap", "setup_gap", "inferred_rule", "noise")
+DFLT_MODEL = "sonnet"
+DFLT_MAX_ISSUES = 5
+DFLT_TOP_K = 10
+DFLT_SETUP_REPO = "thorwhalen/my_skills"
+#: Where a finding about a public or foreign repository goes instead: private, titled ``[owner/repo] ...``.
+DFLT_PRIVATE_REPO = "thorwhalen/_private-issues"
+#: Only these owners' repositories receive a direct issue; anything else is redirected.
+DFLT_OWNERS = (
+    "thorwhalen",
+    "reeleehq",
+    "i2mint",
+    "otosense",
+    "addaix",
+    "Trufflepig-Travel",
+)
+DFLT_MIN_SESSIONS = 5
+DFLT_PER_REPO = 3
+DFLT_OPEN_MINED_LIMIT = 10
+LABEL = "mined"
+MAX_EVIDENCE_TURNS = 3
+SNIPPET_CHARS = 700
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {"enum": list(KINDS)},
+        "title": {"type": "string", "description": "imperative, generic, under 90 chars"},
+        "need": {
+            "type": "string",
+            "description": "what any user of the target would want, generic",
+        },
+        "proposal": {
+            "type": "string",
+            "description": "smallest change that removes the pattern",
+        },
+        "done_when": {"type": "string"},
+        "home": {
+            "type": "string",
+            "description": "package or repo that should own it, '' if unsure",
+        },
+        "reason": {"type": "string", "description": "one sentence: why this kind"},
+    },
+    "required": ["kind", "reason"],
+}
+
+SYSTEM = (
+    "You triage recurring patterns mined from many coding-agent sessions. Decide whether a "
+    "pattern is a component gap (code that should exist once), a setup gap (a skill, rule, "
+    "hook or routing document that should have prevented it), an inferred rule (a "
+    "behavioural rule nobody stated), or noise (a normal, harmless repetition). Prefer "
+    "noise when the evidence shows ordinary work. Write title/need/proposal generically: "
+    "what any user of the target repository would want; never names of people, clients or "
+    "private projects. Answer with JSON only."
+)
+
+
+def marker(candidate_id: str) -> str:
+    return f"<!-- astern-candidate:{candidate_id} -->"
+
+
+def _matching_calls(cand: dict, turn: dict, chars: int) -> list[str]:
+    """The turn's tool calls that actually carry the pattern (else its first three)."""
+    from astern.lenses.commands import fingerprint, heredoc_body
+    from astern.recurring import _command_key
+
+    det, calls = cand.get("detector", {}), turn.get("tools") or []
+    texts = [(tc, tc.get("input_text") or tc.get("digest") or "") for tc in calls]
+
+    def hit(tc, text):
+        if det.get("signal") == "rewrite":
+            return fingerprint(heredoc_body(text) or text) == det.get("key")
+        if det.get("signal") in ("error", "retry"):
+            return _command_key(tc.get("name", ""), tc.get("digest", "")) == det.get(
+                "key"
+            )
+        return False
+
+    chosen = [t for tc, t in texts if hit(tc, t)] or [t for _, t in texts[:3]]
+    return [t[:chars] for t in chosen[:2]]
+
+
+def _turn_snippets(
+    store: Store, cand: dict, *, n=MAX_EVIDENCE_TURNS, chars=SNIPPET_CHARS
+) -> list[dict]:
+    out = []
+    for ev in cand.get("evidence", [])[-n:]:
+        sid = ev.get("session_id")
+        turns = store.turns.get(sid) if sid in store.turns else None
+        t = next((t for t in turns or [] if t.get("index") == ev.get("turn_index")), None)
+        if not t:
+            continue
+        out.append(
+            {
+                "session_id": sid,
+                "turn_index": ev.get("turn_index"),
+                "user": (t.get("user_prompt") or "")[:chars],
+                "assistant": (t.get("assistant_summary") or "")[:chars],
+                "tool_calls": _matching_calls(cand, t, chars),
+            }
+        )
+    return out
+
+
+def _terms(cand: dict) -> list[str]:
+    det = cand.get("detector", {})
+    if det.get("terms"):
+        return list(det["terms"])[:5]
+    return re.findall(r"[A-Za-z_]{4,}", cand.get("signature", ""))[:4]
+
+
+def build_prompt(cand: dict, snippets: list[dict], related: list[str]) -> str:
+    rel = "\n".join(f"- {r}" for r in related) or "(none found)"
+    ev = json.dumps(snippets, indent=1)[:6000]
+    return (
+        f"Pattern signal: {cand['signal']}\nSignature: {cand.get('signature', '')}\n"
+        f"Seen in {cand['n_sessions']} sessions, {cand['n_hits']} times; mean tokens per hit "
+        f"turn {cand.get('mean_tokens')}; score {cand.get('score')}.\n"
+        "Note: the signature is only the first line; the pattern is the SAME SHAPE of tool call or "
+        "script with quoted strings and digits normalized away, so different file names across "
+        "sessions are expected. Judge the shape in 'tool_calls', not the surrounding prose.\n"
+        f"Evidence turns:\n{ev}\n\nOpen issues that may already cover it:\n{rel}\n\n"
+        "Classify it and, unless noise, describe the fix generically."
+    )
+
+
+def _gh_json(*args: str):
+    r = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def default_visibility(repo: str) -> str:
+    """``'private'`` only when GitHub says so; anything else (including failure) is public."""
+    d = _gh_json("repo", "view", repo, "--json", "visibility")
+    return (
+        "private" if d and str(d.get("visibility", "")).lower() == "private" else "public"
+    )
+
+
+def default_open_issues(repo: str, terms: list[str]) -> list[str]:
+    if not terms:
+        return []
+    d = _gh_json(
+        "issue",
+        "list",
+        "-R",
+        repo,
+        "--state",
+        "all",
+        "--search",
+        " ".join(terms),
+        "--limit",
+        "5",
+        "--json",
+        "number,title",
+    )
+    return [f"#{i['number']} {i['title']}" for i in d or []]
+
+
+def _git_remote_repo(path: str) -> str | None:
+    if not path or not os.path.isdir(path):
+        return None
+    r = subprocess.run(
+        ["git", "-C", path, "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", r.stdout.strip())
+    return m.group(1) if r.returncode == 0 and m else None
+
+
+def _registry() -> dict[str, str]:
+    pth = os.environ.get("PTH_FILEPATH")
+    if not pth or not os.path.exists(pth):
+        return {}
+    paths = [
+        ln.strip()
+        for ln in Path(pth).read_text().splitlines()
+        if ln.strip() and not ln.startswith("#")
+    ]
+    return {Path(p).name: p for p in paths}
+
+
+def default_owner_of(store: Store, *, setup_repo: str = DFLT_SETUP_REPO) -> Callable:
+    """Setup gaps and inferred rules → ``setup_repo``; component gaps → the named package's
+    checkout's remote, else the repo of the evidence sessions' dominant working directory."""
+
+    def owner_of(kind: str, verdict: dict, cand: dict) -> str | None:
+        if kind in ("setup_gap", "inferred_rule"):
+            return setup_repo
+        home = (verdict.get("home") or "").strip()
+        reg = _registry()
+        if home:
+            hit = home if "/" in home else _git_remote_repo(reg.get(home, ""))
+            if hit:
+                return hit
+        cwds = Counter(
+            (store.sessions[s].get("cwd") or "")
+            for s in cand.get("sessions", [])
+            if s in store.sessions
+        )
+        for cwd, _ in cwds.most_common(3):
+            top = (
+                subprocess.run(
+                    ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout.strip()
+                if os.path.isdir(cwd)
+                else ""
+            )
+            repo = _git_remote_repo(top)
+            if repo:
+                return repo
+        return None
+
+    return owner_of
+
+
+def render_issue(cand: dict, verdict: dict, *, private: bool) -> dict:
+    """The record ``ge file-batch`` takes: key, title, body, labels. Scrubbed."""
+    from openloops.egress import scrub
+
+    kind = verdict["kind"]
+    head = (
+        "Component"
+        if kind == "component_gap"
+        else "Setup"
+        if kind == "setup_gap"
+        else "Rule"
+    )
+    title = f"{head}: {verdict.get('title') or cand.get('signature', '')[:80]}"
+    lines = [
+        f"**{(verdict.get('need') or '').strip()}**" if verdict.get("need") else "",
+        "",
+        "**Proposal (shape open)**",
+        (verdict.get("proposal") or "").strip(),
+        "",
+        f"**Done when**: {(verdict.get('done_when') or 'the pattern stops recurring in later sessions').strip()}",
+        "",
+        "**Evidence**",
+        (
+            f"Seen in {cand['n_sessions']} sessions ({cand['n_hits']} times, signal `{cand['signal']}`); "
+            f"mean {cand.get('mean_tokens')} tokens per affected turn, score {cand.get('score')}. "
+            f"Mined candidate `{cand['id']}`; its detector is re-run after the fix to check the pattern fell."
+        ),
+    ]
+    if private:
+        lines += ["", f"Signature: `{cand.get('signature', '')[:160]}`", ""]
+        lines += [
+            f"- `astern show {e['session_id'][:8]}` turn {e['turn_index']}"
+            for e in cand.get("evidence", [])[:MAX_EVIDENCE_TURNS]
+        ]
+    lines += [
+        "",
+        f"_Filed by `astern propose` ({verdict['kind'].replace('_', ' ')}): {verdict.get('reason', '')}_",
+        marker(cand["id"]),
+    ]
+    labels = [LABEL] + (["inferred-rule"] if kind == "inferred_rule" else [])
+    return {
+        "key": cand["id"],
+        "title": scrub(title, where=cand["id"]),
+        "body": scrub("\n".join(lines), where=cand["id"]),
+        "labels": labels,
+    }
+
+
+def default_open_mined(repo: str) -> int:
+    d = _gh_json(
+        "issue",
+        "list",
+        "-R",
+        repo,
+        "--state",
+        "open",
+        "--label",
+        LABEL,
+        "--limit",
+        "100",
+        "--json",
+        "number",
+    )
+    return len(d or [])
+
+
+def ge_file(repo: str, records: list[dict], *, map_dir: Path) -> dict[str, str]:
+    """File with ``ge file-batch`` (idempotent through its map file); return ``{key: url}``."""
+    subprocess.run(
+        [
+            "gh",
+            "label",
+            "create",
+            LABEL,
+            "-R",
+            repo,
+            "--force",
+            "--color",
+            "BFD4F2",
+            "--description",
+            "mined by astern",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    map_dir.mkdir(parents=True, exist_ok=True)
+    rec_path = map_dir / f"{repo.replace('/', '__')}.json"
+    rec_path.write_text(json.dumps(records, indent=1))
+    map_path = rec_path.with_suffix(".filed.json")
+    r = subprocess.run(
+        ["ge", "file-batch", str(rec_path), repo, "--map-file", str(map_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if r.returncode != 0 and not map_path.exists():
+        raise RuntimeError(
+            f"ge file-batch failed for {repo}: {r.stderr.strip() or r.stdout.strip()}"
+        )
+    m = json.loads(map_path.read_text()) if map_path.exists() else {}
+    entries = m.get("issues", m) if isinstance(m, dict) else {}
+    out = {}
+    for key, v in entries.items():
+        n = v.get("number") if isinstance(v, dict) else v
+        out[key] = f"https://github.com/{repo}/issues/{n}" if n else ""
+    return out
+
+
+def propose(
+    *,
+    top_k: int = DFLT_TOP_K,
+    max_issues: int = DFLT_MAX_ISSUES,
+    model: str = DFLT_MODEL,
+    dry_run: bool = False,
+    setup_repo: str = DFLT_SETUP_REPO,
+    private_repo: str = DFLT_PRIVATE_REPO,
+    owners: tuple[str, ...] = DFLT_OWNERS,
+    min_sessions: int = DFLT_MIN_SESSIONS,
+    per_repo: int = DFLT_PER_REPO,
+    open_mined_limit: int = DFLT_OPEN_MINED_LIMIT,
+    store: str | Store | None = None,
+    judge=None,
+    file: Callable | None = None,
+    visibility: Callable = default_visibility,
+    owner_of: Callable | None = None,
+    open_issues: Callable = default_open_issues,
+    open_mined: Callable | None = None,
+) -> dict:
+    """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
+
+    Backpressure instead of a bare cap: a candidate needs ``min_sessions``; at most
+    ``per_repo`` issues per repository per run; no filing into a repository already
+    holding ``open_mined_limit`` open ``mined`` issues. A repository that is public, or
+    owned outside ``owners``, receives nothing: the issue goes to ``private_repo``
+    titled ``[owner/repo] ...`` with the full evidence, for a human to promote.
+
+    ``dry_run`` judges and writes the records but files nothing and marks nothing filed
+    (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+    """
+    from astern.recurring import candidate_mark, candidates
+    from astern.tools import _mk_claude_judge
+
+    store = mk_store(store)
+    top_k, max_issues = int(top_k), int(max_issues)
+    judge = judge or _mk_claude_judge(model=model, effort=None)
+    owner_of = owner_of or default_owner_of(store, setup_repo=setup_repo)
+    file = file or (lambda repo, recs: ge_file(repo, recs, map_dir=store.root / "filed"))
+    pending: dict[str, list[dict]] = {}
+    judged, noise, errors, skipped_dup, tokens = 0, 0, [], 0, 0
+    queued: list[dict] = []
+    open_mined = open_mined or default_open_mined
+    for cand in candidates(status="new", top=top_k, store=store):
+        if len(queued) >= max_issues:
+            break
+        if cand.get("n_sessions", 0) < int(min_sessions):
+            continue
+        if cand.get("verdict", {}).get("kind") == "noise":
+            continue
+        verdict = cand.get("verdict")
+        if verdict is None:
+            # first pass: owner of a component gap is unknown until judged, so look up
+            # related issues in the setup repo only (the cheap, always-valid scope)
+            related = open_issues(setup_repo, _terms(cand))
+            j = judge(
+                build_prompt(cand, _turn_snippets(store, cand), related),
+                schema=SCHEMA,
+                system=SYSTEM,
+            )
+            tokens += sum(
+                int(v or 0)
+                for v in (j.usage or {}).values()
+                if isinstance(v, (int, float))
+            )
+            judged += 1
+            if j.error or not isinstance(j.data, dict) or j.data.get("kind") not in KINDS:
+                errors.append(
+                    {"id": cand["id"], "error": j.error or "unparseable verdict"}
+                )
+                continue
+            verdict = j.data
+            cand["verdict"] = {**verdict, "model": j.model, "judged_at": _iso(_now())}
+            store.candidates[cand["id"]] = cand
+        if verdict["kind"] == "noise":
+            noise += 1
+            candidate_mark(
+                cand["id"], "noise", note=verdict.get("reason", ""), store=store
+            )
+            continue
+        repo = owner_of(verdict["kind"], verdict, cand)
+        if not repo:
+            errors.append({"id": cand["id"], "error": "no owning repository resolved"})
+            continue
+        existing = [t for t in open_issues(repo, [cand["id"]]) if cand["id"] in t]
+        if existing:
+            skipped_dup += 1
+            continue
+        vis = visibility(repo)
+        target, shown = repo, repo
+        if vis != "private" or repo.split("/")[0] not in owners:
+            target = private_repo  # public or foreign: keep the evidence private, let a human promote it
+        if len(pending.get(target, [])) >= int(per_repo) or open_mined(target) >= int(
+            open_mined_limit
+        ):
+            continue
+        try:
+            rec = render_issue(
+                cand,
+                verdict,
+                private=True if target == private_repo else vis == "private",
+            )
+        except Exception as e:  # noqa: BLE001  a credential in one snippet must not stop the run
+            errors.append({"id": cand["id"], "error": f"{type(e).__name__}: {e}"[:200]})
+            candidate_mark(
+                cand["id"],
+                "noise",
+                note="egress scrub refused this evidence",
+                store=store,
+            )
+            continue
+        if target != repo:
+            rec["title"] = f"[{shown}] {rec['title']}"
+        pending.setdefault(target, []).append(rec)
+        queued.append(
+            {
+                "id": cand["id"],
+                "repo": target,
+                "for": shown,
+                "kind": verdict["kind"],
+                "title": rec["title"],
+            }
+        )
+    filed = []
+    if not dry_run:
+        for repo, recs in pending.items():
+            urls = file(repo, recs)
+            for rec in recs:
+                url = urls.get(rec["key"])
+                if url:
+                    candidate_mark(rec["key"], "filed", issue=url, store=store)
+                    filed.append({"id": rec["key"], "repo": repo, "issue": url})
+    return {
+        "dry_run": dry_run,
+        "judged": judged,
+        "noise": noise,
+        "tokens": tokens,
+        "duplicates_skipped": skipped_dup,
+        "queued": queued,
+        "filed": filed,
+        "errors": errors,
+        "records": pending if dry_run else None,
+    }
