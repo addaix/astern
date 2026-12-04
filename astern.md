@@ -1,4 +1,4 @@
-> built 2026-12-04 14:01 UTC from 587d9f1 (main) · astern 0.0.20. Details: build_info.json
+> built 2026-12-04 14:11 UTC from b50c0ce (main) · astern 0.0.21. Details: build_info.json
 
 # index.html.md
 
@@ -804,6 +804,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
 | [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |
 | [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
+| [`propose`](_autosummary/astern.propose.html.md#module-astern.propose)         | `propose`: triage new `recurring` candidates and file them where they belong.             |
 | [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
 | [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
 | [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.          |
@@ -1189,6 +1190,123 @@ Has the transcript file changed since the ledger last saw it?
 ### astern.lenses()
 
 The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/astern.propose.html.md
+
+# astern.propose
+
+`propose`: triage new `recurring` candidates and file them where they belong.
+
+A candidate list nobody reads is the same as no list. For each of the top K `new`
+candidates, one headless judge call (the `judge=` seam; default Sonnet) decides:
+
+- `component_gap`  code to write once (a function, a CLI verb, a seam);
+- `setup_gap`      a skill, rule, hook or routing document failed to fire or to route;
+- `inferred_rule`  a behavioural rule nobody stated (goes to a human; never installed);
+- `noise`          not a pattern worth acting on. Recorded on the candidate and
+  : never judged again.
+
+The judge is tool-less (see [`astern.judge`](_autosummary/astern.judge.html.md#module-astern.judge)): instead of letting it explore, this
+module hands it what an explorer would have fetched — the evidence turns’ text, and the
+open issues of the target repository that already mention the pattern.
+
+Filing is a separate step through `ge file-batch`: one batch per repository, label
+`mined`, the candidate id as the idempotency key *and* as a hidden marker in the body
+(so a lost map file cannot file a pattern twice). At most `max_issues` per run; the
+remaining candidates stay `new` for the next run.
+
+**Privacy.** Target repositories may be public. For a public (or unverifiable)
+repository the body carries only the judge’s generic description, the scores and
+`candidate <id>`: no session ids, no paths, no raw snippet. For a private repository it
+also carries `astern show` pointers and the signature. Every body passes
+`openloops.egress.scrub` (home paths rewritten, credentials raise).
+
+Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key: url}`),
+`visibility` (a callable `repo -> 'public'|'private'`), `owner_of` (a callable
+`(kind, verdict, candidate) -> repo`), `open_issues` (a callable
+`(repo, terms) -> [str]`).
+
+```pycon
+>>> classify_prompt_key = 'x'
+>>> marker('rewrite-abc')
+'<!-- astern-candidate:rewrite-abc -->'
+```
+
+### Module Attributes
+
+| [`DFLT_PRIVATE_REPO`](_autosummary/astern.propose.html.md#astern.propose.DFLT_PRIVATE_REPO)   | private, titled `[owner/repo] ...`.                                                  |
+|----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`DFLT_OWNERS`](_autosummary/astern.propose.html.md#astern.propose.DFLT_OWNERS)         | Only these owners' repositories receive a direct issue; anything else is redirected. |
+
+### Functions
+
+| `build_prompt`(cand, snippets, related)                                                       |                                                                                                                                                                           |
+|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `default_open_issues`(repo, terms)                                                            |                                                                                                                                                                           |
+| `default_open_mined`(repo)                                                                    |                                                                                                                                                                           |
+| [`default_owner_of`](_autosummary/astern.propose.html.md#astern.propose.default_owner_of)(store, \*[, setup_repo])    | Setup gaps and inferred rules → `setup_repo`; component gaps → the named package's checkout's remote, else the repo of the evidence sessions' dominant working directory. |
+| [`default_visibility`](_autosummary/astern.propose.html.md#astern.propose.default_visibility)(repo)                     | `'private'` only when GitHub says so; anything else (including failure) is public.                                                                                        |
+| [`ge_file`](_autosummary/astern.propose.html.md#astern.propose.ge_file)(repo, records, \*, map_dir)          | File with `ge file-batch` (idempotent through its map file); return `{key: url}`.                                                                                         |
+| `marker`(candidate_id)                                                                        |                                                                                                                                                                           |
+| [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...]) | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
+| [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private)     | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
+
+### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel')*
+
+Only these owners’ repositories receive a direct issue; anything else is redirected.
+
+### astern.propose.DFLT_PRIVATE_REPO *= 'thorwhalen/_private-issues'*
+
+private, titled `[owner/repo] ...`.
+
+* **Type:**
+  Where a finding about a public or foreign repository goes instead
+
+### astern.propose.default_owner_of(store, , setup_repo='thorwhalen/my_skills')
+
+Setup gaps and inferred rules → `setup_repo`; component gaps → the named package’s
+checkout’s remote, else the repo of the evidence sessions’ dominant working directory.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
+
+### astern.propose.default_visibility(repo)
+
+`'private'` only when GitHub says so; anything else (including failure) is public.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### astern.propose.ge_file(repo, records, , map_dir)
+
+File with `ge file-batch` (idempotent through its map file); return `{key: url}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
+
+Judge the top `top_k` new candidates; file at most `max_issues` issues.
+
+Backpressure instead of a bare cap: a candidate needs `min_sessions`; at most
+`per_repo` issues per repository per run; no filing into a repository already
+holding `open_mined_limit` open `mined` issues. A repository that is public, or
+owned outside `owners`, receives nothing: the issue goes to `private_repo`
+titled `[owner/repo] ...` with the full evidence, for a human to promote.
+
+`dry_run` judges and writes the records but files nothing and marks nothing filed
+(noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.propose.render_issue(cand, verdict, , private)
+
+The record `ge file-batch` takes: key, title, body, labels. Scrubbed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3130,18 +3248,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-04 14:01 UTC** from commit <a href="https://github.com/addaix/astern/commit/587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82"><code>587d9f1</code></a> on branch <code>main</code>, for **astern 0.0.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 14:11 UTC** from commit <a href="https://github.com/addaix/astern/commit/b50c0ceb80fd50a6aa1c66527d65d754e200a68f"><code>b50c0ce</code></a> on branch <code>main</code>, for **astern 0.0.21** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.20) is behind the latest release on PyPI (0.0.21): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82"><code>587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/b50c0ceb80fd50a6aa1c66527d65d754e200a68f"><code>b50c0ceb80fd50a6aa1c66527d65d754e200a68f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3152,9 +3270,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47349221081">47349221081</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47351095525">47351095525</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82</code> (in the history of the built commit) |
+| Event commit | <code>b50c0ceb80fd50a6aa1c66527d65d754e200a68f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3179,13 +3297,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.21/">0.0.21</a>, newer than the documented version (0.0.20).
+Latest release: <a href="https://pypi.org/project/astern/0.0.22/">0.0.22</a>, newer than the documented version (0.0.21).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 587d9f1ea71cb29dc2f9ef6b8a9071d57fa47d82
+git checkout b50c0ceb80fd50a6aa1c66527d65d754e200a68f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

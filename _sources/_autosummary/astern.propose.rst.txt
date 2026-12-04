@@ -1,0 +1,27 @@
+astern.propose
+==============
+
+.. automodule:: astern.propose
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_PRIVATE_REPO
+      DFLT_OWNERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      build_prompt
+      default_open_issues
+      default_open_mined
+      default_owner_of
+      default_visibility
+      ge_file
+      marker
+      propose
+      render_issue
+   

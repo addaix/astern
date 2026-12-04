@@ -93,6 +93,7 @@
 <li class="toctree-l3"><a class="reference internal" href="astern.judge.html">astern.judge</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.ledger.html">astern.ledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.lenses.html">astern.lenses</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.propose.html">astern.propose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.provenance.html">astern.provenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.recall.html">astern.recall</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.recurring.html">astern.recurring</a></li>
@@ -176,40 +177,43 @@ turn that wrote it, and <a class="reference internal" href="astern.judge.html#mo
 <tr class="row-odd"><td><p><a class="reference internal" href="astern.lenses.html#astern.lenses" title="astern.lenses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lenses</span></code></a>()</p></td>
 <td><p>The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.provenance.html#module-astern.provenance" title="astern.provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">provenance</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.propose.html#module-astern.propose" title="astern.propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">propose</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">propose</span></code>: triage new <code class="docutils literal notranslate"><span class="pre">recurring</span></code> candidates and file them where they belong.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.provenance.html#module-astern.provenance" title="astern.provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">provenance</span></code></a></p></td>
 <td><p>From a line of code back to the session turn that wrote it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.recall.html#module-astern.recall" title="astern.recall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recall</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.recall.html#module-astern.recall" title="astern.recall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recall</span></code></a></p></td>
 <td><p>Recall: what did past sessions already think, try and decide about X?</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.recurring.html#module-astern.recurring" title="astern.recurring"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recurring</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.recurring.html#module-astern.recurring" title="astern.recurring"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recurring</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">recurring</span></code>: what keeps happening across sessions, as scored, stable candidates.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.refresh.html#module-astern.refresh" title="astern.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.refresh.html#module-astern.refresh" title="astern.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a></p></td>
 <td><p>Keep astern's store and recall index fresh, and say so when they are not.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.report.html#module-astern.report" title="astern.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.report.html#module-astern.report" title="astern.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
 <td><p>Cross-session reports: one aggregator + markdown renderer per lens.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.skills.html#module-astern.skills" title="astern.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.skills.html#module-astern.skills" title="astern.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The skills astern ships, and the command that makes an agent host see them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.sources.html#module-astern.sources" title="astern.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.sources.html#module-astern.sources" title="astern.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
 <td><p>Where the transcripts are: homes, session files, raw records.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.store.html#module-astern.store" title="astern.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.store.html#module-astern.store" title="astern.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Where records, findings and the ledger live: one directory, several JSON stores.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.timeledger.html#module-astern.timeledger" title="astern.timeledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">timeledger</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.timeledger.html#module-astern.timeledger" title="astern.timeledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">timeledger</span></code></a></p></td>
 <td><p>Time ledger: where the owner's time and the agents' time went, per bucket, over a window.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.tools.html#module-astern.tools" title="astern.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.tools.html#module-astern.tools" title="astern.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.turns.html#module-astern.turns" title="astern.turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turns</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.turns.html#module-astern.turns" title="astern.turns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turns</span></code></a></p></td>
 <td><p>From raw transcript records to one record per user→assistant turn, plus session meta.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.views.html#module-astern.views" title="astern.views"><code class="xref py py-obj docutils literal notranslate"><span class="pre">views</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.views.html#module-astern.views" title="astern.views"><code class="xref py py-obj docutils literal notranslate"><span class="pre">views</span></code></a></p></td>
 <td><p>The compressed markdown a judge reads instead of a transcript.</p></td>
 </tr>
 </tbody>
@@ -226,7 +230,7 @@ turn that wrote it, and <a class="reference internal" href="astern.judge.html#mo
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=056c92e6"></script>
+<script src="../_static/documentation_options.js?v=a11416ff"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

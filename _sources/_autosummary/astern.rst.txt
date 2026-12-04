@@ -19,6 +19,7 @@
    judge
    ledger
    lenses
+   propose
    provenance
    recall
    recurring

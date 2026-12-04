@@ -26,6 +26,7 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`judge`](astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
 | [`ledger`](astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |
 | [`lenses`](astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
+| [`propose`](astern.propose.html.md#module-astern.propose)         | `propose`: triage new `recurring` candidates and file them where they belong.             |
 | [`provenance`](astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
 | [`recall`](astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
 | [`recurring`](astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.          |
