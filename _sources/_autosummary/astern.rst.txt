@@ -21,6 +21,7 @@
    lenses
    provenance
    recall
+   refresh
    report
    skills
    sources

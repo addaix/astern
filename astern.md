@@ -1,4 +1,4 @@
-> built 2026-12-01 00:52 UTC from 3118c80 (main) · astern 0.0.18. Details: build_info.json
+> built 2026-12-04 13:49 UTC from ce658ad (main) · astern 0.0.19. Details: build_info.json
 
 # index.html.md
 
@@ -806,6 +806,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
 | [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
 | [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
+| [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)         | Keep astern's store and recall index fresh, and say so when they are not.                 |
 | [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                       |
 | [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.               |
 | [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                             |
@@ -1708,6 +1709,96 @@ Every top-level-session turn record in the default store — `ir`’s fetcher.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+
+# _autosummary/astern.refresh.html.md
+
+# astern.refresh
+
+Keep astern’s store and recall index fresh, and say so when they are not.
+
+The first link of the improvement chain `sync → recurring → propose → effect`: every
+later lens assumes a fresh corpus, and on one real installation nothing ran
+`astern sync` for 23 days while `astern recall` kept answering from the old index.
+
+Three verbs, all plain functions (`astern.tools` re-exports them):
+
+- [`refresh()`](_autosummary/astern.refresh.html.md#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
+  [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) as the verdict (it raises [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale) when something is too old, so
+  > the scheduler’s failure handling sees a non-zero exit).
+- [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) — newest sync, newest index build, and their ages; read-only.
+- [`install_schedule()`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule) — register the shipped `astern-refresh` intent with
+  `whenthen` and add the nightly job. Idempotent. The clock is whenthen’s: astern
+  writes no launchd plist and no crontab line.
+
+The two timestamps live in one small `refresh.json` beside the store (a heartbeat,
+because a sync that finds nothing new rewrites no session record, so the per-session
+`synced_at` cannot say “I ran last night”).
+
+```pycon
+>>> import tempfile, pathlib
+>>> d = tempfile.mkdtemp()
+>>> status(store=d)['ok']
+False
+>>> stamp('synced_at', store=d); stamp('indexed_at', store=d)
+>>> status(store=d)['ok']
+True
+```
+
+### Functions
+
+| [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, delay, source, ...])   | Register the `astern-refresh` intent and add the nightly job to `whenthen`.           |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, max_age_hours, store])       | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
+| [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                          | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
+| [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])       | Newest sync and index build with their ages; `ok` when both are under the limit.      |
+
+### Exceptions
+
+| [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale)   | The store or the index is older than the threshold (or has never been built).   |
+|----------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### *exception* astern.refresh.Stale
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+The store or the index is older than the threshold (or has never been built).
+
+### astern.refresh.install_schedule(, at='03:00', delay='30s', source=None, quote=None, dry_run=False)
+
+Register the `astern-refresh` intent and add the nightly job to `whenthen`. Idempotent.
+
+`source` and `quote` are whenthen’s audit pair: the session the owner spoke to
+and their words. Pass them when the owner asked; whenthen stores them with the job.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.refresh.refresh(, index=True, max_age_hours=26.0, store=None)
+
+`sync` every home, then rebuild the recall index (incremental); raise if stale after.
+
+`index=False` skips the index build (it needs the optional `astern[recall]`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.refresh.stamp(key, , store=None)
+
+Record that `key` (`synced_at` or `indexed_at`) happened just now.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.refresh.status(, max_age_hours=26.0, strict=False, store=None)
+
+Newest sync and index build with their ages; `ok` when both are under the limit.
+
+`strict=True` raises [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale) instead of returning `ok: False`, which is
+what turns staleness into a non-zero exit for the scheduler.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/astern.report.html.md
@@ -2916,16 +3007,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-01 00:52 UTC** from commit <a href="https://github.com/addaix/astern/commit/3118c80940a57a53d292f5f82fc3f64a71954f4a"><code>3118c80</code></a> on branch <code>main</code>, for **astern 0.0.18** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 13:49 UTC** from commit <a href="https://github.com/addaix/astern/commit/ce658adab79c30e733bffb7b56dc50d247a3099d"><code>ce658ad</code></a> on branch <code>main</code>, for **astern 0.0.19** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.19) is behind the latest release on PyPI (0.0.20): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/3118c80940a57a53d292f5f82fc3f64a71954f4a"><code>3118c80940a57a53d292f5f82fc3f64a71954f4a</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/ce658adab79c30e733bffb7b56dc50d247a3099d"><code>ce658adab79c30e733bffb7b56dc50d247a3099d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2936,15 +3029,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/46548482853">46548482853</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47347390376">47347390376</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3118c80940a57a53d292f5f82fc3f64a71954f4a</code> (in the history of the built commit) |
+| Event commit | <code>ce658adab79c30e733bffb7b56dc50d247a3099d</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2963,14 +3056,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.18/">0.0.18</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.20/">0.0.20</a>, newer than the documented version (0.0.19).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 3118c80940a57a53d292f5f82fc3f64a71954f4a
-pip install "epythet==0.2.25"
+git checkout ce658adab79c30e733bffb7b56dc50d247a3099d
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
