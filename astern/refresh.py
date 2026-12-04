@@ -183,7 +183,7 @@ def install_schedule(
     with tempfile.TemporaryDirectory() as d:
         entry = Path(d) / f"{INTENT_KEY}.json"
         entry.write_text(_intent_text())
-        _whenthen("intent-add", "--from", str(entry))
+        _whenthen("intent-add", "--from", str(entry), "--replace")
     args = [
         "add",
         INTENT_KEY,

@@ -24,6 +24,7 @@ from astern import estimate as _estimate
 from astern import items as _items
 from astern import ledger as _ledger
 from astern import provenance as _prov
+from astern import recurring as _recurring
 from astern import refresh as _refresh
 from astern import report as _report
 from astern import timeledger as _timeledger
@@ -1308,6 +1309,9 @@ _dispatch_funcs = [
     _refresh.refresh,
     _refresh.status,
     _refresh.install_schedule,
+    _recurring.recurring,
+    _recurring.candidates,
+    _recurring.candidate_mark,
     grep,
     sessions,
     show,
