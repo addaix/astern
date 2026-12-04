@@ -56,7 +56,7 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 | [`propose`](#astern.propose.propose)(\*[, top_k, max_issues, model, ...]) | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
 | [`render_issue`](#astern.propose.render_issue)(cand, verdict, \*, private)     | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
 
-### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel')*
+### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel')*
 
 Only these owners’ repositories receive a direct issue; anything else is redirected.
 
@@ -89,7 +89,7 @@ File with `ge file-batch` (idempotent through its map file); return `{key: url}`
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
+### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
 
 Judge the top `top_k` new candidates; file at most `max_issues` issues.
 

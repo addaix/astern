@@ -1,4 +1,4 @@
-> built 2026-12-04 14:20 UTC from d9c7e05 (main) · astern 0.0.22. Details: build_info.json
+> built 2026-12-04 23:12 UTC from 3ec46fe (main) · astern 0.0.23. Details: build_info.json
 
 # index.html.md
 
@@ -1364,7 +1364,7 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 | [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...]) | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
 | [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private)     | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
 
-### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel')*
+### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel')*
 
 Only these owners’ repositories receive a direct issue; anything else is redirected.
 
@@ -1397,7 +1397,7 @@ File with `ge file-batch` (idempotent through its map file); return `{key: url}`
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'otosense', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
+### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
 
 Judge the top `top_k` new candidates; file at most `max_issues` issues.
 
@@ -3361,7 +3361,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-04 14:20 UTC** from commit <a href="https://github.com/addaix/astern/commit/d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431"><code>d9c7e05</code></a> on branch <code>main</code>, for **astern 0.0.22** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 23:12 UTC** from commit <a href="https://github.com/addaix/astern/commit/3ec46fe2f7614ed83b56161f8665ba9f93be7eed"><code>3ec46fe</code></a> on branch <code>main</code>, for **astern 0.0.23** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3370,7 +3370,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431"><code>d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/3ec46fe2f7614ed83b56161f8665ba9f93be7eed"><code>3ec46fe2f7614ed83b56161f8665ba9f93be7eed</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3381,9 +3381,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47352556374">47352556374</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47444551279">47444551279</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431</code> (in the history of the built commit) |
+| Event commit | <code>3ec46fe2f7614ed83b56161f8665ba9f93be7eed</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3408,13 +3408,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.22/">0.0.22</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.23/">0.0.23</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431
+git checkout 3ec46fe2f7614ed83b56161f8665ba9f93be7eed
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
