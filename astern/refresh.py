@@ -153,10 +153,16 @@ def _intent_text() -> str:
 def _whenthen(*args: str) -> dict:
     exe = shutil.which("whenthen")
     cmd = [exe] if exe else [sys.executable, "-m", "whenthen"]
-    r = subprocess.run([*cmd, *args], capture_output=True, text=True)
+    r = subprocess.run([*cmd, *args], capture_output=True, text=True, check=False)
     if r.returncode != 0:
-        raise RuntimeError(f"whenthen {' '.join(args[:2])} failed: {r.stderr.strip() or r.stdout.strip()}")
-    return json.loads(r.stdout) if r.stdout.strip().startswith(("{", "[")) else {"raw": r.stdout}
+        raise RuntimeError(
+            f"whenthen {' '.join(args[:2])} failed: {r.stderr.strip() or r.stdout.strip()}"
+        )
+    return (
+        json.loads(r.stdout)
+        if r.stdout.strip().startswith(("{", "["))
+        else {"raw": r.stdout}
+    )
 
 
 def install_schedule(
@@ -178,7 +184,19 @@ def install_schedule(
         entry = Path(d) / f"{INTENT_KEY}.json"
         entry.write_text(_intent_text())
         _whenthen("intent-add", "--from", str(entry))
-    args = ["add", INTENT_KEY, "--intent", INTENT_KEY, "--times", at, "--delay", delay, "--timeout", DFLT_TIMEOUT, "--replace"]
+    args = [
+        "add",
+        INTENT_KEY,
+        "--intent",
+        INTENT_KEY,
+        "--times",
+        at,
+        "--delay",
+        delay,
+        "--timeout",
+        DFLT_TIMEOUT,
+        "--replace",
+    ]
     if source:
         args += ["--source", source]
     if quote:

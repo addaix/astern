@@ -39,4 +39,8 @@ def test_sync_stamps(tmp_path, monkeypatch):
 
 def test_intent_is_valid_whenthen_vocabulary():
     e = json.loads(r._intent_text())
-    assert e["key"] == r.INTENT_KEY and "astern" in e["command"] and "{python}" in e["command"]
+    assert (
+        e["key"] == r.INTENT_KEY
+        and "astern" in e["command"]
+        and "{python}" in e["command"]
+    )
