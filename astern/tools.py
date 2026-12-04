@@ -19,8 +19,10 @@ from pathlib import Path
 
 from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
+from astern import effect as _effect
 from astern import entire as _entire
 from astern import estimate as _estimate
+from astern import improve as _improve
 from astern import items as _items
 from astern import ledger as _ledger
 from astern import propose as _propose
@@ -1314,6 +1316,9 @@ _dispatch_funcs = [
     _recurring.candidates,
     _recurring.candidate_mark,
     _propose.propose,
+    _effect.effect,
+    _effect.effect_report,
+    _improve.improve,
     grep,
     sessions,
     show,
