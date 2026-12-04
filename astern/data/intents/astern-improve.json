@@ -1,0 +1,11 @@
+{
+  "key": "astern-improve",
+  "phrases": [
+    "run the astern improvement loop",
+    "mine sessions and file what recurs"
+  ],
+  "command": "'{python}' -m astern improve",
+  "params": {},
+  "description": "The improvement loop after a refresh: cluster recurring patterns, triage and file at most a few issues, then re-measure closed fixes. Exit non-zero if a step failed.",
+  "contributed_by": "astern"
+}

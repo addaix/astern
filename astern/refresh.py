@@ -43,6 +43,8 @@ HEARTBEAT = "refresh.json"
 DFLT_MAX_AGE_HOURS = 26.0  # a nightly job plus two hours of slack
 INTENT_KEY = "astern-refresh"
 DFLT_TIME = "03:00"
+DFLT_IMPROVE_TIME = "03:30"
+IMPROVE_KEY = "astern-improve"
 DFLT_DELAY = "30s"
 DFLT_TIMEOUT = "1h"
 
@@ -144,10 +146,8 @@ def _summarize(sync_result: dict) -> dict:
     return {k: v for k, v in sync_result.items() if k != "session_ids"}
 
 
-def _intent_text() -> str:
-    return (
-        resources.files("astern") / "data" / "intents" / f"{INTENT_KEY}.json"
-    ).read_text()
+def _intent_text(key: str = INTENT_KEY) -> str:
+    return (resources.files("astern") / "data" / "intents" / f"{key}.json").read_text()
 
 
 def _whenthen(*args: str) -> dict:
@@ -165,38 +165,15 @@ def _whenthen(*args: str) -> dict:
     )
 
 
-def install_schedule(
-    *,
-    at: str = DFLT_TIME,
-    delay: str = DFLT_DELAY,
-    source: str | None = None,
-    quote: str | None = None,
-    dry_run: bool = False,
-) -> dict:
-    """Register the ``astern-refresh`` intent and add the nightly job to ``whenthen``. Idempotent.
-
-    ``source`` and ``quote`` are whenthen's audit pair: the session the owner spoke to
-    and their words. Pass them when the owner asked; whenthen stores them with the job.
-    """
+def _install_one(key: str, *, at: str, delay: str, source, quote, dry_run: bool) -> dict:
     import tempfile
 
     with tempfile.TemporaryDirectory() as d:
-        entry = Path(d) / f"{INTENT_KEY}.json"
-        entry.write_text(_intent_text())
+        entry = Path(d) / f"{key}.json"
+        entry.write_text(_intent_text(key))
         _whenthen("intent-add", "--from", str(entry), "--replace")
-    args = [
-        "add",
-        INTENT_KEY,
-        "--intent",
-        INTENT_KEY,
-        "--times",
-        at,
-        "--delay",
-        delay,
-        "--timeout",
-        DFLT_TIMEOUT,
-        "--replace",
-    ]
+    args = ["add", key, "--intent", key, "--times", at, "--delay", delay]
+    args += ["--timeout", DFLT_TIMEOUT, "--replace"]
     if source:
         args += ["--source", source]
     if quote:
@@ -205,4 +182,29 @@ def install_schedule(
         args.append("--dry-run")
     out = _whenthen(*args)
     # the job record holds the machine's PATH and the owner's quote: report the echo only
-    return {"echo": out.get("echo"), "next": out.get("next"), "dry_run": dry_run}
+    return {"echo": out.get("echo"), "next": out.get("next")}
+
+
+def install_schedule(
+    *,
+    at: str = DFLT_TIME,
+    improve_at: str | None = DFLT_IMPROVE_TIME,
+    delay: str = DFLT_DELAY,
+    source: str | None = None,
+    quote: str | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Register the intents and add the nightly jobs to ``whenthen``. Idempotent.
+
+    Two jobs: ``astern-refresh`` at ``at`` (sync + index) and, unless ``improve_at`` is
+    ``None``, ``astern-improve`` at ``improve_at`` (recurring → propose → effect), half
+    an hour later so the refresh has finished.
+
+    ``source`` and ``quote`` are whenthen's audit pair: the session the owner spoke to
+    and their words. Pass them when the owner asked; whenthen stores them with the job.
+    """
+    kw = {"delay": delay, "source": source, "quote": quote, "dry_run": dry_run}
+    out = {INTENT_KEY: _install_one(INTENT_KEY, at=at, **kw), "dry_run": dry_run}
+    if improve_at:
+        out[IMPROVE_KEY] = _install_one(IMPROVE_KEY, at=improve_at, **kw)
+    return out

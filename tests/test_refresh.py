@@ -44,3 +44,25 @@ def test_intent_is_valid_whenthen_vocabulary():
         and "astern" in e["command"]
         and "{python}" in e["command"]
     )
+
+
+def test_improve_intent_ships_and_improve_sequences_steps(monkeypatch):
+    e = json.loads(r._intent_text(r.IMPROVE_KEY))
+    assert e["key"] == r.IMPROVE_KEY and "improve" in e["command"]
+    from astern import improve as I
+
+    calls = []
+    import astern.effect as eff
+    import astern.propose as pro
+    import astern.recurring as rec
+
+    monkeypatch.setattr(
+        rec, "recurring", lambda **k: calls.append("recurring") or {"top": [], "n": 1}
+    )
+    monkeypatch.setattr(pro, "propose", lambda **k: calls.append("propose") or {})
+    monkeypatch.setattr(
+        eff, "effect", lambda **k: (_ for _ in ()).throw(RuntimeError("gh down"))
+    )
+    with pytest.raises(I.StepFailed):
+        I.improve(store="x")
+    assert calls == ["recurring", "propose"]
