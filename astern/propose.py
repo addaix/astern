@@ -59,7 +59,6 @@ DFLT_OWNERS = (
     "thorwhalen",
     "reeleehq",
     "i2mint",
-    "otosense",
     "addaix",
     "Trufflepig-Travel",
 )
