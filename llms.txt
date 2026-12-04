@@ -10,9 +10,11 @@
 - [astern](_autosummary/astern.html.md): astern — look astern: mine your past Claude Code sessions.
 - [astern.claude_ai](_autosummary/astern.claude_ai.html.md): claude.ai chats as a searchable home, from the official data export.
 - [astern.corrections](_autosummary/astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
+- [astern.effect](_autosummary/astern.effect.html.md): &#96;effect&#96;: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](_autosummary/astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](_autosummary/astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
 - [astern.grep](_autosummary/astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
+- [astern.improve](_autosummary/astern.improve.html.md): &#96;improve&#96;: one pass of the improvement loop, after a refresh.
 - [astern.items](_autosummary/astern.items.html.md): What one item of work (an issue, a pull request) cost in agent work.
 - [astern.judge](_autosummary/astern.judge.html.md): The &#96;judge=&#96; seam: an LLM call that returns text or JSON &#42;and says what it cost&#42;.
 - [astern.ledger](_autosummary/astern.ledger.html.md): Idempotency: what has already been analyzed, so no token is spent twice.
@@ -31,7 +33,7 @@
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): &#96;astern&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 14:11 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 14:20 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

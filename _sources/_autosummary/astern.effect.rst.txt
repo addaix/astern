@@ -1,0 +1,15 @@
+astern.effect
+=============
+
+.. automodule:: astern.effect
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      effect
+      effect_report
+      sync_issue_states
+      verdict
+   

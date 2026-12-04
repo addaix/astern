@@ -32,11 +32,11 @@ True
 
 ### Functions
 
-| [`install_schedule`](#astern.refresh.install_schedule)(\*[, at, delay, source, ...])   | Register the `astern-refresh` intent and add the nightly job to `whenthen`.           |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`refresh`](#astern.refresh.refresh)(\*[, index, max_age_hours, store])       | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
-| [`stamp`](#astern.refresh.stamp)(key, \*[, store])                          | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
-| [`status`](#astern.refresh.status)(\*[, max_age_hours, strict, store])       | Newest sync and index build with their ages; `ok` when both are under the limit.      |
+| [`install_schedule`](#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                          |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`refresh`](#astern.refresh.refresh)(\*[, index, max_age_hours, store])           | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
+| [`stamp`](#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
+| [`status`](#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.      |
 
 ### Exceptions
 
@@ -49,9 +49,13 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 The store or the index is older than the threshold (or has never been built).
 
-### astern.refresh.install_schedule(, at='03:00', delay='30s', source=None, quote=None, dry_run=False)
+### astern.refresh.install_schedule(, at='03:00', improve_at='03:30', delay='30s', source=None, quote=None, dry_run=False)
 
-Register the `astern-refresh` intent and add the nightly job to `whenthen`. Idempotent.
+Register the intents and add the nightly jobs to `whenthen`. Idempotent.
+
+Two jobs: `astern-refresh` at `at` (sync + index) and, unless `improve_at` is
+`None`, `astern-improve` at `improve_at` (recurring → propose → effect), half
+an hour later so the refresh has finished.
 
 `source` and `quote` are whenthen’s audit pair: the session the owner spoke to
 and their words. Pass them when the owner asked; whenthen stores them with the job.

@@ -1,0 +1,18 @@
+astern.improve
+==============
+
+.. automodule:: astern.improve
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      improve
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      StepFailed
+   

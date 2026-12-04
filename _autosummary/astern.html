@@ -86,9 +86,11 @@
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="current reference internal expandable" href="#">astern<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
 <li class="toctree-l3"><a class="reference internal" href="astern.claude_ai.html">astern.claude_ai</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.corrections.html">astern.corrections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.effect.html">astern.effect</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.estimate.html">astern.estimate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.grep.html">astern.grep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.improve.html">astern.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.items.html">astern.items</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.judge.html">astern.judge</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.ledger.html">astern.ledger</a></li>
@@ -156,14 +158,20 @@ turn that wrote it, and <a class="reference internal" href="astern.judge.html#mo
 <tr class="row-even"><td><p><a class="reference internal" href="astern.corrections.html#module-astern.corrections" title="astern.corrections"><code class="xref py py-obj docutils literal notranslate"><span class="pre">corrections</span></code></a></p></td>
 <td><p>Corrections the user had to repeat: themes corrected in two or more sessions.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.entire.html#module-astern.entire" title="astern.entire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.effect.html#module-astern.effect" title="astern.effect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">effect</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">effect</span></code>: after a fix, re-run the candidate's detector and say whether the pattern fell.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.entire.html#module-astern.entire" title="astern.entire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entire</span></code></a></p></td>
 <td><p>Enable and inspect the <a class="reference external" href="https://github.com/entireio/cli" rel="nofollow noopener">Entire CLI<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> safely, per repo.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="astern.estimate.html#module-astern.estimate" title="astern.estimate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.estimate.html#module-astern.estimate" title="astern.estimate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
 <td><p>What will judging this batch cost? — features, a fitted model, a prediction.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="astern.grep.html#module-astern.grep" title="astern.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="astern.grep.html#module-astern.grep" title="astern.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a></p></td>
 <td><p>Regex search over raw transcripts, across every home, with no index to maintain.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="astern.improve.html#module-astern.improve" title="astern.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">improve</span></code>: one pass of the improvement loop, after a refresh.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="astern.items.html#module-astern.items" title="astern.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a></p></td>
 <td><p>What one item of work (an issue, a pull request) cost in agent work.</p></td>
@@ -230,7 +238,7 @@ turn that wrote it, and <a class="reference internal" href="astern.judge.html#mo
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a11416ff"></script>
+<script src="../_static/documentation_options.js?v=96ec9c95"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -12,9 +12,11 @@
 
    claude_ai
    corrections
+   effect
    entire
    estimate
    grep
+   improve
    items
    judge
    ledger

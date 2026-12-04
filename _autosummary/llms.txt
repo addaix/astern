@@ -8,9 +8,11 @@
 - [astern](astern.html.md): astern — look astern: mine your past Claude Code sessions.
 - [astern.claude_ai](astern.claude_ai.html.md): claude.ai chats as a searchable home, from the official data export.
 - [astern.corrections](astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
+- [astern.effect](astern.effect.html.md): &#96;effect&#96;: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
 - [astern.grep](astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
+- [astern.improve](astern.improve.html.md): &#96;improve&#96;: one pass of the improvement loop, after a refresh.
 - [astern.items](astern.items.html.md): What one item of work (an issue, a pull request) cost in agent work.
 - [astern.judge](astern.judge.html.md): The &#96;judge=&#96; seam: an LLM call that returns text or JSON &#42;and says what it cost&#42;.
 - [astern.ledger](astern.ledger.html.md): Idempotency: what has already been analyzed, so no token is spent twice.

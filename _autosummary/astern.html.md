@@ -19,9 +19,11 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                      |
 |----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`corrections`](astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.             |
+| [`effect`](astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.  |
 | [`entire`](astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
 | [`estimate`](astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.              |
 | [`grep`](astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.          |
+| [`improve`](astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                             |
 | [`items`](astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                      |
 | [`judge`](astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
 | [`ledger`](astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |

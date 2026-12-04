@@ -1,4 +1,4 @@
-> built 2026-12-04 14:11 UTC from b50c0ce (main) · astern 0.0.21. Details: build_info.json
+> built 2026-12-04 14:20 UTC from d9c7e05 (main) · astern 0.0.22. Details: build_info.json
 
 # index.html.md
 
@@ -432,6 +432,77 @@ The rule line covering most of a theme’s idf weight, if it covers enough.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/astern.effect.html.md
+
+# astern.effect
+
+`effect`: after a fix, re-run the candidate’s detector and say whether the pattern fell.
+
+Fixes land quickly, and then nobody looks again. This is the last link of the chain
+`sync → recurring → propose → file → (a fix lands) → effect`. The check is a tool
+re-running a detector, never the proposer judging its own fix.
+
+Steps of one [`effect()`](_autosummary/astern.effect.html.md#astern.effect.effect) run:
+
+1. **Sync issue state** for every `filed` candidate (`gh issue view`): closed as
+   completed → `closed` (with `closed_at`); closed as not planned → `noise`;
+   reopened → back to `filed`.
+2. For each `closed` candidate with at least `min_sessions_after` sessions started
+   since the close date (default 100), re-run its detector spec
+   ([`astern.recurring.detect_many()`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many)) on the window after the close and the
+   same-length window before it, and compute the rate per 100 sessions on both sides.
+3. The verdict: `verified` when the rate fell by at least `min_drop` (default 50%),
+   `recurred` when it did not, `inconclusive` when the before-rate was zero (a
+   pattern that was not there to fall). One comment with the numbers on the issue;
+   `recurred` reopens it (reversible). Candidates keep the verdict in `effect`.
+
+Pair every rate with its gaming counterpart: [`effect_report()`](_autosummary/astern.effect.html.md#astern.effect.effect_report) also reports how many
+issues were filed against how many closed, and how many candidates a human marked noise.
+
+Seams: `gh` (a callable `(args: list[str]) -> str`) and `now`.
+
+```pycon
+>>> verdict(before=4.0, after=1.0)
+'verified'
+>>> verdict(before=4.0, after=3.0)
+'recurred'
+>>> verdict(before=0.0, after=0.0)
+'inconclusive'
+```
+
+### Functions
+
+| [`effect`](_autosummary/astern.effect.html.md#astern.effect.effect)(\*[, min_sessions_after, min_drop, ...])   | Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.   |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`effect_report`](_autosummary/astern.effect.html.md#astern.effect.effect_report)(\*[, store])                        | Shares of closed candidates with a verdict and with a reduction; the gaming counterparts.          |
+| [`sync_issue_states`](_autosummary/astern.effect.html.md#astern.effect.sync_issue_states)(store, \*[, gh])                | Move `filed`/`closed` candidates according to their GitHub issue's state.                          |
+| `verdict`(\*, before, after[, min_drop])                                                           |                                                                                                    |
+
+### astern.effect.effect(\*, min_sessions_after=100, min_drop=0.5, dry_run=False, sync_issues=True, store=None, gh=<function \_default_gh>, now=None)
+
+Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.
+
+`dry_run` measures and returns the numbers but changes nothing (no comment, no
+reopen, no verdict stored).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.effect.effect_report(, store=None)
+
+Shares of closed candidates with a verdict and with a reduction; the gaming counterparts.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.effect.sync_issue_states(store, \*, gh=<function \_default_gh>)
+
+Move `filed`/`closed` candidates according to their GitHub issue’s state.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/astern.entire.html.md
 
 # astern.entire
@@ -797,9 +868,11 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                      |
 |----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.             |
+| [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.  |
 | [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
 | [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.              |
 | [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.          |
+| [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                             |
 | [`items`](_autosummary/astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                      |
 | [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
 | [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |
@@ -817,6 +890,42 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
 | [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.     |
 | [`views`](_autosummary/astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                            |
+
+
+# _autosummary/astern.improve.html.md
+
+# astern.improve
+
+`improve`: one pass of the improvement loop, after a refresh.
+
+`recurring` (cluster what keeps happening) → `propose` (triage, file at most a few
+issues) → `effect` (re-measure fixes that landed). Each step is guarded: a failure is
+recorded and the next step still runs, then the pass raises so the scheduler’s failure
+handling sees a non-zero exit. The steps are the plain functions of their own modules;
+this one only sequences them.
+
+### Functions
+
+| [`improve`](_autosummary/astern.improve.html.md#astern.improve.improve)(\*[, max_issues, window_days, store])   | Run `recurring`, `propose` and `effect` in order; raise [`StepFailed`](_autosummary/astern.improve.html.md#astern.improve.StepFailed) at the end if any failed.   |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`StepFailed`](_autosummary/astern.improve.html.md#astern.improve.StepFailed)   | One or more steps of the pass raised; `args[0]` lists them.   |
+|---------------------------------------------------------------|---------------------------------------------------------------|
+
+### *exception* astern.improve.StepFailed
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+One or more steps of the pass raised; `args[0]` lists them.
+
+### astern.improve.improve(, max_issues=5, window_days=30, store=None)
+
+Run `recurring`, `propose` and `effect` in order; raise [`StepFailed`](_autosummary/astern.improve.html.md#astern.improve.StepFailed) at the end if any failed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/astern.items.html.md
@@ -1987,11 +2096,11 @@ True
 
 ### Functions
 
-| [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, delay, source, ...])   | Register the `astern-refresh` intent and add the nightly job to `whenthen`.           |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, max_age_hours, store])       | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
-| [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                          | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
-| [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])       | Newest sync and index build with their ages; `ok` when both are under the limit.      |
+| [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                          |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, max_age_hours, store])           | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
+| [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
+| [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.      |
 
 ### Exceptions
 
@@ -2004,9 +2113,13 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 The store or the index is older than the threshold (or has never been built).
 
-### astern.refresh.install_schedule(, at='03:00', delay='30s', source=None, quote=None, dry_run=False)
+### astern.refresh.install_schedule(, at='03:00', improve_at='03:30', delay='30s', source=None, quote=None, dry_run=False)
 
-Register the `astern-refresh` intent and add the nightly job to `whenthen`. Idempotent.
+Register the intents and add the nightly jobs to `whenthen`. Idempotent.
+
+Two jobs: `astern-refresh` at `at` (sync + index) and, unless `improve_at` is
+`None`, `astern-improve` at `improve_at` (recurring → propose → effect), half
+an hour later so the refresh has finished.
 
 `source` and `quote` are whenthen’s audit pair: the session the owner spoke to
 and their words. Pass them when the owner asked; whenthen stores them with the job.
@@ -3248,18 +3361,16 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-04 14:11 UTC** from commit <a href="https://github.com/addaix/astern/commit/b50c0ceb80fd50a6aa1c66527d65d754e200a68f"><code>b50c0ce</code></a> on branch <code>main</code>, for **astern 0.0.21** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 14:20 UTC** from commit <a href="https://github.com/addaix/astern/commit/d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431"><code>d9c7e05</code></a> on branch <code>main</code>, for **astern 0.0.22** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/b50c0ceb80fd50a6aa1c66527d65d754e200a68f"><code>b50c0ceb80fd50a6aa1c66527d65d754e200a68f</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431"><code>d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3270,9 +3381,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47351095525">47351095525</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47352556374">47352556374</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b50c0ceb80fd50a6aa1c66527d65d754e200a68f</code> (in the history of the built commit) |
+| Event commit | <code>d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3297,13 +3408,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.22/">0.0.22</a>, newer than the documented version (0.0.21).
+Latest release: <a href="https://pypi.org/project/astern/0.0.22/">0.0.22</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout b50c0ceb80fd50a6aa1c66527d65d754e200a68f
+git checkout d9c7e05c82bb0c8c4b32a825ac654a9fe9cd1431
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
