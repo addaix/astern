@@ -426,9 +426,11 @@ def _hooks_report(
     lines = [
         f"# Hooks report ({len(fbs)} sessions)",
         "",
-        "Counts are what the transcripts show: a hook that runs silently leaves no record "
-        "(except `Stop`), so non-`Stop` counts are lower bounds. *Acted* is a hint: a command in the "
-        "block's message reappeared in the tool calls that followed.",
+        (
+            "Counts are what the transcripts show: a hook that runs silently leaves no record "
+            "(except `Stop`), so non-`Stop` counts are lower bounds. *Acted* is a hint: a command in the "
+            "block's message reappeared in the tool calls that followed."
+        ),
         "",
         "| hook | event | seen | blocked | acted / not | context | sessions | last |",
         "|---|---|---|---|---|---|---|---|",

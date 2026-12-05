@@ -26,7 +26,6 @@ other events are a lower bound ("seen", not "fired").
 from __future__ import annotations
 
 import re
-from collections import defaultdict
 
 from astern.lenses import finding, lens
 
