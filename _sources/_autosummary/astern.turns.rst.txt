@@ -13,6 +13,7 @@ astern.turns
       META_TYPES
       MAX_INPUT_TEXT_CHARS
       BRIEF_MARKERS
+      MAX_HOOK_TEXT_CHARS
    
    .. rubric:: Functions
 

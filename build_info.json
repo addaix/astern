@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T18:29:04Z",
+  "built_at": "2026-12-05T18:35:23Z",
   "package": {
     "name": "astern",
-    "version": "0.0.25",
+    "version": "0.0.26",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "03019effd4769461fa80b984fc598e037051760f",
-    "short_commit": "03019ef",
+    "commit": "afce4f272f61289cae18d6343a1d4ed1449492bd",
+    "short_commit": "afce4f2",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/03019effd4769461fa80b984fc598e037051760f",
+    "commit_url": "https://github.com/addaix/astern/commit/afce4f272f61289cae18d6343a1d4ed1449492bd",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "03019effd4769461fa80b984fc598e037051760f",
+    "sha": "afce4f272f61289cae18d6343a1d4ed1449492bd",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47553825480",
-    "run_url": "https://github.com/addaix/astern/actions/runs/47553825480",
+    "run_id": "47554472748",
+    "run_url": "https://github.com/addaix/astern/actions/runs/47554472748",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 25,
-    "objects_documented": 194
+    "objects_documented": 195
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.25",
+    "latest": "0.0.26",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 03019effd4769461fa80b984fc598e037051760f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout afce4f272f61289cae18d6343a1d4ed1449492bd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

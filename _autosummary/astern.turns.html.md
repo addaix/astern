@@ -40,6 +40,7 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`META_TYPES`](#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
 | [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
+| [`MAX_HOOK_TEXT_CHARS`](#astern.turns.MAX_HOOK_TEXT_CHARS)  | Characters of a hook's output kept on its turn record (the message the agent saw).                                                                                                                     |
 
 ### Functions
 
@@ -63,6 +64,10 @@ task’s result. Pass your own with `markers=`; matching is by substring on the 
 ### astern.turns.KEPT_SYSTEM_SUBTYPES *= ('turn_duration', 'compact_boundary', 'away_summary', 'stop_hook_summary')*
 
 Which `system` subtypes are kept on the turn record (others are counted only).
+
+### astern.turns.MAX_HOOK_TEXT_CHARS *= 600*
+
+Characters of a hook’s output kept on its turn record (the message the agent saw).
 
 ### astern.turns.MAX_INPUT_TEXT_CHARS *= 20000*
 

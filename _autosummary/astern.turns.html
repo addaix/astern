@@ -186,6 +186,9 @@ repeat the same <code class="docutils literal notranslate"><span class="pre">usa
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.BRIEF_MARKERS" title="astern.turns.BRIEF_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></p></td>
 <td><p>Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.MAX_HOOK_TEXT_CHARS" title="astern.turns.MAX_HOOK_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_HOOK_TEXT_CHARS</span></code></a></p></td>
+<td><p>Characters of a hook's output kept on its turn record (the message the agent saw).</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -231,6 +234,11 @@ task’s result. Pass your own with <code class="docutils literal notranslate"><
 <dt class="sig sig-object py" id="astern.turns.KEPT_SYSTEM_SUBTYPES">
 <span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">KEPT_SYSTEM_SUBTYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('turn_duration',</span> <span class="pre">'compact_boundary',</span> <span class="pre">'away_summary',</span> <span class="pre">'stop_hook_summary')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.KEPT_SYSTEM_SUBTYPES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.KEPT_SYSTEM_SUBTYPES'">¶</a></dt>
 <dd><p>Which <code class="docutils literal notranslate"><span class="pre">system</span></code> subtypes are kept on the turn record (others are counted only).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.turns.MAX_HOOK_TEXT_CHARS">
+<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">MAX_HOOK_TEXT_CHARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.MAX_HOOK_TEXT_CHARS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.MAX_HOOK_TEXT_CHARS'">¶</a></dt>
+<dd><p>Characters of a hook’s output kept on its turn record (the message the agent saw).</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.turns.MAX_INPUT_TEXT_CHARS">
@@ -376,6 +384,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 <ul>
 <li><a :data-current="activeSection === '#astern.turns.BRIEF_MARKERS'" class="reference internal" href="#astern.turns.BRIEF_MARKERS"><code class="docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.KEPT_SYSTEM_SUBTYPES'" class="reference internal" href="#astern.turns.KEPT_SYSTEM_SUBTYPES"><code class="docutils literal notranslate"><span class="pre">KEPT_SYSTEM_SUBTYPES</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.turns.MAX_HOOK_TEXT_CHARS'" class="reference internal" href="#astern.turns.MAX_HOOK_TEXT_CHARS"><code class="docutils literal notranslate"><span class="pre">MAX_HOOK_TEXT_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.MAX_INPUT_TEXT_CHARS'" class="reference internal" href="#astern.turns.MAX_INPUT_TEXT_CHARS"><code class="docutils literal notranslate"><span class="pre">MAX_INPUT_TEXT_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.META_TYPES'" class="reference internal" href="#astern.turns.META_TYPES"><code class="docutils literal notranslate"><span class="pre">META_TYPES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.WRAPPER_TAGS'" class="reference internal" href="#astern.turns.WRAPPER_TAGS"><code class="docutils literal notranslate"><span class="pre">WRAPPER_TAGS</span></code></a></li>
@@ -400,7 +409,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=5d650c58"></script>
+<script src="../_static/documentation_options.js?v=6a9d8632"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
