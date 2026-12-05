@@ -15,11 +15,11 @@ that is [`astern.turns`](astern.turns.html.md#module-astern.turns) (turn pairs) 
 
 ### Module Attributes
 
-| [`ALL_HOMES`](#astern.sources.ALL_HOMES)              | each local `~/.claude*` account home and each mirror of another machine's home (see [`discover_homes()`](#astern.sources.discover_homes)).   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DFLT_XA_CONFIG`](#astern.sources.DFLT_XA_CONFIG)         | `xa` rsyncs each configured SSH host's `~/.claude` into `<cache_dir>/<host>/`.                                                                            |
-| [`KINDS`](#astern.sources.KINDS)                  | How a nested transcript relates to its parent session.                                                                                                    |
-| [`DFLT_PULL_MIN_INTERVAL`](#astern.sources.DFLT_PULL_MIN_INTERVAL) | Skip a mirror refresh when the last one is younger than this (seconds), so a burst of searches pays for one `xa sync`, not one each.                      |
+| [`ALL_HOMES`](#astern.sources.ALL_HOMES)              | each local `~/.claude*` account home and each mirror of another machine's home (see [`discover_homes()`](#astern.sources.discover_homes)).        |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_XA_CONFIG`](#astern.sources.DFLT_XA_CONFIG)         | `xa` rsyncs each configured SSH host's `~/.claude` into `<cache_dir>/<host>/`.                                                                                 |
+| [`KINDS`](#astern.sources.KINDS)                  | How a nested transcript relates to its parent session.                                                                                                         |
+| [`DFLT_PULL_MIN_INTERVAL`](#astern.sources.DFLT_PULL_MIN_INTERVAL) | After a failed or timed-out refresh, do not try again for this many seconds, so an unreachable host costs one `timeout` wait per interval, not one per search. |
 
 ### Functions
 
@@ -50,8 +50,10 @@ each local
 
 ### astern.sources.DFLT_PULL_MIN_INTERVAL *= 600.0*
 
-Skip a mirror refresh when the last one is younger than this (seconds), so a
-burst of searches pays for one `xa sync`, not one each.
+After a failed or timed-out refresh, do not try again for this many seconds, so an
+unreachable host costs one `timeout` wait per interval, not one per search.
+A *successful* refresh needs no throttle of ours: `xa sync` itself skips a host
+whose `.xa-synced-at` marker is fresh (xa 0.1.19 and later).
 
 ### astern.sources.DFLT_XA_CONFIG *= PosixPath('~/.config/xa/config.toml')*
 
@@ -199,7 +201,9 @@ The directory holding mirrors of other machines’ homes, one subdir per host.
 Refresh the mirrors of other machines’ homes (`xa sync`), best effort.
 
 A no-op returning `{"pulled": False, ...}` when `xa` is not installed, so
-nothing here depends on it. Skipped when the last refresh is younger than
+nothing here depends on it. Which hosts are stale is `xa`’s call (it keeps a
+`.xa-synced-at` marker per host), so calling this often is cheap. What `xa`
+cannot remember is a failure: after one (or a timeout) the next try waits
 `min_interval` seconds (`force` overrides, and is passed on to `xa`). Never
 prompts: stdin is closed, so an ssh asking for a password fails instead of
 waiting, and `timeout` bounds an unreachable host.

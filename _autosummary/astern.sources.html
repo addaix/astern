@@ -162,7 +162,7 @@ that is <a class="reference internal" href="astern.turns.html#module-astern.turn
 <td><p>How a nested transcript relates to its parent session.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.DFLT_PULL_MIN_INTERVAL" title="astern.sources.DFLT_PULL_MIN_INTERVAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PULL_MIN_INTERVAL</span></code></a></p></td>
-<td><p>Skip a mirror refresh when the last one is younger than this (seconds), so a burst of searches pays for one <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>, not one each.</p></td>
+<td><p>After a failed or timed-out refresh, do not try again for this many seconds, so an unreachable host costs one <code class="docutils literal notranslate"><span class="pre">timeout</span></code> wait per interval, not one per search.</p></td>
 </tr>
 </tbody>
 </table>
@@ -221,8 +221,10 @@ that is <a class="reference internal" href="astern.turns.html#module-astern.turn
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.sources.DFLT_PULL_MIN_INTERVAL">
 <span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">DFLT_PULL_MIN_INTERVAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.DFLT_PULL_MIN_INTERVAL" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.DFLT_PULL_MIN_INTERVAL'">¶</a></dt>
-<dd><p>Skip a mirror refresh when the last one is younger than this (seconds), so a
-burst of searches pays for one <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>, not one each.</p>
+<dd><p>After a failed or timed-out refresh, do not try again for this many seconds, so an
+unreachable host costs one <code class="docutils literal notranslate"><span class="pre">timeout</span></code> wait per interval, not one per search.
+A <em>successful</em> refresh needs no throttle of ours: <code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code> itself skips a host
+whose <code class="docutils literal notranslate"><span class="pre">.xa-synced-at</span></code> marker is fresh (xa 0.1.19 and later).</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.sources.DFLT_XA_CONFIG">
@@ -387,7 +389,9 @@ a line it rejects with <code class="docutils literal notranslate"><span class="p
 <span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">pull_mirrors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">120.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/sources.html#pull_mirrors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.pull_mirrors" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.pull_mirrors'">¶</a></dt>
 <dd><p>Refresh the mirrors of other machines’ homes (<code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>), best effort.</p>
 <p>A no-op returning <code class="docutils literal notranslate"><span class="pre">{"pulled":</span> <span class="pre">False,</span> <span class="pre">...}</span></code> when <code class="docutils literal notranslate"><span class="pre">xa</span></code> is not installed, so
-nothing here depends on it. Skipped when the last refresh is younger than
+nothing here depends on it. Which hosts are stale is <code class="docutils literal notranslate"><span class="pre">xa</span></code>’s call (it keeps a
+<code class="docutils literal notranslate"><span class="pre">.xa-synced-at</span></code> marker per host), so calling this often is cheap. What <code class="docutils literal notranslate"><span class="pre">xa</span></code>
+cannot remember is a failure: after one (or a timeout) the next try waits
 <code class="docutils literal notranslate"><span class="pre">min_interval</span></code> seconds (<code class="docutils literal notranslate"><span class="pre">force</span></code> overrides, and is passed on to <code class="docutils literal notranslate"><span class="pre">xa</span></code>). Never
 prompts: stdin is closed, so an ssh asking for a password fails instead of
 waiting, and <code class="docutils literal notranslate"><span class="pre">timeout</span></code> bounds an unreachable host.</p>
@@ -428,7 +432,7 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=3294188c"></script>
+<script src="../_static/documentation_options.js?v=f91d8841"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

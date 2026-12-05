@@ -1,4 +1,4 @@
-> built 2026-12-04 23:12 UTC from 3ec46fe (main) · astern 0.0.23. Details: build_info.json
+> built 2026-12-05 18:19 UTC from cccd055 (main) · astern 0.0.24. Details: build_info.json
 
 # index.html.md
 
@@ -2298,11 +2298,11 @@ that is [`astern.turns`](_autosummary/astern.turns.html.md#module-astern.turns) 
 
 ### Module Attributes
 
-| [`ALL_HOMES`](_autosummary/astern.sources.html.md#astern.sources.ALL_HOMES)              | each local `~/.claude*` account home and each mirror of another machine's home (see [`discover_homes()`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)).   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DFLT_XA_CONFIG`](_autosummary/astern.sources.html.md#astern.sources.DFLT_XA_CONFIG)         | `xa` rsyncs each configured SSH host's `~/.claude` into `<cache_dir>/<host>/`.                                                                            |
-| [`KINDS`](_autosummary/astern.sources.html.md#astern.sources.KINDS)                  | How a nested transcript relates to its parent session.                                                                                                    |
-| [`DFLT_PULL_MIN_INTERVAL`](_autosummary/astern.sources.html.md#astern.sources.DFLT_PULL_MIN_INTERVAL) | Skip a mirror refresh when the last one is younger than this (seconds), so a burst of searches pays for one `xa sync`, not one each.                      |
+| [`ALL_HOMES`](_autosummary/astern.sources.html.md#astern.sources.ALL_HOMES)              | each local `~/.claude*` account home and each mirror of another machine's home (see [`discover_homes()`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)).        |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_XA_CONFIG`](_autosummary/astern.sources.html.md#astern.sources.DFLT_XA_CONFIG)         | `xa` rsyncs each configured SSH host's `~/.claude` into `<cache_dir>/<host>/`.                                                                                 |
+| [`KINDS`](_autosummary/astern.sources.html.md#astern.sources.KINDS)                  | How a nested transcript relates to its parent session.                                                                                                         |
+| [`DFLT_PULL_MIN_INTERVAL`](_autosummary/astern.sources.html.md#astern.sources.DFLT_PULL_MIN_INTERVAL) | After a failed or timed-out refresh, do not try again for this many seconds, so an unreachable host costs one `timeout` wait per interval, not one per search. |
 
 ### Functions
 
@@ -2333,8 +2333,10 @@ each local
 
 ### astern.sources.DFLT_PULL_MIN_INTERVAL *= 600.0*
 
-Skip a mirror refresh when the last one is younger than this (seconds), so a
-burst of searches pays for one `xa sync`, not one each.
+After a failed or timed-out refresh, do not try again for this many seconds, so an
+unreachable host costs one `timeout` wait per interval, not one per search.
+A *successful* refresh needs no throttle of ours: `xa sync` itself skips a host
+whose `.xa-synced-at` marker is fresh (xa 0.1.19 and later).
 
 ### astern.sources.DFLT_XA_CONFIG *= PosixPath('~/.config/xa/config.toml')*
 
@@ -2482,7 +2484,9 @@ The directory holding mirrors of other machines’ homes, one subdir per host.
 Refresh the mirrors of other machines’ homes (`xa sync`), best effort.
 
 A no-op returning `{"pulled": False, ...}` when `xa` is not installed, so
-nothing here depends on it. Skipped when the last refresh is younger than
+nothing here depends on it. Which hosts are stale is `xa`’s call (it keeps a
+`.xa-synced-at` marker per host), so calling this often is cheap. What `xa`
+cannot remember is a failure: after one (or a timeout) the next try waits
 `min_interval` seconds (`force` overrides, and is passed on to `xa`). Never
 prompts: stdin is closed, so an ssh asking for a password fails instead of
 waiting, and `timeout` bounds an unreachable host.
@@ -3361,7 +3365,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-04 23:12 UTC** from commit <a href="https://github.com/addaix/astern/commit/3ec46fe2f7614ed83b56161f8665ba9f93be7eed"><code>3ec46fe</code></a> on branch <code>main</code>, for **astern 0.0.23** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:19 UTC** from commit <a href="https://github.com/addaix/astern/commit/cccd055ba39dadbbe7b3e644d927202c4a54f0a9"><code>cccd055</code></a> on branch <code>main</code>, for **astern 0.0.24** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3370,7 +3374,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/3ec46fe2f7614ed83b56161f8665ba9f93be7eed"><code>3ec46fe2f7614ed83b56161f8665ba9f93be7eed</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/cccd055ba39dadbbe7b3e644d927202c4a54f0a9"><code>cccd055ba39dadbbe7b3e644d927202c4a54f0a9</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3381,9 +3385,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47444551279">47444551279</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47552851500">47552851500</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3ec46fe2f7614ed83b56161f8665ba9f93be7eed</code> (in the history of the built commit) |
+| Event commit | <code>cccd055ba39dadbbe7b3e644d927202c4a54f0a9</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3408,13 +3412,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.23/">0.0.23</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.24/">0.0.24</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 3ec46fe2f7614ed83b56161f8665ba9f93be7eed
+git checkout cccd055ba39dadbbe7b3e644d927202c4a54f0a9
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
