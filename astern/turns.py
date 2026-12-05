@@ -165,6 +165,12 @@ def is_user_prompt(msg: Mapping) -> bool:
     return bool(_text_blocks(_content(msg)))
 
 
+def _is_hook_attachment(msg: Mapping) -> bool:
+    return msg.get("type") == "attachment" and str(
+        (msg.get("attachment") or {}).get("type", "")
+    ).startswith("hook_")
+
+
 def iter_turn_pairs(records: list[dict]) -> Iterator[tuple[dict, list[dict]]]:
     """Yield ``(user_prompt_record, [records of the turn])`` up to the next real prompt.
 
@@ -185,7 +191,7 @@ def iter_turn_pairs(records: list[dict]) -> Iterator[tuple[dict, list[dict]]]:
             is_prompt = t == "user" and not is_tool_result(mj) and not mj.get("isMeta")
             if is_prompt and _text_blocks(_content(mj)):
                 break
-            if t in ("assistant", "user", "system"):
+            if t in ("assistant", "user", "system") or _is_hook_attachment(mj):
                 turn.append(mj)
             j += 1
         yield msg, turn
@@ -310,6 +316,83 @@ def _system(turn: list[dict]) -> list[dict]:
     return out
 
 
+#: Characters of a hook's output kept on its turn record (the message the agent saw).
+MAX_HOOK_TEXT_CHARS = 600
+
+
+def _hooks(turn: list[dict]) -> list[dict]:
+    """What the hooks of this turn did, from the transcript alone (no hook log needed).
+
+    One entry per observation: ``kind`` is ``fired`` (a hook ran: a ``Stop`` summary line
+    per hook, or a ``hook_success`` attachment), ``blocked`` (``hook_blocking_error``:
+    the agent was told to stop or to act) or ``context`` (``hook_additional_context``
+    without a matching success line). ``pos`` is how many tool calls of the turn came
+    before it, so a lens can tell which calls *followed* a block. Hooks that run and say
+    nothing leave no record outside a ``Stop`` summary: a count of entries is a lower bound.
+    """
+    out: list[dict] = []
+    n_tools = 0
+    by_key: dict[tuple, dict] = {}
+    for m in turn:
+        kind_t, at = m.get("type"), m.get("timestamp") or ""
+        if kind_t == "assistant":
+            n_tools += len(_blocks(m, "tool_use"))
+        elif kind_t == "system" and m.get("subtype") == "stop_hook_summary":
+            for info in m.get("hookInfos") or []:
+                out.append(
+                    {
+                        "kind": "fired",
+                        "event": "Stop",
+                        "name": "Stop",
+                        "command": str(info.get("command", "")),
+                        "duration_ms": info.get("durationMs"),
+                        "at": at,
+                        "pos": n_tools,
+                    }
+                )
+        elif _is_hook_attachment(m):
+            a = m["attachment"]
+            typ, name = a["type"], str(a.get("hookName", ""))
+            base = {
+                "event": str(a.get("hookEvent", "")) or name.split(":")[0],
+                "name": name,
+                "at": at,
+                "pos": n_tools,
+            }
+            if typ == "hook_success":
+                e = {
+                    **base,
+                    "kind": "fired",
+                    "command": str(a.get("command", "")),
+                    "exit_code": a.get("exitCode"),
+                    "duration_ms": a.get("durationMs"),
+                }
+                by_key[(a.get("toolUseID"), name)] = e
+                out.append(e)
+            elif typ == "hook_blocking_error":
+                be = a.get("blockingError") or {}
+                out.append(
+                    {
+                        **base,
+                        "kind": "blocked",
+                        "command": str(be.get("command", "")),
+                        "text": str(be.get("blockingError", ""))[:MAX_HOOK_TEXT_CHARS],
+                    }
+                )
+            elif typ == "hook_additional_context":
+                text = "\n".join(str(c) for c in a.get("content") or [])[
+                    :MAX_HOOK_TEXT_CHARS
+                ]
+                prior = by_key.get((a.get("toolUseID"), name))
+                if prior is not None:
+                    prior["context"] = text
+                else:
+                    out.append({**base, "kind": "context", "command": "", "text": text})
+            else:  # another hook_* attachment type: keep that it happened
+                out.append({**base, "kind": typ.removeprefix("hook_"), "command": ""})
+    return out
+
+
 def _models(turn: list[dict]) -> list[str]:
     seen: list[str] = []
     for m in turn:
@@ -347,6 +430,7 @@ def iter_turns(records: list[dict]) -> Iterator[dict]:
             "n_errors": sum(1 for t in tools if t["is_error"]),
             "tool_result_chars": sum(t["result_chars"] for t in tools),
             "system": _system(turn),
+            "hooks": _hooks(turn),
             "models": _models(turn),
             "usage": _usage(turn),
             "is_sidechain": bool(user_msg.get("isSidechain")),
