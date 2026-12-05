@@ -383,7 +383,9 @@ def test_a_dry_run_joins_nothing_and_comments_nothing():
     filed, comments = [], []
     judge = _judge_by_signature(ALIKE)
     _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
-    out = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1, dry_run=True)
+    out = _run_with_comments(
+        st, filed, comments, judge=judge, owner_of=_owner, top_k=1, dry_run=True
+    )
     assert len(out["anchored"]) == 1 and comments == []
     assert not any(c["status"] == "merged" for c in st.candidates.values())
 
@@ -432,8 +434,17 @@ def test_new_candidates_cannot_crowd_an_alike_one_out_of_its_anchor():
     (primary,) = [f["id"] for f in first["filed"]]
     assert st.candidates[primary]["owner_repo"] == "thorwhalen/ge"
     out = _run_with_comments(
-        st, filed, comments, judge=judge, owner_of=_owner, top_k=2, max_group=2, max_issues=0
+        st,
+        filed,
+        comments,
+        judge=judge,
+        owner_of=_owner,
+        top_k=2,
+        max_group=2,
+        max_issues=0,
     )
-    assert out["filed"] == [] and len(filed) == 1  # joined, even with no new issue allowed
+    assert (
+        out["filed"] == [] and len(filed) == 1
+    )  # joined, even with no new issue allowed
     assert len(out["anchored"][0]["merged"]) == 2 and len(comments) == 1
     assert len(st.candidates[primary]["detectors"]) == 3

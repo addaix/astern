@@ -659,7 +659,9 @@ def propose(
     pending: dict[str, list[dict]] = {}
     judged, noise, errors, skipped_dup, tokens = 0, 0, [], 0, 0
     queued: list[dict] = []
-    owner_for: dict[str, str] = {}  # primary id -> its owning repository (not where it is filed)
+    owner_for: dict[
+        str, str
+    ] = {}  # primary id -> its owning repository (not where it is filed)
     members: dict[str, list[dict]] = {}  # primary id -> the candidates merged into it
     open_mined = open_mined or default_open_mined
     ready: list[tuple[dict, dict]] = []
