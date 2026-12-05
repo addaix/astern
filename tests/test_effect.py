@@ -91,3 +91,43 @@ def test_closed_not_planned_becomes_noise():
     st = _store(5, 5)
     E.effect(store=st, gh=Gh(reason="NOT_PLANNED"), now=NOW, min_sessions_after=5)
     assert st.candidates["rewrite-x"]["status"] == "noise"
+
+
+def _two_spec_store(hits_before, hits_after):
+    """Two fingerprints, each hitting the same sessions: a merged group's detectors overlap."""
+    st = _store(0, 0)
+    for window, hits in (("before", hits_before), ("after", hits_after)):
+        base = 15 if window == "before" else 5
+        for k in range(hits):
+            sid = f"{window}{k}"
+            st.findings[f"rewrites/{sid}"] = [
+                {
+                    "kind": "inline_script",
+                    "evidence": {
+                        "fingerprint": fp,
+                        "turn_index": 0,
+                        "turn_uuid": f"{fp}{k}",
+                        "at": _ts(base),
+                    },
+                }
+                for fp in ("fp", "fp2")
+            ]
+    c = st.candidates["rewrite-x"]
+    c["detectors"] = [c["detector"], {"signal": "rewrite", "key": "fp2"}]
+    st.candidates["rewrite-x"] = c
+    return st
+
+
+def test_a_merged_group_is_measured_as_one_pattern_with_sessions_counted_once():
+    st = _two_spec_store(6, 1)
+    out = E.effect(store=st, gh=Gh(), now=NOW, min_sessions_after=5)
+    v = out["verdicts"][0]
+    assert v["verdict"] == "verified"
+    assert v["before"]["n_sessions_hit"] == 6  # not 12: both specs hit the same sessions
+    assert v["before"]["n_hits"] == 12
+
+
+def test_a_merged_group_whose_rate_did_not_fall_recurs():
+    st = _two_spec_store(6, 6)
+    out = E.effect(store=st, gh=Gh(), now=NOW, min_sessions_after=5)
+    assert out["verdicts"][0]["verdict"] == "recurred"

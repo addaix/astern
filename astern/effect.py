@@ -39,7 +39,7 @@ import subprocess
 from collections.abc import Callable
 from datetime import datetime
 
-from astern.recurring import _iso, _now, detect_many
+from astern.recurring import _iso, _now, detect_union
 from astern.store import Store, mk_store
 
 DFLT_MIN_SESSIONS_AFTER = 100
@@ -159,9 +159,10 @@ def effect(
         if c.get("status") != "closed" or c.get("effect") or not c.get("closed_at"):
             continue
         (b0, b1), (a0, a1) = _windows(c["closed_at"], now)
+        specs = c.get("detectors") or [c["detector"]]  # a merged group: all its members
         before, after = (
-            detect_many([c["detector"]], since=b0, until=b1, store=store)[0],
-            detect_many([c["detector"]], since=a0, until=a1, store=store)[0],
+            detect_union(specs, since=b0, until=b1, store=store),
+            detect_union(specs, since=a0, until=a1, store=store),
         )
         if after["n_sessions"] < min_sessions_after:
             waiting.append(
