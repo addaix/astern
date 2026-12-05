@@ -147,15 +147,17 @@ def discover_homes(
     return out
 
 
-#: Skip a mirror refresh when the last one is younger than this (seconds), so a
-#: burst of searches pays for one ``xa sync``, not one each.
+#: After a failed or timed-out refresh, do not try again for this many seconds, so an
+#: unreachable host costs one ``timeout`` wait per interval, not one per search.
+#: A *successful* refresh needs no throttle of ours: ``xa sync`` itself skips a host
+#: whose ``.xa-synced-at`` marker is fresh (xa 0.1.19 and later).
 DFLT_PULL_MIN_INTERVAL = 600.0
 
 
-def _pull_stamp() -> Path:
+def _pull_failed_stamp() -> Path:
     from astern.store import data_dir
 
-    return data_dir() / "mirrors_pulled_at"
+    return data_dir() / "mirrors_pull_failed_at"
 
 
 def pull_mirrors(
@@ -167,7 +169,9 @@ def pull_mirrors(
     """Refresh the mirrors of other machines' homes (``xa sync``), best effort.
 
     A no-op returning ``{"pulled": False, ...}`` when ``xa`` is not installed, so
-    nothing here depends on it. Skipped when the last refresh is younger than
+    nothing here depends on it. Which hosts are stale is ``xa``'s call (it keeps a
+    ``.xa-synced-at`` marker per host), so calling this often is cheap. What ``xa``
+    cannot remember is a failure: after one (or a timeout) the next try waits
     ``min_interval`` seconds (``force`` overrides, and is passed on to ``xa``). Never
     prompts: stdin is closed, so an ssh asking for a password fails instead of
     waiting, and ``timeout`` bounds an unreachable host.
@@ -178,13 +182,24 @@ def pull_mirrors(
     xa = shutil.which("xa")
     if not xa:
         return {"pulled": False, "reason": "xa not on PATH"}
-    stamp = _pull_stamp()
+    stamp = _pull_failed_stamp()
     try:
         age = time.time() - stamp.stat().st_mtime
     except OSError:
         age = None
     if not force and age is not None and age < min_interval:
-        return {"pulled": False, "reason": f"refreshed {age:.0f}s ago"}
+        return {"pulled": False, "reason": f"last refresh failed {age:.0f}s ago"}
+
+    def _remember(failed: bool) -> None:
+        try:
+            if failed:
+                stamp.parent.mkdir(parents=True, exist_ok=True)
+                stamp.touch()
+            else:
+                stamp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
     argv = [xa, "sync"] + (["--force"] if force else [])
     try:
         proc = subprocess.run(
@@ -196,12 +211,9 @@ def pull_mirrors(
             stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
+        _remember(failed=True)
         return {"pulled": False, "reason": f"xa sync timed out after {timeout}s"}
-    try:
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.touch()
-    except OSError:
-        pass
+    _remember(failed=proc.returncode != 0)
     return {
         "pulled": proc.returncode == 0,
         "output": (proc.stdout + proc.stderr).strip()[-2000:],
