@@ -352,6 +352,101 @@ def _tooling_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
+def _registered_hooks(settings_paths: list | None = None) -> dict[str, str]:
+    """``{label: event}`` of the hooks registered in Claude settings files (best effort).
+
+    Reads the default home's ``settings.json`` (``$ASTERN_HOME`` or ``~/.claude``) unless
+    ``settings_paths`` says otherwise; a missing or unreadable file contributes nothing.
+    """
+    import json
+    import os
+    from pathlib import Path
+
+    from astern.lenses.hooks import hook_label
+
+    if settings_paths is None:
+        home = Path(os.environ.get("ASTERN_HOME") or Path.home() / ".claude")
+        settings_paths = [home / "settings.json"]
+    out: dict[str, str] = {}
+    for path in settings_paths:
+        try:
+            cfg = json.loads(Path(path).read_text())
+        except (OSError, ValueError):
+            continue
+        for event, groups in (cfg.get("hooks") or {}).items():
+            for g in groups if isinstance(groups, list) else []:
+                for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
+                    if isinstance(h, dict) and h.get("command"):
+                        out.setdefault(hook_label(h["command"]), event)
+    return out
+
+
+def _hooks_report(
+    fbs: dict, store: Store, top: int, *, registered: dict[str, str] | None = None
+) -> tuple[dict, str]:
+    rows: dict[str, dict] = {}
+    for sid, findings in fbs.items():
+        for f in _kinds_of(findings, "hooks"):
+            for label, h in ((f.get("evidence") or {}).get("hooks") or {}).items():
+                r = rows.setdefault(
+                    label,
+                    {
+                        "hook": label,
+                        "event": h.get("event", ""),
+                        "fired": 0,
+                        "blocked": 0,
+                        "context": 0,
+                        "sessions": set(),
+                        "acted": 0,
+                        "not_acted": 0,
+                        "first": h.get("first", ""),
+                        "last": h.get("last", ""),
+                    },
+                )
+                for k in ("fired", "blocked", "context"):
+                    r[k] += int(h.get(k) or 0)
+                r["sessions"].add(sid)
+                r["first"] = min(
+                    filter(None, [r["first"], h.get("first", "")]), default=""
+                )
+                r["last"] = max(r["last"], h.get("last", ""))
+        for f in _kinds_of(findings, "hook_block"):
+            r = rows.get(f.get("label") or "")
+            if r is not None and (f.get("evidence") or {}).get("acted") is not None:
+                r["acted" if f["evidence"]["acted"] else "not_acted"] += 1
+    reg = _registered_hooks() if registered is None else registered
+    table = sorted(rows.values(), key=lambda r: (-r["fired"], r["hook"]))
+    for r in table:
+        r["sessions"] = len(r["sessions"])
+    never = sorted(label for label in reg if label not in rows)
+    agg = {
+        "hooks": table[:top],
+        "registered_never_seen": [{"hook": h, "event": reg[h]} for h in never],
+    }
+    lines = [
+        f"# Hooks report ({len(fbs)} sessions)",
+        "",
+        (
+            "Counts are what the transcripts show: a hook that runs silently leaves no record "
+            "(except `Stop`), so non-`Stop` counts are lower bounds. *Acted* is a hint: a command in the "
+            "block's message reappeared in the tool calls that followed."
+        ),
+        "",
+        "| hook | event | seen | blocked | acted / not | context | sessions | last |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in table[:top]:
+        lines.append(
+            f"| `{r['hook']}` | {r['event']} | {r['fired']} | {r['blocked']} | "
+            f"{r['acted']} / {r['not_acted']} | {r['context']} | {r['sessions']} | {r['last'][:10]} |"
+        )
+    if not table:
+        lines.append("| none | | | | | | | |")
+    lines += ["", "## Registered but never seen"]
+    lines += [f"- `{h}` ({reg[h]})" for h in never] or ["- none"]
+    return agg, "\n".join(lines)
+
+
 def _stats_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     rows = []
     for sid, findings in fbs.items():
@@ -405,6 +500,7 @@ _REPORTERS: dict[str, Callable[[dict, Store, int], tuple[dict, str]]] = {
     "hygiene": _hygiene_report,
     "tooling": _tooling_report,
     "stats": _stats_report,
+    "hooks": _hooks_report,
 }
 
 
