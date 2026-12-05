@@ -53,7 +53,8 @@ True
 | [`candidate_mark`](#astern.recurring.candidate_mark)(id, status, \*[, issue, note, ...]) | Set a candidate's `status` (and optionally its `issue` link and `note`).               |
 | [`candidates`](#astern.recurring.candidates)(\*[, status, top, signal, store])       | Stored candidates, highest score first; `status` and `signal` filter.                  |
 | [`detect`](#astern.recurring.detect)(spec, \*\*kw)                               | [`detect_many()`](#astern.recurring.detect_many) for one spec.           |
-| [`detect_many`](#astern.recurring.detect_many)(specs, \*[, since, until, store])      | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
+| [`detect_many`](#astern.recurring.detect_many)(specs, \*[, since, until, store, ...]) | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
+| [`detect_union`](#astern.recurring.detect_union)(specs, \*\*kw)                        | One row for a pattern that several specs describe: their sessions, counted once.       |
 | [`recurring`](#astern.recurring.recurring)(\*[, window_days, min_sessions, ...])    | Cluster findings across sessions into scored candidates; store them; return the top.   |
 | [`scan`](#astern.recurring.scan)(store, \*[, signals, since, until])           | Every hit of the finding-based signals whose timestamp is in `[since, until)`.         |
 
@@ -88,15 +89,25 @@ Stored candidates, highest score first; `status` and `signal` filter.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.recurring.detect_many(specs, , since=None, until=None, store=None)
+### astern.recurring.detect_many(specs, , since=None, until=None, store=None, union=False)
 
 Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen.
+
+With `union=True` the result is one row for the specs together: a session hit by
+several of them counts once (a merged pattern, see [`detect_union()`](#astern.recurring.detect_union)).
 
 `rate_per_100` is sessions hit per 100 sessions that *started* in the window, the
 unit `effect` compares before and after a fix.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.recurring.detect_union(specs, \*\*kw)
+
+One row for a pattern that several specs describe: their sessions, counted once.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### astern.recurring.recurring(, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
 

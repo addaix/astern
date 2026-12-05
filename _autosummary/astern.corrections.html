@@ -202,6 +202,9 @@ is flagged <code class="docutils literal notranslate"><span class="pre">recurred
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.corrections.match_rule" title="astern.corrections.match_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_rule</span></code></a>(theme, idf, rule_lines, *[, coverage])</p></td>
 <td><p>The rule line covering most of a theme's idf weight, if it covers enough.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.corrections.pairwise_similarity" title="astern.corrections.pairwise_similarity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pairwise_similarity</span></code></a>(texts, *[, embedder])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sim(i,</span> <span class="pre">j)</span></code>: cosine of <code class="docutils literal notranslate"><span class="pre">texts[i]</span></code> and <code class="docutils literal notranslate"><span class="pre">texts[j]</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 <dl class="py data">
@@ -293,6 +296,24 @@ covering the theme, its date, and <code class="docutils literal notranslate"><sp
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.corrections.pairwise_similarity">
+<span class="sig-prename descclassname"><span class="pre">astern.corrections.</span></span><span class="sig-name descname"><span class="pre">pairwise_similarity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/corrections.html#pairwise_similarity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.corrections.pairwise_similarity" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.corrections.pairwise_similarity'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">sim(i,</span> <span class="pre">j)</span></code>: cosine of <code class="docutils literal notranslate"><span class="pre">texts[i]</span></code> and <code class="docutils literal notranslate"><span class="pre">texts[j]</span></code>.</p>
+<p>tf-idf over the texts by default; <code class="docutils literal notranslate"><span class="pre">embedder</span></code> (unit-norm rows) swaps in real
+embeddings. The two backends sit on different scales (embeddings of same-domain
+sentences are rarely below 0.4), so a threshold belongs to its backend.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">sim</span> <span class="o">=</span> <span class="n">pairwise_similarity</span><span class="p">([</span><span class="s1">'add edit helper'</span><span class="p">,</span> <span class="s1">'add edit helper'</span><span class="p">,</span> <span class="s1">'cache model'</span><span class="p">])</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">sim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="mi">2</span><span class="p">),</span> <span class="n">sim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.2</span>
+</span><span id="line-3"><span class="go">(1.0, True)</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -307,6 +328,7 @@ covering the theme, its date, and <code class="docutils literal notranslate"><sp
 <li><a :data-current="activeSection === '#astern.corrections.corrections'" class="reference internal" href="#astern.corrections.corrections"><code class="docutils literal notranslate"><span class="pre">corrections()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.corrections.is_correction'" class="reference internal" href="#astern.corrections.is_correction"><code class="docutils literal notranslate"><span class="pre">is_correction()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.corrections.match_rule'" class="reference internal" href="#astern.corrections.match_rule"><code class="docutils literal notranslate"><span class="pre">match_rule()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.corrections.pairwise_similarity'" class="reference internal" href="#astern.corrections.pairwise_similarity"><code class="docutils literal notranslate"><span class="pre">pairwise_similarity()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -320,7 +342,7 @@ covering the theme, its date, and <code class="docutils literal notranslate"><sp
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f91d8841"></script>
+<script src="../_static/documentation_options.js?v=5d650c58"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

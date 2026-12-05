@@ -10,6 +10,9 @@ astern.propose
    
       DFLT_PRIVATE_REPO
       DFLT_OWNERS
+      DFLT_MERGE_THRESHOLD
+      DFLT_MERGE_OVERLAP
+      DFLT_MAX_GROUP
    
    .. rubric:: Functions
 
@@ -21,6 +24,7 @@ astern.propose
       default_owner_of
       default_visibility
       ge_file
+      group_alike
       marker
       propose
       render_issue

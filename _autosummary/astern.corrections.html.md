@@ -47,6 +47,7 @@ is flagged `recurred_after_rule`: the rule exists and the correction came back a
 |-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 | [`is_correction`](#astern.corrections.is_correction)(prompt, \*[, cues])                    | A typed prompt that reads as a correction or a restated rule.             |
 | [`match_rule`](#astern.corrections.match_rule)(theme, idf, rule_lines, \*[, coverage])   | The rule line covering most of a theme's idf weight, if it covers enough. |
+| [`pairwise_similarity`](#astern.corrections.pairwise_similarity)(texts, \*[, embedder])           | `sim(i, j)`: cosine of `texts[i]` and `texts[j]`.                         |
 
 ### astern.corrections.BRIEF_MARKERS *= re.compile('reply in at most five lines|reply contract|you are worker|your ledger|\\\\bhandoff\\\\b', re.IGNORECASE)*
 
@@ -121,3 +122,20 @@ The rule line covering most of a theme’s idf weight, if it covers enough.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.corrections.pairwise_similarity(texts, , embedder=None)
+
+`sim(i, j)`: cosine of `texts[i]` and `texts[j]`.
+
+tf-idf over the texts by default; `embedder` (unit-norm rows) swaps in real
+embeddings. The two backends sit on different scales (embeddings of same-domain
+sentences are rarely below 0.4), so a threshold belongs to its backend.
+
+```pycon
+>>> sim = pairwise_similarity(['add edit helper', 'add edit helper', 'cache model'])
+>>> round(sim(0, 1), 2), sim(0, 2) < 0.2
+(1.0, True)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]

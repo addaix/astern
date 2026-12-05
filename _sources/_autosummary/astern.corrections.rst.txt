@@ -23,4 +23,5 @@ astern.corrections
       corrections
       is_correction
       match_rule
+      pairwise_similarity
    

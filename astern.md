@@ -1,4 +1,4 @@
-> built 2026-12-05 18:19 UTC from cccd055 (main) · astern 0.0.24. Details: build_info.json
+> built 2026-12-05 18:29 UTC from 03019ef (main) · astern 0.0.25. Details: build_info.json
 
 # index.html.md
 
@@ -356,6 +356,7 @@ is flagged `recurred_after_rule`: the rule exists and the correction came back a
 |-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 | [`is_correction`](_autosummary/astern.corrections.html.md#astern.corrections.is_correction)(prompt, \*[, cues])                    | A typed prompt that reads as a correction or a restated rule.             |
 | [`match_rule`](_autosummary/astern.corrections.html.md#astern.corrections.match_rule)(theme, idf, rule_lines, \*[, coverage])   | The rule line covering most of a theme's idf weight, if it covers enough. |
+| [`pairwise_similarity`](_autosummary/astern.corrections.html.md#astern.corrections.pairwise_similarity)(texts, \*[, embedder])           | `sim(i, j)`: cosine of `texts[i]` and `texts[j]`.                         |
 
 ### astern.corrections.BRIEF_MARKERS *= re.compile('reply in at most five lines|reply contract|you are worker|your ledger|\\\\bhandoff\\\\b', re.IGNORECASE)*
 
@@ -430,6 +431,23 @@ The rule line covering most of a theme’s idf weight, if it covers enough.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.corrections.pairwise_similarity(texts, , embedder=None)
+
+`sim(i, j)`: cosine of `texts[i]` and `texts[j]`.
+
+tf-idf over the texts by default; `embedder` (unit-norm rows) swaps in real
+embeddings. The two backends sit on different scales (embeddings of same-domain
+sentences are rarely below 0.4), so a threshold belongs to its backend.
+
+```pycon
+>>> sim = pairwise_similarity(['add edit helper', 'add edit helper', 'cache model'])
+>>> round(sim(0, 1), 2), sim(0, 2) < 0.2
+(1.0, True)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 
 # _autosummary/astern.effect.html.md
@@ -1323,6 +1341,17 @@ The judge is tool-less (see [`astern.judge`](_autosummary/astern.judge.html.md#m
 module hands it what an explorer would have fetched — the evidence turns’ text, and the
 open issues of the target repository that already mention the pattern.
 
+**One pattern, one issue.** Fingerprints differ per file shape, so one underlying pattern
+can arrive as several candidates. After judging, candidates of the same kind whose
+judged title, need and proposal read alike *and* that hit the same sessions, with the same
+signal, kind and owning repository ([`group_alike()`](_autosummary/astern.propose.html.md#astern.propose.group_alike): tf-idf cosine, or the
+`embedder=` seam, at `merge_threshold`) become one group: one issue in the owner of
+its highest-scoring member, listing the others; the others are marked `merged` (with
+`merged_into` and the issue link) so a second run files nothing, and the group’s
+detector specs are kept together in `detectors` so `effect` measures the whole
+pattern. `merge_threshold` above 1 turns grouping off. A candidate that only appears
+in a later run is not folded into an issue filed earlier.
+
 Filing is a separate step through `ge file-batch`: one batch per repository, label
 `mined`, the candidate id as the idempotency key *and* as a hidden marker in the body
 (so a lost map file cannot file a pattern twice). At most `max_issues` per run; the
@@ -1347,22 +1376,38 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 
 ### Module Attributes
 
-| [`DFLT_PRIVATE_REPO`](_autosummary/astern.propose.html.md#astern.propose.DFLT_PRIVATE_REPO)   | private, titled `[owner/repo] ...`.                                                  |
-|----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`DFLT_OWNERS`](_autosummary/astern.propose.html.md#astern.propose.DFLT_OWNERS)         | Only these owners' repositories receive a direct issue; anything else is redirected. |
+| [`DFLT_PRIVATE_REPO`](_autosummary/astern.propose.html.md#astern.propose.DFLT_PRIVATE_REPO)    | private, titled `[owner/repo] ...`.                                                  |
+|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`DFLT_OWNERS`](_autosummary/astern.propose.html.md#astern.propose.DFLT_OWNERS)          | Only these owners' repositories receive a direct issue; anything else is redirected. |
+| [`DFLT_MERGE_THRESHOLD`](_autosummary/astern.propose.html.md#astern.propose.DFLT_MERGE_THRESHOLD) | Cosine (tf-idf) of the judged texts above which two candidates may be one pattern... |
+| [`DFLT_MERGE_OVERLAP`](_autosummary/astern.propose.html.md#astern.propose.DFLT_MERGE_OVERLAP)   | ...when also at least this share of the smaller one's sessions is shared...          |
+| [`DFLT_MAX_GROUP`](_autosummary/astern.propose.html.md#astern.propose.DFLT_MAX_GROUP)       | ...and a group never holds more than this many candidates.                           |
 
 ### Functions
 
-| `build_prompt`(cand, snippets, related)                                                       |                                                                                                                                                                           |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `default_open_issues`(repo, terms)                                                            |                                                                                                                                                                           |
-| `default_open_mined`(repo)                                                                    |                                                                                                                                                                           |
-| [`default_owner_of`](_autosummary/astern.propose.html.md#astern.propose.default_owner_of)(store, \*[, setup_repo])    | Setup gaps and inferred rules → `setup_repo`; component gaps → the named package's checkout's remote, else the repo of the evidence sessions' dominant working directory. |
-| [`default_visibility`](_autosummary/astern.propose.html.md#astern.propose.default_visibility)(repo)                     | `'private'` only when GitHub says so; anything else (including failure) is public.                                                                                        |
-| [`ge_file`](_autosummary/astern.propose.html.md#astern.propose.ge_file)(repo, records, \*, map_dir)          | File with `ge file-batch` (idempotent through its map file); return `{key: url}`.                                                                                         |
-| `marker`(candidate_id)                                                                        |                                                                                                                                                                           |
-| [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...]) | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
-| [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private)     | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
+| `build_prompt`(cand, snippets, related)                                                             |                                                                                                                                                                           |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `default_open_issues`(repo, terms)                                                                  |                                                                                                                                                                           |
+| `default_open_mined`(repo)                                                                          |                                                                                                                                                                           |
+| [`default_owner_of`](_autosummary/astern.propose.html.md#astern.propose.default_owner_of)(store, \*[, setup_repo])          | Setup gaps and inferred rules → `setup_repo`; component gaps → the named package's checkout's remote, else the repo of the evidence sessions' dominant working directory. |
+| [`default_visibility`](_autosummary/astern.propose.html.md#astern.propose.default_visibility)(repo)                           | `'private'` only when GitHub says so; anything else (including failure) is public.                                                                                        |
+| [`ge_file`](_autosummary/astern.propose.html.md#astern.propose.ge_file)(repo, records, \*, map_dir)                | File with `ge file-batch` (idempotent through its map file); return `{key: url}`.                                                                                         |
+| [`group_alike`](_autosummary/astern.propose.html.md#astern.propose.group_alike)(items, \*[, threshold, ...])           | Group judged `(candidate, verdict)` pairs that describe one pattern.                                                                                                      |
+| `marker`(candidate_id)                                                                              |                                                                                                                                                                           |
+| [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...])       | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
+| [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private[, merged]) | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
+
+### astern.propose.DFLT_MAX_GROUP *= 6*
+
+…and a group never holds more than this many candidates.
+
+### astern.propose.DFLT_MERGE_OVERLAP *= 0.5*
+
+…when also at least this share of the smaller one’s sessions is shared…
+
+### astern.propose.DFLT_MERGE_THRESHOLD *= 0.3*
+
+Cosine (tf-idf) of the judged texts above which two candidates may be one pattern…
 
 ### astern.propose.DFLT_OWNERS *= ('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel')*
 
@@ -1397,9 +1442,40 @@ File with `ge file-batch` (idempotent through its map file); return `{key: url}`
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None)
+### astern.propose.group_alike(items, \*, threshold=0.3, min_overlap=0.5, max_group=6, embedder=None, key=<function <lambda>>)
+
+Group judged `(candidate, verdict)` pairs that describe one pattern.
+
+Wording alone cannot tell “a safe edit helper for files” from “a safe edit helper
+for git commits” (the same words) nor the same pattern in two file shapes (other
+words), so two candidates merge only when **all** of these hold: the same `kind`,
+the same detector `signal` and the same `key(cand, verdict)` (the caller passes
+the owning repository), their sessions overlap by `min_overlap` of the smaller
+set (the same sessions doing it two ways), and the judge’s title, need and proposal
+are alike (cosine at `threshold`; `embedder` swaps tf-idf for embeddings, whose
+scale is higher). A candidate joins a group only if it is similar to **every**
+member (no chaining), and groups hold at most `max_group`. Each group is ordered by
+score, highest first (its first member files); groups keep the order of their best.
+
+```pycon
+>>> v = lambda t: {'kind': 'component_gap', 'title': t, 'proposal': t}
+>>> c = lambda i, s, ses: {'id': i, 'score': s, 'signal': 'rewrite', 'sessions': ses}
+>>> g = group_alike([(c('a', 5, ['s1', 's2']), v('Add a safe file edit helper')),
+...                  (c('b', 9, ['s2', 's3']), v('Add a safe file edit helper command')),
+...                  (c('c', 1, ['s9']), v('Add a safe file edit helper tool'))])
+>>> [[x[0]['id'] for x in grp] for grp in g]
+[['b', 'a'], ['c']]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]]
+
+### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None, merge_threshold=0.3, merge_overlap=0.5, max_group=6, embedder=None)
 
 Judge the top `top_k` new candidates; file at most `max_issues` issues.
+
+All `top_k` are judged before anything is filed, because candidates the judge
+describes alike are filed as one issue (see the module docstring).
 
 Backpressure instead of a bare cap: a candidate needs `min_sessions`; at most
 `per_repo` issues per repository per run; no filing into a repository already
@@ -1413,9 +1489,12 @@ titled `[owner/repo] ...` with the full evidence, for a human to promote.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.propose.render_issue(cand, verdict, , private)
+### astern.propose.render_issue(cand, verdict, , private, merged=None)
 
 The record `ge file-batch` takes: key, title, body, labels. Scrubbed.
+
+`merged`: the other candidates of the group this issue stands for. Each gets a
+hidden marker (so a lost map file cannot file it again) and one evidence line.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1996,7 +2075,8 @@ True
 | [`candidate_mark`](_autosummary/astern.recurring.html.md#astern.recurring.candidate_mark)(id, status, \*[, issue, note, ...]) | Set a candidate's `status` (and optionally its `issue` link and `note`).               |
 | [`candidates`](_autosummary/astern.recurring.html.md#astern.recurring.candidates)(\*[, status, top, signal, store])       | Stored candidates, highest score first; `status` and `signal` filter.                  |
 | [`detect`](_autosummary/astern.recurring.html.md#astern.recurring.detect)(spec, \*\*kw)                               | [`detect_many()`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many) for one spec.           |
-| [`detect_many`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many)(specs, \*[, since, until, store])      | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
+| [`detect_many`](_autosummary/astern.recurring.html.md#astern.recurring.detect_many)(specs, \*[, since, until, store, ...]) | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
+| [`detect_union`](_autosummary/astern.recurring.html.md#astern.recurring.detect_union)(specs, \*\*kw)                        | One row for a pattern that several specs describe: their sessions, counted once.       |
 | [`recurring`](_autosummary/astern.recurring.html.md#astern.recurring.recurring)(\*[, window_days, min_sessions, ...])    | Cluster findings across sessions into scored candidates; store them; return the top.   |
 | [`scan`](_autosummary/astern.recurring.html.md#astern.recurring.scan)(store, \*[, signals, since, until])           | Every hit of the finding-based signals whose timestamp is in `[since, until)`.         |
 
@@ -2031,15 +2111,25 @@ Stored candidates, highest score first; `status` and `signal` filter.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.recurring.detect_many(specs, , since=None, until=None, store=None)
+### astern.recurring.detect_many(specs, , since=None, until=None, store=None, union=False)
 
 Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen.
+
+With `union=True` the result is one row for the specs together: a session hit by
+several of them counts once (a merged pattern, see [`detect_union()`](_autosummary/astern.recurring.html.md#astern.recurring.detect_union)).
 
 `rate_per_100` is sessions hit per 100 sessions that *started* in the window, the
 unit `effect` compares before and after a fix.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.recurring.detect_union(specs, \*\*kw)
+
+One row for a pattern that several specs describe: their sessions, counted once.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### astern.recurring.recurring(, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
 
@@ -3365,7 +3455,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-05 18:19 UTC** from commit <a href="https://github.com/addaix/astern/commit/cccd055ba39dadbbe7b3e644d927202c4a54f0a9"><code>cccd055</code></a> on branch <code>main</code>, for **astern 0.0.24** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:29 UTC** from commit <a href="https://github.com/addaix/astern/commit/03019effd4769461fa80b984fc598e037051760f"><code>03019ef</code></a> on branch <code>main</code>, for **astern 0.0.25** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3374,7 +3464,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/cccd055ba39dadbbe7b3e644d927202c4a54f0a9"><code>cccd055ba39dadbbe7b3e644d927202c4a54f0a9</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/03019effd4769461fa80b984fc598e037051760f"><code>03019effd4769461fa80b984fc598e037051760f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3385,9 +3475,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47552851500">47552851500</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47553825480">47553825480</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>cccd055ba39dadbbe7b3e644d927202c4a54f0a9</code> (in the history of the built commit) |
+| Event commit | <code>03019effd4769461fa80b984fc598e037051760f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3412,13 +3502,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.24/">0.0.24</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.25/">0.0.25</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout cccd055ba39dadbbe7b3e644d927202c4a54f0a9
+git checkout 03019effd4769461fa80b984fc598e037051760f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
