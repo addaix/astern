@@ -19,6 +19,7 @@ astern.propose
    .. autosummary::
    
       build_prompt
+      default_comment
       default_open_issues
       default_open_mined
       default_owner_of
@@ -27,5 +28,6 @@ astern.propose
       group_alike
       marker
       propose
+      render_anchor_comment
       render_issue
    

@@ -1,4 +1,4 @@
-> built 2026-12-05 18:40 UTC from 9941da2 (main) · astern 0.0.27. Details: build_info.json
+> built 2026-12-05 19:17 UTC from f96f3ab (main) · astern 0.0.28. Details: build_info.json
 
 # index.html.md
 
@@ -1457,8 +1457,13 @@ signal, kind and owning repository ([`group_alike()`](_autosummary/astern.propos
 its highest-scoring member, listing the others; the others are marked `merged` (with
 `merged_into` and the issue link) so a second run files nothing, and the group’s
 detector specs are kept together in `detectors` so `effect` measures the whole
-pattern. `merge_threshold` above 1 turns grouping off. A candidate that only appears
-in a later run is not folded into an issue filed earlier.
+pattern. `merge_threshold` above 1 turns grouping off.
+
+A candidate that only appears in a later run is checked against the candidates already
+`filed` (their judged verdicts are **anchors**, compared pair by pair under the
+same rule). One that joins an anchor’s group files nothing: it is marked `merged` into
+the anchor, its detector joins the anchor’s `detectors`, and a comment on the existing
+issue (the `comment=` seam) says so. The comment carries only counts, never evidence.
 
 Filing is a separate step through `ge file-batch`: one batch per repository, label
 `mined`, the candidate id as the idempotency key *and* as a hidden marker in the body
@@ -1474,7 +1479,7 @@ also carries `astern show` pointers and the signature. Every body passes
 Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key: url}`),
 `visibility` (a callable `repo -> 'public'|'private'`), `owner_of` (a callable
 `(kind, verdict, candidate) -> repo`), `open_issues` (a callable
-`(repo, terms) -> [str]`).
+`(repo, terms) -> [str]`), `comment` (a callable `(issue_url, body) -> None`).
 
 ```pycon
 >>> classify_prompt_key = 'x'
@@ -1495,6 +1500,7 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 
 | `build_prompt`(cand, snippets, related)                                                             |                                                                                                                                                                           |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_comment`](_autosummary/astern.propose.html.md#astern.propose.default_comment)(issue_url, body)                   | Comment on an existing issue with `gh`; raises when it fails.                                                                                                             |
 | `default_open_issues`(repo, terms)                                                                  |                                                                                                                                                                           |
 | `default_open_mined`(repo)                                                                          |                                                                                                                                                                           |
 | [`default_owner_of`](_autosummary/astern.propose.html.md#astern.propose.default_owner_of)(store, \*[, setup_repo])          | Setup gaps and inferred rules → `setup_repo`; component gaps → the named package's checkout's remote, else the repo of the evidence sessions' dominant working directory. |
@@ -1503,6 +1509,7 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 | [`group_alike`](_autosummary/astern.propose.html.md#astern.propose.group_alike)(items, \*[, threshold, ...])           | Group judged `(candidate, verdict)` pairs that describe one pattern.                                                                                                      |
 | `marker`(candidate_id)                                                                              |                                                                                                                                                                           |
 | [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...])       | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
+| [`render_anchor_comment`](_autosummary/astern.propose.html.md#astern.propose.render_anchor_comment)(anchor, joined)              | The comment for an issue already filed: counts only, plus a marker per candidate.                                                                                         |
 | [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private[, merged]) | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
 
 ### astern.propose.DFLT_MAX_GROUP *= 6*
@@ -1527,6 +1534,13 @@ private, titled `[owner/repo] ...`.
 
 * **Type:**
   Where a finding about a public or foreign repository goes instead
+
+### astern.propose.default_comment(issue_url, body)
+
+Comment on an existing issue with `gh`; raises when it fails.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.propose.default_owner_of(store, , setup_repo='thorwhalen/my_skills')
 
@@ -1578,7 +1592,7 @@ score, highest first (its first member files); groups keep the order of their be
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]]
 
-### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None, merge_threshold=0.3, merge_overlap=0.5, max_group=6, embedder=None)
+### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None, merge_threshold=0.3, merge_overlap=0.5, max_group=6, embedder=None, comment=<function default_comment>)
 
 Judge the top `top_k` new candidates; file at most `max_issues` issues.
 
@@ -1594,8 +1608,18 @@ titled `[owner/repo] ...` with the full evidence, for a human to promote.
 `dry_run` judges and writes the records but files nothing and marks nothing filed
 (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
 
+A new candidate judged alike to one already `filed` is not filed: it is merged into
+that one and `comment(issue_url, body)` is called (`anchored` in the result).
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.propose.render_anchor_comment(anchor, joined)
+
+The comment for an issue already filed: counts only, plus a marker per candidate.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### astern.propose.render_issue(cand, verdict, , private, merged=None)
 
@@ -3568,18 +3592,16 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-05 18:40 UTC** from commit <a href="https://github.com/addaix/astern/commit/9941da2ccfcd0188ec0f73eeed4d4eff33e78a60"><code>9941da2</code></a> on branch <code>main</code>, for **astern 0.0.27** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 19:17 UTC** from commit <a href="https://github.com/addaix/astern/commit/f96f3ab4d968b6a9c6b9219031650bdf5d9842bb"><code>f96f3ab</code></a> on branch <code>main</code>, for **astern 0.0.28** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.27) is behind the latest release on PyPI (0.0.28): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/9941da2ccfcd0188ec0f73eeed4d4eff33e78a60"><code>9941da2ccfcd0188ec0f73eeed4d4eff33e78a60</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/f96f3ab4d968b6a9c6b9219031650bdf5d9842bb"><code>f96f3ab4d968b6a9c6b9219031650bdf5d9842bb</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3590,9 +3612,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47554927480">47554927480</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47558643056">47558643056</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>9941da2ccfcd0188ec0f73eeed4d4eff33e78a60</code> (in the history of the built commit) |
+| Event commit | <code>f96f3ab4d968b6a9c6b9219031650bdf5d9842bb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3617,13 +3639,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.28/">0.0.28</a>, newer than the documented version (0.0.27).
+Latest release: <a href="https://pypi.org/project/astern/0.0.28/">0.0.28</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 9941da2ccfcd0188ec0f73eeed4d4eff33e78a60
+git checkout f96f3ab4d968b6a9c6b9219031650bdf5d9842bb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
