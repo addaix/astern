@@ -47,7 +47,9 @@ from astern.lenses.commands import normalize_script
 from astern.store import Store, mk_store
 
 SIGNALS = ("rewrite", "error", "retry", "correction")
-STATUSES = ("new", "filed", "noise", "closed", "verified", "recurred")
+STATUSES = ("new", "filed", "noise", "closed", "verified", "recurred", "merged")
+# ``merged``: judged to be the same pattern as another candidate (``merged_into``), filed
+# there as one issue; its detector spec rides in that candidate's ``detectors``.
 DFLT_WINDOW_DAYS = 30
 DFLT_MIN_SESSIONS = 3
 #: Jaccard overlap of theme terms above which a correction theme is "the same" candidate.
@@ -376,8 +378,12 @@ def detect_many(
     since: str | None = None,
     until: str | None = None,
     store: str | Store | None = None,
+    union: bool = False,
 ) -> list[dict]:
     """Re-run detector specs on a window ``[since, until)``: hits, sessions hit, sessions seen.
+
+    With ``union=True`` the result is one row for the specs together: a session hit by
+    several of them counts once (a merged pattern, see :func:`detect_union`).
 
     ``rate_per_100`` is sessions hit per 100 sessions that *started* in the window, the
     unit ``effect`` compares before and after a fix.
@@ -391,8 +397,8 @@ def detect_many(
     rows = _correction_rows(store, since, until) if "correction" in signals else []
     row_terms = [(r, set(_terms_of(r["text"]))) for r in rows]
     n_sessions = _sessions_in(store, since, until)
-    out = []
-    for spec in specs:
+
+    def units_of(spec: dict) -> tuple[set, int]:
         if spec["signal"] == "correction":
             terms = set(spec["terms"])
             need = max(1, math.ceil(len(terms) / 2))
@@ -401,21 +407,29 @@ def detect_many(
                 for r, t in row_terms
                 if len(terms & t) >= need
             }
-            n_hits = sum(1 for r, t in row_terms if len(terms & t) >= need)
-        else:
-            hs = by_key.get((spec["signal"], spec["key"]), [])
-            units, n_hits = {h["unit"] for h in hs}, len(hs)
-        out.append(
-            {
-                "n_hits": n_hits,
-                "n_sessions_hit": len(units),
-                "n_sessions": n_sessions,
-                "rate_per_100": round(100 * len(units) / n_sessions, 2)
-                if n_sessions
-                else None,
-            }
-        )
-    return out
+            return units, sum(1 for r, t in row_terms if len(terms & t) >= need)
+        hs = by_key.get((spec["signal"], spec["key"]), [])
+        return {h["unit"] for h in hs}, len(hs)
+
+    def row(units: set, n_hits: int) -> dict:
+        return {
+            "n_hits": n_hits,
+            "n_sessions_hit": len(units),
+            "n_sessions": n_sessions,
+            "rate_per_100": round(100 * len(units) / n_sessions, 2)
+            if n_sessions
+            else None,
+        }
+
+    parts = [units_of(spec) for spec in specs]
+    if union:
+        return [row(set().union(*(u for u, _ in parts)), sum(n for _, n in parts))]
+    return [row(units, n) for units, n in parts]
+
+
+def detect_union(specs: list[dict], **kw) -> dict:
+    """One row for a pattern that several specs describe: their sessions, counted once."""
+    return detect_many(specs, union=True, **kw)[0]
 
 
 def detect(spec: dict, **kw) -> dict:

@@ -13,6 +13,17 @@ The judge is tool-less (see :mod:`astern.judge`): instead of letting it explore,
 module hands it what an explorer would have fetched — the evidence turns' text, and the
 open issues of the target repository that already mention the pattern.
 
+**One pattern, one issue.** Fingerprints differ per file shape, so one underlying pattern
+can arrive as several candidates. After judging, candidates of the same kind whose
+judged title, need and proposal read alike *and* that hit the same sessions, with the same
+signal, kind and owning repository (:func:`group_alike`: tf-idf cosine, or the
+``embedder=`` seam, at ``merge_threshold``) become one group: one issue in the owner of
+its highest-scoring member, listing the others; the others are marked ``merged`` (with
+``merged_into`` and the issue link) so a second run files nothing, and the group's
+detector specs are kept together in ``detectors`` so ``effect`` measures the whole
+pattern. ``merge_threshold`` above 1 turns grouping off. A candidate that only appears
+in a later run is not folded into an issue filed earlier.
+
 Filing is a separate step through ``ge file-batch``: one batch per repository, label
 ``mined``, the candidate id as the idempotency key *and* as a hidden marker in the body
 (so a lost map file cannot file a pattern twice). At most ``max_issues`` per run; the
@@ -62,6 +73,12 @@ DFLT_OWNERS = (
     "addaix",
     "Trufflepig-Travel",
 )
+#: Cosine (tf-idf) of the judged texts above which two candidates may be one pattern...
+DFLT_MERGE_THRESHOLD = 0.3
+#: ...when also at least this share of the smaller one's sessions is shared...
+DFLT_MERGE_OVERLAP = 0.5
+#: ...and a group never holds more than this many candidates.
+DFLT_MAX_GROUP = 6
 DFLT_MIN_SESSIONS = 5
 DFLT_PER_REPO = 3
 DFLT_OPEN_MINED_LIMIT = 10
@@ -200,9 +217,14 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
         "--limit",
         "5",
         "--json",
-        "number,title",
+        "number,title,body",
     )
-    return [f"#{i['number']} {i['title']}" for i in d or []]
+    # a candidate id lives in the body's hidden marker, not in the title: show it
+    return [
+        f"#{i['number']} {i['title']}"
+        + "".join(f" {t}" for t in terms if marker(t) in (i.get("body") or ""))
+        for i in d or []
+    ]
 
 
 def _git_remote_repo(path: str) -> str | None:
@@ -267,8 +289,80 @@ def default_owner_of(store: Store, *, setup_repo: str = DFLT_SETUP_REPO) -> Call
     return owner_of
 
 
-def render_issue(cand: dict, verdict: dict, *, private: bool) -> dict:
-    """The record ``ge file-batch`` takes: key, title, body, labels. Scrubbed."""
+def _overlap(a: dict, b: dict) -> float:
+    """Share of the smaller candidate's sessions that the other one also hit."""
+    x, y = set(a.get("sessions") or ()), set(b.get("sessions") or ())
+    return len(x & y) / min(len(x), len(y)) if x and y else 0.0
+
+
+def group_alike(
+    items: list[tuple[dict, dict]],
+    *,
+    threshold: float = DFLT_MERGE_THRESHOLD,
+    min_overlap: float = DFLT_MERGE_OVERLAP,
+    max_group: int = DFLT_MAX_GROUP,
+    embedder: Callable[[list[str]], list[list[float]]] | None = None,
+    key: Callable[[dict, dict], object] = lambda cand, verdict: None,
+) -> list[list[tuple[dict, dict]]]:
+    """Group judged ``(candidate, verdict)`` pairs that describe one pattern.
+
+    Wording alone cannot tell "a safe edit helper for files" from "a safe edit helper
+    for git commits" (the same words) nor the same pattern in two file shapes (other
+    words), so two candidates merge only when **all** of these hold: the same ``kind``,
+    the same detector ``signal`` and the same ``key(cand, verdict)`` (the caller passes
+    the owning repository), their sessions overlap by ``min_overlap`` of the smaller
+    set (the same sessions doing it two ways), and the judge's title, need and proposal
+    are alike (cosine at ``threshold``; ``embedder`` swaps tf-idf for embeddings, whose
+    scale is higher). A candidate joins a group only if it is similar to **every**
+    member (no chaining), and groups hold at most ``max_group``. Each group is ordered by
+    score, highest first (its first member files); groups keep the order of their best.
+
+    >>> v = lambda t: {'kind': 'component_gap', 'title': t, 'proposal': t}
+    >>> c = lambda i, s, ses: {'id': i, 'score': s, 'signal': 'rewrite', 'sessions': ses}
+    >>> g = group_alike([(c('a', 5, ['s1', 's2']), v('Add a safe file edit helper')),
+    ...                  (c('b', 9, ['s2', 's3']), v('Add a safe file edit helper command')),
+    ...                  (c('c', 1, ['s9']), v('Add a safe file edit helper tool'))])
+    >>> [[x[0]['id'] for x in grp] for grp in g]
+    [['b', 'a'], ['c']]
+    """
+    from astern.corrections import pairwise_similarity
+
+    texts = [
+        " ".join(str(v.get(k) or "") for k in ("title", "need", "proposal"))
+        for _, v in items
+    ]
+    text_sim = pairwise_similarity(texts, embedder=embedder)
+    order = sorted(range(len(items)), key=lambda i: -items[i][0].get("score", 0))
+
+    def alike(i: int, j: int) -> bool:
+        (ci, vi), (cj, vj) = items[i], items[j]
+        return (
+            vi["kind"] == vj["kind"]
+            and ci.get("signal") == cj.get("signal")
+            and key(ci, vi) == key(cj, vj)
+            and _overlap(ci, cj) >= float(min_overlap)
+            and text_sim(i, j) >= float(threshold)
+        )
+
+    groups: list[list[int]] = []
+    for i in order:
+        for g in groups:
+            if len(g) < int(max_group) and all(alike(i, j) for j in g):
+                g.append(i)
+                break
+        else:
+            groups.append([i])
+    return [[items[i] for i in g] for g in groups]
+
+
+def render_issue(
+    cand: dict, verdict: dict, *, private: bool, merged: list[dict] | None = None
+) -> dict:
+    """The record ``ge file-batch`` takes: key, title, body, labels. Scrubbed.
+
+    ``merged``: the other candidates of the group this issue stands for. Each gets a
+    hidden marker (so a lost map file cannot file it again) and one evidence line.
+    """
     from openloops.egress import scrub
 
     kind = verdict["kind"]
@@ -295,6 +389,14 @@ def render_issue(cand: dict, verdict: dict, *, private: bool) -> dict:
             f"Mined candidate `{cand['id']}`; its detector is re-run after the fix to check the pattern fell."
         ),
     ]
+    for m in merged or []:
+        lines += [
+            "",
+            (
+                f"Also judged the same pattern: candidate `{m['id']}` "
+                f"({m['n_sessions']} sessions, {m['n_hits']} times, signal `{m['signal']}`)."
+            ),
+        ]
     if private:
         lines += ["", f"Signature: `{cand.get('signature', '')[:160]}`", ""]
         lines += [
@@ -305,6 +407,7 @@ def render_issue(cand: dict, verdict: dict, *, private: bool) -> dict:
         "",
         f"_Filed by `astern propose` ({verdict['kind'].replace('_', ' ')}): {verdict.get('reason', '')}_",
         marker(cand["id"]),
+        *(marker(m["id"]) for m in merged or []),
     ]
     labels = [LABEL] + (["inferred-rule"] if kind == "inferred_rule" else [])
     return {
@@ -375,6 +478,27 @@ def ge_file(repo: str, records: list[dict], *, map_dir: Path) -> dict[str, str]:
     return out
 
 
+def _merge_into(store: Store, primary_id: str, others: list[dict], url: str) -> None:
+    """Record a filed group: the primary keeps every member's detector; members point at it."""
+    if not others:
+        return
+    primary = store.candidates[primary_id]
+    primary["detectors"] = [
+        primary["detector"],
+        *(m["detector"] for m in others if m["detector"] != primary["detector"]),
+    ]
+    store.candidates[primary_id] = primary
+    for m in others:
+        rec = store.candidates[m["id"]]
+        rec.update(
+            status="merged",
+            merged_into=primary_id,
+            issue=url,
+            note=f"merged into {primary_id}",
+        )
+        store.candidates[m["id"]] = rec
+
+
 def propose(
     *,
     top_k: int = DFLT_TOP_K,
@@ -394,8 +518,15 @@ def propose(
     owner_of: Callable | None = None,
     open_issues: Callable = default_open_issues,
     open_mined: Callable | None = None,
+    merge_threshold: float = DFLT_MERGE_THRESHOLD,
+    merge_overlap: float = DFLT_MERGE_OVERLAP,
+    max_group: int = DFLT_MAX_GROUP,
+    embedder: Callable | None = None,
 ) -> dict:
     """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
+
+    All ``top_k`` are judged before anything is filed, because candidates the judge
+    describes alike are filed as one issue (see the module docstring).
 
     Backpressure instead of a bare cap: a candidate needs ``min_sessions``; at most
     ``per_repo`` issues per repository per run; no filing into a repository already
@@ -417,10 +548,11 @@ def propose(
     pending: dict[str, list[dict]] = {}
     judged, noise, errors, skipped_dup, tokens = 0, 0, [], 0, 0
     queued: list[dict] = []
+    members: dict[str, list[dict]] = {}  # primary id -> the candidates merged into it
     open_mined = open_mined or default_open_mined
+    ready: list[tuple[dict, dict]] = []
+    owners_of: dict[str, str] = {}
     for cand in candidates(status="new", top=top_k, store=store):
-        if len(queued) >= max_issues:
-            break
         if cand.get("n_sessions", 0) < int(min_sessions):
             continue
         if cand.get("verdict", {}).get("kind") == "noise":
@@ -459,7 +591,22 @@ def propose(
         if not repo:
             errors.append({"id": cand["id"], "error": "no owning repository resolved"})
             continue
-        existing = [t for t in open_issues(repo, [cand["id"]]) if cand["id"] in t]
+        owners_of[cand["id"]] = repo
+        ready.append((cand, verdict))
+    for group in group_alike(
+        ready,
+        threshold=merge_threshold,
+        min_overlap=merge_overlap,
+        max_group=max_group,
+        embedder=embedder,
+        key=lambda c, v: owners_of[c["id"]],
+    ):
+        if len(queued) >= max_issues:
+            break
+        (cand, verdict), others = group[0], [c for c, _ in group[1:]]
+        repo = owners_of[cand["id"]]
+        ids = [cand["id"], *(m["id"] for m in others)]
+        existing = [t for i in ids for t in open_issues(repo, [i]) if i in t]
         if existing:
             skipped_dup += 1
             continue
@@ -476,6 +623,7 @@ def propose(
                 cand,
                 verdict,
                 private=True if target == private_repo else vis == "private",
+                merged=others,
             )
         except Exception as e:  # noqa: BLE001  a credential in one snippet must not stop the run
             errors.append({"id": cand["id"], "error": f"{type(e).__name__}: {e}"[:200]})
@@ -489,6 +637,7 @@ def propose(
         if target != repo:
             rec["title"] = f"[{shown}] {rec['title']}"
         pending.setdefault(target, []).append(rec)
+        members[cand["id"]] = others
         queued.append(
             {
                 "id": cand["id"],
@@ -496,6 +645,7 @@ def propose(
                 "for": shown,
                 "kind": verdict["kind"],
                 "title": rec["title"],
+                "merged": [m["id"] for m in others],
             }
         )
     filed = []
@@ -505,8 +655,18 @@ def propose(
             for rec in recs:
                 url = urls.get(rec["key"])
                 if url:
+                    # members first: a run that dies between the two leaves the
+                    # primary ``new``, and ``ge`` adopts its issue again by key
+                    _merge_into(store, rec["key"], members.get(rec["key"], []), url)
                     candidate_mark(rec["key"], "filed", issue=url, store=store)
-                    filed.append({"id": rec["key"], "repo": repo, "issue": url})
+                    filed.append(
+                        {
+                            "id": rec["key"],
+                            "repo": repo,
+                            "issue": url,
+                            "merged": [m["id"] for m in members.get(rec["key"], [])],
+                        }
+                    )
     return {
         "dry_run": dry_run,
         "judged": judged,
