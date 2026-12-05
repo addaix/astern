@@ -447,6 +447,72 @@ def _hooks_report(
     return agg, "\n".join(lines)
 
 
+def _reach_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+    """Distinct sessions per package, by signal. A subagent's signals count for its parent session."""
+    from astern.lenses.reach import SIGNALS
+
+    rows: dict[str, dict] = {}
+    for sid, findings in fbs.items():
+        try:
+            who = store.sessions[sid].get("parent_id") or sid
+        except KeyError:
+            who = sid
+        for f in _kinds_of(findings, "reach"):
+            ev = f.get("evidence") or {}
+            r = rows.setdefault(
+                f.get("label") or "?",
+                {
+                    "package": ev.get("package") or f.get("label"),
+                    "root": f.get("label"),
+                    "sessions": set(),
+                    "tool_sessions": set(),
+                    "by_signal": {s: set() for s in SIGNALS},
+                    "last": "",
+                },
+            )
+            r["sessions"].add(who)
+            for sig in ev.get("signals") or {}:
+                r["by_signal"].setdefault(sig, set()).add(who)
+            if ev.get("used_as_tool"):
+                r["tool_sessions"].add(who)
+            r["last"] = max(r["last"], ev.get("started_at") or "")
+    table = []
+    for r in rows.values():
+        table.append(
+            {
+                "package": r["package"],
+                "root": r["root"],
+                "sessions": len(r["sessions"]),
+                "used_as_tool": len(r["tool_sessions"]),
+                "by_signal": {s: len(v) for s, v in r["by_signal"].items() if v},
+                "last": r["last"],
+            }
+        )
+    table.sort(key=lambda r: (-r["used_as_tool"], -r["sessions"], r["root"]))
+    cols = ("home", "edit", "read", "run", "skill", "skill_reads", "agent", "mcp")
+    lines = [
+        f"# Reach report ({len(fbs)} sessions)",
+        "",
+        (
+            "Distinct sessions per package, by signal. *As tool* = run, skill, agent or MCP "
+            "from a session working on another package. Sweeps (transcripts reading many "
+            "packages) are left out of `read`."
+        ),
+        "",
+        "| package | sessions | as tool | " + " | ".join(cols) + " | last |",
+        "|---|---|---|" + "---|" * len(cols) + "---|",
+    ]
+    for r in table[:top]:
+        lines.append(
+            f"| `{r['root']}` | {r['sessions']} | {r['used_as_tool']} | "
+            + " | ".join(str(r["by_signal"].get(c, 0)) for c in cols)
+            + f" | {r['last'][:10]} |"
+        )
+    if not table:
+        lines.append("| none |" + " |" * (len(cols) + 3))
+    return {"packages": table[:top]}, "\n".join(lines)
+
+
 def _stats_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     rows = []
     for sid, findings in fbs.items():
@@ -501,6 +567,7 @@ _REPORTERS: dict[str, Callable[[dict, Store, int], tuple[dict, str]]] = {
     "tooling": _tooling_report,
     "stats": _stats_report,
     "hooks": _hooks_report,
+    "reach": _reach_report,
 }
 
 

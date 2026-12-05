@@ -109,6 +109,7 @@ BUILTIN_MODULES = (
     "synopsis",
     "routing",
     "hooks",
+    "reach",
 )
 
 

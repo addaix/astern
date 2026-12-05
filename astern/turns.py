@@ -273,6 +273,8 @@ def _tools(turn: list[dict]) -> list[dict]:
                     "input_text": full_text[:MAX_INPUT_TEXT_CHARS],
                     "input_chars": len(full_text),
                 }
+                if name in ("Agent", "Task") and isinstance(inp, dict):
+                    uses[tid]["subagent_type"] = str(inp.get("subagent_type") or "")
                 order.append(tid)
         elif m.get("type") == "user":
             for b in _blocks(m, "tool_result"):
