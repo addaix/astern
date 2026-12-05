@@ -336,3 +336,104 @@ def test_open_issues_shows_the_marker_of_a_candidate_filed_earlier(monkeypatch):
     )
     assert P.default_open_issues("o/r", ["rewrite-abc"]) == ["#7 T rewrite-abc"]
     assert P.default_open_issues("o/r", ["unrelated"]) == ["#7 T"]
+
+
+# --- a later run joins an issue already filed -------------------------------------
+
+
+def _run_with_comments(st, filed, comments, **kw):
+    return _run(st, filed, comment=lambda url, body: comments.append((url, body)), **kw)
+
+
+def test_a_later_alike_candidate_joins_the_filed_issue_instead_of_filing():
+    st = _two_fingerprints()
+    filed, comments = [], []
+    judge = _judge_by_signature(ALIKE)
+    first = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    (primary,) = [f["id"] for f in first["filed"]]
+    url = st.candidates[primary]["issue"]
+    out = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    assert out["filed"] == [] and len(filed) == 1  # no second issue
+    (anch,) = out["anchored"]
+    (member,) = anch["merged"]
+    assert anch["id"] == primary and anch["issue"] == url
+    m = st.candidates[member]
+    assert m["status"] == "merged" and m["merged_into"] == primary and m["issue"] == url
+    assert len(st.candidates[primary]["detectors"]) == 2
+    assert st.candidates[primary]["status"] == "filed"
+    ((c_url, body),) = comments
+    assert c_url == url and f"candidate `{member}`" in body and P.marker(member) in body
+    assert "astern show" not in body  # counts only, never evidence
+    # a third run finds nothing to do
+    out3 = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    assert out3["anchored"] == [] and len(comments) == 1
+
+
+def test_a_later_unlike_candidate_still_files_its_own_issue():
+    st = _two_fingerprints()
+    filed, comments = [], []
+    judge = _judge_by_signature(UNALIKE)
+    _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    out = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    assert len(out["filed"]) == 1 and out["anchored"] == [] and comments == []
+
+
+def test_a_dry_run_joins_nothing_and_comments_nothing():
+    st = _two_fingerprints()
+    filed, comments = [], []
+    judge = _judge_by_signature(ALIKE)
+    _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    out = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1, dry_run=True)
+    assert len(out["anchored"]) == 1 and comments == []
+    assert not any(c["status"] == "merged" for c in st.candidates.values())
+
+
+def test_a_failed_comment_leaves_the_candidate_new():
+    st = _two_fingerprints()
+    filed = []
+    judge = _judge_by_signature(ALIKE)
+    _run(st, filed, judge=judge, owner_of=_owner, top_k=1)
+
+    def boom(url, body):
+        raise RuntimeError("gh down")
+
+    out = _run(st, filed, judge=judge, owner_of=_owner, top_k=1, comment=boom)
+    assert out["anchored"] == [] and "gh down" in out["errors"][0]["error"]
+    assert len(R.candidates(status="new", store=st)) == 1
+
+
+def _three_fingerprints():
+    st = _two_fingerprints()
+    for i in range(4):
+        st.findings[f"rewrites/s{i}"].append(
+            {
+                "kind": "inline_script",
+                "evidence": {
+                    "fingerprint": "fp3",
+                    "first_line": "r='z'",
+                    "turn_index": 0,
+                    "turn_uuid": f"w{i}",
+                    "at": _ts(2),
+                },
+            }
+        )
+    R.recurring(store=st, signals="rewrite")
+    return st
+
+
+ALIKE3 = [*ALIKE, "Add a safe file edit helper tool"]
+
+
+def test_new_candidates_cannot_crowd_an_alike_one_out_of_its_anchor():
+    st = _three_fingerprints()
+    filed, comments = [], []
+    judge = _judge_by_signature(ALIKE3)
+    first = _run_with_comments(st, filed, comments, judge=judge, owner_of=_owner, top_k=1)
+    (primary,) = [f["id"] for f in first["filed"]]
+    assert st.candidates[primary]["owner_repo"] == "thorwhalen/ge"
+    out = _run_with_comments(
+        st, filed, comments, judge=judge, owner_of=_owner, top_k=2, max_group=2, max_issues=0
+    )
+    assert out["filed"] == [] and len(filed) == 1  # joined, even with no new issue allowed
+    assert len(out["anchored"][0]["merged"]) == 2 and len(comments) == 1
+    assert len(st.candidates[primary]["detectors"]) == 3
