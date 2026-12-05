@@ -39,7 +39,7 @@ import subprocess
 from collections.abc import Callable
 from datetime import datetime
 
-from astern.recurring import _iso, _now, detect_union
+from astern.recurring import STATUSES, _iso, _now, detect_union
 from astern.store import Store, mk_store
 
 DFLT_MIN_SESSIONS_AFTER = 100
@@ -202,10 +202,7 @@ def effect_report(*, store: str | Store | None = None) -> dict:
     """Shares of closed candidates with a verdict and with a reduction; the gaming counterparts."""
     store = mk_store(store)
     rows = [store.candidates[k] for k in store.candidates]
-    by = {
-        s: sum(1 for r in rows if r.get("status") == s)
-        for s in ("new", "filed", "noise", "closed", "verified", "recurred")
-    }
+    by = {s: sum(1 for r in rows if r.get("status") == s) for s in STATUSES}
     judged = [
         r for r in rows if r.get("effect") and r["effect"]["verdict"] != "inconclusive"
     ]

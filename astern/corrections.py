@@ -303,6 +303,28 @@ def _cos(a: dict[str, float], b: dict[str, float]) -> float:
     return sum(x * b.get(w, 0.0) for w, x in a.items())
 
 
+def pairwise_similarity(
+    texts: list[str],
+    *,
+    embedder: Callable[[list[str]], list[list[float]]] | None = None,
+) -> Callable[[int, int], float]:
+    """``sim(i, j)``: cosine of ``texts[i]`` and ``texts[j]``.
+
+    tf-idf over the texts by default; ``embedder`` (unit-norm rows) swaps in real
+    embeddings. The two backends sit on different scales (embeddings of same-domain
+    sentences are rarely below 0.4), so a threshold belongs to its backend.
+
+    >>> sim = pairwise_similarity(['add edit helper', 'add edit helper', 'cache model'])
+    >>> round(sim(0, 1), 2), sim(0, 2) < 0.2
+    (1.0, True)
+    """
+    if embedder is None:
+        vecs, _ = _tfidf([_terms(t) for t in texts])
+        return lambda i, j: _cos(vecs[i], vecs[j])
+    emb = embedder(list(texts))
+    return lambda i, j: sum(x * y for x, y in zip(emb[i], emb[j]))
+
+
 def _cluster(
     rows: list[dict],
     *,
@@ -321,12 +343,7 @@ def _cluster(
             i = parent[i]
         return i
 
-    if embedder is None:
-        vecs, _ = _tfidf(docs)
-        sim = lambda i, j: _cos(vecs[i], vecs[j])
-    else:
-        emb = embedder([r["text"] for r in rows])
-        sim = lambda i, j: sum(x * y for x, y in zip(emb[i], emb[j]))
+    sim = pairwise_similarity([r["text"] for r in rows], embedder=embedder)
     for i in range(n):
         for j in range(i + 1, n):
             if sim(i, j) >= threshold:
