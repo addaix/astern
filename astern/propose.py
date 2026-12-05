@@ -21,8 +21,13 @@ signal, kind and owning repository (:func:`group_alike`: tf-idf cosine, or the
 its highest-scoring member, listing the others; the others are marked ``merged`` (with
 ``merged_into`` and the issue link) so a second run files nothing, and the group's
 detector specs are kept together in ``detectors`` so ``effect`` measures the whole
-pattern. ``merge_threshold`` above 1 turns grouping off. A candidate that only appears
-in a later run is not folded into an issue filed earlier.
+pattern. ``merge_threshold`` above 1 turns grouping off.
+
+A candidate that only appears in a later run is checked against the candidates already
+``filed`` (their judged verdicts are **anchors**, compared pair by pair under the
+same rule). One that joins an anchor's group files nothing: it is marked ``merged`` into
+the anchor, its detector joins the anchor's ``detectors``, and a comment on the existing
+issue (the ``comment=`` seam) says so. The comment carries only counts, never evidence.
 
 Filing is a separate step through ``ge file-batch``: one batch per repository, label
 ``mined``, the candidate id as the idempotency key *and* as a hidden marker in the body
@@ -38,7 +43,7 @@ also carries ``astern show`` pointers and the signature. Every body passes
 Seams (keyword arguments): ``judge``, ``file`` (a callable ``(repo, records) -> {key: url}``),
 ``visibility`` (a callable ``repo -> 'public'|'private'``), ``owner_of`` (a callable
 ``(kind, verdict, candidate) -> repo``), ``open_issues`` (a callable
-``(repo, terms) -> [str]``).
+``(repo, terms) -> [str]``), ``comment`` (a callable ``(issue_url, body) -> None``).
 
 >>> classify_prompt_key = 'x'
 >>> marker('rewrite-abc')
@@ -478,15 +483,46 @@ def ge_file(repo: str, records: list[dict], *, map_dir: Path) -> dict[str, str]:
     return out
 
 
+def default_comment(issue_url: str, body: str) -> None:
+    """Comment on an existing issue with ``gh``; raises when it fails."""
+    r = subprocess.run(
+        ["gh", "issue", "comment", issue_url, "--body", body],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if r.returncode != 0:
+        raise RuntimeError(f"gh issue comment failed: {r.stderr.strip()[:200]}")
+
+
+def render_anchor_comment(anchor: dict, joined: list[dict]) -> str:
+    """The comment for an issue already filed: counts only, plus a marker per candidate."""
+    from openloops.egress import scrub
+
+    lines = [
+        f"Also judged the same pattern as candidate `{anchor['id']}`, seen later:",
+        "",
+        *(
+            f"- candidate `{m['id']}` ({m['n_sessions']} sessions, {m['n_hits']} times, "
+            f"signal `{m['signal']}`, score {round(float(m.get('score') or 0), 2)})"
+            for m in joined
+        ),
+        "",
+        "_Added by `astern propose`: its detector now counts toward this pattern._",
+        *(marker(m["id"]) for m in joined),
+    ]
+    return scrub("\n".join(lines), where=anchor["id"])
+
+
 def _merge_into(store: Store, primary_id: str, others: list[dict], url: str) -> None:
     """Record a filed group: the primary keeps every member's detector; members point at it."""
     if not others:
         return
     primary = store.candidates[primary_id]
-    primary["detectors"] = [
-        primary["detector"],
-        *(m["detector"] for m in others if m["detector"] != primary["detector"]),
-    ]
+    primary["detectors"] = list(primary.get("detectors") or [primary["detector"]])
+    for m in others:
+        if m["detector"] not in primary["detectors"]:
+            primary["detectors"].append(m["detector"])
     store.candidates[primary_id] = primary
     for m in others:
         rec = store.candidates[m["id"]]
@@ -497,6 +533,77 @@ def _merge_into(store: Store, primary_id: str, others: list[dict], url: str) -> 
             note=f"merged into {primary_id}",
         )
         store.candidates[m["id"]] = rec
+
+
+def _join_filed(
+    ready: list[tuple[dict, dict]],
+    filed: list[dict],
+    *,
+    owners_of: dict[str, str],
+    owner_of: Callable,
+    store: Store,
+    dry_run: bool,
+    comment: Callable,
+    anchored: list[dict],
+    errors: list[dict],
+    threshold: float,
+    min_overlap: float,
+    embedder: Callable | None,
+) -> list[tuple[dict, dict]]:
+    """Attach judged ``ready`` pairs to the filed candidate (an anchor) they read alike to.
+
+    Each attached candidate is merged into its anchor and one comment per anchor says so
+    (a dry run only reports); the pairs that matched no anchor are returned for grouping.
+    An anchor is compared only after the cheap checks (kind, signal, owner, sessions),
+    pair by pair with the same rule as :func:`group_alike`, so a new candidate cannot be
+    kept from its anchor by other new candidates taking the group's places.
+    """
+    anchors = []
+    for a in filed:
+        if a.get("verdict") and a.get("issue") and a.get("detector"):
+            repo = a.get("owner_repo") or owner_of(a["verdict"]["kind"], a["verdict"], a)
+            if repo:
+                anchors.append((a, a["verdict"], repo))
+    joined: dict[str, list[dict]] = {}
+    rest = []
+    for cand, verdict in ready:
+        for a, a_verdict, repo in anchors:
+            if (
+                a_verdict["kind"] == verdict["kind"]
+                and a.get("signal") == cand.get("signal")
+                and repo == owners_of[cand["id"]]
+                and _overlap(a, cand) >= float(min_overlap)
+                and len(
+                    group_alike(
+                        [(a, a_verdict), (cand, verdict)],
+                        threshold=threshold,
+                        min_overlap=min_overlap,
+                        max_group=2,
+                        embedder=embedder,
+                        key=lambda c, v: repo,
+                    )
+                )
+                == 1
+            ):
+                joined.setdefault(a["id"], []).append(cand)
+                break
+        else:
+            rest.append((cand, verdict))
+    for a, _, _ in anchors:
+        members = joined.get(a["id"])
+        if not members:
+            continue
+        if not dry_run:
+            try:
+                comment(a["issue"], render_anchor_comment(a, members))
+            except Exception as e:  # noqa: BLE001  the candidates stay new for the next run
+                errors.append({"id": a["id"], "error": f"{type(e).__name__}: {e}"[:200]})
+                continue
+            _merge_into(store, a["id"], members, a["issue"])
+        anchored.append(
+            {"id": a["id"], "issue": a["issue"], "merged": [m["id"] for m in members]}
+        )
+    return rest
 
 
 def propose(
@@ -522,6 +629,7 @@ def propose(
     merge_overlap: float = DFLT_MERGE_OVERLAP,
     max_group: int = DFLT_MAX_GROUP,
     embedder: Callable | None = None,
+    comment: Callable = default_comment,
 ) -> dict:
     """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
 
@@ -536,6 +644,9 @@ def propose(
 
     ``dry_run`` judges and writes the records but files nothing and marks nothing filed
     (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+
+    A new candidate judged alike to one already ``filed`` is not filed: it is merged into
+    that one and ``comment(issue_url, body)`` is called (``anchored`` in the result).
     """
     from astern.recurring import candidate_mark, candidates
     from astern.tools import _mk_claude_judge
@@ -548,6 +659,7 @@ def propose(
     pending: dict[str, list[dict]] = {}
     judged, noise, errors, skipped_dup, tokens = 0, 0, [], 0, 0
     queued: list[dict] = []
+    owner_for: dict[str, str] = {}  # primary id -> its owning repository (not where it is filed)
     members: dict[str, list[dict]] = {}  # primary id -> the candidates merged into it
     open_mined = open_mined or default_open_mined
     ready: list[tuple[dict, dict]] = []
@@ -593,6 +705,22 @@ def propose(
             continue
         owners_of[cand["id"]] = repo
         ready.append((cand, verdict))
+    anchored: list[dict] = []
+    if ready:
+        ready = _join_filed(
+            ready,
+            candidates(status="filed", top=10**9, store=store),
+            owners_of=owners_of,
+            owner_of=owner_of,
+            store=store,
+            dry_run=dry_run,
+            comment=comment,
+            anchored=anchored,
+            errors=errors,
+            threshold=merge_threshold,
+            min_overlap=merge_overlap,
+            embedder=embedder,
+        )
     for group in group_alike(
         ready,
         threshold=merge_threshold,
@@ -638,6 +766,7 @@ def propose(
             rec["title"] = f"[{shown}] {rec['title']}"
         pending.setdefault(target, []).append(rec)
         members[cand["id"]] = others
+        owner_for[cand["id"]] = repo
         queued.append(
             {
                 "id": cand["id"],
@@ -658,6 +787,9 @@ def propose(
                     # members first: a run that dies between the two leaves the
                     # primary ``new``, and ``ge`` adopts its issue again by key
                     _merge_into(store, rec["key"], members.get(rec["key"], []), url)
+                    own = store.candidates[rec["key"]]
+                    own["owner_repo"] = owner_for[rec["key"]]  # later runs anchor on it
+                    store.candidates[rec["key"]] = own
                     candidate_mark(rec["key"], "filed", issue=url, store=store)
                     filed.append(
                         {
@@ -675,6 +807,7 @@ def propose(
         "duplicates_skipped": skipped_dup,
         "queued": queued,
         "filed": filed,
+        "anchored": anchored,
         "errors": errors,
         "records": pending if dry_run else None,
     }
