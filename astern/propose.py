@@ -392,8 +392,10 @@ def render_issue(
     for m in merged or []:
         lines += [
             "",
-            f"Also judged the same pattern: candidate `{m['id']}` "
-            f"({m['n_sessions']} sessions, {m['n_hits']} times, signal `{m['signal']}`).",
+            (
+                f"Also judged the same pattern: candidate `{m['id']}` "
+                f"({m['n_sessions']} sessions, {m['n_hits']} times, signal `{m['signal']}`)."
+            ),
         ]
     if private:
         lines += ["", f"Signature: `{cand.get('signature', '')[:160]}`", ""]
