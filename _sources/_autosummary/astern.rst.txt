@@ -21,6 +21,7 @@
    judge
    ledger
    lenses
+   packages
    propose
    provenance
    recall

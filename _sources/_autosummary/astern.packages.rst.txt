@@ -1,0 +1,28 @@
+astern.packages
+===============
+
+.. automodule:: astern.packages
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SKIP_DIRS
+      MAX_ROOT_PARTS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_universe
+      discover_universe
+      normalize
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Package
+      Universe
+   

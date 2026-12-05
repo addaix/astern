@@ -1,4 +1,4 @@
-> built 2026-12-05 18:35 UTC from afce4f2 (main) · astern 0.0.26. Details: build_info.json
+> built 2026-12-05 18:40 UTC from 9941da2 (main) · astern 0.0.27. Details: build_info.json
 
 # index.html.md
 
@@ -883,31 +883,32 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 
 ### Modules
 
-| [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                      |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.             |
-| [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.  |
-| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.    |
-| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.              |
-| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.          |
-| [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                             |
-| [`items`](_autosummary/astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                      |
-| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.         |
-| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                  |
-| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.     |
-| [`propose`](_autosummary/astern.propose.html.md#module-astern.propose)         | `propose`: triage new `recurring` candidates and file them where they belong.             |
-| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                               |
-| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                     |
-| [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.          |
-| [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)         | Keep astern's store and recall index fresh, and say so when they are not.                 |
-| [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                       |
-| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.               |
-| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                             |
-| [`store`](_autosummary/astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.          |
-| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window. |
-| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.          |
-| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.     |
-| [`views`](_autosummary/astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                            |
+| [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                        |
+|----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.               |
+| [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
+| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
+| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.                |
+| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.            |
+| [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                               |
+| [`items`](_autosummary/astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                        |
+| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.           |
+| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)           | Idempotency: what has already been analyzed, so no token is spent twice.                    |
+| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.       |
+| [`packages`](_autosummary/astern.packages.html.md#module-astern.packages)       | The package universe: which repositories exist, what they ship, and how a path maps to one. |
+| [`propose`](_autosummary/astern.propose.html.md#module-astern.propose)         | `propose`: triage new `recurring` candidates and file them where they belong.               |
+| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)   | From a line of code back to the session turn that wrote it.                                 |
+| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)           | Recall: what did past sessions already think, try and decide about X?                       |
+| [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)     | `recurring`: what keeps happening across sessions, as scored, stable candidates.            |
+| [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)         | Keep astern's store and recall index fresh, and say so when they are not.                   |
+| [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                         |
+| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.                 |
+| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                               |
+| [`store`](_autosummary/astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.            |
+| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
+| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
+| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.       |
+| [`views`](_autosummary/astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                              |
 
 
 # _autosummary/astern.improve.html.md
@@ -1320,6 +1321,113 @@ The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one 
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/astern.packages.html.md
+
+# astern.packages
+
+The package universe: which repositories exist, what they ship, and how a path maps to one.
+
+A seam for lenses that need to say *which package* something touched (`astern.lenses.reach`).
+[`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe) is plain data (package roots with their console scripts and importable
+names, plus the skills, subagents and MCP servers each package serves); anything can build one.
+[`discover_universe()`](_autosummary/astern.packages.html.md#astern.packages.discover_universe) is the default builder: git repositories under the projects
+folder (`$PP`), the scripts of their `pyproject.toml` / `package.json`, and the skills
+and agents linked from the Claude home. A lens takes `packages=` (a [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe), or a
+zero-argument callable returning one) and never reads a manifest itself.
+
+Paths are compared after [`normalize()`](_autosummary/astern.packages.html.md#astern.packages.normalize), which rewrites every machine’s project root
+(`/Users/<me>/Dropbox/py/proj`, `/root/py/proj`, `~/py/proj`) to `$PP`: a
+transcript mirrored from another machine matches the same packages.
+
+```pycon
+>>> normalize('cd /Users/me/Dropbox/py/proj/t/astern && ls /root/py/proj/i/dol')
+'cd $PP/t/astern && ls $PP/i/dol'
+>>> u = Universe(packages={'t/astern': Package('astern', 't/astern')})
+>>> u.package_of('$PP/t/astern/astern/turns.py'), u.package_of('/root/worktrees/t/astern-38/x.py')
+('t/astern', 't/astern')
+>>> u.package_of('$PP/t/other/x.py') is None
+True
+```
+
+### Module Attributes
+
+| [`SKIP_DIRS`](_autosummary/astern.packages.html.md#astern.packages.SKIP_DIRS)      | Folders never searched for repositories.                              |
+|-----------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`MAX_ROOT_PARTS`](_autosummary/astern.packages.html.md#astern.packages.MAX_ROOT_PARTS) | Deepest package root, in path parts below `$PP` (`i/o/pkg` is three). |
+
+### Functions
+
+| [`default_universe`](_autosummary/astern.packages.html.md#astern.packages.default_universe)()                              | [`discover_universe()`](_autosummary/astern.packages.html.md#astern.packages.discover_universe) with the environment's folders, once per process.            |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| [`discover_universe`](_autosummary/astern.packages.html.md#astern.packages.discover_universe)([pp, claude_home, max_depth]) | Build a [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe) from the git repositories under `pp` (`$PP`) and a Claude home. |
+| [`normalize`](_autosummary/astern.packages.html.md#astern.packages.normalize)(text)                                 | Rewrite every machine's projects folder to `$PP` (see the module docstring).                                                      |
+
+### Classes
+
+| [`Package`](_autosummary/astern.packages.html.md#astern.packages.Package)(name, root[, scripts, modules])   | One repository: `root` is relative to `$PP` (`t/astern`).                   |
+|--------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe)([packages, skills, agents, mcp]) | The packages, and which package serves each skill, subagent and MCP server. |
+
+### astern.packages.MAX_ROOT_PARTS *= 4*
+
+Deepest package root, in path parts below `$PP` (`i/o/pkg` is three).
+
+### *class* astern.packages.Package(name, root, scripts=frozenset({}), modules=frozenset({}))
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One repository: `root` is relative to `$PP` (`t/astern`).
+
+### astern.packages.SKIP_DIRS *= frozenset({'.venv', '_\_pycache_\_', '_agent_work', '_tmp', 'node_modules', 'venv'})*
+
+Folders never searched for repositories.
+
+### *class* astern.packages.Universe(packages=dict(), skills=dict(), agents=dict(), mcp=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The packages, and which package serves each skill, subagent and MCP server.
+
+#### package_of(path)
+
+The root of the package a path lies in (`$PP/...`, or a worktree), else `None`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### unique_map(attr)
+
+`{name: root}` over every package for `scripts` or `modules`, ambiguous names dropped.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.packages.default_universe()
+
+[`discover_universe()`](_autosummary/astern.packages.html.md#astern.packages.discover_universe) with the environment’s folders, once per process.
+
+* **Return type:**
+  [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe)
+
+### astern.packages.discover_universe(pp=None, , claude_home=None, max_depth=3)
+
+Build a [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe) from the git repositories under `pp` (`$PP`) and a Claude home.
+
+Skills and subagents come from each repository’s `skills/` and `.claude/skills/` and
+`agents/`, and from the Claude home’s `skills/` and `agents/` entries, which are
+usually links into a repository (their real path decides the owner).
+
+* **Return type:**
+  [`Universe`](_autosummary/astern.packages.html.md#astern.packages.Universe)
+
+### astern.packages.normalize(text)
+
+Rewrite every machine’s projects folder to `$PP` (see the module docstring).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/astern.propose.html.md
@@ -3460,16 +3568,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-05 18:35 UTC** from commit <a href="https://github.com/addaix/astern/commit/afce4f272f61289cae18d6343a1d4ed1449492bd"><code>afce4f2</code></a> on branch <code>main</code>, for **astern 0.0.26** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:40 UTC** from commit <a href="https://github.com/addaix/astern/commit/9941da2ccfcd0188ec0f73eeed4d4eff33e78a60"><code>9941da2</code></a> on branch <code>main</code>, for **astern 0.0.27** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.27) is behind the latest release on PyPI (0.0.28): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/afce4f272f61289cae18d6343a1d4ed1449492bd"><code>afce4f272f61289cae18d6343a1d4ed1449492bd</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/9941da2ccfcd0188ec0f73eeed4d4eff33e78a60"><code>9941da2ccfcd0188ec0f73eeed4d4eff33e78a60</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3480,9 +3590,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47554472748">47554472748</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47554927480">47554927480</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>afce4f272f61289cae18d6343a1d4ed1449492bd</code> (in the history of the built commit) |
+| Event commit | <code>9941da2ccfcd0188ec0f73eeed4d4eff33e78a60</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3507,13 +3617,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.26/">0.0.26</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.28/">0.0.28</a>, newer than the documented version (0.0.27).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout afce4f272f61289cae18d6343a1d4ed1449492bd
+git checkout 9941da2ccfcd0188ec0f73eeed4d4eff33e78a60
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

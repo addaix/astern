@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T18:35:23Z",
+  "built_at": "2026-12-05T18:40:13Z",
   "package": {
     "name": "astern",
-    "version": "0.0.26",
+    "version": "0.0.27",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "afce4f272f61289cae18d6343a1d4ed1449492bd",
-    "short_commit": "afce4f2",
+    "commit": "9941da2ccfcd0188ec0f73eeed4d4eff33e78a60",
+    "short_commit": "9941da2",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/afce4f272f61289cae18d6343a1d4ed1449492bd",
+    "commit_url": "https://github.com/addaix/astern/commit/9941da2ccfcd0188ec0f73eeed4d4eff33e78a60",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "afce4f272f61289cae18d6343a1d4ed1449492bd",
+    "sha": "9941da2ccfcd0188ec0f73eeed4d4eff33e78a60",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47554472748",
-    "run_url": "https://github.com/addaix/astern/actions/runs/47554472748",
+    "run_id": "47554927480",
+    "run_url": "https://github.com/addaix/astern/actions/runs/47554927480",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,19 +55,21 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 25,
-    "objects_documented": 195
+    "modules_documented": 26,
+    "objects_documented": 204
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.26",
-    "relation": "same",
+    "latest": "0.0.28",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout afce4f272f61289cae18d6343a1d4ed1449492bd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 9941da2ccfcd0188ec0f73eeed4d4eff33e78a60\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.27) is behind the latest release on PyPI (0.0.28): `pip install astern` gives newer code than these docs describe."
+    ]
   }
 }
