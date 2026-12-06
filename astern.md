@@ -1,4 +1,4 @@
-> built 2026-12-05 19:17 UTC from f96f3ab (main) · astern 0.0.28. Details: build_info.json
+> built 2026-12-06 20:28 UTC from f4de030 (main) · astern 0.0.29. Details: build_info.json
 
 # index.html.md
 
@@ -3134,7 +3134,7 @@ Run `sync` first: this reads the store, never the transcripts.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
+### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, homes=None, kinds=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
 
 Run an LLM lens over the synced sessions, newest first, under the ledger.
 
@@ -3154,6 +3154,10 @@ schema to the CLI as `--json-schema`; a rejected answer then costs a CLI-side
 retry (the whole conversation resent). The default embeds the schema in the
 prompt instead and parses loosely, trading strict validation for a predictable,
 single-pass bill.
+
+`homes` and `kinds` narrow the batch to some homes (`claude` for this
+machine’s main account) and record kinds (`session` for top-level transcripts,
+leaving subagents out); comma-separated, default every one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3592,7 +3596,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-05 19:17 UTC** from commit <a href="https://github.com/addaix/astern/commit/f96f3ab4d968b6a9c6b9219031650bdf5d9842bb"><code>f96f3ab</code></a> on branch <code>main</code>, for **astern 0.0.28** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 20:28 UTC** from commit <a href="https://github.com/addaix/astern/commit/f4de0307dd505eb02e2f7035d01180bb42c3f7fe"><code>f4de030</code></a> on branch <code>main</code>, for **astern 0.0.29** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3601,7 +3605,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/f96f3ab4d968b6a9c6b9219031650bdf5d9842bb"><code>f96f3ab4d968b6a9c6b9219031650bdf5d9842bb</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/f4de0307dd505eb02e2f7035d01180bb42c3f7fe"><code>f4de0307dd505eb02e2f7035d01180bb42c3f7fe</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3612,9 +3616,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47558643056">47558643056</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47697645525">47697645525</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f96f3ab4d968b6a9c6b9219031650bdf5d9842bb</code> (in the history of the built commit) |
+| Event commit | <code>f4de0307dd505eb02e2f7035d01180bb42c3f7fe</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3639,13 +3643,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.28/">0.0.28</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.29/">0.0.29</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout f96f3ab4d968b6a9c6b9219031650bdf5d9842bb
+git checkout f4de0307dd505eb02e2f7035d01180bb42c3f7fe
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

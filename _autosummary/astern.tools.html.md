@@ -162,7 +162,7 @@ Run `sync` first: this reads the store, never the transcripts.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
+### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, homes=None, kinds=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
 
 Run an LLM lens over the synced sessions, newest first, under the ledger.
 
@@ -182,6 +182,10 @@ schema to the CLI as `--json-schema`; a rejected answer then costs a CLI-side
 retry (the whole conversation resent). The default embeds the schema in the
 prompt instead and parses loosely, trading strict validation for a predictable,
 single-pass bill.
+
+`homes` and `kinds` narrow the batch to some homes (`claude` for this
+machine’s main account) and record kinds (`session` for top-level transcripts,
+leaving subagents out); comma-separated, default every one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
