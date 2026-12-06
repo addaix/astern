@@ -165,7 +165,7 @@ def test_records_filters_by_project_and_recency(store):
 
 def test_records_rejects_an_unknown_grain(store):
     with pytest.raises(ValueError):
-        list(R.records("episodes", store=store))
+        list(R.records("chapters", store=store))
 
 
 # --- the session_turns / subagent_turns split ---------------------------------

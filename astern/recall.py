@@ -26,9 +26,11 @@ Three grains, deliberately separate corpora rather than one mixed pile:
   and includes it only when asked (``grains`` names it, or
   ``include_subagents=True``).
 
-A fourth grain, ``episodes`` (consecutive turns on one topic), is the natural
-unit for "the thinking around X" and is deliberately **not** here — see
-thorwhalen/astern#7.
+- ``episodes`` — one record per run of consecutive turns on one topic, as the
+  ``episodes`` lens cuts a top-level session (on compactions, away summaries, time
+  gaps and file-set changes): the prompts, the closing answer and any recap. The
+  natural unit for *the thinking around X*. Opt-in like ``subagent_turns``: name
+  it in ``grains`` until it proves itself against the other two.
 
 ``ir`` (and its ``ef`` / ``vd`` dependencies) is an optional extra:
 ``pip install "astern[recall]"``. Every import of it is lazy and inside
@@ -53,7 +55,7 @@ from typing import Any
 from astern.store import Store, mk_store
 
 #: The grains astern indexes, and the ir corpus name each becomes.
-GRAINS = ("session_synopses", "session_turns", "subagent_turns")
+GRAINS = ("session_synopses", "session_turns", "subagent_turns", "episodes")
 
 #: A session's own ``kind`` field (see ``astern.sources.KINDS``) selects which
 #: grain its turns feed. Missing/empty defaults to ``"session"`` — older stores,
@@ -67,9 +69,8 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: when named explicitly or ``include_subagents=True``.
 DFLT_RECALL_GRAINS = ("session_synopses", "session_turns")
 
-# seam candidate: `episodes` — consecutive turns on one topic, split on
-# embedding-distance jumps and file-set overlap (plus compact_boundary /
-# away_summary). A third grain here, an H lens upstream. See astern#7.
+#: How much of an episode's text a record carries (prompts, closing answer, recap).
+EPISODE_TEXT_CHARS = 4000
 
 #: The embedder every astern corpus is built with unless told otherwise.
 #: ``ir``'s local ``all-MiniLM-L6-v2`` — offline after a one-time model
@@ -133,6 +134,19 @@ METADATA_KEYS = {
         "parent_id",
         "parent_title",
         "parent_project",
+    ),
+    "episodes": (
+        "session_id",
+        "title",
+        "project",
+        "cwd",
+        "started_at",
+        "ended_at",
+        "timestamp",
+        "start_index",
+        "n_turns",
+        "starts_on",
+        "files",
     ),
 }
 
@@ -363,6 +377,67 @@ def _synopsis_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
     }
 
 
+def episode_text(evidence: dict, *, max_chars: int = EPISODE_TEXT_CHARS) -> str:
+    """The prose an episode finding becomes: its prompts, closing answer and recap.
+
+    >>> print(episode_text({'prompts': ['fix the parser', 'and its test'],
+    ...                     'closing_summary': 'Both pass.', 'recap': ''}))
+    Asked:
+    - fix the parser
+    - and its test
+    Ended with: Both pass.
+    """
+    lines = []
+    prompts = [p for p in (evidence.get("prompts") or []) if str(p).strip()]
+    if prompts:
+        lines.append("Asked:")
+        lines += [f"- {p}" for p in prompts]
+    if evidence.get("closing_summary"):
+        lines.append(f"Ended with: {evidence['closing_summary']}")
+    if evidence.get("recap"):
+        lines.append(f"Recap: {evidence['recap']}")
+    return "\n".join(lines)[:max_chars]
+
+
+def _episode_findings(store: Store, sid: str, session: dict) -> list[dict]:
+    """The session's ``episodes`` findings: stored by ``sync``, else cut now (no tokens)."""
+    key = f"episodes/{sid}"
+    try:
+        if key in store.findings:
+            return [f for f in store.findings[key] if f.get("kind") == "episode"]
+        turns = list(store.turns[sid]) if sid in store.turns else []
+    except (KeyError, ValueError):
+        return []
+    from astern.lenses.episodes import episodes as cut
+
+    return cut(session, turns)
+
+
+def _episode_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
+    """One record per episode of a session that carries prose."""
+    fields = _session_fields(sid, session)
+    for f in _episode_findings(store, sid, session):
+        ev = f.get("evidence") or {}
+        text = episode_text(ev)
+        if not text:
+            continue
+        start = ev.get("start_index")
+        yield {
+            "id": f"{sid}:ep{start}",
+            "text": text,
+            **fields,
+            "started_at": ev.get("started_at") or "",
+            "ended_at": ev.get("ended_at") or "",
+            "timestamp": ev.get("ended_at") or "",
+            "start_index": start,
+            "end_index": ev.get("end_index"),
+            "n_turns": ev.get("n_turns") or 0,
+            "starts_on": ev.get("starts_on") or "",
+            "files": list(ev.get("files") or []),
+            "pointer": f"astern show {sid} --turns {(start or 0) + 1}",
+        }
+
+
 def _files_touched(turn: dict) -> list[str]:
     """The files an Edit/Write/NotebookEdit touched in this turn, deduped.
 
@@ -488,6 +563,8 @@ def records(
     ):
         if grain == "session_synopses":
             yield from _synopsis_records(store, sid, session)
+        elif grain == "episodes":
+            yield from _episode_records(store, sid, session)
         elif grain == "session_turns":
             yield from _turn_records(store, sid, session, include_full=include_full)
         else:
@@ -524,6 +601,11 @@ def subagent_turn_records() -> list[dict]:
     return list(records("subagent_turns"))
 
 
+def episode_records() -> list[dict]:
+    """Every episode record of the top-level sessions in the default store — ``ir``'s fetcher."""
+    return list(records("episodes"))
+
+
 #: grain -> the registry entry ``ir`` persists for it. The fetchers are named,
 #: never passed: an entry that held a callable could not be written to disk.
 CORPUS_SPECS: dict[str, dict] = {
@@ -545,6 +627,12 @@ CORPUS_SPECS: dict[str, dict] = {
         "strategy": {"name": "ClaudeTurn", "params": {"include_full": False}},
         "metadata_keys": list(METADATA_KEYS["subagent_turns"]),
     },
+    "episodes": {
+        "kind": "records",
+        "fetcher": "astern.recall:episode_records",
+        "strategy": {"name": "Chunked", "params": {"text_key": "text"}},
+        "metadata_keys": list(METADATA_KEYS["episodes"]),
+    },
 }
 
 
@@ -559,7 +647,7 @@ def _grains(grain: str) -> list[str]:
     differently (see :func:`_recall_grain_names`).
 
     >>> _grains('all')
-    ['session_synopses', 'session_turns', 'subagent_turns']
+    ['session_synopses', 'session_turns', 'subagent_turns', 'episodes']
     >>> _grains('session_turns')
     ['session_turns']
     """
