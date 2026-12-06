@@ -304,12 +304,33 @@ def _usage(turn: list[dict]) -> dict:
     return tot
 
 
-#: ``system`` subtypes written while the person is away: idle time, not the turn's work.
-IDLE_SYSTEM_SUBTYPES = ("away_summary",)
+#: ``system`` subtypes written as the turn's work ends. Others (an ``away_summary``, a
+#: ``bridge_status`` or ``informational`` line, an idle compaction) can be written when
+#: the person comes back, hours later, so they never say when the turn ended.
+WORK_SYSTEM_SUBTYPES = ("turn_duration", "stop_hook_summary")
+
+
+def is_work_record(msg: Mapping) -> bool:
+    """Whether a record of a turn is its work: the assistant's lines, tool results, and
+    the ``system`` lines written as the turn ends. Hook attachments, queued or injected
+    (``isMeta``) prompts and other system lines are not: a resumed session files its
+    SessionStart hooks in the previous turn.
+
+    >>> is_work_record({"type": "assistant"}), is_work_record({"type": "attachment"})
+    (True, False)
+    >>> is_work_record({"type": "system", "subtype": "bridge_status"})
+    False
+    """
+    t = msg.get("type")
+    if t == "assistant":
+        return True
+    if t == "user":
+        return is_tool_result(msg)
+    return t == "system" and msg.get("subtype") in WORK_SYSTEM_SUBTYPES
 
 
 def _ended_at(user_msg: dict, turn: list[dict]) -> str:
-    """The latest timestamp of the turn's records, records of idle time excluded.
+    """The latest timestamp of the prompt and the turn's work records (:func:`is_work_record`).
 
     >>> _ended_at({"timestamp": "2026-12-01T10:00:00Z"},
     ...           [{"type": "assistant", "timestamp": "2026-12-01T10:07:00Z"},
@@ -319,8 +340,8 @@ def _ended_at(user_msg: dict, turn: list[dict]) -> str:
     return max(
         (
             str(m.get("timestamp"))
-            for m in (user_msg, *turn)
-            if m.get("timestamp") and m.get("subtype") not in IDLE_SYSTEM_SUBTYPES
+            for m in (user_msg, *(m for m in turn if is_work_record(m)))
+            if m.get("timestamp")
         ),
         default="",
     )

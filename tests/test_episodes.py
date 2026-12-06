@@ -329,17 +329,15 @@ def test_a_stored_turn_without_ended_at_ends_at_its_last_system_record():
     assert _cuts([busy, _t(1, ts="2026-12-01T15:01:00Z")]) == [(0, 1, "start")]
 
 
-def test_an_away_summary_time_is_not_the_end_of_the_turn():
-    """The recap is written while the person is away; the gap still counts from the work."""
+def test_lines_written_on_return_are_not_the_end_of_the_turn():
+    """An away recap or an idle compaction can come hours later: not the turn's work (#57)."""
+    late = "2026-12-01T19:00:00Z"
     t0 = _t(
         0,
         ts="2026-12-01T10:00:00Z",
         system=[
-            {
-                "subtype": "away_summary",
-                "content": "r",
-                "timestamp": "2026-12-01T19:00:00Z",
-            }
+            {"subtype": "away_summary", "content": "r", "timestamp": late},
+            {"subtype": "compact_boundary", "timestamp": late},
         ],
     )
     assert _ended(t0).hour == 10

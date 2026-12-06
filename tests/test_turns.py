@@ -307,8 +307,11 @@ def test_a_turn_ends_at_its_last_record():
     assert turns[0]["ended_at"] > turns[0]["timestamp"]
 
 
-def test_an_away_summary_is_idle_time_not_the_turn_s_end():
-    """Claude Code writes the recap while the person is away: it is not work (#57)."""
+def test_a_resume_does_not_end_the_previous_turn():
+    """A resumed session files its SessionStart hooks and status lines in the previous
+    turn; the gap before the next prompt is still idle time (#57)."""
+    from astern.lenses.episodes import segment
+
     recs = _two_turns()
     second = next(
         i
@@ -316,15 +319,32 @@ def test_an_away_summary_is_idle_time_not_the_turn_s_end():
         if r.get("type") == "user" and r["message"]["content"] == "second"
     )
     last_work = recs[second - 1]["timestamp"]
-    recs.insert(
-        second,
+    back = "2099-01-01T00:00:00Z"
+    recs[second:second] = [
         {
             "type": "system",
             "subtype": "away_summary",
-            "content": "recap",
-            "timestamp": "2099-01-01T00:00:00Z",
-            "uuid": "aw",
+            "content": "r",
+            "timestamp": back,
+            "uuid": "a1",
         },
-    )
+        {
+            "type": "attachment",
+            "attachment": {"type": "hook_success", "hookEvent": "SessionStart"},
+            "timestamp": back,
+            "uuid": "a2",
+        },
+        {
+            "type": "system",
+            "subtype": "bridge_status",
+            "content": "active",
+            "timestamp": back,
+            "uuid": "a3",
+        },
+    ]
+    recs[second + 3]["timestamp"] = "2099-01-01T00:00:05Z"
     turns = list(iter_turns(recs))
     assert turns[0]["ended_at"] == last_work
+    assert [ep["starts_on"] for ep in segment(turns)][-1] in ("gap", "away")
+    turns[0]["system"] = [s for s in turns[0]["system"] if s["subtype"] != "away_summary"]
+    assert [ep["starts_on"] for ep in segment(turns)] == ["start", "gap"]
