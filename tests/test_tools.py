@@ -323,3 +323,30 @@ def test_judge_dry_run_reports_strict_schema_flag(store):
     assert result["strict_schema"] is False
     result2 = tools.judge("synopsis", store=store, dry_run=True, strict_schema=True)
     assert result2["strict_schema"] is True
+
+
+def test_judge_homes_and_kinds_narrow_the_batch(store):
+    from astern.lenses import load_builtin_lenses
+
+    load_builtin_lenses()
+    for sid, home, kind in [
+        ("a", "claude", "session"),
+        ("b", "claude", "subagent"),
+        ("c", "claude-iq", "session"),
+        ("d", "tw", "session"),
+    ]:
+        store.sessions[sid] = {
+            "session_id": sid,
+            "home": home,
+            "kind": kind,
+            "ended_at": f"2026-12-0{ord(sid) - 96}T00:00:00Z",
+        }
+
+    def picked(**kw):
+        result = tools.judge("synopsis", store=store, dry_run=True, **kw)
+        return [r["session_id"] for r in result["sessions"]]
+
+    assert picked() == ["d", "c", "b", "a"]  # default: every home and kind
+    assert picked(homes="claude", kinds="session") == ["a"]
+    assert picked(homes="claude,tw") == ["d", "b", "a"]
+    assert picked(kinds="session", max_sessions=2) == ["d", "c"]

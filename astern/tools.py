@@ -478,12 +478,21 @@ def _synced(
     since_days: float | None,
     projects: str | None,
     max_sessions: int | None,
+    homes: str | None = None,
+    kinds: str | None = None,
 ) -> list[tuple[str, dict]]:
-    """The synced sessions a judging run should consider, newest first."""
+    """The synced sessions a judging run should consider, newest first.
+
+    ``homes`` and ``kinds`` are comma-separated allow-lists matched exactly against a
+    session record's ``home`` (``claude``, ``claude-iq``, a mirror's name) and ``kind``
+    (``session``, ``subagent``, ...); ``None`` keeps every one.
+    """
     if session_id:
         sid = _resolve(store, session_id)
         return [(sid, store.sessions[sid])]
     keep = [p.strip() for p in (projects or "").split(",") if p.strip()]
+    only_homes = _csv_set(homes)
+    only_kinds = _csv_set(kinds)
     cutoff = (
         (datetime.now(timezone.utc).timestamp() - since_days * 86400)
         if since_days
@@ -492,6 +501,10 @@ def _synced(
     rows = []
     for sid in store.sessions:
         s = store.sessions[sid]
+        if only_homes and s.get("home") not in only_homes:
+            continue
+        if only_kinds and s.get("kind") not in only_kinds:
+            continue
         if keep and not any(
             k in (s.get("project") or "") or k in (s.get("project_slug") or "")
             for k in keep
@@ -503,6 +516,17 @@ def _synced(
         rows.append((sid, s))
     rows.sort(key=lambda r: r[1].get("ended_at") or "", reverse=True)
     return rows[:max_sessions] if max_sessions else rows
+
+
+def _csv_set(value: str | None) -> set[str]:
+    """The non-empty items of a comma-separated string, as a set.
+
+    >>> sorted(_csv_set("claude, tw,,"))
+    ['claude', 'tw']
+    >>> _csv_set(None)
+    set()
+    """
+    return {v.strip() for v in (value or "").split(",") if v.strip()}
 
 
 def _judgments(store: Store, lens_name: str) -> list[dict]:
@@ -524,6 +548,8 @@ def judge(
     max_sessions: int | None = None,
     since_days: float | None = None,
     projects: str | None = None,
+    homes: str | None = None,
+    kinds: str | None = None,
     model: str = "haiku",
     effort: str | None = None,
     max_chars: int | None = None,
@@ -551,6 +577,10 @@ def judge(
     retry (the whole conversation resent). The default embeds the schema in the
     prompt instead and parses loosely, trading strict validation for a predictable,
     single-pass bill.
+
+    ``homes`` and ``kinds`` narrow the batch to some homes (``claude`` for this
+    machine's main account) and record kinds (``session`` for top-level transcripts,
+    leaving subagents out); comma-separated, default every one.
     """
     store = mk_store(store)
     load_builtin_lenses()
@@ -577,6 +607,8 @@ def judge(
         since_days=since_days,
         projects=projects,
         max_sessions=max_sessions,
+        homes=homes,
+        kinds=kinds,
     ):
         turns = list(store.turns[sid]) if sid in store.turns else []
         entry = _ledger.get_entry(store.ledger, sid)
