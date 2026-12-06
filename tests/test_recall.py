@@ -359,6 +359,20 @@ def test_index_registers_then_builds_each_grain(fake_ir):
     assert out["corpora"]["session_turns"]["n_records"] == 2
 
 
+def test_index_registers_again_only_a_grain_whose_spec_changed(fake_ir, monkeypatch):
+    """A metadata key added since an install registered its corpora (#57) reaches it."""
+    R.index("session_turns")
+    fake_ir.clear()
+    R.index("session_turns")
+    assert [c[0] for c in fake_ir] == ["build"]
+    entry = sys.modules["ir"].registry.get("session_turns")
+    keys = [k for k in entry["params"]["metadata_keys"] if k != "pointer"]
+    entry["params"] = {**entry["params"], "metadata_keys": keys}  # as an older install
+    fake_ir.clear()
+    R.index("session_turns")
+    assert [c[0] for c in fake_ir] == ["register", "build"]
+
+
 def test_index_of_one_grain_only(fake_ir):
     out = R.index("session_turns")
     assert list(out["corpora"]) == ["session_turns"]
