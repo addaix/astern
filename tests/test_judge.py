@@ -188,3 +188,25 @@ def test_claude_not_found_is_reported_without_touching_subprocess(monkeypatch):
     j = claude_judge("hello", schema=SCHEMA)
     assert isinstance(j, Judgment)
     assert "not found on PATH" in j.error
+
+
+def test_the_judge_runs_in_a_stable_folder_not_the_callers(monkeypatch, tmp_path):
+    import os
+
+    from astern.judge import DFLT_JUDGE_CWD
+
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(kw.get("cwd"))
+        return _fake_run({"result": "{}", "usage": {}})(cmd, **kw)
+
+    gone = tmp_path / "worktree"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()  # the caller's folder vanishes mid-batch
+    monkeypatch.setattr("astern.judge.shutil.which", lambda _b: "/usr/bin/claude")
+    monkeypatch.setattr("astern.judge.subprocess.run", run)
+    claude_judge("hello", model="haiku")
+    claude_judge("hello", model="haiku", cwd=None)
+    assert seen == [DFLT_JUDGE_CWD, None] and os.path.isdir(DFLT_JUDGE_CWD)

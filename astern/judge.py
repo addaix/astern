@@ -58,11 +58,18 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 
 DFLT_MODEL = "haiku"
 DFLT_TIMEOUT_S = 900
+#: Where the judge's ``claude`` runs unless told otherwise: a folder that always
+#: exists and holds no project. The caller's own folder is wrong twice: a project's
+#: ``.claude`` settings and hooks would apply to the judge, and a batch launched from
+#: a folder that is later removed (a worktree) fails every call that follows with
+#: "the current directory no longer exists" (2026-12-06: 953 calls of one batch).
+DFLT_JUDGE_CWD = tempfile.gettempdir()
 
 #: Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
 #: ``--safe-mode`` (not ``--bare``: see the module docstring) drops CLAUDE.md, skills,
@@ -230,8 +237,12 @@ def claude_judge(
     timeout_s: int = DFLT_TIMEOUT_S,
     claude_bin: str = "claude",
     strict_schema: bool = False,
+    cwd: str | None = DFLT_JUDGE_CWD,
 ) -> Judgment:
     """Run ``claude -p`` headless on ``prompt`` and return a :class:`Judgment`.
+
+    ``cwd`` is the folder ``claude`` runs in (default :data:`DFLT_JUDGE_CWD`, never
+    the caller's; ``None`` inherits it).
 
     Tools are disabled and customizations skipped (:data:`SANDBOX_FLAGS`): the judge
     reads what it is given and answers; it never explores. ``schema`` requests
@@ -281,6 +292,7 @@ def claude_judge(
             text=True,
             timeout=timeout_s,
             check=False,
+            cwd=cwd,
         )
     except subprocess.TimeoutExpired:
         return Judgment(
