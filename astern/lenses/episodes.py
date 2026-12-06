@@ -12,8 +12,10 @@ A new episode starts before a turn when one of these says the topic changed:
   the person resetting the context). An automatic one only means the context was
   full, which says nothing about the topic, so it never splits;
 - ``away``: the previous turn held an ``away_summary`` (the person left and came back);
-- ``gap``: more than ``gap_hours`` passed between the end of the previous turn (its
-  start plus its ``turn_duration``) and this one;
+- ``gap``: more than ``gap_hours`` passed between the end of the previous turn (the
+  latest of its start plus its ``turn_duration`` and its last work record: an
+  assistant line, a tool result, a ``turn_duration`` or ``stop_hook_summary``; what a
+  resume or an away recap writes is not work) and this one;
 - ``files``: the turn reads or edits project files, the episode's last ``file_window``
   turns did too, and the two sets share none. Files under a ``.claude`` folder (skills,
   plans, memory, read because instructions say so) are not about the topic and are
@@ -47,6 +49,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from astern.lenses import finding, lens
+from astern.turns import WORK_SYSTEM_SUBTYPES
 
 #: Tool calls whose digest is a file path, and so say what a turn is about.
 FILE_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -129,25 +132,34 @@ def _when(ts: str) -> datetime | None:
 
 
 def _ended(turn: dict) -> datetime | None:
-    """When a turn finished: its start plus its ``turn_duration``, if recorded.
+    """When a turn finished: the latest of its start plus its ``turn_duration``, its
+    ``ended_at`` (its last work record) and the times of its kept ``turn_duration`` and
+    ``stop_hook_summary`` records (which a turn stored before ``ended_at`` existed still
+    has). Other system lines (an ``away_summary``, an idle compaction) can be written
+    when the person comes back, so they never end a turn.
 
     >>> _ended({"timestamp": "2026-12-01T10:00:00Z",
     ...         "system": [{"subtype": "turn_duration", "durationMs": 5400000}]}).hour
     11
+    >>> _ended({"timestamp": "2026-12-01T10:00:00Z", "ended_at": "2026-12-01T12:00:00Z"}).hour
+    12
     >>> _ended({"timestamp": ""}) is None
     True
     """
     start = _when(turn.get("timestamp") or "")
     if start is None:
         return None
-    ms = 0
+    ms, ends = 0, [_when(turn.get("ended_at") or "")]
     for rec in turn.get("system") or []:
-        if isinstance(rec, dict) and rec.get("subtype") == "turn_duration":
+        if not isinstance(rec, dict) or rec.get("subtype") not in WORK_SYSTEM_SUBTYPES:
+            continue
+        ends.append(_when(rec.get("timestamp") or ""))
+        if rec.get("subtype") == "turn_duration":
             try:
                 ms += int(rec.get("durationMs") or 0)
             except (TypeError, ValueError):
                 continue
-    return start + timedelta(milliseconds=ms)
+    return max([start + timedelta(milliseconds=ms), *(e for e in ends if e is not None)])
 
 
 def _idle_hours(prev: dict, turn: dict) -> float | None:
@@ -238,7 +250,7 @@ def _episode(turns: list[dict], starts_on: str, *, recap: str) -> dict:
     }
 
 
-@lens("episodes", version=1, kind="H")
+@lens("episodes", version=2, kind="H")
 def episodes(session: dict, turns: list[dict], **ctx) -> list[dict]:
     """A session cut into runs of consecutive turns on one topic (``episode`` findings)."""
     if (session.get("kind") or "session") != "session":
@@ -258,7 +270,7 @@ def episodes(session: dict, turns: list[dict], **ctx) -> list[dict]:
             "n_turns": len(ep["turns"]),
             "starts_on": ep["starts_on"],
             "started_at": first.get("timestamp") or "",
-            "ended_at": last.get("timestamp") or "",
+            "ended_at": last.get("ended_at") or last.get("timestamp") or "",
             "end_uuid": last.get("uuid"),
             "files": ep["files"][:MAX_FILES],
             "n_files": len(ep["files"]),
