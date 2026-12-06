@@ -1,4 +1,4 @@
-> built 2026-12-06 20:44 UTC from 3b9496c (main) · astern 0.0.30. Details: build_info.json
+> built 2026-12-06 20:57 UTC from 73f124b (main) · astern 0.0.31. Details: build_info.json
 
 # index.html.md
 
@@ -1125,22 +1125,36 @@ True
 
 ### Module Attributes
 
-| [`SANDBOX_FLAGS`](_autosummary/astern.judge.html.md#astern.judge.SANDBOX_FLAGS)   | Flags that make one headless call a stateless, tool-less, corpus-neutral judge.   |
-|------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`INPUT_KEYS`](_autosummary/astern.judge.html.md#astern.judge.INPUT_KEYS)      | The usage keys that are billed as input.                                          |
+| [`DFLT_JUDGE_CWD`](_autosummary/astern.judge.html.md#astern.judge.DFLT_JUDGE_CWD)   | an empty folder of its own, created on each call if missing.                    |
+|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`SANDBOX_FLAGS`](_autosummary/astern.judge.html.md#astern.judge.SANDBOX_FLAGS)    | Flags that make one headless call a stateless, tool-less, corpus-neutral judge. |
+| [`INPUT_KEYS`](_autosummary/astern.judge.html.md#astern.judge.INPUT_KEYS)       | The usage keys that are billed as input.                                        |
 
 ### Functions
 
-| [`claude_judge`](_autosummary/astern.judge.html.md#astern.judge.claude_judge)(prompt, \*[, schema, model, ...])   | Run `claude -p` headless on `prompt` and return a [`Judgment`](_autosummary/astern.judge.html.md#astern.judge.Judgment).   |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`input_tokens`](_autosummary/astern.judge.html.md#astern.judge.input_tokens)(usage)                              | Billed input of one call: fresh input plus both halves of the cache.                                           |
-| [`replay_judge`](_autosummary/astern.judge.html.md#astern.judge.replay_judge)(answers, \*[, default])             | A judge that answers from a mapping of prompt → text; for tests and dry runs.                                  |
-| [`total_tokens`](_autosummary/astern.judge.html.md#astern.judge.total_tokens)(usage)                              | Input (all three flavours) plus output.                                                                        |
+| [`claude_judge`](_autosummary/astern.judge.html.md#astern.judge.claude_judge)(prompt, \*[, schema, model, ...])   | Run `claude -p` headless on `prompt` and return a [`Judgment`](_autosummary/astern.judge.html.md#astern.judge.Judgment).                                                                           |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`input_tokens`](_autosummary/astern.judge.html.md#astern.judge.input_tokens)(usage)                              | Billed input of one call: fresh input plus both halves of the cache.                                                                                                                   |
+| [`judge_cwd`](_autosummary/astern.judge.html.md#astern.judge.judge_cwd)([cwd])                                 | The folder a judge call runs in: `cwd` as given, [`DFLT_JUDGE_CWD`](_autosummary/astern.judge.html.md#astern.judge.DFLT_JUDGE_CWD) (created if missing) for the default, `None` to inherit the caller's. |
+| [`replay_judge`](_autosummary/astern.judge.html.md#astern.judge.replay_judge)(answers, \*[, default])             | A judge that answers from a mapping of prompt → text; for tests and dry runs.                                                                                                          |
+| [`total_tokens`](_autosummary/astern.judge.html.md#astern.judge.total_tokens)(usage)                              | Input (all three flavours) plus output.                                                                                                                                                |
 
 ### Classes
 
 | [`Judgment`](_autosummary/astern.judge.html.md#astern.judge.Judgment)(text[, data, usage, cost_usd, ...])   | What one judge call returned and what it cost.   |
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------|
+
+### astern.judge.DFLT_JUDGE_CWD *= PosixPath('/home/runner/.local/share/astern/judge-cwd')*
+
+an empty folder of its own,
+created on each call if missing. The caller’s own folder is wrong twice: a project’s
+`.claude` settings and hooks would apply to the judge, and a batch launched from
+a folder that is later removed (a worktree) fails every call that follows with
+“the current directory no longer exists” (2026-12-06: 953 calls of one batch). A
+temp folder is no better: a Claude Code session’s `TMPDIR` is per session.
+
+* **Type:**
+  Where the judge’s `claude` runs unless told otherwise
 
 ### astern.judge.INPUT_KEYS *= ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')*
 
@@ -1167,9 +1181,13 @@ Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
 hooks, plugins and MCP; `--tools ""` empties the tool set; the persistence flag
 keeps the call out of `~/.claude/projects`.
 
-### astern.judge.claude_judge(prompt, , schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False)
+### astern.judge.claude_judge(prompt, , schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False, cwd='stable')
 
 Run `claude -p` headless on `prompt` and return a [`Judgment`](_autosummary/astern.judge.html.md#astern.judge.Judgment).
+
+`cwd` is the folder `claude` runs in (default: [`DFLT_JUDGE_CWD`](_autosummary/astern.judge.html.md#astern.judge.DFLT_JUDGE_CWD), never
+the caller’s; `None` inherits it). A folder that cannot be made or entered is
+a failed judgment, never an exception.
 
 Tools are disabled and customizations skipped ([`SANDBOX_FLAGS`](_autosummary/astern.judge.html.md#astern.judge.SANDBOX_FLAGS)): the judge
 reads what it is given and answers; it never explores. `schema` requests
@@ -1202,6 +1220,14 @@ Billed input of one call: fresh input plus both halves of the cache.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### astern.judge.judge_cwd(cwd='stable')
+
+The folder a judge call runs in: `cwd` as given, [`DFLT_JUDGE_CWD`](_autosummary/astern.judge.html.md#astern.judge.DFLT_JUDGE_CWD)
+(created if missing) for the default, `None` to inherit the caller’s.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.judge.replay_judge(answers, , default=None)
 
@@ -3642,7 +3668,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-06 20:44 UTC** from commit <a href="https://github.com/addaix/astern/commit/3b9496ce11552febfead25e97ffd4e5f17ce76cc"><code>3b9496c</code></a> on branch <code>main</code>, for **astern 0.0.30** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 20:57 UTC** from commit <a href="https://github.com/addaix/astern/commit/73f124be4d001bf53a0739183419d02523ffe206"><code>73f124b</code></a> on branch <code>main</code>, for **astern 0.0.31** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3651,7 +3677,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/3b9496ce11552febfead25e97ffd4e5f17ce76cc"><code>3b9496ce11552febfead25e97ffd4e5f17ce76cc</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/73f124be4d001bf53a0739183419d02523ffe206"><code>73f124be4d001bf53a0739183419d02523ffe206</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3662,9 +3688,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47699368019">47699368019</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47700664480">47700664480</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3b9496ce11552febfead25e97ffd4e5f17ce76cc</code> (in the history of the built commit) |
+| Event commit | <code>73f124be4d001bf53a0739183419d02523ffe206</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3689,13 +3715,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.30/">0.0.30</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.31/">0.0.31</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 3b9496ce11552febfead25e97ffd4e5f17ce76cc
+git checkout 73f124be4d001bf53a0739183419d02523ffe206
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

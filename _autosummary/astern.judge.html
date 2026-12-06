@@ -195,10 +195,13 @@ a predictable bill.</p></li>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.SANDBOX_FLAGS" title="astern.judge.SANDBOX_FLAGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SANDBOX_FLAGS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD" title="astern.judge.DFLT_JUDGE_CWD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a></p></td>
+<td><p>an empty folder of its own, created on each call if missing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.judge.SANDBOX_FLAGS" title="astern.judge.SANDBOX_FLAGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SANDBOX_FLAGS</span></code></a></p></td>
 <td><p>Flags that make one headless call a stateless, tool-less, corpus-neutral judge.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.judge.INPUT_KEYS" title="astern.judge.INPUT_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INPUT_KEYS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.INPUT_KEYS" title="astern.judge.INPUT_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INPUT_KEYS</span></code></a></p></td>
 <td><p>The usage keys that are billed as input.</p></td>
 </tr>
 </tbody>
@@ -212,10 +215,13 @@ a predictable bill.</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.judge.input_tokens" title="astern.judge.input_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">input_tokens</span></code></a>(usage)</p></td>
 <td><p>Billed input of one call: fresh input plus both halves of the cache.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.replay_judge" title="astern.judge.replay_judge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">replay_judge</span></code></a>(answers, *[, default])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.judge_cwd" title="astern.judge.judge_cwd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judge_cwd</span></code></a>([cwd])</p></td>
+<td><p>The folder a judge call runs in: <code class="docutils literal notranslate"><span class="pre">cwd</span></code> as given, <a class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD" title="astern.judge.DFLT_JUDGE_CWD"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a> (created if missing) for the default, <code class="docutils literal notranslate"><span class="pre">None</span></code> to inherit the caller's.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.judge.replay_judge" title="astern.judge.replay_judge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">replay_judge</span></code></a>(answers, *[, default])</p></td>
 <td><p>A judge that answers from a mapping of prompt → text; for tests and dry runs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.judge.total_tokens" title="astern.judge.total_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">total_tokens</span></code></a>(usage)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.judge.total_tokens" title="astern.judge.total_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">total_tokens</span></code></a>(usage)</p></td>
 <td><p>Input (all three flavours) plus output.</p></td>
 </tr>
 </tbody>
@@ -228,6 +234,21 @@ a predictable bill.</p></li>
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.judge.DFLT_JUDGE_CWD">
+<span class="sig-prename descclassname"><span class="pre">astern.judge.</span></span><span class="sig-name descname"><span class="pre">DFLT_JUDGE_CWD</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">PosixPath('/home/runner/.local/share/astern/judge-cwd')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.judge.DFLT_JUDGE_CWD" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.judge.DFLT_JUDGE_CWD'">¶</a></dt>
+<dd><p>an empty folder of its own,
+created on each call if missing. The caller’s own folder is wrong twice: a project’s
+<code class="docutils literal notranslate"><span class="pre">.claude</span></code> settings and hooks would apply to the judge, and a batch launched from
+a folder that is later removed (a worktree) fails every call that follows with
+“the current directory no longer exists” (2026-12-06: 953 calls of one batch). A
+temp folder is no better: a Claude Code session’s <code class="docutils literal notranslate"><span class="pre">TMPDIR</span></code> is per session.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Where the judge’s <code class="docutils literal notranslate"><span class="pre">claude</span></code> runs unless told otherwise</p>
+</dd>
+</dl>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.judge.INPUT_KEYS">
 <span class="sig-prename descclassname"><span class="pre">astern.judge.</span></span><span class="sig-name descname"><span class="pre">INPUT_KEYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('input_tokens',</span> <span class="pre">'cache_creation_input_tokens',</span> <span class="pre">'cache_read_input_tokens')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.judge.INPUT_KEYS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.judge.INPUT_KEYS'">¶</a></dt>
@@ -260,8 +281,11 @@ keeps the call out of <code class="docutils literal notranslate"><span class="pr
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.judge.claude_judge">
-<span class="sig-prename descclassname"><span class="pre">astern.judge.</span></span><span class="sig-name descname"><span class="pre">claude_judge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'haiku'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">effort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">system</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">900</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_bin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'claude'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/judge.html#claude_judge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.judge.claude_judge" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.judge.claude_judge'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.judge.</span></span><span class="sig-name descname"><span class="pre">claude_judge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'haiku'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">effort</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">system</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">900</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_bin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'claude'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'stable'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/judge.html#claude_judge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.judge.claude_judge" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.judge.claude_judge'">¶</a></dt>
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> headless on <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and return a <a class="reference internal" href="#astern.judge.Judgment" title="astern.judge.Judgment"><code class="xref py py-class docutils literal notranslate"><span class="pre">Judgment</span></code></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cwd</span></code> is the folder <code class="docutils literal notranslate"><span class="pre">claude</span></code> runs in (default: <a class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD" title="astern.judge.DFLT_JUDGE_CWD"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a>, never
+the caller’s; <code class="docutils literal notranslate"><span class="pre">None</span></code> inherits it). A folder that cannot be made or entered is
+a failed judgment, never an exception.</p>
 <p>Tools are disabled and customizations skipped (<a class="reference internal" href="#astern.judge.SANDBOX_FLAGS" title="astern.judge.SANDBOX_FLAGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SANDBOX_FLAGS</span></code></a>): the judge
 reads what it is given and answers; it never explores. <code class="docutils literal notranslate"><span class="pre">schema</span></code> requests
 structured output.</p>
@@ -293,6 +317,17 @@ retries included.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.judge.judge_cwd">
+<span class="sig-prename descclassname"><span class="pre">astern.judge.</span></span><span class="sig-name descname"><span class="pre">judge_cwd</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cwd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'stable'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/judge.html#judge_cwd"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.judge.judge_cwd" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.judge.judge_cwd'">¶</a></dt>
+<dd><p>The folder a judge call runs in: <code class="docutils literal notranslate"><span class="pre">cwd</span></code> as given, <a class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD" title="astern.judge.DFLT_JUDGE_CWD"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a>
+(created if missing) for the default, <code class="docutils literal notranslate"><span class="pre">None</span></code> to inherit the caller’s.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -333,6 +368,7 @@ for a real (empty) verdict, which is the one thing a replay judge must not do.</
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.judge.DFLT_JUDGE_CWD'" class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD"><code class="docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.INPUT_KEYS'" class="reference internal" href="#astern.judge.INPUT_KEYS"><code class="docutils literal notranslate"><span class="pre">INPUT_KEYS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.Judgment'" class="reference internal" href="#astern.judge.Judgment"><code class="docutils literal notranslate"><span class="pre">Judgment</span></code></a><ul>
 <li><a :data-current="activeSection === '#astern.judge.Judgment.num_turns'" class="reference internal" href="#astern.judge.Judgment.num_turns"><code class="docutils literal notranslate"><span class="pre">Judgment.num_turns</span></code></a></li>
@@ -341,6 +377,7 @@ for a real (empty) verdict, which is the one thing a replay judge must not do.</
 <li><a :data-current="activeSection === '#astern.judge.SANDBOX_FLAGS'" class="reference internal" href="#astern.judge.SANDBOX_FLAGS"><code class="docutils literal notranslate"><span class="pre">SANDBOX_FLAGS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.claude_judge'" class="reference internal" href="#astern.judge.claude_judge"><code class="docutils literal notranslate"><span class="pre">claude_judge()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.input_tokens'" class="reference internal" href="#astern.judge.input_tokens"><code class="docutils literal notranslate"><span class="pre">input_tokens()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.judge.judge_cwd'" class="reference internal" href="#astern.judge.judge_cwd"><code class="docutils literal notranslate"><span class="pre">judge_cwd()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.replay_judge'" class="reference internal" href="#astern.judge.replay_judge"><code class="docutils literal notranslate"><span class="pre">replay_judge()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.judge.total_tokens'" class="reference internal" href="#astern.judge.total_tokens"><code class="docutils literal notranslate"><span class="pre">total_tokens()</span></code></a></li>
 </ul>
@@ -356,7 +393,7 @@ for a real (empty) verdict, which is the one thing a replay judge must not do.</
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=61a342a2"></script>
+<script src="../_static/documentation_options.js?v=c5dbc6bb"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

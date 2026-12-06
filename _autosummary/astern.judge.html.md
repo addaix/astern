@@ -58,22 +58,36 @@ True
 
 ### Module Attributes
 
-| [`SANDBOX_FLAGS`](#astern.judge.SANDBOX_FLAGS)   | Flags that make one headless call a stateless, tool-less, corpus-neutral judge.   |
-|------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`INPUT_KEYS`](#astern.judge.INPUT_KEYS)      | The usage keys that are billed as input.                                          |
+| [`DFLT_JUDGE_CWD`](#astern.judge.DFLT_JUDGE_CWD)   | an empty folder of its own, created on each call if missing.                    |
+|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`SANDBOX_FLAGS`](#astern.judge.SANDBOX_FLAGS)    | Flags that make one headless call a stateless, tool-less, corpus-neutral judge. |
+| [`INPUT_KEYS`](#astern.judge.INPUT_KEYS)       | The usage keys that are billed as input.                                        |
 
 ### Functions
 
-| [`claude_judge`](#astern.judge.claude_judge)(prompt, \*[, schema, model, ...])   | Run `claude -p` headless on `prompt` and return a [`Judgment`](#astern.judge.Judgment).   |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| [`input_tokens`](#astern.judge.input_tokens)(usage)                              | Billed input of one call: fresh input plus both halves of the cache.                                           |
-| [`replay_judge`](#astern.judge.replay_judge)(answers, \*[, default])             | A judge that answers from a mapping of prompt → text; for tests and dry runs.                                  |
-| [`total_tokens`](#astern.judge.total_tokens)(usage)                              | Input (all three flavours) plus output.                                                                        |
+| [`claude_judge`](#astern.judge.claude_judge)(prompt, \*[, schema, model, ...])   | Run `claude -p` headless on `prompt` and return a [`Judgment`](#astern.judge.Judgment).                                                                           |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`input_tokens`](#astern.judge.input_tokens)(usage)                              | Billed input of one call: fresh input plus both halves of the cache.                                                                                                                   |
+| [`judge_cwd`](#astern.judge.judge_cwd)([cwd])                                 | The folder a judge call runs in: `cwd` as given, [`DFLT_JUDGE_CWD`](#astern.judge.DFLT_JUDGE_CWD) (created if missing) for the default, `None` to inherit the caller's. |
+| [`replay_judge`](#astern.judge.replay_judge)(answers, \*[, default])             | A judge that answers from a mapping of prompt → text; for tests and dry runs.                                                                                                          |
+| [`total_tokens`](#astern.judge.total_tokens)(usage)                              | Input (all three flavours) plus output.                                                                                                                                                |
 
 ### Classes
 
 | [`Judgment`](#astern.judge.Judgment)(text[, data, usage, cost_usd, ...])   | What one judge call returned and what it cost.   |
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------|
+
+### astern.judge.DFLT_JUDGE_CWD *= PosixPath('/home/runner/.local/share/astern/judge-cwd')*
+
+an empty folder of its own,
+created on each call if missing. The caller’s own folder is wrong twice: a project’s
+`.claude` settings and hooks would apply to the judge, and a batch launched from
+a folder that is later removed (a worktree) fails every call that follows with
+“the current directory no longer exists” (2026-12-06: 953 calls of one batch). A
+temp folder is no better: a Claude Code session’s `TMPDIR` is per session.
+
+* **Type:**
+  Where the judge’s `claude` runs unless told otherwise
 
 ### astern.judge.INPUT_KEYS *= ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')*
 
@@ -100,9 +114,13 @@ Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
 hooks, plugins and MCP; `--tools ""` empties the tool set; the persistence flag
 keeps the call out of `~/.claude/projects`.
 
-### astern.judge.claude_judge(prompt, , schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False)
+### astern.judge.claude_judge(prompt, , schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False, cwd='stable')
 
 Run `claude -p` headless on `prompt` and return a [`Judgment`](#astern.judge.Judgment).
+
+`cwd` is the folder `claude` runs in (default: [`DFLT_JUDGE_CWD`](#astern.judge.DFLT_JUDGE_CWD), never
+the caller’s; `None` inherits it). A folder that cannot be made or entered is
+a failed judgment, never an exception.
 
 Tools are disabled and customizations skipped ([`SANDBOX_FLAGS`](#astern.judge.SANDBOX_FLAGS)): the judge
 reads what it is given and answers; it never explores. `schema` requests
@@ -135,6 +153,14 @@ Billed input of one call: fresh input plus both halves of the cache.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### astern.judge.judge_cwd(cwd='stable')
+
+The folder a judge call runs in: `cwd` as given, [`DFLT_JUDGE_CWD`](#astern.judge.DFLT_JUDGE_CWD)
+(created if missing) for the default, `None` to inherit the caller’s.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.judge.replay_judge(answers, , default=None)
 

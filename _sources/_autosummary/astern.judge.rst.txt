@@ -8,6 +8,7 @@ astern.judge
 
    .. autosummary::
    
+      DFLT_JUDGE_CWD
       SANDBOX_FLAGS
       INPUT_KEYS
    
@@ -17,6 +18,7 @@ astern.judge
    
       claude_judge
       input_tokens
+      judge_cwd
       replay_judge
       total_tokens
    
