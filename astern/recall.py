@@ -69,8 +69,10 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: when named explicitly or ``include_subagents=True``.
 DFLT_RECALL_GRAINS = ("session_synopses", "session_turns")
 
-#: How much of an episode's text a record carries (prompts, closing answer, recap).
+#: How much of an episode's text a record carries, and of each part of it: the recap
+#: first (the best summary there is), then the prompts, then the closing answer.
 EPISODE_TEXT_CHARS = 4000
+EPISODE_PART_CHARS = {"recap": 1500, "prompts": 1500, "closing_summary": 1000}
 
 #: The embedder every astern corpus is built with unless told otherwise.
 #: ``ir``'s local ``all-MiniLM-L6-v2`` — offline after a one-time model
@@ -143,10 +145,12 @@ METADATA_KEYS = {
         "started_at",
         "ended_at",
         "timestamp",
+        "turn_index",
         "start_index",
         "n_turns",
         "starts_on",
         "files",
+        "pointer",
     ),
 }
 
@@ -377,34 +381,49 @@ def _synopsis_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
     }
 
 
-def episode_text(evidence: dict, *, max_chars: int = EPISODE_TEXT_CHARS) -> str:
-    """The prose an episode finding becomes: its prompts, closing answer and recap.
+def episode_text(
+    evidence: dict,
+    *,
+    max_chars: int = EPISODE_TEXT_CHARS,
+    part_chars: dict | None = None,
+) -> str:
+    """The prose an episode finding becomes: its recap, prompts and closing answer.
+
+    Each part has its own budget (``part_chars``, default :data:`EPISODE_PART_CHARS`),
+    so a long closing answer can never push the recap out.
 
     >>> print(episode_text({'prompts': ['fix the parser', 'and its test'],
-    ...                     'closing_summary': 'Both pass.', 'recap': ''}))
+    ...                     'closing_summary': 'Both pass.', 'recap': 'Parser fixed.'}))
+    Recap: Parser fixed.
     Asked:
     - fix the parser
     - and its test
     Ended with: Both pass.
     """
-    lines = []
-    prompts = [p for p in (evidence.get("prompts") or []) if str(p).strip()]
+    budget = {**EPISODE_PART_CHARS, **(part_chars or {})}
+    parts = []
+    recap = str(evidence.get("recap") or "").strip()
+    if recap:
+        parts.append(f"Recap: {recap}"[: budget["recap"]])
+    prompts = [str(p).strip() for p in (evidence.get("prompts") or []) if str(p).strip()]
     if prompts:
-        lines.append("Asked:")
-        lines += [f"- {p}" for p in prompts]
-    if evidence.get("closing_summary"):
-        lines.append(f"Ended with: {evidence['closing_summary']}")
-    if evidence.get("recap"):
-        lines.append(f"Recap: {evidence['recap']}")
-    return "\n".join(lines)[:max_chars]
+        asked = "\n".join(["Asked:"] + [f"- {p}" for p in prompts])
+        parts.append(asked[: budget["prompts"]])
+    closing = str(evidence.get("closing_summary") or "").strip()
+    if closing:
+        parts.append(f"Ended with: {closing}"[: budget["closing_summary"]])
+    return "\n".join(parts)[:max_chars]
 
 
 def _episode_findings(store: Store, sid: str, session: dict) -> list[dict]:
-    """The session's ``episodes`` findings: stored by ``sync``, else cut now (no tokens)."""
-    key = f"episodes/{sid}"
+    """The session's episodes, cut now from its turns (no tokens, ~2 ms a session).
+
+    Never the ``episodes`` findings ``sync`` stored: a summary written onto the last
+    turn after a sync leaves the turn count unchanged, so the ledger does not re-run
+    the lens and the stored cut can be stale. Those findings serve reports; the grain
+    always reflects the turns as they are.
+    """
     try:
-        if key in store.findings:
-            return [f for f in store.findings[key] if f.get("kind") == "episode"]
         turns = list(store.turns[sid]) if sid in store.turns else []
     except (KeyError, ValueError):
         return []
@@ -416,25 +435,27 @@ def _episode_findings(store: Store, sid: str, session: dict) -> list[dict]:
 def _episode_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
     """One record per episode of a session that carries prose."""
     fields = _session_fields(sid, session)
-    for f in _episode_findings(store, sid, session):
+    for position, f in enumerate(_episode_findings(store, sid, session)):
         ev = f.get("evidence") or {}
         text = episode_text(ev)
         if not text:
             continue
         start = ev.get("start_index")
+        n_turns = int(ev.get("n_turns") or 1)
         yield {
-            "id": f"{sid}:ep{start}",
+            "id": f"{sid}:ep{start if start is not None else f'p{position}'}",
             "text": text,
             **fields,
             "started_at": ev.get("started_at") or "",
             "ended_at": ev.get("ended_at") or "",
             "timestamp": ev.get("ended_at") or "",
+            "turn_index": start,
             "start_index": start,
             "end_index": ev.get("end_index"),
-            "n_turns": ev.get("n_turns") or 0,
+            "n_turns": n_turns,
             "starts_on": ev.get("starts_on") or "",
             "files": list(ev.get("files") or []),
-            "pointer": f"astern show {sid} --turns {(start or 0) + 1}",
+            "pointer": f"astern show {sid} --from-turn {start or 0} --turns {n_turns}",
         }
 
 
@@ -521,7 +542,7 @@ def _turn_records(
             "n_errors": int(turn.get("n_errors") or 0),
             "files": _files_touched(turn),
             "has_tool_use": bool(tools),
-            "pointer": f"astern show {sid} --turns {(turn.get('index') or 0) + 1}",
+            "pointer": f"astern show {sid} --from-turn {turn.get('index') or 0} --turns 1",
         }
         if extra:
             record.update(extra)

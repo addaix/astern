@@ -436,6 +436,7 @@ def iter_turns(records: list[dict]) -> Iterator[dict]:
             "models": _models(turn),
             "usage": _usage(turn),
             "is_sidechain": bool(user_msg.get("isSidechain")),
+            "is_compact_summary": bool(user_msg.get("isCompactSummary")),
             "git_branch": user_msg.get("gitBranch") or "",
         }
 

@@ -144,7 +144,7 @@ def test_turn_records_shape_and_prose_filter(store):
     assert rec["tools"] == ["Bash", "Edit"]
     assert rec["files"] == ["/p/astern/astern/ledger.py"]  # from the Edit digest
     assert rec["session_title"] == "Ledger and resumed sessions"
-    assert rec["pointer"] == "astern show s1 --turns 1"
+    assert rec["pointer"] == "astern show s1 --from-turn 0 --turns 1"
     assert "assistant_full" not in rec  # off by default: the summary is the signal
 
 

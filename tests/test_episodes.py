@@ -1,10 +1,17 @@
 """The ``episodes`` lens (cutting a session into topic runs) and the ``episodes`` recall grain."""
 
+import types
+
 import pytest
 
 from astern import recall as R
 from astern.lenses import LENSES, load_builtin_lenses
-from astern.lenses.episodes import episodes, segment
+from astern.lenses.episodes import (
+    COMPACT_SUMMARY_PREFIX,
+    episodes,
+    is_compact_summary,
+    segment,
+)
 from astern.store import MemoryStore
 
 
@@ -19,6 +26,8 @@ def _t(index, *, ts="2026-12-01T10:00:00Z", files=(), reads=(), system=(), promp
         "user_prompt": prompt,
         "assistant_summary": f"answer {index}",
         "tools": tools,
+        "n_tool_calls": len(tools),
+        "n_errors": 0,
         "system": list(system),
     }
 
@@ -71,14 +80,86 @@ def test_a_long_gap_starts_an_episode():
     assert _cuts(turns, gap_hours=2) == [(0, 0, "start"), (1, 1, "gap"), (2, 2, "gap")]
 
 
-def test_unparseable_times_never_split():
-    turns = [_t(0, ts=""), _t(1, ts="not a time")]
+def test_the_gap_is_idle_time_from_the_end_of_the_previous_turn():
+    long_turn = _t(0, ts="2026-12-01T10:00:00Z")
+    long_turn["system"] = [{"subtype": "turn_duration", "durationMs": 5 * 3600 * 1000}]
+    turns = [long_turn, _t(1, ts="2026-12-01T15:30:00Z")]  # 30 min after it ended
     assert _cuts(turns) == [(0, 1, "start")]
 
 
-def test_a_compaction_closes_the_episode_after_its_turn():
-    turns = [_t(0), _t(1, system=[{"subtype": "compact_boundary"}]), _t(2)]
+def test_agent_config_files_are_not_the_topic():
+    turns = [
+        _t(0, files=["/p/a.py"]),
+        _t(1, reads=["/home/u/.claude/skills/x/SKILL.md"]),
+        _t(2, files=["/p/a.py"]),
+    ]
+    assert _cuts(turns) == [(0, 2, "start")]
+
+
+def test_a_subagent_transcript_is_not_cut():
+    assert episodes({"session_id": "s", "kind": "subagent"}, [_t(0), _t(1)]) == []
+
+
+def test_unparseable_or_naive_times_never_split():
+    turns = [_t(0, ts=""), _t(1, ts="not a time"), _t(2, ts="2026-12-01T10:00:00")]
+    assert _cuts(turns) == [(0, 2, "start")]
+
+
+def _compact(trigger):
+    return {"subtype": "compact_boundary", "compactMetadata": {"trigger": trigger}}
+
+
+def _summary_turn(index, *, answer=""):
+    t = _t(
+        index, prompt=COMPACT_SUMMARY_PREFIX + " that ran out of context. Goal: fix a."
+    )
+    t["assistant_summary"] = answer
+    return t
+
+
+def test_a_manual_compaction_closes_the_episode_after_its_turn():
+    turns = [_t(0), _t(1, system=[_compact("manual")]), _t(2)]
     assert _cuts(turns) == [(0, 1, "start"), (2, 2, "compact")]
+
+
+def test_an_automatic_compaction_is_not_a_topic_change():
+    turns = [_t(0), _t(1, system=[_compact("auto")]), _t(2)]
+    assert _cuts(turns) == [(0, 2, "start")]
+
+
+def test_a_compaction_summary_recaps_the_episode_it_closes_and_is_no_prompt():
+    turns = [
+        _t(0, prompt="fix a"),
+        _t(1, system=[_compact("manual")]),
+        _summary_turn(2),  # the summary, no answer: dropped as an episode of its own
+        _t(3, prompt="now b"),
+    ]
+    eps = segment(turns)
+    assert [(e["start_index"], e["end_index"]) for e in eps] == [(0, 1), (2, 3)]
+    assert eps[0]["recap"].startswith("Goal: fix a")
+    found = episodes({"session_id": "s"}, turns)
+    assert found[1]["evidence"]["prompts"] == ["now b"]
+
+
+def test_an_episode_of_only_a_summary_is_dropped_and_its_recap_kept():
+    turns = [_t(0, prompt="fix a"), _t(1, system=[_compact("manual")]), _summary_turn(2)]
+    eps = segment(turns)
+    assert [(e["start_index"], e["end_index"]) for e in eps] == [(0, 1)]
+    assert eps[0]["recap"].startswith("Goal: fix a")
+
+
+def test_a_summary_after_an_automatic_compaction_recaps_the_ongoing_episode():
+    turns = [
+        _t(0),
+        _t(1, system=[_compact("auto")]),
+        _summary_turn(2, answer="carried on"),
+    ]
+    [ep] = segment(turns)
+    assert ep["recap"].startswith("Goal: fix a") and ep["end_index"] == 2
+
+
+def test_is_compact_summary_reads_the_turn_flag():
+    assert is_compact_summary({"is_compact_summary": True, "user_prompt": "x"})
 
 
 def test_an_away_summary_closes_the_episode_and_becomes_its_recap():
@@ -138,12 +219,13 @@ def test_episode_records_from_stored_findings_or_cut_on_the_fly(stored):
     assert [r["id"] for r in recs] == ["s1:ep0", "s1:ep1"]  # no subagent records
     first = recs[0]
     assert first["text"] == "Asked:\n- fix the parser\nEnded with: answer 0"
+    assert first["turn_index"] == 0
     assert (first["session_id"], first["title"], first["files"]) == (
         "s1",
         "Parser work",
         ["/a.py"],
     )
-    assert first["pointer"] == "astern show s1 --turns 1"
+    assert first["pointer"] == "astern show s1 --from-turn 0 --turns 1"
     assert recs[1]["text"] == "Ended with: answer 1" and recs[1]["starts_on"] == "files"
 
 
@@ -159,6 +241,45 @@ def test_episodes_is_a_grain_but_not_a_default_recall_grain():
     assert R._recall_grain_names("episodes", include_subagents=False) == ["episodes"]
 
 
-def test_episode_text_is_capped():
-    ev = {"prompts": ["x" * 300] * 30, "closing_summary": "", "recap": ""}
-    assert len(R.episode_text(ev, max_chars=500)) == 500
+def test_episode_text_puts_the_recap_first_and_no_part_can_crowd_it_out():
+    ev = {"prompts": ["x" * 300] * 30, "closing_summary": "y" * 9000, "recap": "the gist"}
+    text = R.episode_text(ev)
+    assert text.startswith("Recap: the gist\nAsked:")
+    assert len(text) <= R.EPISODE_TEXT_CHARS and "Ended with: yyy" in text
+
+
+def test_a_stale_stored_cut_is_never_served():
+    store = _store(stored=True)
+    store.findings["episodes/s1"] = [
+        {"kind": "episode", "evidence": {"start_index": 0, "prompts": ["stale"]}}
+    ]
+    assert "stale" not in "".join(r["text"] for r in R.records("episodes", store=store))
+
+
+def test_the_pointer_survives_into_a_recall_hit():
+    rec = next(R.records("episodes", store=_store(stored=False)))
+    meta = {k: rec[k] for k in R.METADATA_KEYS["episodes"]}
+    hit = R._hit(
+        types.SimpleNamespace(
+            metadata=meta,
+            summary=rec["text"],
+            pointer="",
+            source="episodes",
+            score=1.0,
+            name="x",
+        )
+    )
+    assert hit["pointer"] == rec["pointer"] and hit["turn_index"] == 0
+
+
+def test_show_from_turn_shows_the_turns_a_pointer_names(tmp_path):
+    from astern import tools
+
+    store = _store(stored=False)
+    got = tools.show("s1", store=store, from_turn=1, turns=1)
+    assert [t["index"] for t in got["turns"]] == [1]
+    assert [t["index"] for t in tools.show("s1", store=store, turns=1)["turns"]] == [1]
+    assert [t["index"] for t in tools.show("s1", store=store, from_turn=0)["turns"]] == [
+        0,
+        1,
+    ]
