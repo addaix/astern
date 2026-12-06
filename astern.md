@@ -1,4 +1,4 @@
-> built 2026-12-06 20:57 UTC from 73f124b (main) · astern 0.0.31. Details: build_info.json
+> built 2026-12-06 23:28 UTC from 4ed9c57 (main) · astern 0.0.32. Details: build_info.json
 
 # index.html.md
 
@@ -2010,7 +2010,7 @@ question asked here is *what did past sessions say*: a skill or a report is a
 welcome answer, but it should not take half the slots from the sessions on the
 strength of a rank it earned in a corpus of a different size.
 
-### astern.recall.CORPUS_SPECS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'episodes': {'fetcher': 'astern.recall:episode_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_synopses': {'fetcher': 'astern.recall:synopsis_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_turns': {'fetcher': 'astern.recall:turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}, 'subagent_turns': {'fetcher': 'astern.recall:subagent_turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}}*
+### astern.recall.CORPUS_SPECS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'episodes': {'fetcher': 'astern.recall:episode_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_synopses': {'fetcher': 'astern.recall:synopsis_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_turns': {'fetcher': 'astern.recall:turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}, 'subagent_turns': {'fetcher': 'astern.recall:subagent_turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}}*
 
 grain -> the registry entry `ir` persists for it. The fetchers are named,
 never passed: an entry that held a callable could not be written to disk.
@@ -2052,7 +2052,7 @@ first (the best summary there is), then the prompts, then the closing answer.
 
 The grains astern indexes, and the ir corpus name each becomes.
 
-### astern.recall.METADATA_KEYS *= {'episodes': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'), 'session_synopses': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'), 'session_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'), 'subagent_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project')}*
+### astern.recall.METADATA_KEYS *= {'episodes': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'), 'session_synopses': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'), 'session_turns': ('turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'), 'subagent_turns': ('turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project')}*
 
 Record fields lifted into ir’s hard-filter metadata, per grain. This is the
 JSON-friendly stand-in for a `metadata_of` callable (which a registry entry
@@ -3668,16 +3668,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-06 20:57 UTC** from commit <a href="https://github.com/addaix/astern/commit/73f124be4d001bf53a0739183419d02523ffe206"><code>73f124b</code></a> on branch <code>main</code>, for **astern 0.0.31** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 23:28 UTC** from commit <a href="https://github.com/addaix/astern/commit/4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2"><code>4ed9c57</code></a> on branch <code>main</code>, for **astern 0.0.32** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.32) is behind the latest release on PyPI (0.0.33): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/73f124be4d001bf53a0739183419d02523ffe206"><code>73f124be4d001bf53a0739183419d02523ffe206</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2"><code>4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3688,9 +3690,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47700664480">47700664480</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47716304734">47716304734</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>73f124be4d001bf53a0739183419d02523ffe206</code> (in the history of the built commit) |
+| Event commit | <code>4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3715,13 +3717,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.31/">0.0.31</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.33/">0.0.33</a>, newer than the documented version (0.0.32).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 73f124be4d001bf53a0739183419d02523ffe206
+git checkout 4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
