@@ -190,23 +190,68 @@ def test_claude_not_found_is_reported_without_touching_subprocess(monkeypatch):
     assert "not found on PATH" in j.error
 
 
-def test_the_judge_runs_in_a_stable_folder_not_the_callers(monkeypatch, tmp_path):
+def _fake_claude(tmp_path):
+    """A ``claude`` on PATH that answers with the folder it was run in."""
     import os
+    import stat
+    import sys
 
-    from astern.judge import DFLT_JUDGE_CWD
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "claude_fake.py"
+    script.write_text(
+        "import json, os, sys\n"
+        "sys.stdin.read()\n"
+        "print(json.dumps({'result': json.dumps({'cwd': os.getcwd()}), 'usage': {}}))\n"
+    )
+    if os.name == "nt":
+        exe = bin_dir / "claude_fake.cmd"
+        exe.write_text(f'@"{sys.executable}" "{script}" %*\n')
+    else:
+        exe = bin_dir / "claude_fake"
+        exe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    return str(exe)
+
+
+def test_the_judge_runs_in_its_own_folder_and_recreates_it(monkeypatch, tmp_path):
+    import shutil as sh
+
+    import astern.judge as J
+
+    stable = tmp_path / "judge-cwd"
+    monkeypatch.setattr(J, "DFLT_JUDGE_CWD", stable)
+    exe = _fake_claude(tmp_path)
+    j = J.claude_judge("hi", schema=SCHEMA, claude_bin=exe)
+    assert j.error is None and j.data == {"cwd": str(stable.resolve())}
+    sh.rmtree(stable)  # the folder vanishes between two calls of a batch
+    j = J.claude_judge("hi", schema=SCHEMA, claude_bin=exe)
+    assert j.error is None and stable.is_dir()
+
+
+def test_a_folder_that_cannot_be_entered_is_a_failed_judgment(monkeypatch, tmp_path):
+    import astern.judge as J
+
+    exe = _fake_claude(tmp_path)
+
+    def run(*a, **kw):
+        raise FileNotFoundError(2, "No such file or directory", kw.get("cwd"))
+
+    monkeypatch.setattr(J.subprocess, "run", run)
+    j = J.claude_judge("hi", claude_bin=exe, cwd=str(tmp_path / "x"))
+    assert j.data is None and "could not start" in j.error
+
+
+def test_cwd_none_inherits_the_callers_folder(monkeypatch, tmp_path):
+    import astern.judge as J
 
     seen = []
 
     def run(cmd, **kw):
-        seen.append(kw.get("cwd"))
+        seen.append((cmd[0], kw.get("cwd")))
         return _fake_run({"result": "{}", "usage": {}})(cmd, **kw)
 
-    gone = tmp_path / "worktree"
-    gone.mkdir()
-    monkeypatch.chdir(gone)
-    gone.rmdir()  # the caller's folder vanishes mid-batch
-    monkeypatch.setattr("astern.judge.shutil.which", lambda _b: "/usr/bin/claude")
-    monkeypatch.setattr("astern.judge.subprocess.run", run)
-    claude_judge("hello", model="haiku")
-    claude_judge("hello", model="haiku", cwd=None)
-    assert seen == [DFLT_JUDGE_CWD, None] and os.path.isdir(DFLT_JUDGE_CWD)
+    monkeypatch.setattr(J.shutil, "which", lambda _b: "/abs/claude")
+    monkeypatch.setattr(J.subprocess, "run", run)
+    J.claude_judge("hello", cwd=None)
+    assert seen == [("/abs/claude", None)]

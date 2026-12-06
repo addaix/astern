@@ -38,10 +38,12 @@ def store(tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
+def _clean_env(monkeypatch, tmp_path):
     """Never let a test accidentally fall back to the real home or store."""
     monkeypatch.delenv("ASTERN_HOME", raising=False)
     monkeypatch.delenv("ASTERN_DATA_DIR", raising=False)
+    # the judge creates its working folder on each call: keep it out of the real home
+    monkeypatch.setattr("astern.judge.DFLT_JUDGE_CWD", tmp_path / "judge-cwd")
 
 
 @pytest.fixture
