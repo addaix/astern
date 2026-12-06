@@ -110,6 +110,7 @@ BUILTIN_MODULES = (
     "routing",
     "hooks",
     "reach",
+    "episodes",
 )
 
 

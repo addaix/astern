@@ -344,11 +344,27 @@ def sessions(
     return {"n": len(rows), "sessions": rows[:limit]}
 
 
-def show(session_id: str, *, store: str | Store | None = None, turns: int = 5) -> dict:
-    """One session: its meta, ledger entry, and the last ``turns`` turns (prompt + summary)."""
+def show(
+    session_id: str,
+    *,
+    store: str | Store | None = None,
+    turns: int = 5,
+    from_turn: int | None = None,
+) -> dict:
+    """One session: its meta, ledger entry, and ``turns`` turns (prompt + summary).
+
+    The last ``turns`` turns, or, given ``from_turn``, the ``turns`` turns starting at
+    that turn index (what a recall hit's pointer names).
+    """
     store = mk_store(store)
     sid = _resolve(store, session_id)
-    all_turns = store.turns[sid]
+    all_turns = list(store.turns[sid])
+    turns = int(turns)
+    if from_turn is not None:
+        start = max(0, int(from_turn))
+        picked = all_turns[start : start + turns]
+    else:
+        picked = all_turns[-turns:] if turns > 0 else []
     return {
         "session": store.sessions[sid],
         "ledger": _ledger.get_entry(store.ledger, sid),
@@ -364,7 +380,7 @@ def show(session_id: str, *, store: str | Store | None = None, turns: int = 5) -
                     "n_errors",
                 )
             }
-            for t in all_turns[-turns:]
+            for t in picked
         ],
         "findings": {
             k.split("/", 1)[0]: len(store.findings[k])
@@ -907,8 +923,11 @@ def index(
 ) -> dict:
     """Index the synced store into ``ir`` corpora, so ``recall`` can search it.
 
-    Two corpora, one per grain: ``session_synopses`` (one record per session,
-    from the ``synopsis`` findings) and ``session_turns`` (one per turn).
+    One corpus per grain (``grain='all'``: all four): ``session_synopses`` (one
+    record per session, from the ``synopsis`` findings), ``session_turns`` (one per
+    turn of a top-level session), ``subagent_turns`` (one per turn of a delegated
+    transcript) and ``episodes`` (one per run of turns on one topic, about a quarter
+    as many records as turns; the first build embeds them all once).
     Idempotent — ``ir`` embeds only what changed since the last run, so this is
     the natural thing to run after every ``astern sync``.
 

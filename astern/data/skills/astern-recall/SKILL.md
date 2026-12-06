@@ -37,6 +37,7 @@ astern sessions --limit 1                     # recall: needs `pip install "aste
 | a rare token: a name, nickname, identifier, path, error string, URL, issue number, quoted phrase | `astern grep` first | exact, no index, sees a session that ended a minute ago |
 | only ordinary words ("the session where we argued about storage") | `astern recall` (hybrid) first | paraphrase and vocabulary mismatch are what embeddings are for |
 | a decision or rationale ("what did we decide…") | `recall --grains session_synopses`, then grep the names it surfaces | synopses carry decisions; grep confirms in the source |
+| the thinking around a topic inside long sessions | `recall --grains episodes` | an episode is the run of turns on one topic, smaller than a session |
 | both | run both; grep's hits are the precise ones | different failure modes, cheap to combine |
 
 ## 2. Grep: write patterns that use the structure
@@ -63,7 +64,7 @@ astern recall "how do we keep the miner from re-judging a resumed session"
 astern recall "vector store backend choice" --project vd --since-days 120 --k 12
 ```
 
-Flags: `--project`, `--since-days`, `--k`, `--grains session_synopses|session_turns|subagent_turns` (default synopses + turns), `--mode dense|lexical|hybrid` (default hybrid). `subagent_turns` answers "what did an agent do", and its "prompt" is the parent's instruction, so it is excluded by default. Unfiltered, recall also reaches the `skills` and `reports` corpora.
+Flags: `--project`, `--since-days`, `--k`, `--grains session_synopses|session_turns|subagent_turns|episodes` (default synopses + turns), `--mode dense|lexical|hybrid` (default hybrid). `subagent_turns` answers "what did an agent do", and its "prompt" is the parent's instruction, so it is excluded by default. Unfiltered, recall also reaches the `skills` and `reports` corpora.
 
 ## 4. Judge the miss, reformulate, stop
 
@@ -89,4 +90,4 @@ For a quick question, answer with the session id (8 chars), its home and date. F
 
 - Never paste transcript content into a public artifact (issue, PR, committed doc) without checking it for secrets and home paths.
 - Coverage limits: a machine without an xa host entry is invisible; a machine's transcripts older than its `cleanupPeriodDays` are gone unless an earlier `astern sync` stored them (recall still finds those). claude.ai chats are not Claude Code transcripts and are not searched.
-- `episodes` (consecutive turns on one topic) does not exist yet (thorwhalen/astern#7); reach long topics through `session_synopses` and read in full with `astern show`.
+- `episodes` (consecutive turns on one topic, opt-in: `--grains episodes`) is the grain for "the thinking around X" inside a long session; each hit's pointer opens the episode's first turn with `astern show`.

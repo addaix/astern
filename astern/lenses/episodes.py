@@ -1,0 +1,267 @@
+"""``episodes``: a session cut into runs of consecutive turns on one topic. Zero tokens.
+
+One finding per episode, kind ``episode``. It is the unit :mod:`astern.recall` indexes
+as its ``episodes`` grain: coarser than a turn (the thinking around X usually spans
+several prompts), finer than a session (a long session wanders across topics). Only a
+top-level session (``kind == "session"``, or no kind) is cut; a subagent's transcript
+is one delegated task.
+
+A new episode starts before a turn when one of these says the topic changed:
+
+- ``compact``: the previous turn held a *manual* ``compact_boundary`` (``/compact``,
+  the person resetting the context). An automatic one only means the context was
+  full, which says nothing about the topic, so it never splits;
+- ``away``: the previous turn held an ``away_summary`` (the person left and came back);
+- ``gap``: more than ``gap_hours`` passed between the end of the previous turn (its
+  start plus its ``turn_duration``) and this one;
+- ``files``: the turn reads or edits project files, the episode's last ``file_window``
+  turns did too, and the two sets share none. Files under a ``.claude`` folder (skills,
+  plans, memory, read because instructions say so) are not about the topic and are
+  ignored.
+
+Turns that touch no file never split on files: a question between two edits stays
+in its episode. Splitting on embedding distance between adjacent turns is a later
+signal (it needs an embedder, which an ``H`` lens may not call).
+
+An episode's ``recap`` is the human-readable summary written at its end: an
+``away_summary`` if the person left, else the compaction summary that continued it
+(capped). A compaction summary is a *turn* of its own in the transcript (a user record
+flagged ``isCompactSummary``); its text is never counted as a prompt, and an episode
+made of nothing but one is dropped.
+
+>>> turns = [
+...     {"index": 0, "uuid": "u0", "timestamp": "2026-12-01T10:00:00Z",
+...      "user_prompt": "fix the parser", "tools": [{"name": "Edit", "digest": "/p/parse.py"}]},
+...     {"index": 1, "uuid": "u1", "timestamp": "2026-12-01T10:05:00Z",
+...      "user_prompt": "and its test", "tools": [{"name": "Edit", "digest": "/p/parse.py"},
+...                                             {"name": "Write", "digest": "/p/test_parse.py"}]},
+...     {"index": 2, "uuid": "u2", "timestamp": "2026-12-01T10:10:00Z",
+...      "user_prompt": "now the README", "tools": [{"name": "Edit", "digest": "/p/README.md"}]},
+... ]
+>>> [(e["start_index"], e["end_index"], e["starts_on"]) for e in segment(turns)]
+[(0, 1, 'start'), (2, 2, 'files')]
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from astern.lenses import finding, lens
+
+#: Tool calls whose digest is a file path, and so say what a turn is about.
+FILE_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
+#: A path containing one of these is agent configuration, not the topic.
+IGNORED_PATH_PARTS = ("/.claude/",)
+#: Hours of idle time between two turns after which the second starts a new episode.
+DFLT_GAP_HOURS = 4.0
+#: How many of the episode's latest turns the file-overlap test compares against.
+DFLT_FILE_WINDOW = 3
+#: How a compaction summary's prompt opens, for stores synced before turns carried
+#: ``is_compact_summary``.
+COMPACT_SUMMARY_PREFIX = "This session is being continued from a previous conversation"
+#: Caps on what an episode finding keeps (the turns hold the rest).
+MAX_FILES = 20
+MAX_PROMPTS = 12
+PROMPT_CHARS = 300
+SUMMARY_CHARS = 1500
+RECAP_CHARS = 1500
+
+
+def turn_files(turn: dict) -> set[str]:
+    """The project files a turn read or edited (the digests of its file tool calls).
+
+    >>> sorted(turn_files({"tools": [{"name": "Read", "digest": "/a.py"},
+    ...                              {"name": "Read", "digest": "/h/.claude/skills/x/SKILL.md"},
+    ...                              {"name": "Bash", "digest": "ls"}]}))
+    ['/a.py']
+    """
+    out = set()
+    for t in turn.get("tools") or []:
+        path = str(t.get("digest") or "").strip()
+        ignored = any(part in path for part in IGNORED_PATH_PARTS)
+        if t.get("name") in FILE_TOOLS and path and not ignored:
+            out.add(path)
+    return out
+
+
+def is_compact_summary(turn: dict) -> bool:
+    """Whether a turn is the summary Claude Code writes after compacting the context.
+
+    >>> is_compact_summary({"is_compact_summary": True})
+    True
+    >>> is_compact_summary({"user_prompt": COMPACT_SUMMARY_PREFIX + " ran out of context."})
+    True
+    >>> is_compact_summary({"user_prompt": "continue"})
+    False
+    """
+    if turn.get("is_compact_summary"):
+        return True
+    return (turn.get("user_prompt") or "").lstrip().startswith(COMPACT_SUMMARY_PREFIX)
+
+
+def _closing(turn: dict) -> tuple[str, str]:
+    """Why the episode closes after ``turn`` (``""`` if it does not) and an away recap."""
+    reason, recap = "", ""
+    for rec in turn.get("system") or []:
+        if not isinstance(rec, dict):
+            continue
+        subtype = rec.get("subtype", "")
+        if subtype == "away_summary":
+            reason, recap = "away", str(rec.get("content") or "").strip()
+        elif subtype == "compact_boundary" and not reason:
+            trigger = (rec.get("compactMetadata") or {}).get("trigger")
+            if trigger == "manual":
+                reason = "compact"
+    return reason, recap
+
+
+def _when(ts: str) -> datetime | None:
+    try:
+        when = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return when if when.tzinfo is not None else None  # naive times are not compared
+
+
+def _ended(turn: dict) -> datetime | None:
+    """When a turn finished: its start plus its ``turn_duration``, if recorded.
+
+    >>> _ended({"timestamp": "2026-12-01T10:00:00Z",
+    ...         "system": [{"subtype": "turn_duration", "durationMs": 5400000}]}).hour
+    11
+    >>> _ended({"timestamp": ""}) is None
+    True
+    """
+    start = _when(turn.get("timestamp") or "")
+    if start is None:
+        return None
+    ms = 0
+    for rec in turn.get("system") or []:
+        if isinstance(rec, dict) and rec.get("subtype") == "turn_duration":
+            try:
+                ms += int(rec.get("durationMs") or 0)
+            except (TypeError, ValueError):
+                continue
+    return start + timedelta(milliseconds=ms)
+
+
+def _idle_hours(prev: dict, turn: dict) -> float | None:
+    """Hours between the end of ``prev`` and the start of ``turn`` (``None``: unknown).
+
+    >>> _idle_hours({"timestamp": "2026-12-01T10:00:00Z"}, {"timestamp": "2026-12-01T16:30:00Z"})
+    6.5
+    """
+    end, start = _ended(prev), _when(turn.get("timestamp") or "")
+    if end is None or start is None:
+        return None
+    return (start - end).total_seconds() / 3600
+
+
+def segment(
+    turns: list[dict],
+    *,
+    gap_hours: float = DFLT_GAP_HOURS,
+    file_window: int = DFLT_FILE_WINDOW,
+) -> list[dict]:
+    """Cut ``turns`` into episodes; see the module docstring for the rules.
+
+    Each episode is a dict: ``start_index``, ``end_index`` (turn indexes, inclusive),
+    ``starts_on`` (``start``, ``compact``, ``away``, ``gap`` or ``files``), ``turns``
+    (the turn records), ``files`` (sorted), and ``recap`` (or ``""``).
+    """
+    episodes: list[dict] = []
+    current: list[dict] = []
+    starts_on, pending = "start", ""
+    away_recap, compact_recap = "", ""
+
+    def close():
+        nonlocal current, away_recap, compact_recap
+        if current and not all(
+            is_compact_summary(t) and not (t.get("assistant_summary") or "").strip()
+            for t in current
+        ):
+            episodes.append(
+                _episode(current, starts_on, recap=away_recap or compact_recap)
+            )
+        elif current and episodes and not episodes[-1]["recap"]:
+            episodes[-1]["recap"] = away_recap or compact_recap
+        current, away_recap, compact_recap = [], "", ""
+
+    for turn in turns:
+        summary = is_compact_summary(turn)
+        if current:
+            reason = pending
+            if not reason:
+                hours = _idle_hours(current[-1], turn)
+                if hours is not None and hours > gap_hours:
+                    reason = "gap"
+            if not reason and not summary:
+                recent = set().union(*(turn_files(t) for t in current[-file_window:]))
+                now = turn_files(turn)
+                if recent and now and not (recent & now):
+                    reason = "files"
+            if reason:
+                if summary and not away_recap:  # the summary recaps what just closed
+                    compact_recap = _summary_text(turn)
+                close()
+                starts_on = reason
+            elif summary and not compact_recap:
+                compact_recap = _summary_text(turn)
+        current.append(turn)
+        pending, recap = _closing(turn)
+        if recap:
+            away_recap = recap[:RECAP_CHARS]
+    close()
+    return episodes
+
+
+def _summary_text(turn: dict) -> str:
+    text = (turn.get("user_prompt") or "").strip()
+    if text.startswith(COMPACT_SUMMARY_PREFIX):
+        text = text.split(".", 1)[-1].strip() if "." in text else text
+    return text[:RECAP_CHARS]
+
+
+def _episode(turns: list[dict], starts_on: str, *, recap: str) -> dict:
+    return {
+        "start_index": turns[0].get("index"),
+        "end_index": turns[-1].get("index"),
+        "starts_on": starts_on,
+        "turns": list(turns),
+        "files": sorted(set().union(*(turn_files(t) for t in turns))),
+        "recap": recap,
+    }
+
+
+@lens("episodes", version=1, kind="H")
+def episodes(session: dict, turns: list[dict], **ctx) -> list[dict]:
+    """A session cut into runs of consecutive turns on one topic (``episode`` findings)."""
+    if (session.get("kind") or "session") != "session":
+        return []
+    out = []
+    for position, ep in enumerate(segment(turns)):
+        first, last = ep["turns"][0], ep["turns"][-1]
+        prompts = [
+            (t.get("user_prompt") or "").strip()[:PROMPT_CHARS]
+            for t in ep["turns"]
+            if (t.get("user_prompt") or "").strip() and not is_compact_summary(t)
+        ]
+        ev = {
+            "position": position,
+            "start_index": ep["start_index"],
+            "end_index": ep["end_index"],
+            "n_turns": len(ep["turns"]),
+            "starts_on": ep["starts_on"],
+            "started_at": first.get("timestamp") or "",
+            "ended_at": last.get("timestamp") or "",
+            "end_uuid": last.get("uuid"),
+            "files": ep["files"][:MAX_FILES],
+            "n_files": len(ep["files"]),
+            "prompts": prompts[:MAX_PROMPTS],
+            "closing_summary": (last.get("assistant_summary") or "").strip()[
+                :SUMMARY_CHARS
+            ],
+            "recap": ep["recap"],
+        }
+        out.append(finding("episodes", session, kind="episode", evidence=ev, turn=first))
+    return out
