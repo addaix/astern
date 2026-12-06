@@ -12,8 +12,9 @@ A new episode starts before a turn when one of these says the topic changed:
   the person resetting the context). An automatic one only means the context was
   full, which says nothing about the topic, so it never splits;
 - ``away``: the previous turn held an ``away_summary`` (the person left and came back);
-- ``gap``: more than ``gap_hours`` passed between the end of the previous turn (its
-  start plus its ``turn_duration``) and this one;
+- ``gap``: more than ``gap_hours`` passed between the end of the previous turn (the
+  latest of its start plus its ``turn_duration``, its last record and its kept system
+  records; an ``away_summary`` is idle time, not work) and this one;
 - ``files``: the turn reads or edits project files, the episode's last ``file_window``
   turns did too, and the two sets share none. Files under a ``.claude`` folder (skills,
   plans, memory, read because instructions say so) are not about the topic and are
@@ -47,6 +48,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from astern.lenses import finding, lens
+from astern.turns import IDLE_SYSTEM_SUBTYPES
 
 #: Tool calls whose digest is a file path, and so say what a turn is about.
 FILE_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -129,25 +131,33 @@ def _when(ts: str) -> datetime | None:
 
 
 def _ended(turn: dict) -> datetime | None:
-    """When a turn finished: its start plus its ``turn_duration``, if recorded.
+    """When a turn finished: the latest of its start plus its ``turn_duration``, its
+    ``ended_at`` (its last record) and the times of its kept system records (what a turn
+    stored before ``ended_at`` existed still has). An ``away_summary`` is written while
+    the person is away, so its time is idle time, never the turn's end.
 
     >>> _ended({"timestamp": "2026-12-01T10:00:00Z",
     ...         "system": [{"subtype": "turn_duration", "durationMs": 5400000}]}).hour
     11
+    >>> _ended({"timestamp": "2026-12-01T10:00:00Z", "ended_at": "2026-12-01T12:00:00Z"}).hour
+    12
     >>> _ended({"timestamp": ""}) is None
     True
     """
     start = _when(turn.get("timestamp") or "")
     if start is None:
         return None
-    ms = 0
+    ms, ends = 0, [_when(turn.get("ended_at") or "")]
     for rec in turn.get("system") or []:
-        if isinstance(rec, dict) and rec.get("subtype") == "turn_duration":
+        if not isinstance(rec, dict) or rec.get("subtype") in IDLE_SYSTEM_SUBTYPES:
+            continue
+        ends.append(_when(rec.get("timestamp") or ""))
+        if rec.get("subtype") == "turn_duration":
             try:
                 ms += int(rec.get("durationMs") or 0)
             except (TypeError, ValueError):
                 continue
-    return start + timedelta(milliseconds=ms)
+    return max([start + timedelta(milliseconds=ms), *(e for e in ends if e is not None)])
 
 
 def _idle_hours(prev: dict, turn: dict) -> float | None:

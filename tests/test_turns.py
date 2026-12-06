@@ -276,3 +276,55 @@ def test_session_meta_version_cwd_project_and_record_types():
     assert meta["record_types"]["user"] >= 1
     assert meta["record_types"]["assistant"] >= 1
     assert meta["n_records"] == len(recs)
+
+
+# --- when a turn ended ---------------------------------------------------------
+
+
+def _two_turns():
+    return mk_records(
+        "s1",
+        "/tmp/p",
+        turns=[
+            {
+                "prompt": "first",
+                "tool_uses": [{"name": "Bash", "input": {"command": "ls"}}],
+            },
+            {"prompt": "second"},
+        ],
+    )
+
+
+def test_a_turn_ends_at_its_last_record():
+    recs = _two_turns()
+    second = next(
+        i
+        for i, r in enumerate(recs)
+        if r.get("type") == "user" and r["message"]["content"] == "second"
+    )
+    turns = list(iter_turns(recs))
+    assert turns[0]["ended_at"] == recs[second - 1]["timestamp"]
+    assert turns[0]["ended_at"] > turns[0]["timestamp"]
+
+
+def test_an_away_summary_is_idle_time_not_the_turn_s_end():
+    """Claude Code writes the recap while the person is away: it is not work (#57)."""
+    recs = _two_turns()
+    second = next(
+        i
+        for i, r in enumerate(recs)
+        if r.get("type") == "user" and r["message"]["content"] == "second"
+    )
+    last_work = recs[second - 1]["timestamp"]
+    recs.insert(
+        second,
+        {
+            "type": "system",
+            "subtype": "away_summary",
+            "content": "recap",
+            "timestamp": "2099-01-01T00:00:00Z",
+            "uuid": "aw",
+        },
+    )
+    turns = list(iter_turns(recs))
+    assert turns[0]["ended_at"] == last_work

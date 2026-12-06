@@ -8,6 +8,7 @@ from astern import recall as R
 from astern.lenses import LENSES, load_builtin_lenses
 from astern.lenses.episodes import (
     COMPACT_SUMMARY_PREFIX,
+    _ended,
     episodes,
     is_compact_summary,
     segment,
@@ -309,3 +310,36 @@ def test_a_turns_pointer_survives_into_a_recall_hit(grain):
     )
     assert hit["pointer"] == rec["pointer"]
     assert hit["pointer"].endswith(f"--from-turn {rec['turn_index']} --turns 1")
+
+
+def test_a_turn_without_turn_duration_ends_at_its_last_record():
+    """``ended_at`` (the turn's last record), not its start, is where idle time begins (#57)."""
+    busy = _t(0, ts="2026-12-01T10:00:00Z")
+    busy["ended_at"] = "2026-12-01T15:00:00Z"
+    assert _cuts([busy, _t(1, ts="2026-12-01T15:01:00Z")]) == [(0, 1, "start")]
+
+
+def test_a_stored_turn_without_ended_at_ends_at_its_last_system_record():
+    """Turns stored before ``ended_at`` existed: their kept system records carry times (#57)."""
+    busy = _t(
+        0,
+        ts="2026-12-01T10:00:00Z",
+        system=[{"subtype": "stop_hook_summary", "timestamp": "2026-12-01T15:00:00Z"}],
+    )
+    assert _cuts([busy, _t(1, ts="2026-12-01T15:01:00Z")]) == [(0, 1, "start")]
+
+
+def test_an_away_summary_time_is_not_the_end_of_the_turn():
+    """The recap is written while the person is away; the gap still counts from the work."""
+    t0 = _t(
+        0,
+        ts="2026-12-01T10:00:00Z",
+        system=[
+            {
+                "subtype": "away_summary",
+                "content": "r",
+                "timestamp": "2026-12-01T19:00:00Z",
+            }
+        ],
+    )
+    assert _ended(t0).hour == 10

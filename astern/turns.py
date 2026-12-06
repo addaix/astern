@@ -304,6 +304,28 @@ def _usage(turn: list[dict]) -> dict:
     return tot
 
 
+#: ``system`` subtypes written while the person is away: idle time, not the turn's work.
+IDLE_SYSTEM_SUBTYPES = ("away_summary",)
+
+
+def _ended_at(user_msg: dict, turn: list[dict]) -> str:
+    """The latest timestamp of the turn's records, records of idle time excluded.
+
+    >>> _ended_at({"timestamp": "2026-12-01T10:00:00Z"},
+    ...           [{"type": "assistant", "timestamp": "2026-12-01T10:07:00Z"},
+    ...            {"type": "system", "subtype": "away_summary", "timestamp": "2026-12-01T11:00:00Z"}])
+    '2026-12-01T10:07:00Z'
+    """
+    return max(
+        (
+            str(m.get("timestamp"))
+            for m in (user_msg, *turn)
+            if m.get("timestamp") and m.get("subtype") not in IDLE_SYSTEM_SUBTYPES
+        ),
+        default="",
+    )
+
+
 def _system(turn: list[dict]) -> list[dict]:
     out = []
     for m in turn:
@@ -420,6 +442,7 @@ def iter_turns(records: list[dict]) -> Iterator[dict]:
             "index": index,
             "uuid": user_msg.get("uuid") or "",
             "timestamp": user_msg.get("timestamp") or "",
+            "ended_at": _ended_at(user_msg, turn),
             "user_prompt": clean_prompt(" ".join(_text_blocks(_content(user_msg)))),
             "user_prompt_chars_raw": sum(
                 len(t) for t in _text_blocks(_content(user_msg))
