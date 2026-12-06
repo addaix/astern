@@ -27,10 +27,11 @@ Three grains, deliberately separate corpora rather than one mixed pile:
   from *what did we decide*; [`recall()`](#astern.recall.recall) therefore excludes it by default
   and includes it only when asked (`grains` names it, or
   `include_subagents=True`).
-
-A fourth grain, `episodes` (consecutive turns on one topic), is the natural
-unit for “the thinking around X” and is deliberately **not** here — see
-thorwhalen/astern#7.
+- `episodes` — one record per run of consecutive turns on one topic, as the
+  `episodes` lens cuts a top-level session (on compactions, away summaries, time
+  gaps and file-set changes): the prompts, the closing answer and any recap. The
+  natural unit for *the thinking around X*. Opt-in like `subagent_turns`: name
+  it in `grains` until it proves itself against the other two.
 
 `ir` (and its `ef` / `vd` dependencies) is an optional extra:
 `pip install "astern[recall]"`. Every import of it is lazy and inside
@@ -52,6 +53,7 @@ thorwhalen/astern#7.
 |---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`SESSION_KINDS`](#astern.recall.SESSION_KINDS)      | A session's own `kind` field (see `astern.sources.KINDS`) selects which grain its turns feed.                                                                                                                                              |
 | [`DFLT_RECALL_GRAINS`](#astern.recall.DFLT_RECALL_GRAINS) | The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the two that answer "what was decided" / "what was actually tried" by *this* session. |
+| [`EPISODE_TEXT_CHARS`](#astern.recall.EPISODE_TEXT_CHARS) | the recap first (the best summary there is), then the prompts, then the closing answer.                                                                                                                                                    |
 | [`DFLT_EMBEDDER`](#astern.recall.DFLT_EMBEDDER)      | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                      |
 | [`DFLT_MODE`](#astern.recall.DFLT_MODE)          | dense + BM25, fused.                                                                                                                                                                                                                       |
 | [`SNIPPET_CHARS`](#astern.recall.SNIPPET_CHARS)      | How much of a hit's text a recall result carries.                                                                                                                                                                                          |
@@ -62,14 +64,16 @@ thorwhalen/astern#7.
 
 ### Functions
 
-| [`index`](#astern.recall.index)([grain, store, embedder, refresh])   | Register the astern corpora with `ir` and build them.                              |
-|---------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [`recall`](#astern.recall.recall)(query, \*[, grains, project, ...])  | What past sessions already thought about `query` — `ir` federated over the grains. |
-| [`records`](#astern.recall.records)(grain, \*[, store, project, ...])  | Yield the JSON-able records of one `grain`, in the shape `ir` indexes.             |
-| [`subagent_turn_records`](#astern.recall.subagent_turn_records)()                    | Every subagent/workflow turn record in the default store — `ir`'s fetcher.         |
-| [`synopsis_records`](#astern.recall.synopsis_records)()                         | Every session-synopsis record in the default store — `ir`'s fetcher.               |
-| [`synopsis_text`](#astern.recall.synopsis_text)(evidence)                    | The prose a synopsis finding becomes: goal, outcome, problems, decisions.          |
-| [`turn_records`](#astern.recall.turn_records)()                             | Every top-level-session turn record in the default store — `ir`'s fetcher.         |
+| [`episode_records`](#astern.recall.episode_records)()                            | Every episode record of the top-level sessions in the default store — `ir`'s fetcher.   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`episode_text`](#astern.recall.episode_text)(evidence, \*[, max_chars, ...]) | The prose an episode finding becomes: its recap, prompts and closing answer.            |
+| [`index`](#astern.recall.index)([grain, store, embedder, refresh])     | Register the astern corpora with `ir` and build them.                                   |
+| [`recall`](#astern.recall.recall)(query, \*[, grains, project, ...])    | What past sessions already thought about `query` — `ir` federated over the grains.      |
+| [`records`](#astern.recall.records)(grain, \*[, store, project, ...])    | Yield the JSON-able records of one `grain`, in the shape `ir` indexes.                  |
+| [`subagent_turn_records`](#astern.recall.subagent_turn_records)()                      | Every subagent/workflow turn record in the default store — `ir`'s fetcher.              |
+| [`synopsis_records`](#astern.recall.synopsis_records)()                           | Every session-synopsis record in the default store — `ir`'s fetcher.                    |
+| [`synopsis_text`](#astern.recall.synopsis_text)(evidence)                      | The prose a synopsis finding becomes: goal, outcome, problems, decisions.               |
+| [`turn_records`](#astern.recall.turn_records)()                               | Every top-level-session turn record in the default store — `ir`'s fetcher.              |
 
 ### astern.recall.COMPANION_CORPORA *= ('skills', 'reports')*
 
@@ -83,7 +87,7 @@ question asked here is *what did past sessions say*: a skill or a report is a
 welcome answer, but it should not take half the slots from the sessions on the
 strength of a rank it earned in a corpus of a different size.
 
-### astern.recall.CORPUS_SPECS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'session_synopses': {'fetcher': 'astern.recall:synopsis_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_turns': {'fetcher': 'astern.recall:turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}, 'subagent_turns': {'fetcher': 'astern.recall:subagent_turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}}*
+### astern.recall.CORPUS_SPECS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'episodes': {'fetcher': 'astern.recall:episode_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_synopses': {'fetcher': 'astern.recall:synopsis_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_turns': {'fetcher': 'astern.recall:turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}, 'subagent_turns': {'fetcher': 'astern.recall:subagent_turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}}*
 
 grain -> the registry entry `ir` persists for it. The fetchers are named,
 never passed: an entry that held a callable could not be written to disk.
@@ -113,11 +117,19 @@ The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the
 “what was actually tried” by *this* session. `subagent_turns` joins only
 when named explicitly or `include_subagents=True`.
 
-### astern.recall.GRAINS *= ('session_synopses', 'session_turns', 'subagent_turns')*
+### astern.recall.EPISODE_TEXT_CHARS *= 4000*
+
+the recap
+first (the best summary there is), then the prompts, then the closing answer.
+
+* **Type:**
+  How much of an episode’s text a record carries, and of each part of it
+
+### astern.recall.GRAINS *= ('session_synopses', 'session_turns', 'subagent_turns', 'episodes')*
 
 The grains astern indexes, and the ir corpus name each becomes.
 
-### astern.recall.METADATA_KEYS *= {'session_synopses': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'), 'session_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'), 'subagent_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project')}*
+### astern.recall.METADATA_KEYS *= {'episodes': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'), 'session_synopses': ('session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'), 'session_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'), 'subagent_turns': ('turn_index', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project')}*
 
 Record fields lifted into ir’s hard-filter metadata, per grain. This is the
 JSON-friendly stand-in for a `metadata_of` callable (which a registry entry
@@ -133,6 +145,33 @@ and every synthetic test fixture, never set it.
 
 How much of a hit’s text a recall result carries. Enough to judge relevance;
 the full record is one `astern show` away, which is what `pointer` says.
+
+### astern.recall.episode_records()
+
+Every episode record of the top-level sessions in the default store — `ir`’s fetcher.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.recall.episode_text(evidence, , max_chars=4000, part_chars=None)
+
+The prose an episode finding becomes: its recap, prompts and closing answer.
+
+Each part has its own budget (`part_chars`, default `EPISODE_PART_CHARS`),
+so a long closing answer can never push the recap out.
+
+```pycon
+>>> print(episode_text({'prompts': ['fix the parser', 'and its test'],
+...                     'closing_summary': 'Both pass.', 'recap': 'Parser fixed.'}))
+Recap: Parser fixed.
+Asked:
+- fix the parser
+- and its test
+Ended with: Both pass.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### astern.recall.index(grain='all', , store=None, embedder='default', refresh=False)
 

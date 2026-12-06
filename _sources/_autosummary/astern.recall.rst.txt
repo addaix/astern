@@ -11,6 +11,7 @@ astern.recall
       GRAINS
       SESSION_KINDS
       DFLT_RECALL_GRAINS
+      EPISODE_TEXT_CHARS
       DFLT_EMBEDDER
       DFLT_MODE
       SNIPPET_CHARS
@@ -23,6 +24,8 @@ astern.recall
 
    .. autosummary::
    
+      episode_records
+      episode_text
       index
       recall
       records

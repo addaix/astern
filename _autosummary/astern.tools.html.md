@@ -27,7 +27,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`recall`](#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
 | [`report`](#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
 | [`sessions`](#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
-| [`show`](#astern.tools.show)(session_id, \*[, store, turns])               | One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).      |
+| [`show`](#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).               |
 | [`sync`](#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
 | [`time_ledger`](#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
 | [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
@@ -117,8 +117,11 @@ carries its home (which machine/account), cwd and path; read it with
 
 Index the synced store into `ir` corpora, so `recall` can search it.
 
-Two corpora, one per grain: `session_synopses` (one record per session,
-from the `synopsis` findings) and `session_turns` (one per turn).
+One corpus per grain (`grain='all'`: all four): `session_synopses` (one
+record per session, from the `synopsis` findings), `session_turns` (one per
+turn of a top-level session), `subagent_turns` (one per turn of a delegated
+transcript) and `episodes` (one per run of turns on one topic, about a quarter
+as many records as turns; the first build embeds them all once).
 Idempotent — `ir` embeds only what changed since the last run, so this is
 the natural thing to run after every `astern sync`.
 
@@ -229,9 +232,12 @@ List synced sessions, newest first, with title, project, turns, and lens coverag
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### astern.tools.show(session_id, , store=None, turns=5)
+### astern.tools.show(session_id, , store=None, turns=5, from_turn=None)
 
-One session: its meta, ledger entry, and the last `turns` turns (prompt + summary).
+One session: its meta, ledger entry, and `turns` turns (prompt + summary).
+
+The last `turns` turns, or, given `from_turn`, the `turns` turns starting at
+that turn index (what a recall hit’s pointer names).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
