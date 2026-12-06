@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import MutableMapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,7 @@ def _now() -> str:
 
 
 def plan(
-    entry: dict, *, lens: str, version: int, n_turns: int, incremental: bool
+    entry: dict[str, Any], *, lens: str, version: int, n_turns: int, incremental: bool
 ) -> Plan:
     """Decide what a lens has to do for a session, given its ledger entry."""
     state = (entry.get("lenses") or {}).get(lens)
@@ -64,13 +65,13 @@ def plan(
 
 
 def mark(
-    entry: dict,
+    entry: dict[str, Any],
     *,
     lens: str,
     version: int,
     through_index: int,
     through_uuid: str = "",
-    usage: dict | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> None:
     """Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.
 
@@ -93,13 +94,19 @@ def mark(
     }
 
 
-def source_changed(entry: dict, fingerprint: dict) -> bool:
+def source_changed(entry: dict[str, Any], fingerprint: dict[str, Any]) -> bool:
     """Has the transcript file changed since the ledger last saw it?"""
     return (entry.get("source") or {}).get("fingerprint") != fingerprint
 
 
 def touch_source(
-    entry: dict, *, path: str, home: str, fingerprint: dict, n_turns: int, last_uuid: str
+    entry: dict[str, Any],
+    *,
+    path: str,
+    home: str,
+    fingerprint: dict[str, Any],
+    n_turns: int,
+    last_uuid: str,
 ) -> None:
     entry["source"] = {
         "path": path,
@@ -111,7 +118,7 @@ def touch_source(
     entry["last_turn_uuid"] = last_uuid
 
 
-def get_entry(ledger: MutableMapping, session_id: str) -> dict:
+def get_entry(ledger: MutableMapping[str, Any], session_id: str) -> dict[str, Any]:
     try:
         return dict(ledger[session_id])
     except KeyError:

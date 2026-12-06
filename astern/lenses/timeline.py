@@ -24,11 +24,15 @@ into a newest-first weekly table.
 
 from __future__ import annotations
 
+from typing import Any
+
 from astern.lenses import finding, lens
 
 
 @lens("timeline", version=1, kind="H")
-def timeline(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def timeline(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """One session's shape: dates, branches, PRs, files, skills, subagent spawns, title."""
     branches: list[str] = []
     files: set[str] = set()

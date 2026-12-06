@@ -9,6 +9,8 @@ this one only sequences them.
 
 from __future__ import annotations
 
+from typing import Any
+
 from astern.store import Store
 
 
@@ -21,7 +23,7 @@ def improve(
     max_issues: int = 5,
     window_days: float = 30,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Run ``recurring``, ``propose`` and ``effect`` in order; raise :class:`StepFailed` at the end if any failed."""
     from astern import effect as _effect
     from astern import propose as _propose

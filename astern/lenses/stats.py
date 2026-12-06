@@ -16,11 +16,12 @@ API usage de-duplicated by message id, models, duration, compactions.
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from astern.lenses import finding, lens
 
 
-def _duration_ms(turns: list[dict]) -> int:
+def _duration_ms(turns: list[dict[str, Any]]) -> int:
     tot = 0
     for t in turns:
         for s in t.get("system") or []:
@@ -32,7 +33,9 @@ def _duration_ms(turns: list[dict]) -> int:
 
 
 @lens("stats", version=1, kind="H")
-def stats(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def stats(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Per-session size, activity, usage and tool-mix numbers."""
     usage: Counter = Counter()
     tools: Counter = Counter()

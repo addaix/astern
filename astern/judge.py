@@ -61,6 +61,7 @@ import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 DFLT_MODEL = "haiku"
 DFLT_TIMEOUT_S = 900
@@ -76,7 +77,7 @@ DFLT_JUDGE_CWD = Path.home() / ".local" / "share" / "astern" / "judge-cwd"
 _STABLE = "stable"
 
 
-def judge_cwd(cwd=_STABLE) -> str | None:
+def judge_cwd(cwd: str | Path | None = _STABLE) -> str | None:
     """The folder a judge call runs in: ``cwd`` as given, :data:`DFLT_JUDGE_CWD`
     (created if missing) for the default, ``None`` to inherit the caller's."""
     if cwd is None:
@@ -102,8 +103,8 @@ class Judgment:
     """What one judge call returned and what it cost."""
 
     text: str
-    data: dict | list | None = None
-    usage: dict = field(default_factory=dict)
+    data: dict[str, Any] | list[Any] | None = None
+    usage: dict[str, Any] = field(default_factory=dict)
     cost_usd: float | None = None
     duration_ms: int | None = None
     model: str = ""
@@ -113,10 +114,10 @@ class Judgment:
     #: resent, so this is the multiplier on the input the view actually explains — the
     #: single largest source of variance in the cost model, and invisible without it.
     num_turns: int = 1
-    raw: dict | None = None
+    raw: dict[str, Any] | None = None
     error: str | None = None
 
-    def as_record(self) -> dict:
+    def as_record(self) -> dict[str, Any]:
         d = asdict(self)
         d.pop("raw", None)
         d["input_tokens"] = input_tokens(self.usage)
@@ -128,7 +129,7 @@ class Judgment:
 Judge = Callable[..., Judgment]
 
 
-def input_tokens(usage: Mapping) -> int:
+def input_tokens(usage: Mapping[str, Any]) -> int:
     """Billed input of one call: fresh input plus both halves of the cache.
 
     >>> input_tokens({'input_tokens': 9, 'cache_creation_input_tokens': 4241})
@@ -137,7 +138,7 @@ def input_tokens(usage: Mapping) -> int:
     return sum(int(usage.get(k) or 0) for k in INPUT_KEYS)
 
 
-def total_tokens(usage: Mapping) -> int:
+def total_tokens(usage: Mapping[str, Any]) -> int:
     """Input (all three flavours) plus output.
 
     >>> total_tokens({'input_tokens': 10, 'output_tokens': 5})
@@ -146,7 +147,7 @@ def total_tokens(usage: Mapping) -> int:
     return input_tokens(usage) + int(usage.get("output_tokens") or 0)
 
 
-def _usage_record(usage: Mapping) -> dict:
+def _usage_record(usage: Mapping[str, Any]) -> dict[str, Any]:
     """Keep the scalar usage fields (cache ones included); drop the nested detail.
 
     The CLI nests ``iterations``, ``cache_creation`` and ``server_tool_use`` inside
@@ -188,7 +189,7 @@ def _parse_json_loose(text: str):
     return None
 
 
-def _model_name(raw: Mapping, fallback: str) -> str:
+def _model_name(raw: Mapping[str, Any], fallback: str) -> str:
     """The model the CLI actually used, from ``modelUsage``'s single key."""
     mu = raw.get("modelUsage")
     if isinstance(mu, Mapping) and mu:
@@ -196,7 +197,7 @@ def _model_name(raw: Mapping, fallback: str) -> str:
     return fallback
 
 
-def _schema_note(schema: Mapping) -> str:
+def _schema_note(schema: Mapping[str, Any]) -> str:
     """A terse, compact-JSON instruction standing in for ``--json-schema`` in loose mode.
 
     >>> note = _schema_note({'type': 'object', 'properties': {'x': {'type': 'string'}}})
@@ -216,7 +217,7 @@ def _command(
     model: str,
     effort: str | None,
     system: str | None,
-    schema: Mapping | None,
+    schema: Mapping[str, Any] | None,
     strict_schema: bool,
 ) -> list[str]:
     """Build the ``claude -p`` argv for one judge call (the prompt itself goes on stdin).
@@ -245,7 +246,7 @@ def _command(
 def claude_judge(
     prompt: str,
     *,
-    schema: Mapping | None = None,
+    schema: Mapping[str, Any] | None = None,
     model: str = DFLT_MODEL,
     effort: str | None = None,
     system: str | None = None,

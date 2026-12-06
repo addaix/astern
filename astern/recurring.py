@@ -42,6 +42,7 @@ import math
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from astern.lenses.commands import normalize_script
 from astern.store import Store, mk_store
@@ -87,7 +88,7 @@ def _unit(store: Store, sid: str) -> str:
     return (s or {}).get("parent_id") or sid
 
 
-def _hit(signal, key, sid, unit, f, **extra) -> dict:
+def _hit(signal, key, sid, unit, f, **extra) -> dict[str, Any]:
     ev = f.get("evidence") or {}
     return {
         "signal": signal,
@@ -113,11 +114,11 @@ def scan(
     signals: Iterable[str] = SIGNALS,
     since: str | None = None,
     until: str | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Every hit of the finding-based signals whose timestamp is in ``[since, until)``."""
-    hits: list[dict] = []
+    hits: list[dict[str, Any]] = []
     wanted = {s for s in signals if s in _SIGNAL_FINDINGS}
-    by_lens: dict[str, set] = defaultdict(set)
+    by_lens: dict[str, set[Any]] = defaultdict(set)
     for sig in wanted:
         by_lens[_SIGNAL_FINDINGS[sig][0]].add(sig)
     for k in list(store.findings):
@@ -152,7 +153,7 @@ def scan(
     return hits
 
 
-def _turn_tokens(store: Store, sid: str, index: int | None, _memo: dict) -> int:
+def _turn_tokens(store: Store, sid: str, index: int | None, _memo: dict[str, Any]) -> int:
     """Input + output + cache-creation tokens of one turn (cache reads are nearly free)."""
     if index is None or sid not in store.turns:
         return 0
@@ -172,7 +173,9 @@ def _terms_of(text: str) -> list[str]:
     return _terms(text)
 
 
-def _correction_rows(store: Store, since: str | None, until: str | None) -> list[dict]:
+def _correction_rows(
+    store: Store, since: str | None, until: str | None
+) -> list[dict[str, Any]]:
     from astern.corrections import CUES, _candidates
 
     rows = _candidates(store, project=None, since_days=None, cues=CUES, first_turns=False)
@@ -181,7 +184,7 @@ def _correction_rows(store: Store, since: str | None, until: str | None) -> list
 
 def _correction_hits(
     store: Store, since: str | None, until: str | None, *, min_sessions: int
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Correction clusters as hits, each cluster keyed by its theme terms (a ``|``-joined key)."""
     from astern import corrections as C
 
@@ -216,7 +219,7 @@ def _jaccard(a: Iterable[str], b: Iterable[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
-def _spec(signal: str, key: str) -> dict:
+def _spec(signal: str, key: str) -> dict[str, Any]:
     return (
         {"signal": signal, "terms": key.split("|")}
         if signal == "correction"
@@ -231,7 +234,7 @@ def recurring(
     signals: str = ",".join(SIGNALS),
     top: int = 20,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Cluster findings across sessions into scored candidates; store them; return the top.
 
     Idempotent: a second run keeps every id, status, issue link and note; only counts,
@@ -246,11 +249,11 @@ def recurring(
     hits = scan(store, signals=names, since=since)
     if "correction" in names:
         hits += _correction_hits(store, since, None, min_sessions=min_sessions)
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for h in hits:
         groups[(h["signal"], h["key"])].append(h)
     stored = {k: store.candidates[k] for k in store.candidates}
-    memo: dict = {}
+    memo: dict[str, Any] = {}
     n_new = 0
     for (signal, key), hs in groups.items():
         units = {h["unit"] for h in hs}
@@ -297,7 +300,7 @@ def recurring(
     }
 
 
-def _stable_id(signal: str, key: str, stored: dict[str, dict]) -> str:
+def _stable_id(signal: str, key: str, stored: dict[str, dict[str, Any]]) -> str:
     if signal != "correction":
         return candidate_id(signal, key)
     terms = key.split("|")
@@ -317,7 +320,7 @@ def candidates(
     top: int = 20,
     signal: str | None = None,
     store: str | Store | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Stored candidates, highest score first; ``status`` and ``signal`` filter."""
     store = mk_store(store)
     rows = [store.candidates[k] for k in store.candidates]
@@ -338,7 +341,7 @@ def candidate_mark(
     issue: str | None = None,
     note: str | None = None,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Set a candidate's ``status`` (and optionally its ``issue`` link and ``note``).
 
     ``noise`` is sticky: later ``recurring`` runs refresh numbers but never reset it.
@@ -373,13 +376,13 @@ def _sessions_in(store: Store, since: str | None, until: str | None) -> int:
 
 
 def detect_many(
-    specs: list[dict],
+    specs: list[dict[str, Any]],
     *,
     since: str | None = None,
     until: str | None = None,
     store: str | Store | None = None,
     union: bool = False,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Re-run detector specs on a window ``[since, until)``: hits, sessions hit, sessions seen.
 
     With ``union=True`` the result is one row for the specs together: a session hit by
@@ -391,14 +394,14 @@ def detect_many(
     store = mk_store(store)
     signals = {s["signal"] for s in specs}
     hits = scan(store, signals=signals, since=since, until=until)
-    by_key: dict[tuple, list[dict]] = defaultdict(list)
+    by_key: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
     for h in hits:
         by_key[(h["signal"], h["key"])].append(h)
     rows = _correction_rows(store, since, until) if "correction" in signals else []
     row_terms = [(r, set(_terms_of(r["text"]))) for r in rows]
     n_sessions = _sessions_in(store, since, until)
 
-    def units_of(spec: dict) -> tuple[set, int]:
+    def units_of(spec: dict[str, Any]) -> tuple[set[Any], int]:
         if spec["signal"] == "correction":
             terms = set(spec["terms"])
             need = max(1, math.ceil(len(terms) / 2))
@@ -411,7 +414,7 @@ def detect_many(
         hs = by_key.get((spec["signal"], spec["key"]), [])
         return {h["unit"] for h in hs}, len(hs)
 
-    def row(units: set, n_hits: int) -> dict:
+    def row(units: set[Any], n_hits: int) -> dict[str, Any]:
         return {
             "n_hits": n_hits,
             "n_sessions_hit": len(units),
@@ -427,11 +430,11 @@ def detect_many(
     return [row(units, n) for units, n in parts]
 
 
-def detect_union(specs: list[dict], **kw) -> dict:
+def detect_union(specs: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
     """One row for a pattern that several specs describe: their sessions, counted once."""
     return detect_many(specs, union=True, **kw)[0]
 
 
-def detect(spec: dict, **kw) -> dict:
+def detect(spec: dict[str, Any], **kw: Any) -> dict[str, Any]:
     """:func:`detect_many` for one spec."""
     return detect_many([spec], **kw)[0]

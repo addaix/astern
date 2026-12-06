@@ -37,6 +37,8 @@ Two invariants live here rather than in the prompt:
 
 from __future__ import annotations
 
+from typing import Any
+
 from astern.estimate import features as _features
 from astern.lenses import finding, lens
 from astern.views import session_view, view_stats
@@ -55,7 +57,7 @@ SYSTEM = (
 _STR = {"type": "string"}
 
 
-def _objects(props: dict) -> dict:
+def _objects(props: dict[str, Any]) -> dict[str, Any]:
     return {"type": "array", "items": {"type": "object", "properties": props}}
 
 
@@ -134,16 +136,16 @@ JSON only.
 
 @lens(LENS_NAME, version=1, kind="L", incremental=True)
 def synopsis(
-    session: dict,
-    turns: list[dict],
+    session: dict[str, Any],
+    turns: list[dict[str, Any]],
     *,
     judge=None,
     from_index: int = 0,
-    prior: list[dict] | None = None,
+    prior: list[dict[str, Any]] | None = None,
     store=None,
     max_chars: int | None = None,
-    **ctx,
-) -> list[dict]:
+    **ctx: Any,
+) -> list[dict[str, Any]]:
     """What this session was for, what went wrong, and what it suggests building."""
     if judge is None:
         raise ValueError("the synopsis lens needs judge= (see astern.judge)")
@@ -215,7 +217,7 @@ def _coerce_outcome(value: object) -> str:
     return v if v in OUTCOMES else "unclear"
 
 
-def _coerce_item(item: object, spec: dict[str, str]) -> dict | None:
+def _coerce_item(item: object, spec: dict[str, str]) -> dict[str, Any] | None:
     """One list item coerced to ``spec``'s shape; ``None`` if it is not usable at all.
 
     A non-dict item (the model answered with a bare string, say) carries nothing worth
@@ -230,7 +232,7 @@ def _coerce_item(item: object, spec: dict[str, str]) -> dict | None:
     """
     if not isinstance(item, dict):
         return None
-    out: dict = {}
+    out: dict[str, Any] = {}
     for key, kind in spec.items():
         v = item.get(key)
         if kind == "int_list":
@@ -244,7 +246,7 @@ def _coerce_item(item: object, spec: dict[str, str]) -> dict | None:
     return out
 
 
-def _coerce_synopsis(data: dict) -> dict:
+def _coerce_synopsis(data: dict[str, Any]) -> dict[str, Any]:
     """Fill missing keys with defaults and drop malformed list items — never fail the call.
 
     >>> out = _coerce_synopsis({'goal': 'x', 'outcome': 'weird',
@@ -255,7 +257,7 @@ def _coerce_synopsis(data: dict) -> dict:
     >>> _coerce_synopsis({})['friction']
     []
     """
-    out: dict = {
+    out: dict[str, Any] = {
         "goal": str(data.get("goal") or ""),
         "outcome": _coerce_outcome(data.get("outcome")),
         "notable_decisions": [
@@ -273,7 +275,7 @@ def _coerce_synopsis(data: dict) -> dict:
     return out
 
 
-def _prior_synopsis(prior: list[dict] | None) -> dict | None:
+def _prior_synopsis(prior: list[dict[str, Any]] | None) -> dict[str, Any] | None:
     """The last real synopsis among a lens's previous findings, if any.
 
     >>> _prior_synopsis([{'kind': 'judge_error'}, {'kind': 'synopsis', 'evidence': {'goal': 'g'}}])
@@ -287,7 +289,9 @@ def _prior_synopsis(prior: list[dict] | None) -> dict | None:
     return None
 
 
-def _record(store, session: dict, from_index: int, judgment, feats: dict) -> None:
+def _record(
+    store, session: dict[str, Any], from_index: int, judgment, feats: dict[str, Any]
+) -> None:
     """Store the raw call next to the free features — the cost model's only data."""
     if store is None or not hasattr(store, "judgments"):
         return

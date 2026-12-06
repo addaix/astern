@@ -59,6 +59,7 @@ import subprocess
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from astern.recurring import _iso, _now
 from astern.store import Store, mk_store
@@ -129,7 +130,7 @@ def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
 
-def _matching_calls(cand: dict, turn: dict, chars: int) -> list[str]:
+def _matching_calls(cand: dict[str, Any], turn: dict[str, Any], chars: int) -> list[str]:
     """The turn's tool calls that actually carry the pattern (else its first three)."""
     from astern.lenses.commands import fingerprint, heredoc_body
     from astern.recurring import _command_key
@@ -151,8 +152,8 @@ def _matching_calls(cand: dict, turn: dict, chars: int) -> list[str]:
 
 
 def _turn_snippets(
-    store: Store, cand: dict, *, n=MAX_EVIDENCE_TURNS, chars=SNIPPET_CHARS
-) -> list[dict]:
+    store: Store, cand: dict[str, Any], *, n=MAX_EVIDENCE_TURNS, chars=SNIPPET_CHARS
+) -> list[dict[str, Any]]:
     out = []
     for ev in cand.get("evidence", [])[-n:]:
         sid = ev.get("session_id")
@@ -172,14 +173,16 @@ def _turn_snippets(
     return out
 
 
-def _terms(cand: dict) -> list[str]:
+def _terms(cand: dict[str, Any]) -> list[str]:
     det = cand.get("detector", {})
     if det.get("terms"):
         return list(det["terms"])[:5]
     return re.findall(r"[A-Za-z_]{4,}", cand.get("signature", ""))[:4]
 
 
-def build_prompt(cand: dict, snippets: list[dict], related: list[str]) -> str:
+def build_prompt(
+    cand: dict[str, Any], snippets: list[dict[str, Any]], related: list[str]
+) -> str:
     rel = "\n".join(f"- {r}" for r in related) or "(none found)"
     ev = json.dumps(snippets, indent=1)[:6000]
     return (
@@ -257,11 +260,13 @@ def _registry() -> dict[str, str]:
     return {Path(p).name: p for p in paths}
 
 
-def default_owner_of(store: Store, *, setup_repo: str = DFLT_SETUP_REPO) -> Callable:
+def default_owner_of(
+    store: Store, *, setup_repo: str = DFLT_SETUP_REPO
+) -> Callable[..., Any]:
     """Setup gaps and inferred rules → ``setup_repo``; component gaps → the named package's
     checkout's remote, else the repo of the evidence sessions' dominant working directory."""
 
-    def owner_of(kind: str, verdict: dict, cand: dict) -> str | None:
+    def owner_of(kind: str, verdict: dict[str, Any], cand: dict[str, Any]) -> str | None:
         if kind in ("setup_gap", "inferred_rule"):
             return setup_repo
         home = (verdict.get("home") or "").strip()
@@ -294,21 +299,21 @@ def default_owner_of(store: Store, *, setup_repo: str = DFLT_SETUP_REPO) -> Call
     return owner_of
 
 
-def _overlap(a: dict, b: dict) -> float:
+def _overlap(a: dict[str, Any], b: dict[str, Any]) -> float:
     """Share of the smaller candidate's sessions that the other one also hit."""
     x, y = set(a.get("sessions") or ()), set(b.get("sessions") or ())
     return len(x & y) / min(len(x), len(y)) if x and y else 0.0
 
 
 def group_alike(
-    items: list[tuple[dict, dict]],
+    items: list[tuple[dict[str, Any], dict[str, Any]]],
     *,
     threshold: float = DFLT_MERGE_THRESHOLD,
     min_overlap: float = DFLT_MERGE_OVERLAP,
     max_group: int = DFLT_MAX_GROUP,
     embedder: Callable[[list[str]], list[list[float]]] | None = None,
-    key: Callable[[dict, dict], object] = lambda cand, verdict: None,
-) -> list[list[tuple[dict, dict]]]:
+    key: Callable[[dict[str, Any], dict[str, Any]], object] = lambda cand, verdict: None,
+) -> list[list[tuple[dict[str, Any], dict[str, Any]]]]:
     """Group judged ``(candidate, verdict)`` pairs that describe one pattern.
 
     Wording alone cannot tell "a safe edit helper for files" from "a safe edit helper
@@ -361,8 +366,12 @@ def group_alike(
 
 
 def render_issue(
-    cand: dict, verdict: dict, *, private: bool, merged: list[dict] | None = None
-) -> dict:
+    cand: dict[str, Any],
+    verdict: dict[str, Any],
+    *,
+    private: bool,
+    merged: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """The record ``ge file-batch`` takes: key, title, body, labels. Scrubbed.
 
     ``merged``: the other candidates of the group this issue stands for. Each gets a
@@ -441,7 +450,7 @@ def default_open_mined(repo: str) -> int:
     return len(d or [])
 
 
-def ge_file(repo: str, records: list[dict], *, map_dir: Path) -> dict[str, str]:
+def ge_file(repo: str, records: list[dict[str, Any]], *, map_dir: Path) -> dict[str, str]:
     """File with ``ge file-batch`` (idempotent through its map file); return ``{key: url}``."""
     subprocess.run(
         [
@@ -495,7 +504,7 @@ def default_comment(issue_url: str, body: str) -> None:
         raise RuntimeError(f"gh issue comment failed: {r.stderr.strip()[:200]}")
 
 
-def render_anchor_comment(anchor: dict, joined: list[dict]) -> str:
+def render_anchor_comment(anchor: dict[str, Any], joined: list[dict[str, Any]]) -> str:
     """The comment for an issue already filed: counts only, plus a marker per candidate."""
     from openloops.egress import scrub
 
@@ -514,7 +523,9 @@ def render_anchor_comment(anchor: dict, joined: list[dict]) -> str:
     return scrub("\n".join(lines), where=anchor["id"])
 
 
-def _merge_into(store: Store, primary_id: str, others: list[dict], url: str) -> None:
+def _merge_into(
+    store: Store, primary_id: str, others: list[dict[str, Any]], url: str
+) -> None:
     """Record a filed group: the primary keeps every member's detector; members point at it."""
     if not others:
         return
@@ -536,20 +547,20 @@ def _merge_into(store: Store, primary_id: str, others: list[dict], url: str) -> 
 
 
 def _join_filed(
-    ready: list[tuple[dict, dict]],
-    filed: list[dict],
+    ready: list[tuple[dict[str, Any], dict[str, Any]]],
+    filed: list[dict[str, Any]],
     *,
     owners_of: dict[str, str],
-    owner_of: Callable,
+    owner_of: Callable[..., Any],
     store: Store,
     dry_run: bool,
-    comment: Callable,
-    anchored: list[dict],
-    errors: list[dict],
+    comment: Callable[..., Any],
+    anchored: list[dict[str, Any]],
+    errors: list[dict[str, Any]],
     threshold: float,
     min_overlap: float,
-    embedder: Callable | None,
-) -> list[tuple[dict, dict]]:
+    embedder: Callable[..., Any] | None,
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """Attach judged ``ready`` pairs to the filed candidate (an anchor) they read alike to.
 
     Each attached candidate is merged into its anchor and one comment per anchor says so
@@ -564,7 +575,7 @@ def _join_filed(
             repo = a.get("owner_repo") or owner_of(a["verdict"]["kind"], a["verdict"], a)
             if repo:
                 anchors.append((a, a["verdict"], repo))
-    joined: dict[str, list[dict]] = {}
+    joined: dict[str, list[dict[str, Any]]] = {}
     rest = []
     for cand, verdict in ready:
         for a, a_verdict, repo in anchors:
@@ -619,18 +630,18 @@ def propose(
     per_repo: int = DFLT_PER_REPO,
     open_mined_limit: int = DFLT_OPEN_MINED_LIMIT,
     store: str | Store | None = None,
-    judge=None,
-    file: Callable | None = None,
-    visibility: Callable = default_visibility,
-    owner_of: Callable | None = None,
-    open_issues: Callable = default_open_issues,
-    open_mined: Callable | None = None,
+    judge: Callable[..., Any] | None = None,
+    file: Callable[..., Any] | None = None,
+    visibility: Callable[..., Any] = default_visibility,
+    owner_of: Callable[..., Any] | None = None,
+    open_issues: Callable[..., Any] = default_open_issues,
+    open_mined: Callable[..., Any] | None = None,
     merge_threshold: float = DFLT_MERGE_THRESHOLD,
     merge_overlap: float = DFLT_MERGE_OVERLAP,
     max_group: int = DFLT_MAX_GROUP,
-    embedder: Callable | None = None,
-    comment: Callable = default_comment,
-) -> dict:
+    embedder: Callable[..., Any] | None = None,
+    comment: Callable[..., Any] = default_comment,
+) -> dict[str, Any]:
     """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
 
     All ``top_k`` are judged before anything is filed, because candidates the judge
@@ -656,15 +667,17 @@ def propose(
     judge = judge or _mk_claude_judge(model=model, effort=None)
     owner_of = owner_of or default_owner_of(store, setup_repo=setup_repo)
     file = file or (lambda repo, recs: ge_file(repo, recs, map_dir=store.root / "filed"))
-    pending: dict[str, list[dict]] = {}
+    pending: dict[str, list[dict[str, Any]]] = {}
     judged, noise, errors, skipped_dup, tokens = 0, 0, [], 0, 0
-    queued: list[dict] = []
+    queued: list[dict[str, Any]] = []
     owner_for: dict[
         str, str
     ] = {}  # primary id -> its owning repository (not where it is filed)
-    members: dict[str, list[dict]] = {}  # primary id -> the candidates merged into it
+    members: dict[
+        str, list[dict[str, Any]]
+    ] = {}  # primary id -> the candidates merged into it
     open_mined = open_mined or default_open_mined
-    ready: list[tuple[dict, dict]] = []
+    ready: list[tuple[dict[str, Any], dict[str, Any]]] = []
     owners_of: dict[str, str] = {}
     for cand in candidates(status="new", top=top_k, store=store):
         if cand.get("n_sessions", 0) < int(min_sessions):
@@ -707,7 +720,7 @@ def propose(
             continue
         owners_of[cand["id"]] = repo
         ready.append((cand, verdict))
-    anchored: list[dict] = []
+    anchored: list[dict[str, Any]] = []
     if ready:
         ready = _join_filed(
             ready,

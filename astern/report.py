@@ -28,6 +28,7 @@ from __future__ import annotations
 import statistics
 from collections import Counter
 from collections.abc import Callable
+from typing import Any
 
 from astern.store import Store
 
@@ -40,11 +41,13 @@ def _title(store: Store, sid: str) -> str:
     return s.get("title") or s.get("project") or sid[:8]
 
 
-def _kinds_of(findings: list[dict], kind: str) -> list[dict]:
+def _kinds_of(findings: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
     return [f for f in findings if f.get("kind") == kind]
 
 
-def _friction_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _friction_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     kind_counts: Counter = Counter()
     tool_errors: Counter = Counter()
     retry_attempts: Counter = Counter()  # key -> attempts summed, for ranking
@@ -128,8 +131,10 @@ def _friction_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _rewrites_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
-    groups: dict[str, dict] = {}
+def _rewrites_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
+    groups: dict[str, dict[str, Any]] = {}
     n_scripts = 0
     for sid, findings in fbs.items():
         for f in _kinds_of(findings, "inline_script"):
@@ -184,7 +189,9 @@ def _rewrites_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _timeline_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _timeline_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     rows = []
     for sid, findings in fbs.items():
         for f in _kinds_of(findings, "session_timeline"):
@@ -216,7 +223,9 @@ def _timeline_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _cost_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _cost_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     rows = []
     total_usd = 0.0
     total_tokens = 0
@@ -265,7 +274,9 @@ def _cost_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _hygiene_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _hygiene_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     rows = []
     for sid, findings in fbs.items():
         for f in _kinds_of(findings, "hygiene"):
@@ -322,7 +333,9 @@ def _hygiene_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _tooling_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _tooling_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     tools: Counter = Counter()
     mcp: Counter = Counter()
     skills: Counter = Counter()
@@ -352,7 +365,7 @@ def _tooling_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _registered_hooks(settings_paths: list | None = None) -> dict[str, str]:
+def _registered_hooks(settings_paths: list[Any] | None = None) -> dict[str, str]:
     """``{label: event}`` of the hooks registered in Claude settings files (best effort).
 
     Reads the default home's ``settings.json`` (``$ASTERN_HOME`` or ``~/.claude``) unless
@@ -382,9 +395,13 @@ def _registered_hooks(settings_paths: list | None = None) -> dict[str, str]:
 
 
 def _hooks_report(
-    fbs: dict, store: Store, top: int, *, registered: dict[str, str] | None = None
-) -> tuple[dict, str]:
-    rows: dict[str, dict] = {}
+    fbs: dict[str, Any],
+    store: Store,
+    top: int,
+    *,
+    registered: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], str]:
+    rows: dict[str, dict[str, Any]] = {}
     for sid, findings in fbs.items():
         for f in _kinds_of(findings, "hooks"):
             for label, h in ((f.get("evidence") or {}).get("hooks") or {}).items():
@@ -447,11 +464,13 @@ def _hooks_report(
     return agg, "\n".join(lines)
 
 
-def _reach_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _reach_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     """Distinct sessions per package, by signal. A subagent's signals count for its parent session."""
     from astern.lenses.reach import SIGNALS
 
-    rows: dict[str, dict] = {}
+    rows: dict[str, dict[str, Any]] = {}
     for sid, findings in fbs.items():
         try:
             who = store.sessions[sid].get("parent_id") or sid
@@ -513,7 +532,9 @@ def _reach_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return {"packages": table[:top]}, "\n".join(lines)
 
 
-def _stats_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _stats_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     rows = []
     for sid, findings in fbs.items():
         for f in _kinds_of(findings, "session_stats"):
@@ -544,7 +565,9 @@ def _stats_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
     return agg, "\n".join(lines)
 
 
-def _generic_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
+def _generic_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     kind_counts: Counter = Counter()
     for findings in fbs.values():
         for f in findings:
@@ -558,7 +581,9 @@ def _generic_report(fbs: dict, store: Store, top: int) -> tuple[dict, str]:
 
 
 #: One reporter per lens; a lens without an entry gets :func:`_generic_report`.
-_REPORTERS: dict[str, Callable[[dict, Store, int], tuple[dict, str]]] = {
+_REPORTERS: dict[
+    str, Callable[[dict[str, Any], Store, int], tuple[dict[str, Any], str]]
+] = {
     "friction": _friction_report,
     "rewrites": _rewrites_report,
     "timeline": _timeline_report,
@@ -572,22 +597,22 @@ _REPORTERS: dict[str, Callable[[dict, Store, int], tuple[dict, str]]] = {
 
 
 def _build(
-    lens_name: str, findings_by_session: dict, *, store: Store, top: int
-) -> tuple[dict, str]:
+    lens_name: str, findings_by_session: dict[str, Any], *, store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     reporter = _REPORTERS.get(lens_name, _generic_report)
     return reporter(findings_by_session, store, top)
 
 
 def aggregate(
-    lens_name: str, findings_by_session: dict, *, store: Store, top: int = 20
-) -> dict:
+    lens_name: str, findings_by_session: dict[str, Any], *, store: Store, top: int = 20
+) -> dict[str, Any]:
     """The JSON-able cross-session aggregate for one lens."""
     agg, _ = _build(lens_name, findings_by_session, store=store, top=top)
     return agg
 
 
 def render(
-    lens_name: str, findings_by_session: dict, *, store: Store, top: int = 20
+    lens_name: str, findings_by_session: dict[str, Any], *, store: Store, top: int = 20
 ) -> str:
     """The markdown report for one lens, built from :func:`aggregate`'s data."""
     _, text = _build(lens_name, findings_by_session, store=store, top=top)

@@ -48,7 +48,9 @@ Three decisions:
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from statistics import mean, pstdev
+from typing import Any
 
 from astern.judge import input_tokens, total_tokens
 from astern.views import DFLT_MAX_CHARS
@@ -65,7 +67,9 @@ PRIOR_OUTPUT_TOKENS = 900.0
 MIN_POINTS_FOR_OLS = 3
 
 
-def features(session: dict, turns: list[dict], view_text: str) -> dict:
+def features(
+    session: dict[str, Any], turns: list[dict[str, Any]], view_text: str
+) -> dict[str, Any]:
     """Everything about a session that costs no tokens to know.
 
     ``turns`` is the scope actually rendered (the new turns, on an incremental run),
@@ -114,7 +118,7 @@ def _solve(a: list[list[float]], b: list[float]) -> list[float] | None:
     return [m[i][n] / m[i][i] for i in range(n)]
 
 
-def _ols(rows: list[list[float]], y: list[float]) -> dict | None:
+def _ols(rows: list[list[float]], y: list[float]) -> dict[str, Any] | None:
     """Least squares of ``y`` on ``rows`` (each row already carries its 1 intercept).
 
     >>> r = _ols([[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]], [1.0, 3.0, 5.0])
@@ -146,7 +150,7 @@ def _ols(rows: list[list[float]], y: list[float]) -> dict | None:
     }
 
 
-def _points(judgments) -> list[tuple[dict, dict]]:
+def _points(judgments) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """(features, usage) pairs from stored judgment records; errored calls dropped."""
     out = []
     for j in judgments:
@@ -165,7 +169,7 @@ def _points(judgments) -> list[tuple[dict, dict]]:
 FIXED_CACHE_TOKENS = 2000
 
 
-def round_trips(judgment: dict) -> int:
+def round_trips(judgment: dict[str, Any]) -> int:
     """How many API calls one judge call took — recorded, else inferred from the cache.
 
     ``n_iterations`` (recorded since the CLI's ``usage.iterations`` was captured) is
@@ -186,7 +190,7 @@ def round_trips(judgment: dict) -> int:
     return 2 if cached > FIXED_CACHE_TOKENS else 1
 
 
-def _spread(values: list[float]) -> dict:
+def _spread(values: list[float]) -> dict[str, Any]:
     return {
         "mean": mean(values),
         "std": pstdev(values) if len(values) > 1 else 0.0,
@@ -194,7 +198,7 @@ def _spread(values: list[float]) -> dict:
     }
 
 
-def fit(judgments) -> dict:
+def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Fit input tokens on view size; summarise output tokens, totals and cost.
 
     ``judgments`` are the records :mod:`astern.lenses.synopsis` stores (each with
@@ -218,7 +222,7 @@ def fit(judgments) -> dict:
         for j in judgments
         if isinstance(j, dict) and not j.get("error") and j.get("cost_usd") is not None
     ]
-    model: dict = {
+    model: dict[str, Any] = {
         "n": n,
         "method": "prior",
         "models": sorted(
@@ -312,7 +316,7 @@ def fit(judgments) -> dict:
     return model
 
 
-def _input_model(model: dict) -> tuple[dict, str]:
+def _input_model(model: dict[str, Any]) -> tuple[dict[str, Any], str]:
     """Which input-token regression :func:`predict` prices with, and its name.
 
     The single-pass line only when every judged call *on record* took one round
@@ -335,7 +339,7 @@ def _input_model(model: dict) -> tuple[dict, str]:
     return model["input"], "all_calls"
 
 
-def predict(model: dict, features: dict) -> dict:
+def predict(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any]:
     """Predicted tokens (and cost) of judging one session, with a ±1σ band.
 
     ``input_model`` in the result says which regression priced it — ``single_pass``

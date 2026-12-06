@@ -41,6 +41,7 @@ import statistics
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
+from typing import Any
 
 from astern import provenance as _prov
 from astern.store import Store
@@ -79,7 +80,7 @@ def _branch_tokens(branch: str) -> set[str]:
 # --- the join -------------------------------------------------------------------
 
 
-def _by_trailer(store: Store, item: Mapping) -> list[str]:
+def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
     ids = list(item.get("trailer_sessions") or ())
     for message in item.get("commit_messages") or ():
         found = _prov.session_id_from_trailer(message)
@@ -91,7 +92,7 @@ def _by_trailer(store: Store, item: Mapping) -> list[str]:
     return out
 
 
-def _by_branch(store: Store, item: Mapping) -> list[str]:
+def _by_branch(store: Store, item: Mapping[str, Any]) -> list[str]:
     want = (item.get("branch") or "").strip()
     if not want:
         return []
@@ -103,7 +104,7 @@ def _by_branch(store: Store, item: Mapping) -> list[str]:
     ]
 
 
-def _by_issue(store: Store, item: Mapping) -> list[str]:
+def _by_issue(store: Store, item: Mapping[str, Any]) -> list[str]:
     numbers = _issue_numbers(f"{item.get('branch') or ''} {item.get('text') or ''}")
     if not numbers:
         return []
@@ -116,7 +117,7 @@ def _by_issue(store: Store, item: Mapping) -> list[str]:
 
 
 #: Strongest first. The seam: pass your own ``rules=`` of ``(name, fn(store, item))``.
-JOIN_RULES: tuple[tuple[str, Callable[[Store, Mapping], list[str]]], ...] = (
+JOIN_RULES: tuple[tuple[str, Callable[[Store, Mapping[str, Any]], list[str]]], ...] = (
     ("trailer", _by_trailer),
     ("branch", _by_branch),
     ("issue", _by_issue),
@@ -128,7 +129,10 @@ def join_rule_names() -> tuple[str, ...]:
 
 
 def join_item(
-    store: Store, item: Mapping, *, rules=JOIN_RULES
+    store: Store,
+    item: Mapping[str, Any],
+    *,
+    rules: Sequence[tuple[str, Callable[..., Any]]] = JOIN_RULES,
 ) -> tuple[str | None, list[str]]:
     """``(rule, session_ids)`` of the first rule that matches; subagents included.
 
@@ -163,13 +167,13 @@ def _owner_minutes(stamps: Sequence[datetime], *, window: float) -> float:
 
 def item_record(
     store: Store,
-    item: Mapping,
+    item: Mapping[str, Any],
     *,
     idle: float = IDLE_SECONDS,
     owner_window: float = DFLT_OWNER_WINDOW_MIN,
     dispatch_markers: Sequence[str] = DISPATCH_MARKERS,
-    rules=JOIN_RULES,
-) -> dict:
+    rules: Sequence[tuple[str, Callable[..., Any]]] = JOIN_RULES,
+) -> dict[str, Any]:
     """The measured cost of one item: see the module docstring for each field's rule."""
     rule, session_ids = join_item(store, item, rules=rules)
     tokens: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -216,7 +220,9 @@ def item_record(
     }
 
 
-def item_records(store: Store, items: Iterable[Mapping], **kw) -> list[dict]:
+def item_records(
+    store: Store, items: Iterable[Mapping[str, Any]], **kw: Any
+) -> list[dict[str, Any]]:
     """:func:`item_record` for each item, in order."""
     return [item_record(store, it, **kw) for it in items]
 
@@ -235,14 +241,14 @@ def _percentile(values: Sequence[float], q: float) -> float:
     return float(ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo))
 
 
-def _total_tokens(record: Mapping) -> int:
+def _total_tokens(record: Mapping[str, Any]) -> int:
     return sum(
         v for per in (record.get("tokens_by_model") or {}).values()
         for k, v in per.items() if k in TOKEN_KEYS
     )  # fmt: skip
 
 
-METRICS: dict[str, Callable[[Mapping], float | None]] = {
+METRICS: dict[str, Callable[[Mapping[str, Any]], float | None]] = {
     "agent_seconds": lambda r: r.get("agent_seconds"),
     "owner_minutes": lambda r: r.get("owner_minutes"),
     "elapsed_seconds": lambda r: r.get("elapsed_seconds"),
@@ -251,13 +257,13 @@ METRICS: dict[str, Callable[[Mapping], float | None]] = {
 
 
 def distribution(
-    records: Iterable[Mapping],
+    records: Iterable[Mapping[str, Any]],
     *,
     by: str | None = None,
     metric: str = "agent_seconds",
     min_n: int = MIN_N,
     percentiles: Sequence[float] = PERCENTILES,
-) -> dict:
+) -> dict[str, Any]:
     """n, median and percentiles of ``metric`` per value of ``kind[by]`` (all if ``by`` is None).
 
     Unjoined records (no sessions) are counted separately and never enter a sample: a zero
@@ -283,7 +289,7 @@ def distribution(
             continue
         key = str((r.get("kind") or {}).get(by, "unknown")) if by else "all"
         groups[key].append(float(value))
-    out: dict[str, dict] = {}
+    out: dict[str, dict[str, Any]] = {}
     for key, values in sorted(groups.items()):
         if len(values) < min_n:
             out[key] = {"n": len(values), "refused": f"n < {min_n}"}
