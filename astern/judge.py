@@ -60,9 +60,31 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 DFLT_MODEL = "haiku"
 DFLT_TIMEOUT_S = 900
+#: Where the judge's ``claude`` runs unless told otherwise: an empty folder of its own,
+#: created on each call if missing. The caller's own folder is wrong twice: a project's
+#: ``.claude`` settings and hooks would apply to the judge, and a batch launched from
+#: a folder that is later removed (a worktree) fails every call that follows with
+#: "the current directory no longer exists" (2026-12-06: 953 calls of one batch). A
+#: temp folder is no better: a Claude Code session's ``TMPDIR`` is per session.
+DFLT_JUDGE_CWD = Path.home() / ".local" / "share" / "astern" / "judge-cwd"
+
+#: ``cwd=`` sentinel: use :data:`DFLT_JUDGE_CWD`.
+_STABLE = "stable"
+
+
+def judge_cwd(cwd=_STABLE) -> str | None:
+    """The folder a judge call runs in: ``cwd`` as given, :data:`DFLT_JUDGE_CWD`
+    (created if missing) for the default, ``None`` to inherit the caller's."""
+    if cwd is None:
+        return None
+    folder = Path(DFLT_JUDGE_CWD if cwd == _STABLE else cwd)
+    folder.mkdir(parents=True, exist_ok=True)
+    return str(folder)
+
 
 #: Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
 #: ``--safe-mode`` (not ``--bare``: see the module docstring) drops CLAUDE.md, skills,
@@ -230,8 +252,13 @@ def claude_judge(
     timeout_s: int = DFLT_TIMEOUT_S,
     claude_bin: str = "claude",
     strict_schema: bool = False,
+    cwd: str | None = _STABLE,
 ) -> Judgment:
     """Run ``claude -p`` headless on ``prompt`` and return a :class:`Judgment`.
+
+    ``cwd`` is the folder ``claude`` runs in (default: :data:`DFLT_JUDGE_CWD`, never
+    the caller's; ``None`` inherits it). A folder that cannot be made or entered is
+    a failed judgment, never an exception.
 
     Tools are disabled and customizations skipped (:data:`SANDBOX_FLAGS`): the judge
     reads what it is given and answers; it never explores. ``schema`` requests
@@ -250,7 +277,8 @@ def claude_judge(
     parsed object comes back under ``structured_output`` — today's behaviour,
     retries included.
     """
-    if shutil.which(claude_bin) is None:
+    found = shutil.which(claude_bin)
+    if found is None:
         return Judgment(
             text="",
             error=f"{claude_bin!r} not found on PATH",
@@ -264,7 +292,7 @@ def claude_judge(
         else:
             prompt = f"{prompt}\n\n{note}"
     cmd = _command(
-        claude_bin=claude_bin,
+        claude_bin=found,  # absolute: the child runs from another folder
         model=model,
         effort=effort,
         system=system,
@@ -281,6 +309,14 @@ def claude_judge(
             text=True,
             timeout=timeout_s,
             check=False,
+            cwd=judge_cwd(cwd),
+        )
+    except OSError as e:  # the folder or the binary is gone: data, not a crash
+        return Judgment(
+            text="",
+            error=f"could not start {claude_bin!r}: {type(e).__name__}: {e}",
+            model=model,
+            prompt_chars=len(prompt),
         )
     except subprocess.TimeoutExpired:
         return Judgment(
