@@ -13,6 +13,7 @@ astern.turns
       META_TYPES
       MAX_INPUT_TEXT_CHARS
       BRIEF_MARKERS
+      WORK_SYSTEM_SUBTYPES
       MAX_HOOK_TEXT_CHARS
    
    .. rubric:: Functions
@@ -23,6 +24,7 @@ astern.turns
       is_human_prompt
       is_tool_result
       is_user_prompt
+      is_work_record
       iter_turn_pairs
       iter_turns
       session_meta

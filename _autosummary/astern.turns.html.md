@@ -40,20 +40,22 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`META_TYPES`](#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
 | [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
+| [`WORK_SYSTEM_SUBTYPES`](#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
 | [`MAX_HOOK_TEXT_CHARS`](#astern.turns.MAX_HOOK_TEXT_CHARS)  | Characters of a hook's output kept on its turn record (the message the agent saw).                                                                                                                     |
 
 ### Functions
 
-| [`clean_prompt`](#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.            |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`is_human_prompt`](#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message? |
-| `is_tool_result`(msg)                                                                   |                                                                                      |
-| [`is_user_prompt`](#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.           |
-| [`iter_turn_pairs`](#astern.turns.iter_turn_pairs)(records)               | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.      |
-| [`iter_turns`](#astern.turns.iter_turns)(records)                    | Yield one JSON-able record per turn.                                                 |
-| [`session_meta`](#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).      |
-| [`tool_digest`](#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.    |
-| [`tool_input_text`](#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.        |
+| [`clean_prompt`](#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
+|-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`is_human_prompt`](#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message?                                          |
+| `is_tool_result`(msg)                                                                   |                                                                                                                               |
+| [`is_user_prompt`](#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.                                                    |
+| [`is_work_record`](#astern.turns.is_work_record)(msg)                    | Whether a record of a turn is its work: the assistant's lines, tool results, and the `system` lines written as the turn ends. |
+| [`iter_turn_pairs`](#astern.turns.iter_turn_pairs)(records)               | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.                                               |
+| [`iter_turns`](#astern.turns.iter_turns)(records)                    | Yield one JSON-able record per turn.                                                                                          |
+| [`session_meta`](#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).                                               |
+| [`tool_digest`](#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.                                             |
+| [`tool_input_text`](#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.                                                 |
 
 ### astern.turns.BRIEF_MARKERS *= ('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from')*
 
@@ -78,6 +80,12 @@ blob can’t blow up the store.
 ### astern.turns.META_TYPES *= ('ai-title', 'custom-title', 'agent-name', 'pr-link', 'cost-state', 'permission-mode', 'worktree-state', 'frame-link', 'bridge-session')*
 
 Session-level records that are worth keeping as metadata, keyed by their type.
+
+### astern.turns.WORK_SYSTEM_SUBTYPES *= ('turn_duration', 'stop_hook_summary')*
+
+`system` subtypes written as the turn’s work ends. Others (an `away_summary`, a
+`bridge_status` or `informational` line, an idle compaction) can be written when
+the person comes back, hours later, so they never say when the turn ended.
 
 ### astern.turns.WRAPPER_TAGS *= ('command-name', 'command-message', 'command-args', 'local-command-stdout', 'local-command-stderr', 'local-command-caveat', 'bash-input', 'bash-stdout', 'bash-stderr', 'system-reminder', 'user-prompt-submit-hook', 'task-notification')*
 
@@ -120,6 +128,23 @@ False
 ### astern.turns.is_user_prompt(msg)
 
 A real human prompt: a `user` line that is neither meta nor a tool result.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.turns.is_work_record(msg)
+
+Whether a record of a turn is its work: the assistant’s lines, tool results, and
+the `system` lines written as the turn ends. Hook attachments, queued or injected
+(`isMeta`) prompts and other system lines are not: a resumed session files its
+SessionStart hooks in the previous turn.
+
+```pycon
+>>> is_work_record({"type": "assistant"}), is_work_record({"type": "attachment"})
+(True, False)
+>>> is_work_record({"type": "system", "subtype": "bridge_status"})
+False
+```
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

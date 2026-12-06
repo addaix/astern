@@ -1,4 +1,4 @@
-> built 2026-12-06 23:28 UTC from 4ed9c57 (main) · astern 0.0.32. Details: build_info.json
+> built 2026-12-06 23:48 UTC from b852a2c (main) · astern 0.0.33. Details: build_info.json
 
 # index.html.md
 
@@ -3392,20 +3392,22 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`META_TYPES`](_autosummary/astern.turns.html.md#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
 | [`MAX_INPUT_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](_autosummary/astern.turns.html.md#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
+| [`WORK_SYSTEM_SUBTYPES`](_autosummary/astern.turns.html.md#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
 | [`MAX_HOOK_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.MAX_HOOK_TEXT_CHARS)  | Characters of a hook's output kept on its turn record (the message the agent saw).                                                                                                                     |
 
 ### Functions
 
-| [`clean_prompt`](_autosummary/astern.turns.html.md#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.            |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`is_human_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message? |
-| `is_tool_result`(msg)                                                                   |                                                                                      |
-| [`is_user_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.           |
-| [`iter_turn_pairs`](_autosummary/astern.turns.html.md#astern.turns.iter_turn_pairs)(records)               | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.      |
-| [`iter_turns`](_autosummary/astern.turns.html.md#astern.turns.iter_turns)(records)                    | Yield one JSON-able record per turn.                                                 |
-| [`session_meta`](_autosummary/astern.turns.html.md#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).      |
-| [`tool_digest`](_autosummary/astern.turns.html.md#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.    |
-| [`tool_input_text`](_autosummary/astern.turns.html.md#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.        |
+| [`clean_prompt`](_autosummary/astern.turns.html.md#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
+|-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`is_human_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message?                                          |
+| `is_tool_result`(msg)                                                                   |                                                                                                                               |
+| [`is_user_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.                                                    |
+| [`is_work_record`](_autosummary/astern.turns.html.md#astern.turns.is_work_record)(msg)                    | Whether a record of a turn is its work: the assistant's lines, tool results, and the `system` lines written as the turn ends. |
+| [`iter_turn_pairs`](_autosummary/astern.turns.html.md#astern.turns.iter_turn_pairs)(records)               | Yield `(user_prompt_record, [records of the turn])` up to the next real prompt.                                               |
+| [`iter_turns`](_autosummary/astern.turns.html.md#astern.turns.iter_turns)(records)                    | Yield one JSON-able record per turn.                                                                                          |
+| [`session_meta`](_autosummary/astern.turns.html.md#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).                                               |
+| [`tool_digest`](_autosummary/astern.turns.html.md#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.                                             |
+| [`tool_input_text`](_autosummary/astern.turns.html.md#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.                                                 |
 
 ### astern.turns.BRIEF_MARKERS *= ('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from')*
 
@@ -3430,6 +3432,12 @@ blob can’t blow up the store.
 ### astern.turns.META_TYPES *= ('ai-title', 'custom-title', 'agent-name', 'pr-link', 'cost-state', 'permission-mode', 'worktree-state', 'frame-link', 'bridge-session')*
 
 Session-level records that are worth keeping as metadata, keyed by their type.
+
+### astern.turns.WORK_SYSTEM_SUBTYPES *= ('turn_duration', 'stop_hook_summary')*
+
+`system` subtypes written as the turn’s work ends. Others (an `away_summary`, a
+`bridge_status` or `informational` line, an idle compaction) can be written when
+the person comes back, hours later, so they never say when the turn ended.
 
 ### astern.turns.WRAPPER_TAGS *= ('command-name', 'command-message', 'command-args', 'local-command-stdout', 'local-command-stderr', 'local-command-caveat', 'bash-input', 'bash-stdout', 'bash-stderr', 'system-reminder', 'user-prompt-submit-hook', 'task-notification')*
 
@@ -3472,6 +3480,23 @@ False
 ### astern.turns.is_user_prompt(msg)
 
 A real human prompt: a `user` line that is neither meta nor a tool result.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.turns.is_work_record(msg)
+
+Whether a record of a turn is its work: the assistant’s lines, tool results, and
+the `system` lines written as the turn ends. Hook attachments, queued or injected
+(`isMeta`) prompts and other system lines are not: a resumed session files its
+SessionStart hooks in the previous turn.
+
+```pycon
+>>> is_work_record({"type": "assistant"}), is_work_record({"type": "attachment"})
+(True, False)
+>>> is_work_record({"type": "system", "subtype": "bridge_status"})
+False
+```
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -3668,18 +3693,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-06 23:28 UTC** from commit <a href="https://github.com/addaix/astern/commit/4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2"><code>4ed9c57</code></a> on branch <code>main</code>, for **astern 0.0.32** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 23:48 UTC** from commit <a href="https://github.com/addaix/astern/commit/b852a2c99371266a0804ce1156b141d4fc941617"><code>b852a2c</code></a> on branch <code>main</code>, for **astern 0.0.33** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.32) is behind the latest release on PyPI (0.0.33): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.33) is behind the latest release on PyPI (0.0.34): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2"><code>4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/b852a2c99371266a0804ce1156b141d4fc941617"><code>b852a2c99371266a0804ce1156b141d4fc941617</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3690,9 +3715,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47716304734">47716304734</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47718192017">47718192017</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2</code> (in the history of the built commit) |
+| Event commit | <code>b852a2c99371266a0804ce1156b141d4fc941617</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3717,13 +3742,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.33/">0.0.33</a>, newer than the documented version (0.0.32).
+Latest release: <a href="https://pypi.org/project/astern/0.0.34/">0.0.34</a>, newer than the documented version (0.0.33).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 4ed9c572aaa6a51ef9202d03b67e9bbf9b39a6c2
+git checkout b852a2c99371266a0804ce1156b141d4fc941617
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
