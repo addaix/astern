@@ -50,10 +50,16 @@ def test_friction_with_nothing_says_none(mem):
 
 
 def test_rewrites_keep_only_scripts_written_in_two_sessions(mem):
-    script = lambda fp: f("inline_script", fingerprint=fp, first_line="python - <<E", language="python")  # noqa: E731
+    script = lambda fp: f(
+        "inline_script", fingerprint=fp, first_line="python - <<E", language="python"
+    )
     fbs = {"s1": [script("x"), script("only-here")], "s2": [script("x")]}
     agg = R.aggregate("rewrites", fbs, store=mem)
-    assert (agg["n_scripts"], agg["n_fingerprints"], agg["n_repeated_fingerprints"]) == (3, 2, 1)
+    assert (agg["n_scripts"], agg["n_fingerprints"], agg["n_repeated_fingerprints"]) == (
+        3,
+        2,
+        1,
+    )
     (group,) = agg["groups"]
     assert group["fingerprint"] == "x" and group["sessions"] == ["s1", "s2"]
     assert "`x` | 2 | 2 | python" in R.render("rewrites", fbs, store=mem)
@@ -65,8 +71,19 @@ def test_rewrites_with_no_repeat_say_so(mem):
 
 def test_timeline_lists_newest_first_with_its_pull_requests(mem):
     fbs = {
-        "aaaaaaaa-1": [f("session_timeline", ended_at="2026-12-01", project="p", title="old", prs=[{"number": 7}], files_touched=["a", "b"])],
-        "bbbbbbbb-2": [f("session_timeline", ended_at="2026-12-05", project="q", title="new")],
+        "aaaaaaaa-1": [
+            f(
+                "session_timeline",
+                ended_at="2026-12-01",
+                project="p",
+                title="old",
+                prs=[{"number": 7}],
+                files_touched=["a", "b"],
+            )
+        ],
+        "bbbbbbbb-2": [
+            f("session_timeline", ended_at="2026-12-05", project="q", title="new")
+        ],
     }
     agg = R.aggregate("timeline", fbs, store=mem)
     assert [r["title"] for r in agg["rows"]] == ["new", "old"]
@@ -76,7 +93,13 @@ def test_timeline_lists_newest_first_with_its_pull_requests(mem):
 
 def test_cost_sums_dollars_and_tokens_but_not_api_calls(mem):
     fbs = {
-        "aaaaaaaa-1": [f("session_cost", cost_state={"totalCostUSD": 1.5}, usage_by_model={"m": {"input": 10, "output": 5, "api_calls": 99}})],
+        "aaaaaaaa-1": [
+            f(
+                "session_cost",
+                cost_state={"totalCostUSD": 1.5},
+                usage_by_model={"m": {"input": 10, "output": 5, "api_calls": 99}},
+            )
+        ],
         "bbbbbbbb-2": [f("session_cost", usage_by_model={})],
     }
     agg = R.aggregate("cost", fbs, store=mem)
@@ -88,7 +111,16 @@ def test_cost_sums_dollars_and_tokens_but_not_api_calls(mem):
 
 def test_hygiene_reports_medians_and_ranks_by_unread_edits(mem):
     fbs = {
-        "aaaaaaaa-1": [f("hygiene", read_edit_ratio=2.0, write_share=0.1, n_unread_edits=1, tool_calls_per_turn=3, version="2.1")],
+        "aaaaaaaa-1": [
+            f(
+                "hygiene",
+                read_edit_ratio=2.0,
+                write_share=0.1,
+                n_unread_edits=1,
+                tool_calls_per_turn=3,
+                version="2.1",
+            )
+        ],
         "bbbbbbbb-2": [f("hygiene", read_edit_ratio=4.0, n_unread_edits=5)],
     }
     agg = R.aggregate("hygiene", fbs, store=mem)
@@ -106,7 +138,15 @@ def test_hygiene_without_findings_has_no_medians(mem):
 
 def test_tooling_adds_up_each_family(mem):
     fbs = {
-        "s1": [f("tooling", tools={"Bash": 2}, mcp_tools={"m__x": 1}, skills={"deslop": 1}, subagents={"Explore": 3})],
+        "s1": [
+            f(
+                "tooling",
+                tools={"Bash": 2},
+                mcp_tools={"m__x": 1},
+                skills={"deslop": 1},
+                subagents={"Explore": 3},
+            )
+        ],
         "s2": [f("tooling", tools={"Bash": 1})],
     }
     agg = R.aggregate("tooling", fbs, store=mem)
@@ -118,17 +158,29 @@ def test_tooling_adds_up_each_family(mem):
 
 def test_a_lens_without_a_reporter_gets_the_generic_count(mem):
     fbs = {"s1": [{"kind": "x"}, {"kind": "x"}, {"kind": "y"}]}
-    assert R.aggregate("no-such-lens", fbs, store=mem) == {"kind_counts": {"x": 2, "y": 1}, "n_sessions": 1}
+    assert R.aggregate("no-such-lens", fbs, store=mem) == {
+        "kind_counts": {"x": 2, "y": 1},
+        "n_sessions": 1,
+    }
     assert "- **x**: 2" in R.render("no-such-lens", fbs, store=mem)
     assert "- no findings" in R.render("no-such-lens", {}, store=mem)
 
 
 def test_reach_credits_a_subagent_to_its_parent_session(mem):
     mem.sessions["sub-1"] = {"parent_id": "aaaaaaaa-1"}
-    reach = lambda **ev: {"kind": "reach", "label": "dol", "evidence": ev}  # noqa: E731
+    reach = lambda **ev: {"kind": "reach", "label": "dol", "evidence": ev}
     fbs = {
-        "aaaaaaaa-1": [reach(package="dol", signals={"read": 1}, started_at="2026-12-01T00:00:00")],
-        "sub-1": [reach(package="dol", signals={"run": 1}, used_as_tool=True, started_at="2026-12-03T00:00:00")],
+        "aaaaaaaa-1": [
+            reach(package="dol", signals={"read": 1}, started_at="2026-12-01T00:00:00")
+        ],
+        "sub-1": [
+            reach(
+                package="dol",
+                signals={"run": 1},
+                used_as_tool=True,
+                started_at="2026-12-03T00:00:00",
+            )
+        ],
     }
     (row,) = R.aggregate("reach", fbs, store=mem)["packages"]
     assert row["sessions"] == 1  # the subagent and its parent are one session
@@ -145,6 +197,11 @@ def test_reach_with_nothing_renders_an_empty_row(mem):
 def test_stats_ranks_by_turns(mem):
     fbs = {
         "aaaaaaaa-1": [f("session_stats", n_turns=1, duration_ms=1000)],
-        "bbbbbbbb-2": [f("session_stats", n_turns=9, n_tool_calls=4, n_errors=1, duration_ms=2000)],
+        "bbbbbbbb-2": [
+            f("session_stats", n_turns=9, n_tool_calls=4, n_errors=1, duration_ms=2000)
+        ],
     }
-    assert [r["n_turns"] for r in R.aggregate("stats", fbs, store=mem)["sessions"]] == [9, 1]
+    assert [r["n_turns"] for r in R.aggregate("stats", fbs, store=mem)["sessions"]] == [
+        9,
+        1,
+    ]
