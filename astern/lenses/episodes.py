@@ -50,8 +50,10 @@ from astern.lenses import finding, lens
 
 #: Tool calls whose digest is a file path, and so say what a turn is about.
 FILE_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
-#: A path containing one of these is agent configuration, not the topic.
+#: A path containing one of these is agent configuration, not the topic...
 IGNORED_PATH_PARTS = ("/.claude/",)
+#: ...unless it is in a worktree Claude Code keeps there, which holds the project (#57).
+KEPT_PATH_PARTS = ("/.claude/worktrees/",)
 #: Hours of idle time between two turns after which the second starts a new episode.
 DFLT_GAP_HOURS = 4.0
 #: How many of the episode's latest turns the file-overlap test compares against.
@@ -72,13 +74,16 @@ def turn_files(turn: dict) -> set[str]:
 
     >>> sorted(turn_files({"tools": [{"name": "Read", "digest": "/a.py"},
     ...                              {"name": "Read", "digest": "/h/.claude/skills/x/SKILL.md"},
+    ...                              {"name": "Read", "digest": "/r/.claude/worktrees/w/b.py"},
     ...                              {"name": "Bash", "digest": "ls"}]}))
-    ['/a.py']
+    ['/a.py', '/r/.claude/worktrees/w/b.py']
     """
     out = set()
     for t in turn.get("tools") or []:
         path = str(t.get("digest") or "").strip()
-        ignored = any(part in path for part in IGNORED_PATH_PARTS)
+        ignored = any(part in path for part in IGNORED_PATH_PARTS) and not any(
+            part in path for part in KEPT_PATH_PARTS
+        )
         if t.get("name") in FILE_TOOLS and path and not ignored:
             out.add(path)
     return out

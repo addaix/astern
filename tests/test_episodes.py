@@ -96,6 +96,13 @@ def test_agent_config_files_are_not_the_topic():
     assert _cuts(turns) == [(0, 2, "start")]
 
 
+def test_files_in_a_claude_worktree_are_the_topic():
+    """A worktree Claude Code keeps under ``.claude/worktrees/`` holds the project (#57)."""
+    wt = "/r/repo/.claude/worktrees/feat"
+    turns = [_t(0, files=[f"{wt}/parse.py"]), _t(1, files=[f"{wt}/README.md"])]
+    assert _cuts(turns) == [(0, 0, "start"), (1, 1, "files")]
+
+
 def test_a_subagent_transcript_is_not_cut():
     assert episodes({"session_id": "s", "kind": "subagent"}, [_t(0), _t(1)]) == []
 
@@ -283,3 +290,22 @@ def test_show_from_turn_shows_the_turns_a_pointer_names(tmp_path):
         0,
         1,
     ]
+
+
+@pytest.mark.parametrize("grain", ["session_turns", "subagent_turns"])
+def test_a_turns_pointer_survives_into_a_recall_hit(grain):
+    """A turn hit opens that turn, not the session's last ones (#57)."""
+    rec = next(R.records(grain, store=_store(stored=False)))
+    meta = {k: rec[k] for k in R.METADATA_KEYS[grain] if k in rec}
+    hit = R._hit(
+        types.SimpleNamespace(
+            metadata=meta,
+            summary=rec["user_prompt"],
+            pointer="",
+            source=grain,
+            score=1.0,
+            name="x",
+        )
+    )
+    assert hit["pointer"] == rec["pointer"]
+    assert hit["pointer"].endswith(f"--from-turn {rec['turn_index']} --turns 1")

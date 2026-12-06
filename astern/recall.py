@@ -47,6 +47,7 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
@@ -119,6 +120,7 @@ METADATA_KEYS = {
     ),
     "session_turns": (
         "turn_index",
+        "pointer",
         "n_errors",
         "n_tool_calls",
         "tools",
@@ -127,6 +129,7 @@ METADATA_KEYS = {
     ),
     "subagent_turns": (
         "turn_index",
+        "pointer",
         "n_errors",
         "n_tool_calls",
         "tools",
@@ -732,7 +735,10 @@ def index(
             spec = dict(CORPUS_SPECS[name])
             kind = spec.pop("kind")
             entry = ir.registry.get(name)
-            if refresh or entry is None or entry.get("embedder") != embedder:
+            # a spec that changed (a metadata key added, #57) is registered again too,
+            # or an existing install would keep the old one until --refresh
+            stale = entry is not None and _plain(entry.get("params")) != _plain(spec)
+            if refresh or entry is None or entry.get("embedder") != embedder or stale:
                 ir.register(name, kind, embedder=embedder, **spec)
             corpus = ir.build_corpus(name)
             out["corpora"][name] = {
@@ -743,6 +749,11 @@ def index(
             }
     out["config"] = str(ir.config.registry_path())
     return out
+
+
+def _plain(value: Any) -> Any:
+    """``value`` as the registry's JSON file gives it back (tuples as lists)."""
+    return json.loads(json.dumps(value, default=str))
 
 
 def _n_artifacts(corpus) -> int:
