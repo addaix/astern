@@ -99,7 +99,7 @@ def clean_prompt(text: str) -> str:
     return " ".join(text.split()).strip()
 
 
-def _content(msg: Mapping) -> Any:
+def _content(msg: Mapping[str, Any]) -> Any:
     return (msg.get("message") or {}).get("content")
 
 
@@ -115,7 +115,7 @@ def _text_blocks(content: Any) -> list[str]:
     return []
 
 
-def _blocks(msg: Mapping, kind: str) -> list[dict]:
+def _blocks(msg: Mapping[str, Any], kind: str) -> list[dict[str, Any]]:
     c = _content(msg)
     if not isinstance(c, list):
         return []
@@ -152,11 +152,11 @@ def is_human_prompt(prompt: str, *, markers: tuple[str, ...] = BRIEF_MARKERS) ->
     return bool(text) and not any(m in text for m in markers)
 
 
-def is_tool_result(msg: Mapping) -> bool:
+def is_tool_result(msg: Mapping[str, Any]) -> bool:
     return bool(_blocks(msg, "tool_result"))
 
 
-def is_user_prompt(msg: Mapping) -> bool:
+def is_user_prompt(msg: Mapping[str, Any]) -> bool:
     """A real human prompt: a ``user`` line that is neither meta nor a tool result."""
     if msg.get("type") != "user" or msg.get("isMeta"):
         return False
@@ -165,13 +165,15 @@ def is_user_prompt(msg: Mapping) -> bool:
     return bool(_text_blocks(_content(msg)))
 
 
-def _is_hook_attachment(msg: Mapping) -> bool:
+def _is_hook_attachment(msg: Mapping[str, Any]) -> bool:
     return msg.get("type") == "attachment" and str(
         (msg.get("attachment") or {}).get("type", "")
     ).startswith("hook_")
 
 
-def iter_turn_pairs(records: list[dict]) -> Iterator[tuple[dict, list[dict]]]:
+def iter_turn_pairs(
+    records: list[dict[str, Any]],
+) -> Iterator[tuple[dict[str, Any], list[dict[str, Any]]]]:
     """Yield ``(user_prompt_record, [records of the turn])`` up to the next real prompt.
 
     The turn's records include assistant lines, the ``tool_result`` user lines that
@@ -183,7 +185,7 @@ def iter_turn_pairs(records: list[dict]) -> Iterator[tuple[dict, list[dict]]]:
         if not is_user_prompt(msg):
             i += 1
             continue
-        turn: list[dict] = []
+        turn: list[dict[str, Any]] = []
         j = i + 1
         while j < n:
             mj = records[j]
@@ -255,8 +257,8 @@ def tool_input_text(name: str, inp: Any) -> str:
     return tool_digest(name, inp)
 
 
-def _tools(turn: list[dict]) -> list[dict]:
-    uses: dict[str, dict] = {}
+def _tools(turn: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    uses: dict[str, dict[str, Any]] = {}
     order: list[str] = []
     for m in turn:
         if m.get("type") == "assistant":
@@ -285,9 +287,9 @@ def _tools(turn: list[dict]) -> list[dict]:
     return [uses[t] for t in order]
 
 
-def _usage(turn: list[dict]) -> dict:
+def _usage(turn: list[dict[str, Any]]) -> dict[str, Any]:
     """API usage for the turn, de-duplicated by ``message.id``."""
-    seen: dict[str, dict] = {}
+    seen: dict[str, dict[str, Any]] = {}
     for m in turn:
         if m.get("type") != "assistant":
             continue
@@ -310,7 +312,7 @@ def _usage(turn: list[dict]) -> dict:
 WORK_SYSTEM_SUBTYPES = ("turn_duration", "stop_hook_summary")
 
 
-def is_work_record(msg: Mapping) -> bool:
+def is_work_record(msg: Mapping[str, Any]) -> bool:
     """Whether a record of a turn is its work: the assistant's lines, tool results, and
     the ``system`` lines written as the turn ends. Hook attachments, queued or injected
     (``isMeta``) prompts and other system lines are not: a resumed session files its
@@ -329,7 +331,7 @@ def is_work_record(msg: Mapping) -> bool:
     return t == "system" and msg.get("subtype") in WORK_SYSTEM_SUBTYPES
 
 
-def _ended_at(user_msg: dict, turn: list[dict]) -> str:
+def _ended_at(user_msg: dict[str, Any], turn: list[dict[str, Any]]) -> str:
     """The latest timestamp of the prompt and the turn's work records (:func:`is_work_record`).
 
     >>> _ended_at({"timestamp": "2026-12-01T10:00:00Z"},
@@ -347,7 +349,7 @@ def _ended_at(user_msg: dict, turn: list[dict]) -> str:
     )
 
 
-def _system(turn: list[dict]) -> list[dict]:
+def _system(turn: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
     for m in turn:
         if m.get("type") == "system" and m.get("subtype") in KEPT_SYSTEM_SUBTYPES:
@@ -365,7 +367,7 @@ def _system(turn: list[dict]) -> list[dict]:
 MAX_HOOK_TEXT_CHARS = 600
 
 
-def _hooks(turn: list[dict]) -> list[dict]:
+def _hooks(turn: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """What the hooks of this turn did, from the transcript alone (no hook log needed).
 
     One entry per observation: ``kind`` is ``fired`` (a hook ran: a ``Stop`` summary line
@@ -375,9 +377,9 @@ def _hooks(turn: list[dict]) -> list[dict]:
     before it, so a lens can tell which calls *followed* a block. Hooks that run and say
     nothing leave no record outside a ``Stop`` summary: a count of entries is a lower bound.
     """
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     n_tools = 0
-    by_key: dict[tuple, dict] = {}
+    by_key: dict[tuple[Any, ...], dict[str, Any]] = {}
     for m in turn:
         kind_t, at = m.get("type"), m.get("timestamp") or ""
         if kind_t == "assistant":
@@ -438,7 +440,7 @@ def _hooks(turn: list[dict]) -> list[dict]:
     return out
 
 
-def _models(turn: list[dict]) -> list[str]:
+def _models(turn: list[dict[str, Any]]) -> list[str]:
     seen: list[str] = []
     for m in turn:
         if m.get("type") == "assistant":
@@ -448,7 +450,7 @@ def _models(turn: list[dict]) -> list[str]:
     return seen
 
 
-def iter_turns(records: list[dict]) -> Iterator[dict]:
+def iter_turns(records: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
     """Yield one JSON-able record per turn. See the module docstring for the shape."""
     for index, (user_msg, turn) in enumerate(iter_turn_pairs(records)):
         asst_texts = [
@@ -485,7 +487,7 @@ def iter_turns(records: list[dict]) -> Iterator[dict]:
         }
 
 
-def session_meta(records: list[dict]) -> dict:
+def session_meta(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Session-level facts from the non-conversational records (last occurrence wins).
 
     >>> session_meta([{"type": "ai-title", "aiTitle": "Fix CI"}, {"type": "pr-link",
@@ -493,7 +495,7 @@ def session_meta(records: list[dict]) -> dict:
     ...   "cwd": "/p/x", "timestamp": "t", "version": "2.1", "message": {"content": "hi"}}])["title"]
     'Fix CI'
     """
-    meta: dict = {
+    meta: dict[str, Any] = {
         "session_id": "",
         "cwd": "",
         "project": "",

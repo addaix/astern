@@ -42,6 +42,7 @@ import zipfile
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from astern.sources import Home
 
@@ -75,7 +76,7 @@ def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
     return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
 
 
-def read_conversations(export: str | Path) -> list[dict]:
+def read_conversations(export: str | Path) -> list[dict[str, Any]]:
     """The conversation list of an export: a ZIP, a folder, or ``conversations.json`` itself."""
     p = Path(export).expanduser()
     if p.is_dir():
@@ -95,7 +96,7 @@ def read_conversations(export: str | Path) -> list[dict]:
     return data
 
 
-def _message_text(msg: dict) -> str:
+def _message_text(msg: dict[str, Any]) -> str:
     if (msg.get("text") or "").strip():
         return msg["text"]
     blocks = msg.get("content")
@@ -109,7 +110,7 @@ def _message_text(msg: dict) -> str:
     return "\n\n".join(p for p in parts if p.strip())
 
 
-def conversation_records(conv: dict) -> Iterator[dict]:
+def conversation_records(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """One conversation as Claude Code-shaped transcript records."""
     sid = conv["uuid"]
     yield {
@@ -160,8 +161,8 @@ def ingest(
     *,
     folder: str | Path = DFLT_FOLDER,
     dest: str | Path | None = None,
-    conversations: Iterable[dict] | None = None,
-) -> dict:
+    conversations: Iterable[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Render an export into the ``claude-ai`` home; rewrite only what changed.
 
     ``export``: a ZIP, a folder, or ``conversations.json``; without one, the newest

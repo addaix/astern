@@ -27,6 +27,7 @@ from collections.abc import MutableMapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from typing import Any
 
 KINDS = ("sessions", "turns", "findings", "ledger", "judgments", "candidates")
 
@@ -41,7 +42,7 @@ def data_dir(root: str | Path | None = None) -> Path:
     return Path.home() / ".local" / "share" / "astern"
 
 
-def _json_files(directory: Path) -> MutableMapping:
+def _json_files(directory: Path) -> MutableMapping[str, Any]:
     from dol import JsonFiles, mk_dirs_if_missing
 
     directory.mkdir(parents=True, exist_ok=True)
@@ -51,7 +52,7 @@ def _json_files(directory: Path) -> MutableMapping:
 class _Suffixed(MutableMapping):
     """Add the ``.json`` suffix on the way in and hide it on the way out."""
 
-    def __init__(self, inner: MutableMapping, suffix: str = ".json"):
+    def __init__(self, inner: MutableMapping[str, Any], suffix: str = ".json"):
         self._inner, self._suffix = inner, suffix
 
     def _k(self, key: str) -> str:
@@ -84,44 +85,44 @@ class Store:
 
     root: Path = field(default_factory=data_dir)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.root = data_dir(self.root)
 
-    def _open(self, kind: str) -> MutableMapping:
+    def _open(self, kind: str) -> MutableMapping[str, Any]:
         return _Suffixed(_json_files(self.root / kind))
 
     @cached_property
-    def sessions(self) -> MutableMapping:
+    def sessions(self) -> MutableMapping[str, Any]:
         return self._open("sessions")
 
     @cached_property
-    def turns(self) -> MutableMapping:
+    def turns(self) -> MutableMapping[str, Any]:
         return self._open("turns")
 
     @cached_property
-    def findings(self) -> MutableMapping:
+    def findings(self) -> MutableMapping[str, Any]:
         return self._open("findings")
 
     @cached_property
-    def ledger(self) -> MutableMapping:
+    def ledger(self) -> MutableMapping[str, Any]:
         return self._open("ledger")
 
     @cached_property
-    def judgments(self) -> MutableMapping:
+    def judgments(self) -> MutableMapping[str, Any]:
         return self._open("judgments")
 
     @cached_property
-    def candidates(self) -> MutableMapping:
+    def candidates(self) -> MutableMapping[str, Any]:
         return self._open("candidates")
 
 
 class MemoryStore(Store):
     """The same six stores as dicts; what tests and dry runs use."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.root = Path("<memory>")
 
-    def _open(self, kind: str) -> MutableMapping:
+    def _open(self, kind: str) -> MutableMapping[str, Any]:
         return {}
 
 

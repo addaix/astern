@@ -40,6 +40,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path, PurePath
+from typing import Any
 
 from astern.sources import iter_session_files, load_records
 
@@ -88,7 +89,7 @@ def _day(iso: str) -> str:
 def prefix_bucket(
     rules: Iterable[Sequence[str]],
     *,
-    root: str | os.PathLike,
+    root: str | os.PathLike[str],
     root_bucket: str = UNMAPPED,
 ) -> Bucket:
     """A bucket map from ``(prefix, bucket)`` rules, prefixes relative to ``root``; first match wins.
@@ -127,7 +128,7 @@ def project_bucket(cwd: str | None) -> str | None:
     return Path(str(cwd)).name or None if cwd else None
 
 
-def _prompt_text(record: Mapping) -> str | None:
+def _prompt_text(record: Mapping[str, Any]) -> str | None:
     """A user line's text, or ``None`` for a tool result."""
     content = (record.get("message") or {}).get("content")
     if isinstance(content, str):
@@ -139,7 +140,7 @@ def _prompt_text(record: Mapping) -> str | None:
     return None
 
 
-def is_owner_prompt(record: Mapping) -> bool:
+def is_owner_prompt(record: Mapping[str, Any]) -> bool:
     """A prompt a person typed: ``origin.kind == "human"`` (not a peer message or a notification).
 
     >>> is_owner_prompt({"type": "user", "origin": {"kind": "human"}, "message": {"content": "hi"}})
@@ -159,14 +160,14 @@ def _in_window(iso: str, since: str, until: str | None) -> bool:
 
 
 def activity(
-    home=None,
+    home: str | os.PathLike[str] | None = None,
     *,
     since: str,
     until: str | None = None,
     idle: float = IDLE_SECONDS,
     dispatch_markers: Sequence[str] = DISPATCH_MARKERS,
-    files: Iterable | None = None,
-) -> dict:
+    files: Iterable[Any] | None = None,
+) -> dict[str, Any]:
     """Agent active time and owner prompts from the transcripts of ``home`` (see
     :func:`astern.sources.homes`; ``"all"`` covers every account and mirrored machine).
 
@@ -179,7 +180,7 @@ def activity(
     if files is None:
         days = (datetime.now(timezone.utc) - _when(since)).total_seconds() / 86400 + 1
         files = iter_session_files(home, since_days=max(days, 1))
-    seen: set[tuple] = set()
+    seen: set[tuple[Any, ...]] = set()
     sessions, prompts = [], []
     for sf in files:
         events = []
@@ -202,7 +203,7 @@ def activity(
         if not events:
             continue
         events.sort(key=lambda e: e[0])
-        runs: list[list] = []
+        runs: list[list[Any]] = []
         prev = None
         for ts, d in events:
             t, cwd = _ts(ts), d.get("cwd")
@@ -245,7 +246,7 @@ def _repos(root: Path, *, depth: int) -> Iterable[Path]:
         stack.extend((p, level + 1) for p in reversed(subs))
 
 
-def commit_kind(email: str, name: str, body: str, *, owner: re.Pattern) -> str:
+def commit_kind(email: str, name: str, body: str, *, owner: re.Pattern[str]) -> str:
     """``bot``, ``others``, ``agent`` or ``unmarked``, in that order of precedence.
 
     >>> me = re.compile("ada", re.IGNORECASE)
@@ -264,7 +265,7 @@ def commit_kind(email: str, name: str, body: str, *, owner: re.Pattern) -> str:
 
 
 def commits(
-    root: str | os.PathLike,
+    root: str | os.PathLike[str],
     *,
     since: str,
     until: str | None = None,
@@ -273,7 +274,7 @@ def commits(
     depth: int = 3,
     timeout: float = 60,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Commits by author date in ``[since, until)`` across the repositories under ``root``.
 
     ``owner`` is a regex (or a pattern) matched against the author's email and name.
@@ -282,7 +283,7 @@ def commits(
     """
     root = Path(root).expanduser()
     owner = re.compile(owner, re.IGNORECASE) if isinstance(owner, str) else owner
-    out: dict[str, dict] = {}
+    out: dict[str, dict[str, Any]] = {}
     for repo in _repos(root, depth=depth):
         rel = repo.relative_to(root).as_posix()
         if any(rel.startswith(x) for x in exclude):
@@ -305,13 +306,13 @@ def commits(
 
 
 def rollup(
-    found: Mapping,
-    found_commits: Iterable[Mapping] = (),
+    found: Mapping[str, Any],
+    found_commits: Iterable[Mapping[str, Any]] = (),
     *,
     bucket: Bucket = project_bucket,
     windows: Sequence[float] = OWNER_WINDOWS_MIN,
     weeks: float | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """One row per bucket from :func:`activity`'s result (``found``, or several merged with
     :func:`merge`) and :func:`commits`.
 
@@ -386,7 +387,7 @@ def rollup(
     }  # fmt: skip
 
 
-def merge(*found: Mapping) -> dict:
+def merge(*found: Mapping[str, Any]) -> dict[str, Any]:
     """Several :func:`activity` results (one per machine, e.g. run over ssh) as one.
 
     Prompts seen twice (same session and time) are kept once.

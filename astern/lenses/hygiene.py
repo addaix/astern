@@ -24,11 +24,15 @@ the same session*, the Write-vs-Edit share, and tool calls per turn.
 
 from __future__ import annotations
 
+from typing import Any
+
 from astern.lenses import finding, lens
 
 
 @lens("hygiene", version=1, kind="H")
-def hygiene(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def hygiene(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Read:Edit ratio, unread-edit count, Write share, tool calls per turn — one session."""
     read_paths: set[str] = set()
     models: list[str] = []

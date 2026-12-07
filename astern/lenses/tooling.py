@@ -26,12 +26,15 @@ missing-skill lists the plan's lens N describes.
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from astern.lenses import finding, lens
 
 
 @lens("tooling", version=1, kind="H")
-def tooling(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def tooling(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Tool/MCP/skill/subagent/ToolSearch tallies for one session."""
     tool_counts: Counter = Counter()
     mcp_counts: Counter = Counter()

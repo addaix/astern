@@ -47,6 +47,7 @@ from __future__ import annotations
 import statistics
 from collections import defaultdict
 from collections.abc import Iterator
+from typing import Any
 
 from astern.lenses import finding, lens
 
@@ -82,7 +83,9 @@ MIN_RETRY_ATTEMPTS = 2
 RETRY_INPUT_MATCH_EXCLUDED_TOOLS = frozenset({"Read"})
 
 
-def _error_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _error_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     for tc in turn.get("tools") or []:
         if tc.get("is_error"):
             yield finding(
@@ -94,7 +97,9 @@ def _error_findings(session: dict, turn: dict) -> Iterator[dict]:
             )
 
 
-def _pivot_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _pivot_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     text = turn.get("assistant_full") or ""
     low = text.lower()
     for phrase in PIVOT_PHRASES:
@@ -109,7 +114,9 @@ def _pivot_findings(session: dict, turn: dict) -> Iterator[dict]:
             )
 
 
-def _compaction_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _compaction_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     for s in turn.get("system") or []:
         if s.get("subtype") == "compact_boundary":
             meta = s.get("compactMetadata") or {}
@@ -125,7 +132,7 @@ def _compaction_findings(session: dict, turn: dict) -> Iterator[dict]:
             )
 
 
-def _turn_durations_ms(turns: list[dict]) -> list[float]:
+def _turn_durations_ms(turns: list[dict[str, Any]]) -> list[float]:
     """Every ``turn_duration`` value in the session, in no particular order."""
     return [
         s["durationMs"]
@@ -159,7 +166,7 @@ def _percentile(values: list[float], pct: float) -> float:
     return xs[lo] + (xs[hi] - xs[lo]) * frac
 
 
-def _long_turn_threshold(turns: list[dict]) -> tuple[float, float]:
+def _long_turn_threshold(turns: list[dict[str, Any]]) -> tuple[float, float]:
     """``(threshold_ms, session_median_ms)`` for this session's own turn durations."""
     durations = _turn_durations_ms(turns)
     if not durations:
@@ -169,8 +176,12 @@ def _long_turn_threshold(turns: list[dict]) -> tuple[float, float]:
 
 
 def _long_turn_findings(
-    session: dict, turn: dict, *, threshold_ms: float, session_median_ms: float
-) -> Iterator[dict]:
+    session: dict[str, Any],
+    turn: dict[str, Any],
+    *,
+    threshold_ms: float,
+    session_median_ms: float,
+) -> Iterator[dict[str, Any]]:
     for s in turn.get("system") or []:
         is_duration = s.get("subtype") == "turn_duration" and isinstance(
             s.get("durationMs"), (int, float)
@@ -189,7 +200,9 @@ def _long_turn_findings(
             )
 
 
-def _tool_search_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _tool_search_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     for tc in turn.get("tools") or []:
         if tc.get("name") == "ToolSearch":
             yield finding(
@@ -205,7 +218,7 @@ def _normalize_ws(text: str) -> str:
     return " ".join((text or "").split())
 
 
-def _is_retry_step(prev: dict, cur: dict, *, tool: str) -> bool:
+def _is_retry_step(prev: dict[str, Any], cur: dict[str, Any], *, tool: str) -> bool:
     """Does ``cur`` count as a repeat of ``prev`` (same tool, adjacent occurrence)?"""
     same_input = (
         tool not in RETRY_INPUT_MATCH_EXCLUDED_TOOLS
@@ -215,11 +228,13 @@ def _is_retry_step(prev: dict, cur: dict, *, tool: str) -> bool:
     return same_input or after_error
 
 
-def _retry_findings(session: dict, turns: list[dict]) -> Iterator[dict]:
+def _retry_findings(
+    session: dict[str, Any], turns: list[dict[str, Any]]
+) -> Iterator[dict[str, Any]]:
     """A tool reissued within the same/next turn, same full input or after an error."""
     by_index = {t["index"]: t for t in turns}
 
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for t in turns:
         for tc in t.get("tools") or []:
             key = (tc.get("name", ""), tc.get("digest", ""))
@@ -271,10 +286,12 @@ def _retry_findings(session: dict, turns: list[dict]) -> Iterator[dict]:
 
 
 @lens("friction", version=2, kind="H")
-def friction(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def friction(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Detect stuck moments: errors, retries, pivots, compactions, long turns, tool search."""
     threshold_ms, session_median_ms = _long_turn_threshold(turns)
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     for t in turns:
         out.extend(_error_findings(session, t))
         out.extend(_pivot_findings(session, t))

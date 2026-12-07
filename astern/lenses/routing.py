@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from typing import Any
 
 from astern.lenses import finding, lens
 from astern.turns import BRIEF_MARKERS, is_human_prompt
@@ -44,12 +45,14 @@ DFLT_IMPROVISED = r"^(Bash: )?(gh|python3?|jq|cat|rg|grep|tail|head)\b"
 PROMPT_CHARS = 300
 
 
-def _label(tool: Mapping) -> str:
+def _label(tool: Mapping[str, Any]) -> str:
     return f"{tool.get('name', '')}: {tool.get('digest', '')}".strip()
 
 
 @lens("routing", version=1, kind="H")
-def routing(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def routing(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """For each owner question of a configured kind, the commands that answered it."""
     kinds = {
         k: re.compile(v, re.IGNORECASE)

@@ -38,6 +38,7 @@ import subprocess
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from astern.store import Store
 
@@ -143,7 +144,7 @@ def bridge_key(raw: str) -> str:
     return raw.rsplit("_", 1)[-1] if "_" in raw else raw
 
 
-def commit_record(repo: str | Path, sha: str) -> dict | None:
+def commit_record(repo: str | Path, sha: str) -> dict[str, Any] | None:
     """One commit as ``{sha, short_sha, subject, author, date, session_id}``."""
     if not sha:
         return None
@@ -219,7 +220,9 @@ def entire_available(repo: str | Path) -> bool:
     return (Path(repo) / ".entire" / "settings.json").is_file()
 
 
-def entire_why(repo: str | Path, rel_path: str, line: int, *, timeout: float = 60.0):
+def entire_why(
+    repo: str | Path, rel_path: str, line: int, *, timeout: float = 60.0
+) -> Any:
     """``entire why <file>:<line> --json``, verbatim; ``None`` when unavailable.
 
     Generation-time provenance, and therefore the better answer when it exists —
@@ -280,7 +283,7 @@ def with_subagents(store: Store, session_ids: Iterable[str]) -> list[str]:
 
 
 def sessions_in_repo(
-    store: Store, repo: str, *, around=None, window_days: float = 14.0
+    store: Store, repo: str, *, around: datetime | None = None, window_days: float = 14.0
 ) -> list[str]:
     """Session ids whose ``cwd`` is inside ``repo``, optionally near a commit date.
 
@@ -319,7 +322,7 @@ def iter_hits(
     *,
     fields: tuple[str, ...] = ("input_text",),
     min_chars: int = MIN_NEEDLE_CHARS,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, Any]]:
     """Every tool call in those sessions whose input text contains ``text``.
 
     Two passes over each candidate: the whitespace-normalized line (``match='exact'``)
@@ -368,7 +371,7 @@ def iter_hits(
                 }
 
 
-def rank_hits(hits: Iterable[dict]) -> list[dict]:
+def rank_hits(hits: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Best evidence first: an exact match, from a writing tool, earliest in time.
 
     Earliest wins because the question is *who wrote this line*, and a later turn

@@ -26,6 +26,7 @@ other events are a lower bound ("seen", not "fired").
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from astern.lenses import finding, lens
 
@@ -64,7 +65,7 @@ def _key(span: str) -> str:
     return " ".join(span.split()[:SPAN_WORDS]).lower()
 
 
-def _acted(hook: dict, turns: list[dict], at: int) -> bool | None:
+def _acted(hook: dict[str, Any], turns: list[dict[str, Any]], at: int) -> bool | None:
     keys = [_key(s) for s in _spans(hook.get("text", ""))]
     if not keys:
         return None
@@ -78,10 +79,12 @@ def _acted(hook: dict, turns: list[dict], at: int) -> bool | None:
 
 
 @lens("hooks", version=1, kind="H")
-def hooks(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def hooks(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Which hooks were seen firing, blocking or adding context, and whether blocks were acted on."""
-    seen: dict[str, dict] = {}
-    blocks: list[dict] = []
+    seen: dict[str, dict[str, Any]] = {}
+    blocks: list[dict[str, Any]] = []
     for i, t in enumerate(turns):
         for h in t.get("hooks") or []:
             label = hook_label(h.get("command", ""), h.get("name", ""))

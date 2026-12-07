@@ -38,6 +38,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 
 from astern.recurring import STATUSES, _iso, _now, detect_union
 from astern.store import Store, mk_store
@@ -67,7 +68,9 @@ def _parse_issue(url: str) -> tuple[str, str] | None:
     return (m.group(1), m.group(2)) if m else None
 
 
-def sync_issue_states(store: Store, *, gh: Callable = _default_gh) -> dict:
+def sync_issue_states(
+    store: Store, *, gh: Callable[..., Any] = _default_gh
+) -> dict[str, Any]:
     """Move ``filed``/``closed`` candidates according to their GitHub issue's state."""
     moved = {"closed": 0, "noise": 0, "reopened": 0, "errors": 0}
     for cid in list(store.candidates):
@@ -116,7 +119,7 @@ def _windows(closed_at: str, now: datetime) -> tuple[tuple[str, str], tuple[str,
     return (_iso(c - span), _iso(c)), (_iso(c), _iso(now))
 
 
-def _comment(c: dict, eff: dict) -> str:
+def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
     b, a = eff["before"], eff["after"]
     return (
         f"Effect check by `astern effect` (candidate `{c['id']}`, detector re-run on later sessions).\n\n"
@@ -139,9 +142,9 @@ def effect(
     dry_run: bool = False,
     sync_issues: bool = True,
     store: str | Store | None = None,
-    gh: Callable = _default_gh,
+    gh: Callable[..., Any] = _default_gh,
     now: datetime | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.
 
     ``dry_run`` measures and returns the numbers but changes nothing (no comment, no
@@ -150,7 +153,7 @@ def effect(
     store = mk_store(store)
     now = now or _now()
     min_sessions_after, min_drop = int(min_sessions_after), float(min_drop)
-    out: dict = {
+    out: dict[str, Any] = {
         "synced": sync_issue_states(store, gh=gh) if sync_issues and not dry_run else None
     }
     results, waiting = [], []
@@ -198,7 +201,7 @@ def effect(
     return out
 
 
-def effect_report(*, store: str | Store | None = None) -> dict:
+def effect_report(*, store: str | Store | None = None) -> dict[str, Any]:
     """Shares of closed candidates with a verdict and with a reduction; the gaming counterparts."""
     store = mk_store(store)
     rows = [store.candidates[k] for k in store.candidates]

@@ -13,9 +13,10 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
@@ -51,7 +52,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _session_record(sf: SessionFile, records: list[dict]) -> dict:
+def _session_record(sf: SessionFile, records: list[dict[str, Any]]) -> dict[str, Any]:
     meta = session_meta(records)
     # A nested transcript's records carry the *parent's* ``sessionId`` -- only the file
     # name and the ``agentId`` field identify the subagent. Trusting the record here
@@ -72,12 +73,12 @@ def _session_record(sf: SessionFile, records: list[dict]) -> dict:
 def _run_lens(
     store: Store,
     lens_name: str,
-    session: dict,
-    turns: list[dict],
+    session: dict[str, Any],
+    turns: list[dict[str, Any]],
     *,
     force: bool = False,
-    **ctx,
-) -> dict:
+    **ctx: Any,
+) -> dict[str, Any]:
     """Run one lens on one session under the ledger's rules; return what happened."""
     lens_ = LENSES[lens_name]
     sid = session["session_id"]
@@ -150,7 +151,7 @@ def sync(
     force: bool = False,
     offline: bool = False,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Read new or changed transcripts into the store and run the heuristic lenses.
 
     ``home`` defaults to ``all``: both local accounts (``~/.claude``, ``~/.claude-iq``)
@@ -183,7 +184,7 @@ def sync(
     since_days = float(since_days) if since_days is not None else None
     names = _lens_names(lenses, kind="H")
     seen = read = skipped = 0
-    per_lens: dict[str, dict] = {}
+    per_lens: dict[str, dict[str, Any]] = {}
     session_ids: list[str] = []
     for sf in iter_session_files(
         home,
@@ -253,7 +254,7 @@ def grep(
     max_snippets: int = 3,
     sort: str = "recent",
     offline: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Regex search over the raw transcripts of every home -- no sync, no index.
 
     The fast route for exact things (a name, an identifier, an error, a URL, a
@@ -312,7 +313,7 @@ def _lens_names(spec: str | Iterable[str], *, kind: str | None) -> list[str]:
 
 def sessions(
     *, store: str | Store | None = None, project: str | None = None, limit: int = 50
-) -> dict:
+) -> dict[str, Any]:
     """List synced sessions, newest first, with title, project, turns, and lens coverage."""
     store = mk_store(store)
     rows = []
@@ -350,7 +351,7 @@ def show(
     store: str | Store | None = None,
     turns: int = 5,
     from_turn: int | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """One session: its meta, ledger entry, and ``turns`` turns (prompt + summary).
 
     The last ``turns`` turns, or, given ``from_turn``, the ``turns`` turns starting at
@@ -399,7 +400,7 @@ def _resolve(store: Store, prefix: str) -> str:
     raise KeyError(f"{prefix!r} matches {len(matches)} synced sessions")
 
 
-def lenses() -> dict:
+def lenses() -> dict[str, Any]:
     """The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line."""
     load_builtin_lenses()
     return {
@@ -434,13 +435,13 @@ def _iso(ts: str) -> datetime | None:
 
 def _findings_by_session(
     store: Store, lens_name: str, *, project: str | None, since_days: float | None
-) -> dict:
+) -> dict[str, Any]:
     cutoff = (
         datetime.now(timezone.utc).timestamp() - since_days * 86400
         if since_days is not None
         else None
     )
-    out: dict[str, list[dict]] = {}
+    out: dict[str, list[dict[str, Any]]] = {}
     for sid in store.sessions:
         s = store.sessions[sid]
         if (
@@ -467,7 +468,7 @@ def report(
     since_days: float | None = None,
     top: int = 20,
     fmt: str = "md",
-) -> dict:
+) -> dict[str, Any]:
     """Cross-session report for one lens, over what has already been synced.
 
     ``fmt='md'`` (default) puts a markdown report in ``text``; ``fmt='json'`` puts
@@ -496,7 +497,7 @@ def _synced(
     max_sessions: int | None,
     homes: str | None = None,
     kinds: str | None = None,
-) -> list[tuple[str, dict]]:
+) -> list[tuple[str, dict[str, Any]]]:
     """The synced sessions a judging run should consider, newest first.
 
     ``homes`` and ``kinds`` are comma-separated allow-lists matched exactly against a
@@ -545,7 +546,7 @@ def _csv_set(value: str | None) -> set[str]:
     return {v.strip() for v in (value or "").split(",") if v.strip()}
 
 
-def _judgments(store: Store, lens_name: str) -> list[dict]:
+def _judgments(store: Store, lens_name: str) -> list[dict[str, Any]]:
     """Every stored judge call for one lens — the cost model's observations."""
     out = []
     for k in store.judgments:
@@ -573,8 +574,8 @@ def judge(
     workers: int = 1,
     store: str | Store | None = None,
     dry_run: bool = False,
-    judge_fn=None,
-) -> dict:
+    judge_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
     """Run an LLM lens over the synced sessions, newest first, under the ledger.
 
     ``workers`` runs that many judge calls at once (each is its own ``claude``
@@ -615,8 +616,8 @@ def judge(
         )
     cost_model = _estimate.fit(_judgments(store, lens)) if dry_run else None
     workers = max(1, int(workers))
-    rows: list[dict] = []
-    pending: list[tuple[dict, dict, list[dict], int]] = []
+    rows: list[dict[str, Any]] = []
+    pending: list[tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], int]] = []
     for sid, session in _synced(
         store,
         session_id=session_id,
@@ -684,14 +685,14 @@ def judge(
 def _judge_one(
     store: Store,
     lens: str,
-    row: dict,
-    session: dict,
-    turns: list[dict],
+    row: dict[str, Any],
+    session: dict[str, Any],
+    turns: list[dict[str, Any]],
     from_index: int,
     *,
     judge_fn,
     max_chars,
-) -> dict:
+) -> dict[str, Any]:
     t0 = time.time()
     res = _run_lens(store, lens, session, turns, judge=judge_fn, max_chars=max_chars)
     rec = _last_judgment(store, lens, session["session_id"], from_index)
@@ -715,7 +716,7 @@ def _judge_one(
 
 
 def _judge_pending(
-    store: Store, lens: str, pending: list, *, judge_fn, max_chars, workers: int
+    store: Store, lens: str, pending: list[Any], *, judge_fn, max_chars, workers: int
 ) -> None:
     """Run the judge over ``pending`` (row, session, turns, from_index) items, in place."""
     if not pending:
@@ -757,7 +758,7 @@ def _judge_pending(
 def _mk_claude_judge(*, model: str, effort: str | None, strict_schema: bool = False):
     from astern.judge import claude_judge
 
-    def judge_fn(prompt: str, **kw):
+    def judge_fn(prompt: str, **kw: Any):
         return claude_judge(
             prompt, model=model, effort=effort, strict_schema=strict_schema, **kw
         )
@@ -765,7 +766,7 @@ def _mk_claude_judge(*, model: str, effort: str | None, strict_schema: bool = Fa
     return judge_fn
 
 
-def _prior_of(store: Store, lens_name: str, sid: str) -> dict | None:
+def _prior_of(store: Store, lens_name: str, sid: str) -> dict[str, Any] | None:
     key = f"{lens_name}/{sid}"
     if key not in store.findings:
         return None
@@ -774,7 +775,9 @@ def _prior_of(store: Store, lens_name: str, sid: str) -> dict | None:
     return _prior_synopsis(list(store.findings[key]))
 
 
-def _last_judgment(store: Store, lens_name: str, sid: str, from_index: int) -> dict:
+def _last_judgment(
+    store: Store, lens_name: str, sid: str, from_index: int
+) -> dict[str, Any]:
     key = f"{lens_name}/{sid}/{from_index}"
     try:
         return dict(store.judgments[key])
@@ -792,7 +795,7 @@ def _outcome(store: Store, lens_name: str, sid: str) -> str:
     return ""
 
 
-def _totals(rows: list[dict], *, dry_run: bool) -> dict:
+def _totals(rows: list[dict[str, Any]], *, dry_run: bool) -> dict[str, Any]:
     acted = [r for r in rows if r["action"] != "skip"]
     tot = {
         "n_sessions": len(rows),
@@ -811,7 +814,7 @@ def _totals(rows: list[dict], *, dry_run: bool) -> dict:
             "cost_usd": round(sum(float(p.get("cost_usd") or 0.0) for p in pred), 4),
         }
         return tot
-    usage: dict = {}
+    usage: dict[str, Any] = {}
     for r in acted:
         for k, v in (r.get("usage") or {}).items():
             if isinstance(v, (int, float)):
@@ -829,7 +832,7 @@ def estimate(
     lens: str = "synopsis",
     model: str = "haiku",
     home: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Fit the cost model on what has been judged, then price what has not.
 
     Two prices, each saying which proxy it used: the *pending* one is exact about
@@ -903,7 +906,7 @@ def estimate(
     }
 
 
-def _sum_predictions(preds: list[dict]) -> dict:
+def _sum_predictions(preds: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "input_tokens": sum(int(p.get("input_tokens") or 0) for p in preds),
         "output_tokens": sum(int(p.get("output_tokens") or 0) for p in preds),
@@ -920,7 +923,7 @@ def index(
     store: str | Store | None = None,
     embedder: str = DFLT_EMBEDDER,
     refresh: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Index the synced store into ``ir`` corpora, so ``recall`` can search it.
 
     One corpus per grain (``grain='all'``: all four): ``session_synopses`` (one
@@ -954,7 +957,7 @@ def recall(
     k: int = 8,
     mode: str | None = None,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """What past sessions already thought, tried and decided about ``query``.
 
     Runs ``ir``'s ``discover`` across the astern corpora (and, unfiltered, the
@@ -984,7 +987,7 @@ def install_skills(
     only: str | None = None,
     force: bool = False,
     dry_run: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Link the skills astern ships into an agent host (default ``~/.claude``)."""
     from astern.skills import install_skills as _install
 
@@ -997,7 +1000,7 @@ def entire_enable(
     push_sessions: bool = False,
     telemetry: bool = False,
     dry_run: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Enable the Entire CLI's Claude Code hooks in ``repo``, safe by default.
 
     Runs ``entire agent add claude-code``, then turns off Entire's own (opt-in)
@@ -1014,7 +1017,7 @@ def entire_enable(
     )
 
 
-def entire_status(repo: str = ".") -> dict:
+def entire_status(repo: str = ".") -> dict[str, Any]:
     """Is Entire installed and enabled in ``repo``, and is it safe? Read-only.
 
     See :func:`astern.entire.entire_status` for the full field list, including
@@ -1096,7 +1099,7 @@ def why(
     window_days: float = 14.0,
     max_hits: int = 10,
     entire: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     """Why does this line exist? — the commit, the session, and the turn that wrote it.
 
     ``target`` is ``<file>:<line>`` (a file plus ``--line`` works too) or, with
@@ -1168,7 +1171,7 @@ def why(
         risk = _entire.entire_status(root).get("risk")
         if risk:
             notes.append(f"entire: {risk}")
-    hits: list[dict] = []
+    hits: list[dict[str, Any]] = []
     if text:
         hits.extend(_prov.iter_hits(store, sids, text))
     else:
@@ -1236,7 +1239,7 @@ def time_ledger(
     idle: float = _timeledger.IDLE_SECONDS,
     windows: str = "2,5,10",
     with_commits: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     """Where the owner's time and the agents' time went, per bucket, since ``since`` (ISO date).
 
     ``home``: the transcripts' home(s) (``all`` for every account and mirrored machine).
@@ -1258,7 +1261,7 @@ def time_ledger(
         bucket = _timeledger.prefix_bucket(rules, root=os.path.expanduser(root))
     else:
         bucket = _timeledger.project_bucket
-    found_commits: list[dict] = []
+    found_commits: list[dict[str, Any]] = []
     if with_commits and root:
         who = owner or _git_identity()
         if not who:
@@ -1278,7 +1281,7 @@ def items(
     store: str | None = None,
     idle: float = _timeledger.IDLE_SECONDS,
     owner_window: float = _items.DFLT_OWNER_WINDOW_MIN,
-) -> dict:
+) -> dict[str, Any]:
     """What each item of work cost in agent work: one record per item, each with its join rule.
 
     ``items_file`` is a JSON list of ``{"id", "branch", "text", "merged_at",
@@ -1301,7 +1304,7 @@ def item_stats(
     by: str | None = None,
     metric: str = "agent_seconds",
     min_n: int = _items.MIN_N,
-) -> dict:
+) -> dict[str, Any]:
     """n, median and percentiles of ``metric`` per kind, from ``items`` output.
 
     A group with fewer than ``min_n`` joined records prints its count and no percentile.
@@ -1321,7 +1324,7 @@ def corrections(
     min_sessions: int = 2,
     rules: str | Iterable[str] | None = None,
     threshold: float = _corrections.DFLT_THRESHOLD,
-) -> dict:
+) -> dict[str, Any]:
     """Themes the user corrected in two or more sessions: rules that did not stick.
 
     Zero tokens, over the synced turn store (``astern sync`` first). ``rules``: markdown
@@ -1344,7 +1347,7 @@ def corrections(
 
 def claude_ai_import(
     export: str | None = None, *, folder: str = _claude_ai.DFLT_FOLDER
-) -> dict:
+) -> dict[str, Any]:
     """Make a claude.ai data export searchable as home ``claude-ai``.
 
     ``export``: the ZIP from Settings → Privacy → Export data, a folder holding it, or
@@ -1356,7 +1359,7 @@ def claude_ai_import(
     return _claude_ai.ingest(export, folder=folder)
 
 
-_dispatch_config: dict = {}
+_dispatch_config: dict[str, Any] = {}
 
 _dispatch_funcs = [
     sync,

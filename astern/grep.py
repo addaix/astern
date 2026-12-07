@@ -37,6 +37,7 @@ import subprocess
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from astern.sources import (
     ALL_HOMES,
@@ -210,7 +211,7 @@ def _rg_lines(
     return gen()
 
 
-def _decode(lines: Iterable[str]) -> list[dict]:
+def _decode(lines: Iterable[str]) -> list[dict[str, Any]]:
     out = []
     for line in lines:
         try:
@@ -222,9 +223,9 @@ def _decode(lines: Iterable[str]) -> list[dict]:
     return out
 
 
-def _head_and_titles(path: Path, *, head_lines: int = 50) -> list[dict]:
+def _head_and_titles(path: Path, *, head_lines: int = 50) -> list[dict[str, Any]]:
     """The first records (for cwd and start time) and every title record of a file."""
-    recs: list[dict] = []
+    recs: list[dict[str, Any]] = []
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for i, line in enumerate(f):
@@ -239,7 +240,9 @@ def _head_and_titles(path: Path, *, head_lines: int = 50) -> list[dict]:
     return recs
 
 
-def _fields(records: list[dict], roles: set[str]) -> Iterator[tuple[str, str, str]]:
+def _fields(
+    records: list[dict[str, Any]], roles: set[str]
+) -> Iterator[tuple[str, str, str]]:
     """Yield ``(role, timestamp, text)`` for the searchable fields of one transcript."""
     for m in records:
         t = m.get("type")
@@ -280,7 +283,7 @@ def _session_hits(
     context: int,
     max_snippets: int,
     project: str | None,
-) -> dict | None:
+) -> dict[str, Any] | None:
     """One session's hits. ``lines`` = the prefiltered raw lines, ``None`` = parse all."""
     records = load_records(sf.path) if lines is None else _decode(lines)
     hits, n = [], 0
@@ -327,7 +330,7 @@ def _session_hits(
 def grep_sessions(
     pattern: str,
     *,
-    home: str | Path | Iterable | None = ALL_HOMES,
+    home: str | Path | Iterable[Any] | None = ALL_HOMES,
     project: str | None = None,
     since_days: float | None = None,
     roles: str | Iterable[str] = DFLT_ROLES,
@@ -338,7 +341,7 @@ def grep_sessions(
     max_snippets: int = 3,
     sort: str = "recent",
     use_rg: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     """Sessions whose conversational text matches the regex ``pattern``, best first.
 
     ``home`` defaults to every home (:data:`~astern.sources.ALL_HOMES`). ``project``

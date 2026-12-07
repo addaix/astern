@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 try:  # optional speed-up (``pip install astern[fast]``); never required
     from orjson import loads as _orjson_loads
@@ -165,7 +166,7 @@ def pull_mirrors(
     force: bool = False,
     timeout: float = 120.0,
     min_interval: float = DFLT_PULL_MIN_INTERVAL,
-) -> dict:
+) -> dict[str, Any]:
     """Refresh the mirrors of other machines' homes (``xa sync``), best effort.
 
     A no-op returning ``{"pulled": False, ...}`` when ``xa`` is not installed, so
@@ -267,7 +268,7 @@ class SessionFile:
     mtime: float
 
     @property
-    def fingerprint(self) -> dict:
+    def fingerprint(self) -> dict[str, Any]:
         return {"size": self.size, "mtime": self.mtime}
 
 
@@ -290,7 +291,7 @@ def _as_list(x) -> list[str]:
 
 
 def iter_session_files(
-    home: str | Path | Home | Iterable | None = None,
+    home: str | Path | Home | Iterable[Any] | None = None,
     *,
     since_days: float | None = None,
     projects: Iterable[str] | str | None = None,
@@ -349,7 +350,7 @@ def iter_session_files(
     # The same transcript can live in two homes (copied between accounts, or a
     # mirror of a machine that also synced it): keep only the newest copy, so the
     # store is never overwritten by an older one and a session is listed once.
-    seen: set[tuple] = set()
+    seen: set[tuple[Any, ...]] = set()
     unique: list[SessionFile] = []
     for sf in found:
         key = (sf.kind, sf.parent_id, sf.session_id)
@@ -373,7 +374,7 @@ _DIGITS_TO_ONES = bytes.maketrans(b"0123456789", b"1" * 10)
 _LONG_DIGIT_RUN = b"1" * 19
 
 
-def fast_loads(line: str):
+def fast_loads(line: str) -> Any:
     """Decode one JSON line: orjson where it provably agrees with ``json.loads``.
 
     Falls back to ``json.loads`` when orjson is not installed, when the line has a run
@@ -403,7 +404,7 @@ def fast_loads(line: str):
 
 def load_records(
     path: str | Path, *, loads: Callable[[str], object] | None = None
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Parse one JSONL transcript, tolerating blank and malformed lines.
 
     Unknown record types are kept as-is: the format drifts between Claude Code
@@ -420,7 +421,7 @@ def load_records(
     [{'type': 'x'}]
     """
     loads = loads or fast_loads
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     try:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:

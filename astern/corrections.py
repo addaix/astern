@@ -36,6 +36,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from astern.store import Store, mk_store
 from astern.turns import is_human_prompt
@@ -247,7 +248,7 @@ def _candidates(
     since_days: float | None,
     cues: Sequence[str],
     first_turns: bool,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     cutoff = (
         (datetime.now(timezone.utc) - timedelta(days=float(since_days))).isoformat()
         if since_days is not None
@@ -326,7 +327,7 @@ def pairwise_similarity(
 
 
 def _cluster(
-    rows: list[dict],
+    rows: list[dict[str, Any]],
     *,
     threshold: float,
     embedder: Callable[[list[str]], list[list[float]]] | None,
@@ -355,7 +356,7 @@ def _cluster(
 
 
 def _theme_terms(
-    members: list[dict], idf: dict[str, float], *, n: int = N_THEME_TERMS
+    members: list[dict[str, Any]], idf: dict[str, float], *, n: int = N_THEME_TERMS
 ) -> list[str]:
     """Terms shared by the most members, ties broken by rarity across the corpus."""
     df = Counter(w for m in members for w in set(_terms(m["text"])))
@@ -371,7 +372,7 @@ def _iter_rule_files(paths: Iterable[str | Path]) -> Iterable[Path]:
             yield p
 
 
-def _rule_lines(paths: Iterable[str | Path]) -> list[dict]:
+def _rule_lines(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
     out = []
     for f in _iter_rule_files(paths):
         try:
@@ -411,10 +412,10 @@ def _rule_date(path: str, text: str) -> str:
 def match_rule(
     theme: list[str],
     idf: dict[str, float],
-    rule_lines: list[dict],
+    rule_lines: list[dict[str, Any]],
     *,
     coverage: float = DFLT_RULE_COVERAGE,
-) -> dict | None:
+) -> dict[str, Any] | None:
     """The rule line covering most of a theme's idf weight, if it covers enough.
 
     >>> rules = [{'path': 'p', 'line': 1, 'text': 'Use deferred disclosure in every readme'}]
@@ -445,7 +446,7 @@ def corrections(
     cues: Sequence[str] = CUES,
     first_turns: bool = False,
     max_quotes: int = 3,
-) -> dict:
+) -> dict[str, Any]:
     """Themes the user corrected in at least ``min_sessions`` distinct sessions.
 
     Reads only the turn store (``astern sync`` first). Each cluster carries its theme

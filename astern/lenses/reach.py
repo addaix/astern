@@ -34,6 +34,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable
+from typing import Any
 
 from astern.lenses import finding, lens
 from astern.packages import PP_TOKEN, Universe, default_universe, normalize
@@ -113,7 +114,9 @@ def _imports(text: str) -> list[str]:
     return list(dict.fromkeys(_IMPORT.findall(text)))
 
 
-def _signals(session: dict, turns: list[dict], universe: Universe) -> dict[str, Counter]:
+def _signals(
+    session: dict[str, Any], turns: list[dict[str, Any]], universe: Universe
+) -> dict[str, Counter]:
     scripts, modules = universe.unique_map("scripts"), universe.unique_map("modules")
     by_root: dict[str, Counter] = {}
 
@@ -162,7 +165,7 @@ def _signals(session: dict, turns: list[dict], universe: Universe) -> dict[str, 
 
 
 def _skill_read(
-    text: str, universe: Universe, hit: Callable, *, only_cat: bool = False
+    text: str, universe: Universe, hit: Callable[..., Any], *, only_cat: bool = False
 ) -> None:
     if only_cat and "cat " not in text and "less " not in text and "head " not in text:
         return
@@ -171,7 +174,9 @@ def _skill_read(
 
 
 @lens("reach", version=1, kind="H")
-def reach(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def reach(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Which packages the session used, and how (home, edit, read, run, skill, agent, mcp)."""
     packages = ctx.get("packages")
     universe = packages() if callable(packages) else packages or default_universe()

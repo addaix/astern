@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Iterator
+from typing import Any
 
 from astern.lenses import finding, lens
 
@@ -162,8 +163,14 @@ def _first_line(text: str) -> str:
 
 
 def _script_finding(
-    session: dict, turn: dict, *, tool: str, script: str, path: str | None, hint: str = ""
-) -> dict:
+    session: dict[str, Any],
+    turn: dict[str, Any],
+    *,
+    tool: str,
+    script: str,
+    path: str | None,
+    hint: str = "",
+) -> dict[str, Any]:
     return finding(
         "rewrites",
         session,
@@ -180,7 +187,9 @@ def _script_finding(
     )
 
 
-def _bash_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _bash_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     for tc in turn.get("tools") or []:
         if tc.get("name") != "Bash":
             continue
@@ -201,7 +210,9 @@ def _bash_findings(session: dict, turn: dict) -> Iterator[dict]:
             yield _script_finding(session, turn, tool="Bash", script=text, path=None)
 
 
-def _write_findings(session: dict, turn: dict) -> Iterator[dict]:
+def _write_findings(
+    session: dict[str, Any], turn: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     for tc in turn.get("tools") or []:
         if tc.get("name") != "Write":
             continue
@@ -215,9 +226,11 @@ def _write_findings(session: dict, turn: dict) -> Iterator[dict]:
 
 
 @lens("rewrites", version=1, kind="H")
-def rewrites(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def rewrites(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """Inline scripts (Bash heredocs, long Bash commands, scratchpad Writes), fingerprinted."""
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     for t in turns:
         out.extend(_bash_findings(session, t))
         out.extend(_write_findings(session, t))

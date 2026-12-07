@@ -36,6 +36,7 @@ import sys
 from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 from astern.store import MemoryStore, Store, mk_store
 
@@ -61,7 +62,7 @@ def _path(store: Store) -> Path | None:
     return None if isinstance(store, MemoryStore) else store.root / HEARTBEAT
 
 
-def _read(store: Store) -> dict:
+def _read(store: Store) -> dict[str, Any]:
     p = _path(store)
     if p is None or not p.exists():
         return {}
@@ -96,7 +97,7 @@ def status(
     max_age_hours: float = DFLT_MAX_AGE_HOURS,
     strict: bool = False,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Newest sync and index build with their ages; ``ok`` when both are under the limit.
 
     ``strict=True`` raises :class:`Stale` instead of returning ``ok: False``, which is
@@ -105,7 +106,7 @@ def status(
     store = mk_store(store)
     state = _read(store)
     limit = float(max_age_hours)
-    out: dict = {"max_age_hours": limit, "store": str(store.root)}
+    out: dict[str, Any] = {"max_age_hours": limit, "store": str(store.root)}
     problems = []
     for key in ("synced_at", "indexed_at"):
         age = _age_hours(state.get(key))
@@ -127,7 +128,7 @@ def refresh(
     index: bool = True,
     max_age_hours: float = DFLT_MAX_AGE_HOURS,
     store: str | Store | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """``sync`` every home, then rebuild the recall index (incremental); raise if stale after.
 
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
@@ -141,7 +142,7 @@ def refresh(
     return out
 
 
-def _summarize(sync_result: dict) -> dict:
+def _summarize(sync_result: dict[str, Any]) -> dict[str, Any]:
     """Drop the per-session id list; a nightly log does not need 2,500 ids."""
     return {k: v for k, v in sync_result.items() if k != "session_ids"}
 
@@ -150,7 +151,7 @@ def _intent_text(key: str = INTENT_KEY) -> str:
     return (resources.files("astern") / "data" / "intents" / f"{key}.json").read_text()
 
 
-def _whenthen(*args: str) -> dict:
+def _whenthen(*args: str) -> dict[str, Any]:
     exe = shutil.which("whenthen")
     cmd = [exe] if exe else [sys.executable, "-m", "whenthen"]
     r = subprocess.run([*cmd, *args], capture_output=True, text=True, check=False)
@@ -165,7 +166,9 @@ def _whenthen(*args: str) -> dict:
     )
 
 
-def _install_one(key: str, *, at: str, delay: str, source, quote, dry_run: bool) -> dict:
+def _install_one(
+    key: str, *, at: str, delay: str, source, quote, dry_run: bool
+) -> dict[str, Any]:
     import tempfile
 
     with tempfile.TemporaryDirectory() as d:
@@ -193,7 +196,7 @@ def install_schedule(
     source: str | None = None,
     quote: str | None = None,
     dry_run: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Register the intents and add the nightly jobs to ``whenthen``. Idempotent.
 
     Two jobs: ``astern-refresh`` at ``at`` (sync + index) and, unless ``improve_at`` is

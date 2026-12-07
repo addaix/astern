@@ -192,7 +192,7 @@ def _iso_cutoff(since_days: float | None) -> str | None:
     return _normalize_ts(when.isoformat(timespec="seconds"))
 
 
-def _matches(session: dict, *, project: str | None, cutoff: str | None) -> bool:
+def _matches(session: dict[str, Any], *, project: str | None, cutoff: str | None) -> bool:
     """Whether a session passes the project / recency filters.
 
     ``project`` is a **substring** of the session's project, project slug or cwd —
@@ -239,7 +239,7 @@ def _normalize_ts(ts: str) -> str:
     return ts[: -len("+00:00")] + "Z" if ts.endswith("+00:00") else ts
 
 
-def _kind_of(session: dict) -> str:
+def _kind_of(session: dict[str, Any]) -> str:
     """A session's own ``kind``, defaulting to ``"session"`` when unset."""
     return session.get("kind") or "session"
 
@@ -250,7 +250,7 @@ def _sessions(
     project: str | None,
     since_days: float | None,
     kinds: frozenset[str] | None = None,
-) -> Iterator[tuple[str, dict]]:
+) -> Iterator[tuple[str, dict[str, Any]]]:
     """The synced sessions passing the filters, as ``(session_id, meta)``.
 
     ``kinds`` restricts by :func:`_kind_of`; ``None`` means no restriction — used
@@ -270,7 +270,7 @@ def _sessions(
             yield sid, session
 
 
-def _session_fields(sid: str, session: dict) -> dict:
+def _session_fields(sid: str, session: dict[str, Any]) -> dict[str, Any]:
     """The metadata every grain's records carry, whatever the grain."""
     return {
         "session_id": sid,
@@ -281,7 +281,7 @@ def _session_fields(sid: str, session: dict) -> dict:
     }
 
 
-def _bullets(items: list, keys: tuple[str, ...], *, limit: int = 8) -> list[str]:
+def _bullets(items: list[Any], keys: tuple[str, ...], *, limit: int = 8) -> list[str]:
     """Render list-of-dict findings as ``a — b`` lines, skipping the empty ones.
 
     >>> _bullets([{'problem': 'p', 'solution': 's'}, {'problem': ''}],
@@ -299,7 +299,7 @@ def _bullets(items: list, keys: tuple[str, ...], *, limit: int = 8) -> list[str]
     return out
 
 
-def synopsis_text(evidence: dict) -> str:
+def synopsis_text(evidence: dict[str, Any]) -> str:
     """The prose a synopsis finding becomes: goal, outcome, problems, decisions.
 
     Only the fields that answer *what was decided and what went wrong* — the
@@ -340,7 +340,9 @@ def synopsis_text(evidence: dict) -> str:
     return "\n".join(lines)
 
 
-def _synopsis_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
+def _synopsis_records(
+    store: Store, sid: str, session: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     """One record per session, merging every ``synopsis`` finding it has.
 
     A resumed session is judged incrementally, so its findings list holds
@@ -385,10 +387,10 @@ def _synopsis_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
 
 
 def episode_text(
-    evidence: dict,
+    evidence: dict[str, Any],
     *,
     max_chars: int = EPISODE_TEXT_CHARS,
-    part_chars: dict | None = None,
+    part_chars: dict[str, Any] | None = None,
 ) -> str:
     """The prose an episode finding becomes: its recap, prompts and closing answer.
 
@@ -418,7 +420,9 @@ def episode_text(
     return "\n".join(parts)[:max_chars]
 
 
-def _episode_findings(store: Store, sid: str, session: dict) -> list[dict]:
+def _episode_findings(
+    store: Store, sid: str, session: dict[str, Any]
+) -> list[dict[str, Any]]:
     """The session's episodes, cut now from its turns (no tokens, ~2 ms a session).
 
     Never the ``episodes`` findings ``sync`` stored: a summary written onto the last
@@ -435,7 +439,9 @@ def _episode_findings(store: Store, sid: str, session: dict) -> list[dict]:
     return cut(session, turns)
 
 
-def _episode_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
+def _episode_records(
+    store: Store, sid: str, session: dict[str, Any]
+) -> Iterator[dict[str, Any]]:
     """One record per episode of a session that carries prose."""
     fields = _session_fields(sid, session)
     for position, f in enumerate(_episode_findings(store, sid, session)):
@@ -462,7 +468,7 @@ def _episode_records(store: Store, sid: str, session: dict) -> Iterator[dict]:
         }
 
 
-def _files_touched(turn: dict) -> list[str]:
+def _files_touched(turn: dict[str, Any]) -> list[str]:
     """The files an Edit/Write/NotebookEdit touched in this turn, deduped.
 
     >>> _files_touched({'tools': [{'name': 'Edit', 'digest': '/a/b.py'},
@@ -478,7 +484,7 @@ def _files_touched(turn: dict) -> list[str]:
     return out
 
 
-def _parent_fields(store: Store, session: dict) -> dict:
+def _parent_fields(store: Store, session: dict[str, Any]) -> dict[str, Any]:
     """``kind`` + ``parent_id`` + the *parent's* title/project, for a subagent record.
 
     A subagent transcript almost never carries its own ``ai-title`` /
@@ -507,11 +513,11 @@ def _parent_fields(store: Store, session: dict) -> dict:
 def _turn_records(
     store: Store,
     sid: str,
-    session: dict,
+    session: dict[str, Any],
     *,
     include_full: bool,
-    extra: dict | None = None,
-) -> Iterator[dict]:
+    extra: dict[str, Any] | None = None,
+) -> Iterator[dict[str, Any]]:
     """One record per turn that carries prose; the shape ``ir.ClaudeTurn`` indexes.
 
     ``extra`` merges in extra metadata (:func:`_parent_fields`, for
@@ -561,7 +567,7 @@ def records(
     project: str | None = None,
     since_days: float | None = None,
     include_full: bool = False,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, Any]]:
     """Yield the JSON-able records of one ``grain``, in the shape ``ir`` indexes.
 
     Ids are stable, because they are what the index keys on: ``<sid>`` for a
@@ -598,7 +604,7 @@ def records(
             )
 
 
-def synopsis_records() -> list[dict]:
+def synopsis_records() -> list[dict[str, Any]]:
     """Every session-synopsis record in the default store — ``ir``'s fetcher.
 
     A registry entry is JSON, so ``ir`` holds a *reference* to this function
@@ -610,12 +616,12 @@ def synopsis_records() -> list[dict]:
     return list(records("session_synopses"))
 
 
-def turn_records() -> list[dict]:
+def turn_records() -> list[dict[str, Any]]:
     """Every top-level-session turn record in the default store — ``ir``'s fetcher."""
     return list(records("session_turns"))
 
 
-def subagent_turn_records() -> list[dict]:
+def subagent_turn_records() -> list[dict[str, Any]]:
     """Every subagent/workflow turn record in the default store — ``ir``'s fetcher.
 
     Kept as its own corpus (never merged into :func:`turn_records`) so a
@@ -625,14 +631,14 @@ def subagent_turn_records() -> list[dict]:
     return list(records("subagent_turns"))
 
 
-def episode_records() -> list[dict]:
+def episode_records() -> list[dict[str, Any]]:
     """Every episode record of the top-level sessions in the default store — ``ir``'s fetcher."""
     return list(records("episodes"))
 
 
 #: grain -> the registry entry ``ir`` persists for it. The fetchers are named,
 #: never passed: an entry that held a callable could not be written to disk.
-CORPUS_SPECS: dict[str, dict] = {
+CORPUS_SPECS: dict[str, dict[str, Any]] = {
     "session_synopses": {
         "kind": "records",
         "fetcher": "astern.recall:synopsis_records",
@@ -713,7 +719,7 @@ def index(
     store: str | Store | None = None,
     embedder: str = DFLT_EMBEDDER,
     refresh: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Register the astern corpora with ``ir`` and build them. Idempotent.
 
     Registration writes ``ir``'s corpora config (``~/.config/ir/corpora.json``);
@@ -804,7 +810,7 @@ def _built_corpora(ir, names: list[str]) -> tuple[list[str], list[str]]:
 
 def _filter(
     store: Store, *, project: str | None, since_days: float | None
-) -> dict | None:
+) -> dict[str, Any] | None:
     """The ``vd`` metadata filter for a recall, or ``None``.
 
     A ``vd`` filter has equality and ranges, not substrings — so ``project`` is
@@ -832,7 +838,7 @@ def _filter(
     return clauses or None
 
 
-def _hit(disclosure) -> dict:
+def _hit(disclosure) -> dict[str, Any]:
     """One ir ``Disclosure`` as a recall hit — small, cited, and followable."""
     meta = dict(disclosure.metadata or {})
     sid = meta.get("session_id") or ""
@@ -872,7 +878,7 @@ def recall(
     store: str | Store | None = None,
     companions: bool = True,
     include_subagents: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """What past sessions already thought about ``query`` — ``ir`` federated over the grains.
 
     Searches ``session_synopses`` and ``session_turns`` (whichever are built) by

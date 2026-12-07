@@ -24,6 +24,7 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 __all__ = ["Asset", "bundled", "claude_home", "install_skills"]
 
@@ -101,7 +102,7 @@ def install_skills(
     only: Sequence[str] | str | None = None,
     force: bool = False,
     dry_run: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Make the bundled skills visible to Claude Code. Idempotent.
 
     Links each into ``target`` (default ``$CLAUDE_CONFIG_DIR`` or ``~/.claude``).

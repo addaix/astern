@@ -47,6 +47,7 @@ made of nothing but one is dropped.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
 from astern.lenses import finding, lens
 from astern.turns import WORK_SYSTEM_SUBTYPES
@@ -72,7 +73,7 @@ SUMMARY_CHARS = 1500
 RECAP_CHARS = 1500
 
 
-def turn_files(turn: dict) -> set[str]:
+def turn_files(turn: dict[str, Any]) -> set[str]:
     """The project files a turn read or edited (the digests of its file tool calls).
 
     >>> sorted(turn_files({"tools": [{"name": "Read", "digest": "/a.py"},
@@ -92,7 +93,7 @@ def turn_files(turn: dict) -> set[str]:
     return out
 
 
-def is_compact_summary(turn: dict) -> bool:
+def is_compact_summary(turn: dict[str, Any]) -> bool:
     """Whether a turn is the summary Claude Code writes after compacting the context.
 
     >>> is_compact_summary({"is_compact_summary": True})
@@ -107,7 +108,7 @@ def is_compact_summary(turn: dict) -> bool:
     return (turn.get("user_prompt") or "").lstrip().startswith(COMPACT_SUMMARY_PREFIX)
 
 
-def _closing(turn: dict) -> tuple[str, str]:
+def _closing(turn: dict[str, Any]) -> tuple[str, str]:
     """Why the episode closes after ``turn`` (``""`` if it does not) and an away recap."""
     reason, recap = "", ""
     for rec in turn.get("system") or []:
@@ -131,7 +132,7 @@ def _when(ts: str) -> datetime | None:
     return when if when.tzinfo is not None else None  # naive times are not compared
 
 
-def _ended(turn: dict) -> datetime | None:
+def _ended(turn: dict[str, Any]) -> datetime | None:
     """When a turn finished: the latest of its start plus its ``turn_duration``, its
     ``ended_at`` (its last work record) and the times of its kept ``turn_duration`` and
     ``stop_hook_summary`` records (which a turn stored before ``ended_at`` existed still
@@ -162,7 +163,7 @@ def _ended(turn: dict) -> datetime | None:
     return max([start + timedelta(milliseconds=ms), *(e for e in ends if e is not None)])
 
 
-def _idle_hours(prev: dict, turn: dict) -> float | None:
+def _idle_hours(prev: dict[str, Any], turn: dict[str, Any]) -> float | None:
     """Hours between the end of ``prev`` and the start of ``turn`` (``None``: unknown).
 
     >>> _idle_hours({"timestamp": "2026-12-01T10:00:00Z"}, {"timestamp": "2026-12-01T16:30:00Z"})
@@ -175,19 +176,19 @@ def _idle_hours(prev: dict, turn: dict) -> float | None:
 
 
 def segment(
-    turns: list[dict],
+    turns: list[dict[str, Any]],
     *,
     gap_hours: float = DFLT_GAP_HOURS,
     file_window: int = DFLT_FILE_WINDOW,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Cut ``turns`` into episodes; see the module docstring for the rules.
 
     Each episode is a dict: ``start_index``, ``end_index`` (turn indexes, inclusive),
     ``starts_on`` (``start``, ``compact``, ``away``, ``gap`` or ``files``), ``turns``
     (the turn records), ``files`` (sorted), and ``recap`` (or ``""``).
     """
-    episodes: list[dict] = []
-    current: list[dict] = []
+    episodes: list[dict[str, Any]] = []
+    current: list[dict[str, Any]] = []
     starts_on, pending = "start", ""
     away_recap, compact_recap = "", ""
 
@@ -232,14 +233,16 @@ def segment(
     return episodes
 
 
-def _summary_text(turn: dict) -> str:
+def _summary_text(turn: dict[str, Any]) -> str:
     text = (turn.get("user_prompt") or "").strip()
     if text.startswith(COMPACT_SUMMARY_PREFIX):
         text = text.split(".", 1)[-1].strip() if "." in text else text
     return text[:RECAP_CHARS]
 
 
-def _episode(turns: list[dict], starts_on: str, *, recap: str) -> dict:
+def _episode(
+    turns: list[dict[str, Any]], starts_on: str, *, recap: str
+) -> dict[str, Any]:
     return {
         "start_index": turns[0].get("index"),
         "end_index": turns[-1].get("index"),
@@ -251,7 +254,9 @@ def _episode(turns: list[dict], starts_on: str, *, recap: str) -> dict:
 
 
 @lens("episodes", version=2, kind="H")
-def episodes(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def episodes(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """A session cut into runs of consecutive turns on one topic (``episode`` findings)."""
     if (session.get("kind") or "session") != "session":
         return []

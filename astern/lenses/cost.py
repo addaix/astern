@@ -24,12 +24,15 @@ unneeded for v1, and ``cost-state`` already gives the authoritative total.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from typing import Any
 
 from astern.lenses import finding, lens
 
 
 @lens("cost", version=1, kind="H")
-def cost(session: dict, turns: list[dict], **ctx) -> list[dict]:
+def cost(
+    session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+) -> list[dict[str, Any]]:
     """``cost-state`` plus de-duplicated per-model API usage, for one session."""
     usage_by_model: dict[str, Counter] = defaultdict(Counter)
     for t in turns:

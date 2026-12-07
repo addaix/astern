@@ -41,6 +41,7 @@ assistant: Fixed it.
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 #: A judge call is ~4 chars per token, so a 24k-char view is ~6k input tokens: under
 #: the plan's ≤8k-per-synopsis budget with room for the schema and the system prompt.
@@ -83,7 +84,9 @@ def _clip(text: str, limit: int) -> str:
     return text[:limit].rstrip() + f"… (+{len(text) - limit} chars cut)"
 
 
-def tool_summary(turn: dict, *, max_errors: int = 3, digest_chars: int = 70) -> str:
+def tool_summary(
+    turn: dict[str, Any], *, max_errors: int = 3, digest_chars: int = 70
+) -> str:
     """One line for a turn's tool calls: the mix, then the errors that matter.
 
     >>> tool_summary({'tools': [{'name': 'Bash', 'digest': 'ls', 'is_error': False},
@@ -108,7 +111,7 @@ def tool_summary(turn: dict, *, max_errors: int = 3, digest_chars: int = 70) -> 
     return f"{mix}, {len(errs)} error{'s' if len(errs) > 1 else ''}: {shown}"
 
 
-def _header(session: dict, *, n_turns: int, n_shown: int) -> str:
+def _header(session: dict[str, Any], *, n_turns: int, n_shown: int) -> str:
     sid = session.get("session_id", "")
     title = (session.get("title") or "").strip()
     lines = [f"# Session {sid[:8]}" + (f" — {title}" if title else ""), ""]
@@ -134,7 +137,7 @@ def _header(session: dict, *, n_turns: int, n_shown: int) -> str:
     return "\n".join(lines)
 
 
-def _prior_block(prior: dict, *, limit: int = 1500) -> str:
+def _prior_block(prior: dict[str, Any], *, limit: int = 1500) -> str:
     """Render a previous synopsis briefly, so an increment extends rather than redoes."""
     if not prior:
         return ""
@@ -160,7 +163,7 @@ def _prior_block(prior: dict, *, limit: int = 1500) -> str:
 
 
 def _turn_block(
-    turn: dict, *, prompt_chars: int, reply_chars: int, max_errors: int
+    turn: dict[str, Any], *, prompt_chars: int, reply_chars: int, max_errors: int
 ) -> str:
     head = f"### turn {turn.get('index', '?')}"
     ts = turn.get("timestamp") or ""
@@ -192,13 +195,13 @@ def _assemble(header: str, prior_text: str, blocks: list[str], n_dropped: int) -
 
 
 def session_view(
-    session: dict,
-    turns: list[dict],
+    session: dict[str, Any],
+    turns: list[dict[str, Any]],
     *,
     max_chars: int = DFLT_MAX_CHARS,
     prompt_chars: int = DFLT_PROMPT_CHARS,
     reply_chars: int = DFLT_REPLY_CHARS,
-    prior: dict | None = None,
+    prior: dict[str, Any] | None = None,
 ) -> str:
     """A judge-sized markdown view of ``turns``, never longer than ``max_chars``.
 
@@ -219,7 +222,7 @@ def session_view(
     header = _header(session, n_turns=n_turns, n_shown=n_turns)
     fixed = len(header) + len(prior_text) + 8
 
-    def build(pc: int, rc: int, me: int, keep: list[dict], dropped: int) -> str:
+    def build(pc: int, rc: int, me: int, keep: list[dict[str, Any]], dropped: int) -> str:
         blocks = [
             _turn_block(t, prompt_chars=pc, reply_chars=rc, max_errors=me) for t in keep
         ]
@@ -249,7 +252,7 @@ def session_view(
     return view
 
 
-def view_stats(text: str) -> dict:
+def view_stats(text: str) -> dict[str, Any]:
     """Size and coverage of a rendered view — the cost model's cheap regressor.
 
     >>> view_stats('# Session s\\n\\n### turn 0\\nuser: hi\\n')

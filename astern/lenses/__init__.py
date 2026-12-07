@@ -21,10 +21,11 @@ because a claim about a pattern is worth nothing without the turns it came from.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from importlib import import_module
+from typing import Any
 
 FINDING_VERSION = 1
 
@@ -34,18 +35,22 @@ class Lens:
     name: str
     version: int
     kind: str  # 'H' | 'L'
-    fn: Callable[..., list[dict]]
+    fn: Callable[..., list[dict[str, Any]]]
     incremental: bool
     doc: str
 
-    def __call__(self, session: dict, turns: list[dict], **ctx) -> list[dict]:
+    def __call__(
+        self, session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
+    ) -> list[dict[str, Any]]:
         return self.fn(session, turns, **ctx)
 
 
 LENSES: dict[str, Lens] = {}
 
 
-def lens(name: str, *, version: int = 1, kind: str = "H", incremental: bool = False):
+def lens(
+    name: str, *, version: int = 1, kind: str = "H", incremental: bool = False
+) -> Callable[[Callable[..., list[dict[str, Any]]]], Callable[..., list[dict[str, Any]]]]:
     """Register a lens function under ``name``. Bump ``version`` when its output changes."""
 
     def deco(fn):
@@ -64,15 +69,15 @@ def lens(name: str, *, version: int = 1, kind: str = "H", incremental: bool = Fa
 
 def finding(
     lens_name: str,
-    session: dict,
+    session: dict[str, Any],
     *,
     kind: str,
-    evidence: dict,
-    turn: dict | None = None,
+    evidence: dict[str, Any],
+    turn: dict[str, Any] | None = None,
     label: str | None = None,
     text: str = "",
-    **extra,
-) -> dict:
+    **extra: Any,
+) -> dict[str, Any]:
     """Make one finding. ``turn`` (a turn record) fills the evidence pointer."""
     ev = dict(evidence)
     if turn is not None:
@@ -114,7 +119,7 @@ BUILTIN_MODULES = (
 )
 
 
-def load_builtin_lenses(modules=BUILTIN_MODULES) -> dict[str, Lens]:
+def load_builtin_lenses(modules: Iterable[str] = BUILTIN_MODULES) -> dict[str, Lens]:
     for m in modules:
         import_module(f"{__name__}.{m}")
     return LENSES

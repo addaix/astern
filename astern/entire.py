@@ -43,6 +43,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 __all__ = ["entire_enable", "entire_status"]
 
@@ -69,7 +70,7 @@ def _run(cmd: list[str], *, cwd: Path, timeout: float = 30.0):
         return None
 
 
-def _cmd_result(cmd: list[str], res) -> dict:
+def _cmd_result(cmd: list[str], res) -> dict[str, Any]:
     if res is None:
         return {
             "cmd": cmd,
@@ -121,14 +122,14 @@ def _claude_settings_path(repo: Path) -> Path:
     return repo / ".claude" / "settings.json"
 
 
-def _read_json(path: Path) -> dict:
+def _read_json(path: Path) -> dict[str, Any]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def _hook_slugs(settings: dict) -> list[str]:
+def _hook_slugs(settings: dict[str, Any]) -> list[str]:
     """``{event}/{matcher or '*'}`` for every hook entry, sorted — the diffable unit.
 
     A matcher-less event (``Stop``, ``SessionStart``, ...) reads ``*``; an event with
@@ -179,7 +180,7 @@ def _entire_settings_path(repo: Path) -> Path:
     return repo / ".entire" / "settings.json"
 
 
-def _read_entire_settings(repo: Path) -> dict:
+def _read_entire_settings(repo: Path) -> dict[str, Any]:
     return _read_json(_entire_settings_path(repo))
 
 
@@ -218,7 +219,7 @@ def _remote_entire_refs(repo: Path) -> bool | None:
     return bool(res.stdout.strip())
 
 
-def entire_status(repo: str = ".") -> dict:
+def entire_status(repo: str = ".") -> dict[str, Any]:
     """What is already true of ``repo``'s Entire setup — reads only, never runs ``entire``.
 
     ``enabled`` means both halves are present: hooks in ``.claude/settings.json`` *and*
@@ -278,7 +279,7 @@ def entire_enable(
     push_sessions: bool = False,
     telemetry: bool = False,
     dry_run: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Enable Entire's Claude Code hooks in ``repo``, safe by default.
 
     Runs ``entire agent add claude-code``, then — unless told otherwise —
