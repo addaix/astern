@@ -219,6 +219,9 @@ it in <code class="docutils literal notranslate"><span class="pre">grains</span>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.recall.CORPUS_SPECS" title="astern.recall.CORPUS_SPECS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CORPUS_SPECS</span></code></a></p></td>
 <td><p>grain -&gt; the registry entry <code class="docutils literal notranslate"><span class="pre">ir</span></code> persists for it.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.recall.REGISTRY_SETTINGS" title="astern.recall.REGISTRY_SETTINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REGISTRY_SETTINGS</span></code></a></p></td>
+<td><p>What an ir registry entry holds beside its spec, set on this machine (<code class="docutils literal notranslate"><span class="pre">ir</span></code> settings).</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -325,6 +328,11 @@ first (the best summary there is), then the prompts, then the closing answer.</p
 <dd><p>Record fields lifted into ir’s hard-filter metadata, per grain. This is the
 JSON-friendly stand-in for a <code class="docutils literal notranslate"><span class="pre">metadata_of</span></code> callable (which a registry entry
 could not carry) — see <code class="docutils literal notranslate"><span class="pre">ir.CorpusSource.from_records</span></code>.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.recall.REGISTRY_SETTINGS">
+<span class="sig-prename descclassname"><span class="pre">astern.recall.</span></span><span class="sig-name descname"><span class="pre">REGISTRY_SETTINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('maintenance',</span> <span class="pre">'storage',</span> <span class="pre">'search_defaults')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.recall.REGISTRY_SETTINGS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.recall.REGISTRY_SETTINGS'">¶</a></dt>
+<dd><p>What an ir registry entry holds beside its spec, set on this machine (<code class="docutils literal notranslate"><span class="pre">ir</span></code> settings).</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.recall.SESSION_KINDS">
@@ -512,6 +520,7 @@ recall, and padding the embedded text with them dilutes the signal.</p>
 <li><a :data-current="activeSection === '#astern.recall.EPISODE_TEXT_CHARS'" class="reference internal" href="#astern.recall.EPISODE_TEXT_CHARS"><code class="docutils literal notranslate"><span class="pre">EPISODE_TEXT_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recall.GRAINS'" class="reference internal" href="#astern.recall.GRAINS"><code class="docutils literal notranslate"><span class="pre">GRAINS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recall.METADATA_KEYS'" class="reference internal" href="#astern.recall.METADATA_KEYS"><code class="docutils literal notranslate"><span class="pre">METADATA_KEYS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.recall.REGISTRY_SETTINGS'" class="reference internal" href="#astern.recall.REGISTRY_SETTINGS"><code class="docutils literal notranslate"><span class="pre">REGISTRY_SETTINGS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recall.SESSION_KINDS'" class="reference internal" href="#astern.recall.SESSION_KINDS"><code class="docutils literal notranslate"><span class="pre">SESSION_KINDS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recall.SNIPPET_CHARS'" class="reference internal" href="#astern.recall.SNIPPET_CHARS"><code class="docutils literal notranslate"><span class="pre">SNIPPET_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recall.episode_records'" class="reference internal" href="#astern.recall.episode_records"><code class="docutils literal notranslate"><span class="pre">episode_records()</span></code></a></li>
@@ -536,7 +545,7 @@ recall, and padding the embedded text with them dilutes the signal.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=aa2ad26f"></script>
+<script src="../_static/documentation_options.js?v=423071ad"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-07 01:39 UTC** from commit <a href="https://github.com/addaix/astern/commit/f82a9adcd9e80e13754992d6c303c5a21774f63d"><code>f82a9ad</code></a> on branch <code>main</code>, for **astern 0.0.37** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 06:28 UTC** from commit <a href="https://github.com/addaix/astern/commit/a8d5ce947398ba10268b530a5eee9b9ae9920b72"><code>a8d5ce9</code></a> on branch <code>main</code>, for **astern 0.0.38** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/f82a9adcd9e80e13754992d6c303c5a21774f63d"><code>f82a9adcd9e80e13754992d6c303c5a21774f63d</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/a8d5ce947398ba10268b530a5eee9b9ae9920b72"><code>a8d5ce947398ba10268b530a5eee9b9ae9920b72</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47730266868">47730266868</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/47763770871">47763770871</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f82a9adcd9e80e13754992d6c303c5a21774f63d</code> (in the history of the built commit) |
+| Event commit | <code>a8d5ce947398ba10268b530a5eee9b9ae9920b72</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.37/">0.0.37</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.38/">0.0.38</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout f82a9adcd9e80e13754992d6c303c5a21774f63d
+git checkout a8d5ce947398ba10268b530a5eee9b9ae9920b72
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

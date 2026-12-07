@@ -953,217 +953,228 @@
 </span><span id="line-742">            <span class="n">kind</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span>
 </span><span id="line-743">            <span class="n">entry</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 </span><span id="line-744">            <span class="c1"># a spec that changed (a metadata key added, #57) is registered again too,</span>
-</span><span id="line-745">            <span class="c1"># or an existing install would keep the old one until --refresh</span>
-</span><span id="line-746">            <span class="n">stale</span> <span class="o">=</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_plain</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">))</span> <span class="o">!=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-</span><span id="line-747">            <span class="k">if</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">embedder</span> <span class="ow">or</span> <span class="n">stale</span><span class="p">:</span>
-</span><span id="line-748">                <span class="n">ir</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="o">**</span><span class="n">spec</span><span class="p">)</span>
-</span><span id="line-749">            <span class="n">corpus</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">build_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-750">            <span class="n">out</span><span class="p">[</span><span class="s2">"corpora"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-751">                <span class="s2">"n_records"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">),</span>
-</span><span id="line-752">                <span class="s2">"n_artifacts"</span><span class="p">:</span> <span class="n">_n_artifacts</span><span class="p">(</span><span class="n">corpus</span><span class="p">),</span>
-</span><span id="line-753">                <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">corpus</span><span class="o">.</span><span class="n">embedder_id</span><span class="p">,</span>
-</span><span id="line-754">                <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">ir</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">corpus_dir</span><span class="p">(</span><span class="n">name</span><span class="p">)),</span>
-</span><span id="line-755">            <span class="p">}</span>
-</span><span id="line-756">    <span class="n">out</span><span class="p">[</span><span class="s2">"config"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">ir</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">registry_path</span><span class="p">())</span>
-</span><span id="line-757">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-745">            <span class="c1"># or an existing install would keep the old one until --refresh; ir keeps</span>
+</span><span id="line-746">            <span class="c1"># the strategy beside the params, not in them (#65)</span>
+</span><span id="line-747">            <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"strategy"</span><span class="p">}</span>
+</span><span id="line-748">            <span class="n">stale</span> <span class="o">=</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+</span><span id="line-749">                <span class="n">_plain</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">))</span> <span class="o">!=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
+</span><span id="line-750">                <span class="ow">or</span> <span class="n">_plain</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">))</span> <span class="o">!=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">))</span>
+</span><span id="line-751">            <span class="p">)</span>
+</span><span id="line-752">            <span class="k">if</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">embedder</span> <span class="ow">or</span> <span class="n">stale</span><span class="p">:</span>
+</span><span id="line-753">                <span class="c1"># a new registration replaces the entry: keep this machine's settings</span>
+</span><span id="line-754">                <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">REGISTRY_SETTINGS</span> <span class="k">if</span> <span class="n">entry</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)}</span>
+</span><span id="line-755">                <span class="n">ir</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="o">**</span><span class="n">kept</span><span class="p">,</span> <span class="o">**</span><span class="n">spec</span><span class="p">)</span>
+</span><span id="line-756">            <span class="n">corpus</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">build_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-757">            <span class="n">out</span><span class="p">[</span><span class="s2">"corpora"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-758">                <span class="s2">"n_records"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">),</span>
+</span><span id="line-759">                <span class="s2">"n_artifacts"</span><span class="p">:</span> <span class="n">_n_artifacts</span><span class="p">(</span><span class="n">corpus</span><span class="p">),</span>
+</span><span id="line-760">                <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">corpus</span><span class="o">.</span><span class="n">embedder_id</span><span class="p">,</span>
+</span><span id="line-761">                <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">ir</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">corpus_dir</span><span class="p">(</span><span class="n">name</span><span class="p">)),</span>
+</span><span id="line-762">            <span class="p">}</span>
+</span><span id="line-763">    <span class="n">out</span><span class="p">[</span><span class="s2">"config"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">ir</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">registry_path</span><span class="p">())</span>
+</span><span id="line-764">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span id="line-758">
-</span><span id="line-759">
-</span><span id="line-760"><span class="k">def</span><span class="w"> </span><span class="nf">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span id="line-761"><span class="w">    </span><span class="sd">"""``value`` as the registry's JSON file gives it back (tuples as lists)."""</span>
-</span><span id="line-762">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
-</span><span id="line-763">
-</span><span id="line-764">
-</span><span id="line-765"><span class="k">def</span><span class="w"> </span><span class="nf">_n_artifacts</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-766"><span class="w">    </span><span class="sd">"""How many source records the corpus holds (records are per *surface*)."""</span>
-</span><span id="line-767">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-768">        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">ledger_items</span><span class="p">())</span>
-</span><span id="line-769">    <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>  <span class="c1"># pragma: no cover - store variants</span>
-</span><span id="line-770">        <span class="k">return</span> <span class="mi">0</span>
-</span><span id="line-771">
-</span><span id="line-772">
-</span><span id="line-773"><span class="k">class</span><span class="w"> </span><span class="nc">_store_env</span><span class="p">:</span>
-</span><span id="line-774"><span class="w">    </span><span class="sd">"""Point ``$ASTERN_DATA_DIR`` at ``store`` for the duration of a build.</span>
+</span><span id="line-765">
+</span><span id="line-766">
+</span><span id="line-767"><span class="c1">#: What an ir registry entry holds beside its spec, set on this machine (``ir`` settings).</span>
+</span><span id="line-768"><span class="n">REGISTRY_SETTINGS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"maintenance"</span><span class="p">,</span> <span class="s2">"storage"</span><span class="p">,</span> <span class="s2">"search_defaults"</span><span class="p">)</span>
+</span><span id="line-769">
+</span><span id="line-770">
+</span><span id="line-771"><span class="k">def</span><span class="w"> </span><span class="nf">_plain</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span id="line-772"><span class="w">    </span><span class="sd">"""``value`` as the registry's JSON file gives it back (tuples as lists)."""</span>
+</span><span id="line-773">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
+</span><span id="line-774">
 </span><span id="line-775">
-</span><span id="line-776"><span class="sd">    The fetcher ir calls is named, not passed, so a non-default store can only</span>
-</span><span id="line-777"><span class="sd">    reach it through the environment — the same seam ``astern sync`` uses.</span>
-</span><span id="line-778"><span class="sd">    """</span>
-</span><span id="line-779">
-</span><span id="line-780">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span><span class="p">):</span>
-</span><span id="line-781">        <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span><span class="o">.</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-782">        <span class="bp">self</span><span class="o">.</span><span class="n">previous</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-776"><span class="k">def</span><span class="w"> </span><span class="nf">_n_artifacts</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-777"><span class="w">    </span><span class="sd">"""How many source records the corpus holds (records are per *surface*)."""</span>
+</span><span id="line-778">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-779">        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">ledger_items</span><span class="p">())</span>
+</span><span id="line-780">    <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>  <span class="c1"># pragma: no cover - store variants</span>
+</span><span id="line-781">        <span class="k">return</span> <span class="mi">0</span>
+</span><span id="line-782">
 </span><span id="line-783">
-</span><span id="line-784">    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="line-785">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-786">            <span class="bp">self</span><span class="o">.</span><span class="n">previous</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">)</span>
-</span><span id="line-787">            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span>
-</span><span id="line-788">        <span class="k">return</span> <span class="bp">self</span>
-</span><span id="line-789">
-</span><span id="line-790">    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">exc</span><span class="p">):</span>
-</span><span id="line-791">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-792">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">previous</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-793">                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-794">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-795">                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">previous</span>
-</span><span id="line-796">        <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-797">
-</span><span id="line-798">
-</span><span id="line-799"><span class="k">def</span><span class="w"> </span><span class="nf">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-</span><span id="line-800"><span class="w">    </span><span class="sd">"""Split ``names`` into the corpora that are built and those that are not."""</span>
-</span><span id="line-801">    <span class="n">built</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
-</span><span id="line-802">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
-</span><span id="line-803">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-804">            <span class="n">corpus</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-805">            <span class="p">(</span><span class="n">built</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span> <span class="k">else</span> <span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-806">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an unopenable corpus is simply not built</span>
-</span><span id="line-807">            <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-808">    <span class="k">return</span> <span class="n">built</span><span class="p">,</span> <span class="n">missing</span>
+</span><span id="line-784"><span class="k">class</span><span class="w"> </span><span class="nc">_store_env</span><span class="p">:</span>
+</span><span id="line-785"><span class="w">    </span><span class="sd">"""Point ``$ASTERN_DATA_DIR`` at ``store`` for the duration of a build.</span>
+</span><span id="line-786">
+</span><span id="line-787"><span class="sd">    The fetcher ir calls is named, not passed, so a non-default store can only</span>
+</span><span id="line-788"><span class="sd">    reach it through the environment — the same seam ``astern sync`` uses.</span>
+</span><span id="line-789"><span class="sd">    """</span>
+</span><span id="line-790">
+</span><span id="line-791">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span><span class="p">):</span>
+</span><span id="line-792">        <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span><span class="o">.</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-793">        <span class="bp">self</span><span class="o">.</span><span class="n">previous</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-794">
+</span><span id="line-795">    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="line-796">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-797">            <span class="bp">self</span><span class="o">.</span><span class="n">previous</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">)</span>
+</span><span id="line-798">            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span>
+</span><span id="line-799">        <span class="k">return</span> <span class="bp">self</span>
+</span><span id="line-800">
+</span><span id="line-801">    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">exc</span><span class="p">):</span>
+</span><span id="line-802">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-803">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">previous</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-804">                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-805">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-806">                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ASTERN_DATA_DIR"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">previous</span>
+</span><span id="line-807">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-808">
 </span><span id="line-809">
-</span><span id="line-810">
-</span><span id="line-811"><span class="k">def</span><span class="w"> </span><span class="nf">_filter</span><span class="p">(</span>
-</span><span id="line-812">    <span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span id="line-813"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-814"><span class="w">    </span><span class="sd">"""The ``vd`` metadata filter for a recall, or ``None``.</span>
-</span><span id="line-815">
-</span><span id="line-816"><span class="sd">    A ``vd`` filter has equality and ranges, not substrings — so ``project`` is</span>
-</span><span id="line-817"><span class="sd">    resolved **through the store** into the session ids it names, and the index</span>
-</span><span id="line-818"><span class="sd">    is filtered on those. That is not a workaround: the store is the SSOT of</span>
-</span><span id="line-819"><span class="sd">    which sessions a project has, and it knows what a bare ``project`` field</span>
-</span><span id="line-820"><span class="sd">    cannot — that a session run from a Claude group dir or a git worktree</span>
-</span><span id="line-821"><span class="sd">    carries neither the project's name nor its slug, only its cwd.</span>
-</span><span id="line-822">
-</span><span id="line-823"><span class="sd">    &gt;&gt;&gt; from astern.store import MemoryStore</span>
-</span><span id="line-824"><span class="sd">    &gt;&gt;&gt; store = MemoryStore()</span>
-</span><span id="line-825"><span class="sd">    &gt;&gt;&gt; store.sessions['s1'] = {'cwd': '/p/astern/.claude/worktrees/w', 'project': 'w'}</span>
-</span><span id="line-826"><span class="sd">    &gt;&gt;&gt; _filter(store, project='astern', since_days=None)</span>
-</span><span id="line-827"><span class="sd">    {'session_id': {'$in': ['s1']}}</span>
-</span><span id="line-828"><span class="sd">    &gt;&gt;&gt; _filter(store, project=None, since_days=None) is None</span>
-</span><span id="line-829"><span class="sd">    True</span>
-</span><span id="line-830"><span class="sd">    """</span>
-</span><span id="line-831">    <span class="n">clauses</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-832">    <span class="k">if</span> <span class="n">project</span><span class="p">:</span>
-</span><span id="line-833">        <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">sid</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_sessions</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span> <span class="n">since_days</span><span class="o">=</span><span class="kc">None</span><span class="p">)]</span>
-</span><span id="line-834">        <span class="n">clauses</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"$in"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ids</span><span class="p">)}</span>
-</span><span id="line-835">    <span class="n">cutoff</span> <span class="o">=</span> <span class="n">_iso_cutoff</span><span class="p">(</span><span class="n">since_days</span><span class="p">)</span>
-</span><span id="line-836">    <span class="k">if</span> <span class="n">cutoff</span><span class="p">:</span>
-</span><span id="line-837">        <span class="n">clauses</span><span class="p">[</span><span class="s2">"timestamp"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"$gte"</span><span class="p">:</span> <span class="n">cutoff</span><span class="p">}</span>
-</span><span id="line-838">    <span class="k">return</span> <span class="n">clauses</span> <span class="ow">or</span> <span class="kc">None</span>
-</span><span id="line-839">
-</span><span id="line-840">
-</span><span id="line-841"><span class="k">def</span><span class="w"> </span><span class="nf">_hit</span><span class="p">(</span><span class="n">disclosure</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-842"><span class="w">    </span><span class="sd">"""One ir ``Disclosure`` as a recall hit — small, cited, and followable."""</span>
-</span><span id="line-843">    <span class="n">meta</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">disclosure</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-844">    <span class="n">sid</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-845">    <span class="n">text</span> <span class="o">=</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">summary</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-846">    <span class="n">pointer</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pointer"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">pointer</span>
-</span><span id="line-847">    <span class="k">if</span> <span class="ow">not</span> <span class="n">pointer</span> <span class="ow">and</span> <span class="n">sid</span><span class="p">:</span>
-</span><span id="line-848">        <span class="n">pointer</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"astern show </span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-849">    <span class="c1"># A session hit is named by its session's title (often empty — sessions are</span>
-</span><span id="line-850">    <span class="c1"># not always titled); a subagent hit falls back to its *parent's* title</span>
-</span><span id="line-851">    <span class="c1"># (its own is almost never set — see _parent_fields); only a non-session hit</span>
-</span><span id="line-852">    <span class="c1"># falls back to the artifact name, where the name is a skill or a file path</span>
-</span><span id="line-853">    <span class="c1"># and means something.</span>
-</span><span id="line-854">    <span class="n">title</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-855">        <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parent_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-856">    <span class="p">)</span>
-</span><span id="line-857">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-858">        <span class="s2">"grain"</span><span class="p">:</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">source</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-859">        <span class="s2">"score"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">disclosure</span><span class="o">.</span><span class="n">score</span><span class="p">),</span> <span class="mi">4</span><span class="p">),</span>
-</span><span id="line-860">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span id="line-861">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">name</span><span class="p">),</span>
-</span><span id="line-862">        <span class="s2">"project"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-863">        <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timestamp"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ended_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-864">        <span class="s2">"turn_index"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"turn_index"</span><span class="p">),</span>
-</span><span id="line-865">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">[:</span><span class="n">SNIPPET_CHARS</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"…"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">SNIPPET_CHARS</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
-</span><span id="line-866">        <span class="s2">"pointer"</span><span class="p">:</span> <span class="n">pointer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-867">    <span class="p">}</span>
-</span><span id="line-868">
-</span><span id="line-869">
+</span><span id="line-810"><span class="k">def</span><span class="w"> </span><span class="nf">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+</span><span id="line-811"><span class="w">    </span><span class="sd">"""Split ``names`` into the corpora that are built and those that are not."""</span>
+</span><span id="line-812">    <span class="n">built</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+</span><span id="line-813">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+</span><span id="line-814">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-815">            <span class="n">corpus</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-816">            <span class="p">(</span><span class="n">built</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span> <span class="k">else</span> <span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-817">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an unopenable corpus is simply not built</span>
+</span><span id="line-818">            <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-819">    <span class="k">return</span> <span class="n">built</span><span class="p">,</span> <span class="n">missing</span>
+</span><span id="line-820">
+</span><span id="line-821">
+</span><span id="line-822"><span class="k">def</span><span class="w"> </span><span class="nf">_filter</span><span class="p">(</span>
+</span><span id="line-823">    <span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span id="line-824"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-825"><span class="w">    </span><span class="sd">"""The ``vd`` metadata filter for a recall, or ``None``.</span>
+</span><span id="line-826">
+</span><span id="line-827"><span class="sd">    A ``vd`` filter has equality and ranges, not substrings — so ``project`` is</span>
+</span><span id="line-828"><span class="sd">    resolved **through the store** into the session ids it names, and the index</span>
+</span><span id="line-829"><span class="sd">    is filtered on those. That is not a workaround: the store is the SSOT of</span>
+</span><span id="line-830"><span class="sd">    which sessions a project has, and it knows what a bare ``project`` field</span>
+</span><span id="line-831"><span class="sd">    cannot — that a session run from a Claude group dir or a git worktree</span>
+</span><span id="line-832"><span class="sd">    carries neither the project's name nor its slug, only its cwd.</span>
+</span><span id="line-833">
+</span><span id="line-834"><span class="sd">    &gt;&gt;&gt; from astern.store import MemoryStore</span>
+</span><span id="line-835"><span class="sd">    &gt;&gt;&gt; store = MemoryStore()</span>
+</span><span id="line-836"><span class="sd">    &gt;&gt;&gt; store.sessions['s1'] = {'cwd': '/p/astern/.claude/worktrees/w', 'project': 'w'}</span>
+</span><span id="line-837"><span class="sd">    &gt;&gt;&gt; _filter(store, project='astern', since_days=None)</span>
+</span><span id="line-838"><span class="sd">    {'session_id': {'$in': ['s1']}}</span>
+</span><span id="line-839"><span class="sd">    &gt;&gt;&gt; _filter(store, project=None, since_days=None) is None</span>
+</span><span id="line-840"><span class="sd">    True</span>
+</span><span id="line-841"><span class="sd">    """</span>
+</span><span id="line-842">    <span class="n">clauses</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-843">    <span class="k">if</span> <span class="n">project</span><span class="p">:</span>
+</span><span id="line-844">        <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">sid</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_sessions</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span> <span class="n">since_days</span><span class="o">=</span><span class="kc">None</span><span class="p">)]</span>
+</span><span id="line-845">        <span class="n">clauses</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"$in"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ids</span><span class="p">)}</span>
+</span><span id="line-846">    <span class="n">cutoff</span> <span class="o">=</span> <span class="n">_iso_cutoff</span><span class="p">(</span><span class="n">since_days</span><span class="p">)</span>
+</span><span id="line-847">    <span class="k">if</span> <span class="n">cutoff</span><span class="p">:</span>
+</span><span id="line-848">        <span class="n">clauses</span><span class="p">[</span><span class="s2">"timestamp"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"$gte"</span><span class="p">:</span> <span class="n">cutoff</span><span class="p">}</span>
+</span><span id="line-849">    <span class="k">return</span> <span class="n">clauses</span> <span class="ow">or</span> <span class="kc">None</span>
+</span><span id="line-850">
+</span><span id="line-851">
+</span><span id="line-852"><span class="k">def</span><span class="w"> </span><span class="nf">_hit</span><span class="p">(</span><span class="n">disclosure</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-853"><span class="w">    </span><span class="sd">"""One ir ``Disclosure`` as a recall hit — small, cited, and followable."""</span>
+</span><span id="line-854">    <span class="n">meta</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">disclosure</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-855">    <span class="n">sid</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-856">    <span class="n">text</span> <span class="o">=</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">summary</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-857">    <span class="n">pointer</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pointer"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">pointer</span>
+</span><span id="line-858">    <span class="k">if</span> <span class="ow">not</span> <span class="n">pointer</span> <span class="ow">and</span> <span class="n">sid</span><span class="p">:</span>
+</span><span id="line-859">        <span class="n">pointer</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"astern show </span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-860">    <span class="c1"># A session hit is named by its session's title (often empty — sessions are</span>
+</span><span id="line-861">    <span class="c1"># not always titled); a subagent hit falls back to its *parent's* title</span>
+</span><span id="line-862">    <span class="c1"># (its own is almost never set — see _parent_fields); only a non-session hit</span>
+</span><span id="line-863">    <span class="c1"># falls back to the artifact name, where the name is a skill or a file path</span>
+</span><span id="line-864">    <span class="c1"># and means something.</span>
+</span><span id="line-865">    <span class="n">title</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-866">        <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parent_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-867">    <span class="p">)</span>
+</span><span id="line-868">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-869">        <span class="s2">"grain"</span><span class="p">:</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">source</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-870">        <span class="s2">"score"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">disclosure</span><span class="o">.</span><span class="n">score</span><span class="p">),</span> <span class="mi">4</span><span class="p">),</span>
+</span><span id="line-871">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span id="line-872">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">sid</span> <span class="k">else</span> <span class="n">disclosure</span><span class="o">.</span><span class="n">name</span><span class="p">),</span>
+</span><span id="line-873">        <span class="s2">"project"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-874">        <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timestamp"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ended_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-875">        <span class="s2">"turn_index"</span><span class="p">:</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"turn_index"</span><span class="p">),</span>
+</span><span id="line-876">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">[:</span><span class="n">SNIPPET_CHARS</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"…"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">SNIPPET_CHARS</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
+</span><span id="line-877">        <span class="s2">"pointer"</span><span class="p">:</span> <span class="n">pointer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-878">    <span class="p">}</span>
+</span><span id="line-879">
+</span><span id="line-880">
 <div class="viewcode-block" id="recall">
 <a class="viewcode-back" href="../../_autosummary/astern.recall.html#astern.recall.recall">[docs]</a>
-</span><span id="line-870"><span class="k">def</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span>
-</span><span id="line-871">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-872">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-873">    <span class="n">grains</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"all"</span><span class="p">,</span>
-</span><span id="line-874">    <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-875">    <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-876">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
-</span><span id="line-877">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-878">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-879">    <span class="n">companions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-880">    <span class="n">include_subagents</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-881"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-882"><span class="w">    </span><span class="sd">"""What past sessions already thought about ``query`` — ``ir`` federated over the grains.</span>
-</span><span id="line-883">
-</span><span id="line-884"><span class="sd">    Searches ``session_synopses`` and ``session_turns`` (whichever are built) by</span>
-</span><span id="line-885"><span class="sd">    default, and — when no project/date filter is set — the ``skills`` and</span>
-</span><span id="line-886"><span class="sd">    ``reports`` corpora if this machine has them. A filter excludes those two</span>
-</span><span id="line-887"><span class="sd">    deliberately rather than silently: they carry no ``session_id`` or</span>
-</span><span id="line-888"><span class="sd">    ``timestamp`` metadata, so a hard filter would drop every one of their hits</span>
-</span><span id="line-889"><span class="sd">    without saying so.</span>
-</span><span id="line-890">
-</span><span id="line-891"><span class="sd">    ``subagent_turns`` (what a delegated agent did, not what was decided) is</span>
-</span><span id="line-892"><span class="sd">    excluded by default — a subagent's "user prompt" is the parent's task</span>
-</span><span id="line-893"><span class="sd">    instruction, and unfiltered it duplicates the parent's own turns and drowns</span>
-</span><span id="line-894"><span class="sd">    them out. Name it in ``grains`` or pass ``include_subagents=True`` to search</span>
-</span><span id="line-895"><span class="sd">    it too.</span>
-</span><span id="line-896">
-</span><span id="line-897"><span class="sd">    Returns hits with a ``pointer`` — the command that fetches the full record —</span>
-</span><span id="line-898"><span class="sd">    because the point is to read the few that matter, not to paste prose here.</span>
-</span><span id="line-899"><span class="sd">    """</span>
-</span><span id="line-900">    <span class="n">ir</span> <span class="o">=</span> <span class="n">_ir</span><span class="p">()</span>
-</span><span id="line-901">    <span class="n">names</span> <span class="o">=</span> <span class="n">_recall_grain_names</span><span class="p">(</span><span class="n">grains</span><span class="p">,</span> <span class="n">include_subagents</span><span class="o">=</span><span class="n">include_subagents</span><span class="p">)</span>
-</span><span id="line-902">    <span class="n">filter_</span> <span class="o">=</span> <span class="n">_filter</span><span class="p">(</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span> <span class="n">since_days</span><span class="o">=</span><span class="n">since_days</span><span class="p">)</span>
-</span><span id="line-903">    <span class="n">notes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-904">    <span class="k">if</span> <span class="n">project</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">filter_</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"$in"</span><span class="p">):</span>
-</span><span id="line-905">        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-906">            <span class="sa">f</span><span class="s2">"no synced session matches project=</span><span class="si">{</span><span class="n">project</span><span class="si">!r}</span><span class="s2"> — `astern sessions "</span>
-</span><span id="line-907">            <span class="sa">f</span><span class="s2">"--project </span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="s2">` shows what the store knows"</span>
-</span><span id="line-908">        <span class="p">)</span>
-</span><span id="line-909">    <span class="k">with</span> <span class="n">_store_env</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
-</span><span id="line-910">        <span class="n">built</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="n">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="n">names</span><span class="p">)</span>
-</span><span id="line-911">        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
-</span><span id="line-912">            <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-913">                <span class="sa">f</span><span class="s2">"not built: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> — run `astern index` "</span>
-</span><span id="line-914">                <span class="sa">f</span><span class="s2">"(after `astern sync`) to build them"</span>
-</span><span id="line-915">            <span class="p">)</span>
-</span><span id="line-916">        <span class="k">if</span> <span class="n">companions</span> <span class="ow">and</span> <span class="n">filter_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-917">            <span class="n">extra</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">COMPANION_CORPORA</span><span class="p">))</span>
-</span><span id="line-918">            <span class="n">built</span> <span class="o">+=</span> <span class="n">extra</span>
-</span><span id="line-919">        <span class="k">elif</span> <span class="n">companions</span> <span class="ow">and</span> <span class="n">filter_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-920">            <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-921">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">COMPANION_CORPORA</span><span class="p">)</span><span class="si">}</span><span class="s2"> skipped: they carry no project or "</span>
-</span><span id="line-922">                <span class="sa">f</span><span class="s2">"timestamp metadata, so a filtered search cannot include them"</span>
-</span><span id="line-923">            <span class="p">)</span>
-</span><span id="line-924">        <span class="k">if</span> <span class="ow">not</span> <span class="n">built</span><span class="p">:</span>
-</span><span id="line-925">            <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-926">                <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
-</span><span id="line-927">                <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span id="line-928">                <span class="s2">"abstained"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-929">                <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">"no astern corpus is built"</span><span class="p">],</span>
-</span><span id="line-930">            <span class="p">}</span>
-</span><span id="line-931">        <span class="n">result</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span>
-</span><span id="line-932">            <span class="n">built</span><span class="p">,</span>
-</span><span id="line-933">            <span class="n">query</span><span class="p">,</span>
-</span><span id="line-934">            <span class="n">k</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span>
-</span><span id="line-935">            <span class="n">mode</span><span class="o">=</span><span class="n">mode</span> <span class="ow">or</span> <span class="n">DFLT_MODE</span><span class="p">,</span>
-</span><span id="line-936">            <span class="nb">filter</span><span class="o">=</span><span class="n">filter_</span><span class="p">,</span>
-</span><span id="line-937">            <span class="n">max_k</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span>
-</span><span id="line-938">            <span class="n">merge_weights</span><span class="o">=</span><span class="p">{</span>
-</span><span id="line-939">                <span class="n">name</span><span class="p">:</span> <span class="p">(</span><span class="n">COMPANION_WEIGHT</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">COMPANION_CORPORA</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span id="line-940">                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">built</span>
-</span><span id="line-941">            <span class="p">},</span>
-</span><span id="line-942">        <span class="p">)</span>
-</span><span id="line-943">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-944">        <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
-</span><span id="line-945">        <span class="s2">"corpora"</span><span class="p">:</span> <span class="n">built</span><span class="p">,</span>
-</span><span id="line-946">        <span class="s2">"mode"</span><span class="p">:</span> <span class="n">mode</span> <span class="ow">or</span> <span class="n">DFLT_MODE</span><span class="p">,</span>
-</span><span id="line-947">        <span class="s2">"filter"</span><span class="p">:</span> <span class="n">filter_</span><span class="p">,</span>
-</span><span id="line-948">        <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[</span><span class="n">_hit</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">results</span><span class="p">],</span>
-</span><span id="line-949">        <span class="s2">"abstained"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">abstained</span><span class="p">),</span>
-</span><span id="line-950">        <span class="s2">"n_retrieved"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">n_retrieved</span><span class="p">,</span>
-</span><span id="line-951">        <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span> <span class="o">+</span> <span class="p">([</span><span class="n">result</span><span class="o">.</span><span class="n">reason</span><span class="p">]</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">reason</span> <span class="k">else</span> <span class="p">[]),</span>
-</span><span id="line-952">    <span class="p">}</span></div>
+</span><span id="line-881"><span class="k">def</span><span class="w"> </span><span class="nf">recall</span><span class="p">(</span>
+</span><span id="line-882">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-883">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-884">    <span class="n">grains</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"all"</span><span class="p">,</span>
+</span><span id="line-885">    <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-886">    <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-887">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
+</span><span id="line-888">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-889">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-890">    <span class="n">companions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-891">    <span class="n">include_subagents</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-892"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-893"><span class="w">    </span><span class="sd">"""What past sessions already thought about ``query`` — ``ir`` federated over the grains.</span>
+</span><span id="line-894">
+</span><span id="line-895"><span class="sd">    Searches ``session_synopses`` and ``session_turns`` (whichever are built) by</span>
+</span><span id="line-896"><span class="sd">    default, and — when no project/date filter is set — the ``skills`` and</span>
+</span><span id="line-897"><span class="sd">    ``reports`` corpora if this machine has them. A filter excludes those two</span>
+</span><span id="line-898"><span class="sd">    deliberately rather than silently: they carry no ``session_id`` or</span>
+</span><span id="line-899"><span class="sd">    ``timestamp`` metadata, so a hard filter would drop every one of their hits</span>
+</span><span id="line-900"><span class="sd">    without saying so.</span>
+</span><span id="line-901">
+</span><span id="line-902"><span class="sd">    ``subagent_turns`` (what a delegated agent did, not what was decided) is</span>
+</span><span id="line-903"><span class="sd">    excluded by default — a subagent's "user prompt" is the parent's task</span>
+</span><span id="line-904"><span class="sd">    instruction, and unfiltered it duplicates the parent's own turns and drowns</span>
+</span><span id="line-905"><span class="sd">    them out. Name it in ``grains`` or pass ``include_subagents=True`` to search</span>
+</span><span id="line-906"><span class="sd">    it too.</span>
+</span><span id="line-907">
+</span><span id="line-908"><span class="sd">    Returns hits with a ``pointer`` — the command that fetches the full record —</span>
+</span><span id="line-909"><span class="sd">    because the point is to read the few that matter, not to paste prose here.</span>
+</span><span id="line-910"><span class="sd">    """</span>
+</span><span id="line-911">    <span class="n">ir</span> <span class="o">=</span> <span class="n">_ir</span><span class="p">()</span>
+</span><span id="line-912">    <span class="n">names</span> <span class="o">=</span> <span class="n">_recall_grain_names</span><span class="p">(</span><span class="n">grains</span><span class="p">,</span> <span class="n">include_subagents</span><span class="o">=</span><span class="n">include_subagents</span><span class="p">)</span>
+</span><span id="line-913">    <span class="n">filter_</span> <span class="o">=</span> <span class="n">_filter</span><span class="p">(</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span> <span class="n">since_days</span><span class="o">=</span><span class="n">since_days</span><span class="p">)</span>
+</span><span id="line-914">    <span class="n">notes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-915">    <span class="k">if</span> <span class="n">project</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">filter_</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"$in"</span><span class="p">):</span>
+</span><span id="line-916">        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-917">            <span class="sa">f</span><span class="s2">"no synced session matches project=</span><span class="si">{</span><span class="n">project</span><span class="si">!r}</span><span class="s2"> — `astern sessions "</span>
+</span><span id="line-918">            <span class="sa">f</span><span class="s2">"--project </span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="s2">` shows what the store knows"</span>
+</span><span id="line-919">        <span class="p">)</span>
+</span><span id="line-920">    <span class="k">with</span> <span class="n">_store_env</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
+</span><span id="line-921">        <span class="n">built</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="n">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="n">names</span><span class="p">)</span>
+</span><span id="line-922">        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+</span><span id="line-923">            <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-924">                <span class="sa">f</span><span class="s2">"not built: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> — run `astern index` "</span>
+</span><span id="line-925">                <span class="sa">f</span><span class="s2">"(after `astern sync`) to build them"</span>
+</span><span id="line-926">            <span class="p">)</span>
+</span><span id="line-927">        <span class="k">if</span> <span class="n">companions</span> <span class="ow">and</span> <span class="n">filter_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-928">            <span class="n">extra</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_built_corpora</span><span class="p">(</span><span class="n">ir</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">COMPANION_CORPORA</span><span class="p">))</span>
+</span><span id="line-929">            <span class="n">built</span> <span class="o">+=</span> <span class="n">extra</span>
+</span><span id="line-930">        <span class="k">elif</span> <span class="n">companions</span> <span class="ow">and</span> <span class="n">filter_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-931">            <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-932">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">COMPANION_CORPORA</span><span class="p">)</span><span class="si">}</span><span class="s2"> skipped: they carry no project or "</span>
+</span><span id="line-933">                <span class="sa">f</span><span class="s2">"timestamp metadata, so a filtered search cannot include them"</span>
+</span><span id="line-934">            <span class="p">)</span>
+</span><span id="line-935">        <span class="k">if</span> <span class="ow">not</span> <span class="n">built</span><span class="p">:</span>
+</span><span id="line-936">            <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-937">                <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
+</span><span id="line-938">                <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span id="line-939">                <span class="s2">"abstained"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-940">                <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">"no astern corpus is built"</span><span class="p">],</span>
+</span><span id="line-941">            <span class="p">}</span>
+</span><span id="line-942">        <span class="n">result</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span>
+</span><span id="line-943">            <span class="n">built</span><span class="p">,</span>
+</span><span id="line-944">            <span class="n">query</span><span class="p">,</span>
+</span><span id="line-945">            <span class="n">k</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span>
+</span><span id="line-946">            <span class="n">mode</span><span class="o">=</span><span class="n">mode</span> <span class="ow">or</span> <span class="n">DFLT_MODE</span><span class="p">,</span>
+</span><span id="line-947">            <span class="nb">filter</span><span class="o">=</span><span class="n">filter_</span><span class="p">,</span>
+</span><span id="line-948">            <span class="n">max_k</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span>
+</span><span id="line-949">            <span class="n">merge_weights</span><span class="o">=</span><span class="p">{</span>
+</span><span id="line-950">                <span class="n">name</span><span class="p">:</span> <span class="p">(</span><span class="n">COMPANION_WEIGHT</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">COMPANION_CORPORA</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
+</span><span id="line-951">                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">built</span>
+</span><span id="line-952">            <span class="p">},</span>
+</span><span id="line-953">        <span class="p">)</span>
+</span><span id="line-954">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-955">        <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
+</span><span id="line-956">        <span class="s2">"corpora"</span><span class="p">:</span> <span class="n">built</span><span class="p">,</span>
+</span><span id="line-957">        <span class="s2">"mode"</span><span class="p">:</span> <span class="n">mode</span> <span class="ow">or</span> <span class="n">DFLT_MODE</span><span class="p">,</span>
+</span><span id="line-958">        <span class="s2">"filter"</span><span class="p">:</span> <span class="n">filter_</span><span class="p">,</span>
+</span><span id="line-959">        <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[</span><span class="n">_hit</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">results</span><span class="p">],</span>
+</span><span id="line-960">        <span class="s2">"abstained"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">abstained</span><span class="p">),</span>
+</span><span id="line-961">        <span class="s2">"n_retrieved"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">n_retrieved</span><span class="p">,</span>
+</span><span id="line-962">        <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span> <span class="o">+</span> <span class="p">([</span><span class="n">result</span><span class="o">.</span><span class="n">reason</span><span class="p">]</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">reason</span> <span class="k">else</span> <span class="p">[]),</span>
+</span><span id="line-963">    <span class="p">}</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -1178,7 +1189,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=aa2ad26f"></script>
+    <script src="../../_static/documentation_options.js?v=423071ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

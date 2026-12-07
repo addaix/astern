@@ -61,6 +61,7 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 | [`COMPANION_WEIGHT`](#astern.recall.COMPANION_WEIGHT)   | Federated rank-fusion weight for the companion corpora.                                                                                                                                                                                    |
 | [`METADATA_KEYS`](#astern.recall.METADATA_KEYS)      | Record fields lifted into ir's hard-filter metadata, per grain.                                                                                                                                                                            |
 | [`CORPUS_SPECS`](#astern.recall.CORPUS_SPECS)       | grain -> the registry entry `ir` persists for it.                                                                                                                                                                                          |
+| [`REGISTRY_SETTINGS`](#astern.recall.REGISTRY_SETTINGS)  | What an ir registry entry holds beside its spec, set on this machine (`ir` settings).                                                                                                                                                      |
 
 ### Functions
 
@@ -134,6 +135,10 @@ The grains astern indexes, and the ir corpus name each becomes.
 Record fields lifted into ir’s hard-filter metadata, per grain. This is the
 JSON-friendly stand-in for a `metadata_of` callable (which a registry entry
 could not carry) — see `ir.CorpusSource.from_records`.
+
+### astern.recall.REGISTRY_SETTINGS *= ('maintenance', 'storage', 'search_defaults')*
+
+What an ir registry entry holds beside its spec, set on this machine (`ir` settings).
 
 ### astern.recall.SESSION_KINDS *= frozenset({'session'})*
 

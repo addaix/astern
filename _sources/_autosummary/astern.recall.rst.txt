@@ -19,6 +19,7 @@ astern.recall
       COMPANION_WEIGHT
       METADATA_KEYS
       CORPUS_SPECS
+      REGISTRY_SETTINGS
    
    .. rubric:: Functions
 
