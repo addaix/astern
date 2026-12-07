@@ -15,4 +15,7 @@ def test_ended_at_is_the_end_of_the_last_turn_when_known():
 
 def test_a_turn_stored_before_ended_at_existed_falls_back_to_its_start():
     assert _ended([{"timestamp": "2026-12-01T10:00:00Z"}]) == "2026-12-01T10:00:00Z"
-    assert _ended([{"timestamp": "2026-12-01T10:00:00Z", "ended_at": ""}]) == "2026-12-01T10:00:00Z"
+    assert (
+        _ended([{"timestamp": "2026-12-01T10:00:00Z", "ended_at": ""}])
+        == "2026-12-01T10:00:00Z"
+    )
