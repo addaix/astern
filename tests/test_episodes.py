@@ -12,6 +12,7 @@ from astern.lenses.episodes import (
     episodes,
     is_compact_summary,
     segment,
+    turn_files,
 )
 from astern.store import MemoryStore
 
@@ -341,3 +342,17 @@ def test_lines_written_on_return_are_not_the_end_of_the_turn():
         ],
     )
     assert _ended(t0).hour == 10
+
+
+def test_agent_config_inside_a_worktree_is_not_a_topic_file():
+    """A worktree keeps its project files, not the agent configuration inside it (#66)."""
+    turn = {
+        "tools": [
+            {
+                "name": "Read",
+                "digest": "/r/repo/.claude/worktrees/feat/.claude/skills/x/SKILL.md",
+            },
+            {"name": "Read", "digest": "/r/repo/.claude/worktrees/feat/src/a.py"},
+        ]
+    }
+    assert turn_files(turn) == {"/r/repo/.claude/worktrees/feat/src/a.py"}

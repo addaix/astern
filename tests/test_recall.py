@@ -295,8 +295,27 @@ def _fake_ir(*, built=("session_synopses", "session_turns"), calls=None):
     module = types.ModuleType("ir")
     registry_entries: dict = {}
 
-    def register(name, kind, *, embedder="default", **params):
-        registry_entries[name] = {"kind": kind, "embedder": embedder, "params": params}
+    def register(
+        name,
+        kind,
+        *,
+        embedder="default",
+        strategy=None,
+        maintenance=None,
+        storage=None,
+        search_defaults=None,
+        **params,
+    ):  # the entry's layout is ir.registry.register's: strategy beside params
+        entry = {"kind": kind, "embedder": embedder, "params": params}
+        for key, value in (
+            ("strategy", strategy),
+            ("maintenance", maintenance),
+            ("storage", storage),
+            ("search_defaults", search_defaults),
+        ):
+            if value is not None:
+                entry[key] = dict(value)
+        registry_entries[name] = entry
         (calls if calls is not None else []).append(("register", name, embedder))
         return registry_entries[name]
 
@@ -371,6 +390,22 @@ def test_index_registers_again_only_a_grain_whose_spec_changed(fake_ir, monkeypa
     fake_ir.clear()
     R.index("session_turns")
     assert [c[0] for c in fake_ir] == ["register", "build"]
+
+
+def test_index_keeps_the_settings_of_a_registered_corpus(fake_ir):
+    """Nothing changed: no new registration, so this machine's settings stay (#65); a
+    spec that changed is registered again with them."""
+    R.index("session_turns")
+    entry = sys.modules["ir"].registry.get("session_turns")
+    entry["search_defaults"] = {"fusion": "rrf"}
+    fake_ir.clear()
+    R.index("session_turns")
+    assert [c[0] for c in fake_ir] == ["build"]
+    entry["params"] = {**entry["params"], "metadata_keys": []}  # as an older install
+    R.index("session_turns")
+    assert sys.modules["ir"].registry.get("session_turns")["search_defaults"] == {
+        "fusion": "rrf"
+    }
 
 
 def test_index_of_one_grain_only(fake_ir):

@@ -85,12 +85,23 @@ def turn_files(turn: dict[str, Any]) -> set[str]:
     out = set()
     for t in turn.get("tools") or []:
         path = str(t.get("digest") or "").strip()
-        ignored = any(part in path for part in IGNORED_PATH_PARTS) and not any(
-            part in path for part in KEPT_PATH_PARTS
-        )
+        ignored = any(part in _in_project(path) for part in IGNORED_PATH_PARTS)
         if t.get("name") in FILE_TOOLS and path and not ignored:
             out.add(path)
     return out
+
+
+def _in_project(path: str) -> str:
+    """*path* from its worktree's root when it is in a kept worktree, else *path* (#66).
+
+    >>> _in_project("/r/.claude/worktrees/w/.claude/skills/x"), _in_project("/r/a.py")
+    ('/.claude/skills/x', '/r/a.py')
+    """
+    for part in KEPT_PATH_PARTS:
+        if part in path:
+            rest = path.split(part, 1)[1]
+            return "/" + rest.split("/", 1)[1] if "/" in rest else ""
+    return path
 
 
 def is_compact_summary(turn: dict[str, Any]) -> bool:

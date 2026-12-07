@@ -742,10 +742,17 @@ def index(
             kind = spec.pop("kind")
             entry = ir.registry.get(name)
             # a spec that changed (a metadata key added, #57) is registered again too,
-            # or an existing install would keep the old one until --refresh
-            stale = entry is not None and _plain(entry.get("params")) != _plain(spec)
+            # or an existing install would keep the old one until --refresh; ir keeps
+            # the strategy beside the params, not in them (#65)
+            params = {k: v for k, v in spec.items() if k != "strategy"}
+            stale = entry is not None and (
+                _plain(entry.get("params")) != _plain(params)
+                or _plain(entry.get("strategy")) != _plain(spec.get("strategy"))
+            )
             if refresh or entry is None or entry.get("embedder") != embedder or stale:
-                ir.register(name, kind, embedder=embedder, **spec)
+                # a new registration replaces the entry: keep this machine's settings
+                kept = {k: entry[k] for k in REGISTRY_SETTINGS if entry and entry.get(k)}
+                ir.register(name, kind, embedder=embedder, **kept, **spec)
             corpus = ir.build_corpus(name)
             out["corpora"][name] = {
                 "n_records": len(corpus),
@@ -755,6 +762,10 @@ def index(
             }
     out["config"] = str(ir.config.registry_path())
     return out
+
+
+#: What an ir registry entry holds beside its spec, set on this machine (``ir`` settings).
+REGISTRY_SETTINGS = ("maintenance", "storage", "search_defaults")
 
 
 def _plain(value: Any) -> Any:
