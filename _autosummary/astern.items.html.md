@@ -52,7 +52,7 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 | [`join_item`](#astern.items.join_item)(store, item, \*[, rules])            | `(rule, session_ids)` of the first rule that matches; subagents included.               |
 | `join_rule_names`()                                                                             |                                                                                         |
 
-### astern.items.JOIN_RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Store](astern.store.html.md#astern.store.Store), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]], ...]* *= (('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>))*
+### astern.items.JOIN_RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Store](astern.store.html.md#astern.store.Store), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]], ...]* *= (('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>))*
 
 pass your own `rules=` of `(name, fn(store, item))`.
 
@@ -85,21 +85,21 @@ percentile\*\*, because a percentile of three numbers is a story, not a measurem
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.items.item_record(store, item, \*, idle=300, owner_window=5, dispatch_markers=('Reply in at most five lines', ), rules=(('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>)))
 
 The measured cost of one item: see the module docstring for each field’s rule.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.items.item_records(store, items, \*\*kw)
 
 [`item_record()`](#astern.items.item_record) for each item, in order.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.items.join_item(store, item, \*, rules=(('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>)))
 

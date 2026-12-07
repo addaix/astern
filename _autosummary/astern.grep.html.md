@@ -59,7 +59,7 @@ is a case-insensitive substring of the session’s cwd (or project slug).
 a Python regex; `ignore_case` is on by default.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.grep.raw_prefilter_pattern(pattern)
 

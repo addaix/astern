@@ -124,6 +124,9 @@ True
 True
 ```
 
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
 ### astern.sources.homes(home=None)
 
 Resolve the `home=` seam to a list of [`Home`](#astern.sources.Home).
@@ -184,7 +187,7 @@ a line it rejects with `ValueError` is skipped, as is any non-object value.
 ```
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.sources.mirrors_dir()
 
@@ -209,4 +212,4 @@ prompts: stdin is closed, so an ssh asking for a password fails instead of
 waiting, and `timeout` bounds an unreachable host.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

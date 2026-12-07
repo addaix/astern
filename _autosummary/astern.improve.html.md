@@ -29,4 +29,4 @@ One or more steps of the pass raised; `args[0]` lists them.
 Run `recurring`, `propose` and `effect` in order; raise [`StepFailed`](#astern.improve.StepFailed) at the end if any failed.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

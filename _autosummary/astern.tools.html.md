@@ -43,7 +43,7 @@ rewritten. Then `astern grep ... --home all` and `astern sync` see the chats
 (`sync` is what lets `recall` index them).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
 
@@ -56,7 +56,7 @@ correction came back after it. `threshold`: cosine similarity that makes two
 corrections one theme (lower merges more).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
 
@@ -69,7 +69,7 @@ transcripts, absolute paths unscrubbed — to origin on every `git push`;
 `telemetry=False` stops PostHog reporting. See [`astern.entire.entire_enable()`](astern.entire.html.md#astern.entire.entire_enable).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.entire_status(repo='.')
 
@@ -79,7 +79,7 @@ See [`astern.entire.entire_status()`](astern.entire.html.md#astern.entire.entire
 `risk` — set when checkpoints will be pushed on the next `git push`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.estimate(, store=None, lens='synopsis', model='haiku', home=None)
 
@@ -91,7 +91,7 @@ bytes by the measured view-chars-per-byte ratio, because a session that was
 never synced has no view to measure.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.grep(pattern, , home='all', project=None, since_days=None, roles='user,assistant,title', kinds='session', case_sensitive=False, k=20, context=100, max_snippets=3, sort='recent', offline=False)
 
@@ -111,7 +111,7 @@ carries its home (which machine/account), cwd and path; read it with
 `astern show <id>` once synced, or open the path.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.index(grain='all', , store=None, embedder='default', refresh=False)
 
@@ -133,14 +133,14 @@ re-embeds the corpus.
 Needs the optional extra: `pip install "astern[recall]"`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.install_skills(, target=None, only=None, force=False, dry_run=False)
 
 Link the skills astern ships into an agent host (default `~/.claude`).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.item_stats(records_file, , by=None, metric='agent_seconds', min_n=5)
 
@@ -150,7 +150,7 @@ A group with fewer than `min_n` joined records prints its count and no percentil
 `metric`: `agent_seconds`, `owner_minutes`, `elapsed_seconds` or `tokens`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.items(items_file, , store=None, idle=300, owner_window=5)
 
@@ -163,7 +163,7 @@ issue number in the branch; an item no rule matches is reported with `join_rule:
 Run `sync` first: this reads the store, never the transcripts.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, homes=None, kinds=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
 
@@ -191,14 +191,14 @@ machine’s main account) and record kinds (`session` for top-level transcripts,
 leaving subagents out); comma-separated, default every one.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.lenses()
 
 The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None)
 
@@ -213,7 +213,7 @@ a hit is an address, not an answer.
 Needs `astern index` to have run at least once.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.report(lens, , store=None, project=None, since_days=None, top=20, fmt='md')
 
@@ -223,14 +223,14 @@ Cross-session report for one lens, over what has already been synced.
 the same underlying aggregate dict there instead.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.sessions(, store=None, project=None, limit=50)
 
 List synced sessions, newest first, with title, project, turns, and lens coverage.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.show(session_id, , store=None, turns=5, from_turn=None)
 
@@ -240,7 +240,7 @@ The last `turns` turns, or, given `from_turn`, the `turns` turns starting at
 that turn index (what a recall hit’s pointer names).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.sync(home='all', , since_days=None, projects=None, max_sessions=None, kinds='session', lenses='H', force=False, offline=False, store=None)
 
@@ -265,7 +265,7 @@ JSON files round up hard — against 7.6 s and 87 MB for sessions alone. Too big
 impose on every `sync`, so [`why()`](#astern.tools.why) says when it needs it instead.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.time_ledger(since, , until=None, home=None, root=None, buckets=None, owner=None, idle=300, windows='2,5,10', with_commits=True)
 
@@ -279,7 +279,7 @@ for the owner’s commit identity (default: this machine’s git `user.name` and
 `user.email`). `windows`: owner-time caps in minutes (see [`astern.timeledger`](astern.timeledger.html.md#module-astern.timeledger)).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.why(target, , line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
 
@@ -307,4 +307,4 @@ answer is included verbatim under `entire`; astern’s own retroactive chain run
 either way, because Entire only speaks for work done after it was enabled.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

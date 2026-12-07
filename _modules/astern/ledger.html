@@ -221,101 +221,108 @@
 </span><span id="line-33"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutableMapping</span>
 </span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 </span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span id="line-36">
+</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span id="line-37">
+</span><span id="line-38">
 <div class="viewcode-block" id="Plan">
 <a class="viewcode-back" href="../../_autosummary/astern.ledger.html#astern.ledger.Plan">[docs]</a>
-</span><span id="line-38"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-39"><span class="k">class</span><span class="w"> </span><span class="nc">Plan</span><span class="p">:</span>
-</span><span id="line-40">    <span class="n">action</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># 'skip' | 'incremental' | 'full'</span>
-</span><span id="line-41">    <span class="n">from_index</span><span class="p">:</span> <span class="nb">int</span>  <span class="c1"># first turn index to analyze (0 for full)</span>
-</span><span id="line-42">    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span></div>
+</span><span id="line-39"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-40"><span class="k">class</span><span class="w"> </span><span class="nc">Plan</span><span class="p">:</span>
+</span><span id="line-41">    <span class="n">action</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># 'skip' | 'incremental' | 'full'</span>
+</span><span id="line-42">    <span class="n">from_index</span><span class="p">:</span> <span class="nb">int</span>  <span class="c1"># first turn index to analyze (0 for full)</span>
+</span><span id="line-43">    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span></div>
 
-</span><span id="line-43">
 </span><span id="line-44">
-</span><span id="line-45"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-46">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
-</span><span id="line-47">
+</span><span id="line-45">
+</span><span id="line-46"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-47">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
 </span><span id="line-48">
+</span><span id="line-49">
 <div class="viewcode-block" id="plan">
 <a class="viewcode-back" href="../../_autosummary/astern.ledger.html#astern.ledger.plan">[docs]</a>
-</span><span id="line-49"><span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span>
-</span><span id="line-50">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">lens</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">incremental</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span id="line-51"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
-</span><span id="line-52"><span class="w">    </span><span class="sd">"""Decide what a lens has to do for a session, given its ledger entry."""</span>
-</span><span id="line-53">    <span class="n">state</span> <span class="o">=</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lenses"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span>
-</span><span id="line-54">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="p">:</span>
-</span><span id="line-55">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"never analyzed"</span><span class="p">)</span>
-</span><span id="line-56">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">version</span><span class="p">:</span>
-</span><span id="line-57">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"lens version </span><span class="si">{</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'version'</span><span class="p">)</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-58">    <span class="n">through</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"through_index"</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
-</span><span id="line-59">    <span class="k">if</span> <span class="n">through</span> <span class="o">&gt;=</span> <span class="n">n_turns</span><span class="p">:</span>
-</span><span id="line-60">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"skip"</span><span class="p">,</span> <span class="n">n_turns</span><span class="p">,</span> <span class="s2">"all turns covered"</span><span class="p">)</span>
-</span><span id="line-61">    <span class="k">if</span> <span class="n">incremental</span><span class="p">:</span>
-</span><span id="line-62">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"incremental"</span><span class="p">,</span> <span class="n">through</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n_turns</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">through</span><span class="si">}</span><span class="s2"> new turns"</span><span class="p">)</span>
-</span><span id="line-63">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n_turns</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">through</span><span class="si">}</span><span class="s2"> new turns, lens is not incremental"</span><span class="p">)</span></div>
+</span><span id="line-50"><span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span>
+</span><span id="line-51">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">lens</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">incremental</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span id="line-52"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
+</span><span id="line-53"><span class="w">    </span><span class="sd">"""Decide what a lens has to do for a session, given its ledger entry."""</span>
+</span><span id="line-54">    <span class="n">state</span> <span class="o">=</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lenses"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span>
+</span><span id="line-55">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="p">:</span>
+</span><span id="line-56">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"never analyzed"</span><span class="p">)</span>
+</span><span id="line-57">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">version</span><span class="p">:</span>
+</span><span id="line-58">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"lens version </span><span class="si">{</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'version'</span><span class="p">)</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-59">    <span class="n">through</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"through_index"</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+</span><span id="line-60">    <span class="k">if</span> <span class="n">through</span> <span class="o">&gt;=</span> <span class="n">n_turns</span><span class="p">:</span>
+</span><span id="line-61">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"skip"</span><span class="p">,</span> <span class="n">n_turns</span><span class="p">,</span> <span class="s2">"all turns covered"</span><span class="p">)</span>
+</span><span id="line-62">    <span class="k">if</span> <span class="n">incremental</span><span class="p">:</span>
+</span><span id="line-63">        <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"incremental"</span><span class="p">,</span> <span class="n">through</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n_turns</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">through</span><span class="si">}</span><span class="s2"> new turns"</span><span class="p">)</span>
+</span><span id="line-64">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="s2">"full"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n_turns</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">through</span><span class="si">}</span><span class="s2"> new turns, lens is not incremental"</span><span class="p">)</span></div>
 
-</span><span id="line-64">
 </span><span id="line-65">
+</span><span id="line-66">
 <div class="viewcode-block" id="mark">
 <a class="viewcode-back" href="../../_autosummary/astern.ledger.html#astern.ledger.mark">[docs]</a>
-</span><span id="line-66"><span class="k">def</span><span class="w"> </span><span class="nf">mark</span><span class="p">(</span>
-</span><span id="line-67">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-</span><span id="line-68">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-69">    <span class="n">lens</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-70">    <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-71">    <span class="n">through_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-72">    <span class="n">through_uuid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-73">    <span class="n">usage</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-74"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-75"><span class="w">    </span><span class="sd">"""Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.</span>
-</span><span id="line-76">
-</span><span id="line-77"><span class="sd">    ``usage`` accumulates across incremental runs so the entry always says what the</span>
-</span><span id="line-78"><span class="sd">    session has cost this lens in total.</span>
-</span><span id="line-79"><span class="sd">    """</span>
-</span><span id="line-80">    <span class="n">lenses</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"lenses"</span><span class="p">,</span> <span class="p">{})</span>
-</span><span id="line-81">    <span class="n">prev</span> <span class="o">=</span> <span class="n">lenses</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-82">    <span class="n">total</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">==</span> <span class="n">version</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span id="line-83">    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">usage</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-84">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
-</span><span id="line-85">            <span class="n">total</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">total</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">v</span>
-</span><span id="line-86">    <span class="n">lenses</span><span class="p">[</span><span class="n">lens</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-87">        <span class="s2">"version"</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
-</span><span id="line-88">        <span class="s2">"through_index"</span><span class="p">:</span> <span class="n">through_index</span><span class="p">,</span>
-</span><span id="line-89">        <span class="s2">"through_uuid"</span><span class="p">:</span> <span class="n">through_uuid</span><span class="p">,</span>
-</span><span id="line-90">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span id="line-91">        <span class="s2">"runs"</span><span class="p">:</span> <span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runs"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">==</span> <span class="n">version</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
-</span><span id="line-92">        <span class="s2">"usage"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
-</span><span id="line-93">    <span class="p">}</span></div>
+</span><span id="line-67"><span class="k">def</span><span class="w"> </span><span class="nf">mark</span><span class="p">(</span>
+</span><span id="line-68">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-69">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-70">    <span class="n">lens</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-71">    <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-72">    <span class="n">through_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-73">    <span class="n">through_uuid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-74">    <span class="n">usage</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-75"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-76"><span class="w">    </span><span class="sd">"""Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.</span>
+</span><span id="line-77">
+</span><span id="line-78"><span class="sd">    ``usage`` accumulates across incremental runs so the entry always says what the</span>
+</span><span id="line-79"><span class="sd">    session has cost this lens in total.</span>
+</span><span id="line-80"><span class="sd">    """</span>
+</span><span id="line-81">    <span class="n">lenses</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"lenses"</span><span class="p">,</span> <span class="p">{})</span>
+</span><span id="line-82">    <span class="n">prev</span> <span class="o">=</span> <span class="n">lenses</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-83">    <span class="n">total</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">==</span> <span class="n">version</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-84">    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">usage</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-85">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+</span><span id="line-86">            <span class="n">total</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">total</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">v</span>
+</span><span id="line-87">    <span class="n">lenses</span><span class="p">[</span><span class="n">lens</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-88">        <span class="s2">"version"</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
+</span><span id="line-89">        <span class="s2">"through_index"</span><span class="p">:</span> <span class="n">through_index</span><span class="p">,</span>
+</span><span id="line-90">        <span class="s2">"through_uuid"</span><span class="p">:</span> <span class="n">through_uuid</span><span class="p">,</span>
+</span><span id="line-91">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span id="line-92">        <span class="s2">"runs"</span><span class="p">:</span> <span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runs"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">==</span> <span class="n">version</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+</span><span id="line-93">        <span class="s2">"usage"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
+</span><span id="line-94">    <span class="p">}</span></div>
 
-</span><span id="line-94">
 </span><span id="line-95">
+</span><span id="line-96">
 <div class="viewcode-block" id="source_changed">
 <a class="viewcode-back" href="../../_autosummary/astern.ledger.html#astern.ledger.source_changed">[docs]</a>
-</span><span id="line-96"><span class="k">def</span><span class="w"> </span><span class="nf">source_changed</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-97"><span class="w">    </span><span class="sd">"""Has the transcript file changed since the ledger last saw it?"""</span>
-</span><span id="line-98">    <span class="k">return</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fingerprint</span></div>
+</span><span id="line-97"><span class="k">def</span><span class="w"> </span><span class="nf">source_changed</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-98"><span class="w">    </span><span class="sd">"""Has the transcript file changed since the ledger last saw it?"""</span>
+</span><span id="line-99">    <span class="k">return</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fingerprint</span></div>
 
-</span><span id="line-99">
 </span><span id="line-100">
-</span><span id="line-101"><span class="k">def</span><span class="w"> </span><span class="nf">touch_source</span><span class="p">(</span>
-</span><span id="line-102">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">last_uuid</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-103"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-104">    <span class="n">entry</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-105">        <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
-</span><span id="line-106">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
-</span><span id="line-107">        <span class="s2">"fingerprint"</span><span class="p">:</span> <span class="n">fingerprint</span><span class="p">,</span>
-</span><span id="line-108">        <span class="s2">"synced_at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span id="line-109">    <span class="p">}</span>
-</span><span id="line-110">    <span class="n">entry</span><span class="p">[</span><span class="s2">"n_turns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_turns</span>
-</span><span id="line-111">    <span class="n">entry</span><span class="p">[</span><span class="s2">"last_turn_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_uuid</span>
-</span><span id="line-112">
-</span><span id="line-113">
-</span><span id="line-114"><span class="k">def</span><span class="w"> </span><span class="nf">get_entry</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-115">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-116">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ledger</span><span class="p">[</span><span class="n">session_id</span><span class="p">])</span>
-</span><span id="line-117">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span id="line-118">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-101">
+</span><span id="line-102"><span class="k">def</span><span class="w"> </span><span class="nf">touch_source</span><span class="p">(</span>
+</span><span id="line-103">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-104">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-105">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-106">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-107">    <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-108">    <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-109">    <span class="n">last_uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-110"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-111">    <span class="n">entry</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-112">        <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
+</span><span id="line-113">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
+</span><span id="line-114">        <span class="s2">"fingerprint"</span><span class="p">:</span> <span class="n">fingerprint</span><span class="p">,</span>
+</span><span id="line-115">        <span class="s2">"synced_at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span id="line-116">    <span class="p">}</span>
+</span><span id="line-117">    <span class="n">entry</span><span class="p">[</span><span class="s2">"n_turns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_turns</span>
+</span><span id="line-118">    <span class="n">entry</span><span class="p">[</span><span class="s2">"last_turn_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_uuid</span>
+</span><span id="line-119">
+</span><span id="line-120">
+</span><span id="line-121"><span class="k">def</span><span class="w"> </span><span class="nf">get_entry</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-122">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-123">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ledger</span><span class="p">[</span><span class="n">session_id</span><span class="p">])</span>
+</span><span id="line-124">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span id="line-125">        <span class="k">return</span> <span class="p">{}</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -329,7 +336,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../../_static/documentation_options.js?v=0e525676"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

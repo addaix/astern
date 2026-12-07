@@ -249,372 +249,373 @@
 </span><span id="line-61"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
 </span><span id="line-62"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 </span><span id="line-63"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-64">
-</span><span id="line-65"><span class="n">DFLT_MODEL</span> <span class="o">=</span> <span class="s2">"haiku"</span>
-</span><span id="line-66"><span class="n">DFLT_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">900</span>
-</span><span id="line-67"><span class="c1">#: Where the judge's ``claude`` runs unless told otherwise: an empty folder of its own,</span>
-</span><span id="line-68"><span class="c1">#: created on each call if missing. The caller's own folder is wrong twice: a project's</span>
-</span><span id="line-69"><span class="c1">#: ``.claude`` settings and hooks would apply to the judge, and a batch launched from</span>
-</span><span id="line-70"><span class="c1">#: a folder that is later removed (a worktree) fails every call that follows with</span>
-</span><span id="line-71"><span class="c1">#: "the current directory no longer exists" (2026-12-06: 953 calls of one batch). A</span>
-</span><span id="line-72"><span class="c1">#: temp folder is no better: a Claude Code session's ``TMPDIR`` is per session.</span>
-</span><span id="line-73"><span class="n">DFLT_JUDGE_CWD</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".local"</span> <span class="o">/</span> <span class="s2">"share"</span> <span class="o">/</span> <span class="s2">"astern"</span> <span class="o">/</span> <span class="s2">"judge-cwd"</span>
-</span><span id="line-74">
-</span><span id="line-75"><span class="c1">#: ``cwd=`` sentinel: use :data:`DFLT_JUDGE_CWD`.</span>
-</span><span id="line-76"><span class="n">_STABLE</span> <span class="o">=</span> <span class="s2">"stable"</span>
-</span><span id="line-77">
+</span><span id="line-64"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span id="line-65">
+</span><span id="line-66"><span class="n">DFLT_MODEL</span> <span class="o">=</span> <span class="s2">"haiku"</span>
+</span><span id="line-67"><span class="n">DFLT_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">900</span>
+</span><span id="line-68"><span class="c1">#: Where the judge's ``claude`` runs unless told otherwise: an empty folder of its own,</span>
+</span><span id="line-69"><span class="c1">#: created on each call if missing. The caller's own folder is wrong twice: a project's</span>
+</span><span id="line-70"><span class="c1">#: ``.claude`` settings and hooks would apply to the judge, and a batch launched from</span>
+</span><span id="line-71"><span class="c1">#: a folder that is later removed (a worktree) fails every call that follows with</span>
+</span><span id="line-72"><span class="c1">#: "the current directory no longer exists" (2026-12-06: 953 calls of one batch). A</span>
+</span><span id="line-73"><span class="c1">#: temp folder is no better: a Claude Code session's ``TMPDIR`` is per session.</span>
+</span><span id="line-74"><span class="n">DFLT_JUDGE_CWD</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".local"</span> <span class="o">/</span> <span class="s2">"share"</span> <span class="o">/</span> <span class="s2">"astern"</span> <span class="o">/</span> <span class="s2">"judge-cwd"</span>
+</span><span id="line-75">
+</span><span id="line-76"><span class="c1">#: ``cwd=`` sentinel: use :data:`DFLT_JUDGE_CWD`.</span>
+</span><span id="line-77"><span class="n">_STABLE</span> <span class="o">=</span> <span class="s2">"stable"</span>
 </span><span id="line-78">
+</span><span id="line-79">
 <div class="viewcode-block" id="judge_cwd">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.judge_cwd">[docs]</a>
-</span><span id="line-79"><span class="k">def</span><span class="w"> </span><span class="nf">judge_cwd</span><span class="p">(</span><span class="n">cwd</span><span class="o">=</span><span class="n">_STABLE</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-80"><span class="w">    </span><span class="sd">"""The folder a judge call runs in: ``cwd`` as given, :data:`DFLT_JUDGE_CWD`</span>
-</span><span id="line-81"><span class="sd">    (created if missing) for the default, ``None`` to inherit the caller's."""</span>
-</span><span id="line-82">    <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-83">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-84">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">DFLT_JUDGE_CWD</span> <span class="k">if</span> <span class="n">cwd</span> <span class="o">==</span> <span class="n">_STABLE</span> <span class="k">else</span> <span class="n">cwd</span><span class="p">)</span>
-</span><span id="line-85">    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-86">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span></div>
+</span><span id="line-80"><span class="k">def</span><span class="w"> </span><span class="nf">judge_cwd</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_STABLE</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-81"><span class="w">    </span><span class="sd">"""The folder a judge call runs in: ``cwd`` as given, :data:`DFLT_JUDGE_CWD`</span>
+</span><span id="line-82"><span class="sd">    (created if missing) for the default, ``None`` to inherit the caller's."""</span>
+</span><span id="line-83">    <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-84">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-85">    <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">DFLT_JUDGE_CWD</span> <span class="k">if</span> <span class="n">cwd</span> <span class="o">==</span> <span class="n">_STABLE</span> <span class="k">else</span> <span class="n">cwd</span><span class="p">)</span>
+</span><span id="line-86">    <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-87">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span></div>
 
-</span><span id="line-87">
 </span><span id="line-88">
-</span><span id="line-89"><span class="c1">#: Flags that make one headless call a stateless, tool-less, corpus-neutral judge.</span>
-</span><span id="line-90"><span class="c1">#: ``--safe-mode`` (not ``--bare``: see the module docstring) drops CLAUDE.md, skills,</span>
-</span><span id="line-91"><span class="c1">#: hooks, plugins and MCP; ``--tools ""`` empties the tool set; the persistence flag</span>
-</span><span id="line-92"><span class="c1">#: keeps the call out of ``~/.claude/projects``.</span>
-</span><span id="line-93"><span class="n">SANDBOX_FLAGS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"--safe-mode"</span><span class="p">,</span> <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-94">
-</span><span id="line-95"><span class="c1">#: The usage keys that are billed as input. ``input_tokens`` alone under-reports by</span>
-</span><span id="line-96"><span class="c1">#: an order of magnitude whenever the default system prompt is cached.</span>
-</span><span id="line-97"><span class="n">INPUT_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"input_tokens"</span><span class="p">,</span> <span class="s2">"cache_creation_input_tokens"</span><span class="p">,</span> <span class="s2">"cache_read_input_tokens"</span><span class="p">)</span>
-</span><span id="line-98">
+</span><span id="line-89">
+</span><span id="line-90"><span class="c1">#: Flags that make one headless call a stateless, tool-less, corpus-neutral judge.</span>
+</span><span id="line-91"><span class="c1">#: ``--safe-mode`` (not ``--bare``: see the module docstring) drops CLAUDE.md, skills,</span>
+</span><span id="line-92"><span class="c1">#: hooks, plugins and MCP; ``--tools ""`` empties the tool set; the persistence flag</span>
+</span><span id="line-93"><span class="c1">#: keeps the call out of ``~/.claude/projects``.</span>
+</span><span id="line-94"><span class="n">SANDBOX_FLAGS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"--safe-mode"</span><span class="p">,</span> <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-95">
+</span><span id="line-96"><span class="c1">#: The usage keys that are billed as input. ``input_tokens`` alone under-reports by</span>
+</span><span id="line-97"><span class="c1">#: an order of magnitude whenever the default system prompt is cached.</span>
+</span><span id="line-98"><span class="n">INPUT_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"input_tokens"</span><span class="p">,</span> <span class="s2">"cache_creation_input_tokens"</span><span class="p">,</span> <span class="s2">"cache_read_input_tokens"</span><span class="p">)</span>
 </span><span id="line-99">
+</span><span id="line-100">
 <div class="viewcode-block" id="Judgment">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.Judgment">[docs]</a>
-</span><span id="line-100"><span class="nd">@dataclass</span>
-</span><span id="line-101"><span class="k">class</span><span class="w"> </span><span class="nc">Judgment</span><span class="p">:</span>
-</span><span id="line-102"><span class="w">    </span><span class="sd">"""What one judge call returned and what it cost."""</span>
-</span><span id="line-103">
-</span><span id="line-104">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-105">    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-106">    <span class="n">usage</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span id="line-107">    <span class="n">cost_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-108">    <span class="n">duration_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-109">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-110">    <span class="n">prompt_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-111">    <span class="c1">#: How many API round trips the CLI made for this one call. It is normally 1, but a</span>
-</span><span id="line-112">    <span class="c1">#: structured answer the schema rejects is retried with the whole conversation</span>
-</span><span id="line-113">    <span class="c1">#: resent, so this is the multiplier on the input the view actually explains — the</span>
-</span><span id="line-114">    <span class="c1">#: single largest source of variance in the cost model, and invisible without it.</span>
-</span><span id="line-115">    <span class="n">num_turns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
-</span><span id="line-116">    <span class="n">raw</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-117">    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-118">
-</span><span id="line-119">    <span class="k">def</span><span class="w"> </span><span class="nf">as_record</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-120">        <span class="n">d</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-</span><span id="line-121">        <span class="n">d</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"raw"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-122">        <span class="n">d</span><span class="p">[</span><span class="s2">"input_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="n">input_tokens</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
-</span><span id="line-123">        <span class="n">d</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
-</span><span id="line-124">        <span class="n">d</span><span class="p">[</span><span class="s2">"total_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="n">total_tokens</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
-</span><span id="line-125">        <span class="k">return</span> <span class="n">d</span></div>
+</span><span id="line-101"><span class="nd">@dataclass</span>
+</span><span id="line-102"><span class="k">class</span><span class="w"> </span><span class="nc">Judgment</span><span class="p">:</span>
+</span><span id="line-103"><span class="w">    </span><span class="sd">"""What one judge call returned and what it cost."""</span>
+</span><span id="line-104">
+</span><span id="line-105">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-106">    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-107">    <span class="n">usage</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span id="line-108">    <span class="n">cost_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-109">    <span class="n">duration_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-110">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-111">    <span class="n">prompt_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-112">    <span class="c1">#: How many API round trips the CLI made for this one call. It is normally 1, but a</span>
+</span><span id="line-113">    <span class="c1">#: structured answer the schema rejects is retried with the whole conversation</span>
+</span><span id="line-114">    <span class="c1">#: resent, so this is the multiplier on the input the view actually explains — the</span>
+</span><span id="line-115">    <span class="c1">#: single largest source of variance in the cost model, and invisible without it.</span>
+</span><span id="line-116">    <span class="n">num_turns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="line-117">    <span class="n">raw</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-118">    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-119">
+</span><span id="line-120">    <span class="k">def</span><span class="w"> </span><span class="nf">as_record</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-121">        <span class="n">d</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+</span><span id="line-122">        <span class="n">d</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"raw"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-123">        <span class="n">d</span><span class="p">[</span><span class="s2">"input_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="n">input_tokens</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
+</span><span id="line-124">        <span class="n">d</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+</span><span id="line-125">        <span class="n">d</span><span class="p">[</span><span class="s2">"total_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="n">total_tokens</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
+</span><span id="line-126">        <span class="k">return</span> <span class="n">d</span></div>
 
-</span><span id="line-126">
 </span><span id="line-127">
-</span><span id="line-128"><span class="n">Judge</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Judgment</span><span class="p">]</span>
-</span><span id="line-129">
+</span><span id="line-128">
+</span><span id="line-129"><span class="n">Judge</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Judgment</span><span class="p">]</span>
 </span><span id="line-130">
+</span><span id="line-131">
 <div class="viewcode-block" id="input_tokens">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.input_tokens">[docs]</a>
-</span><span id="line-131"><span class="k">def</span><span class="w"> </span><span class="nf">input_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-132"><span class="w">    </span><span class="sd">"""Billed input of one call: fresh input plus both halves of the cache.</span>
-</span><span id="line-133">
-</span><span id="line-134"><span class="sd">    &gt;&gt;&gt; input_tokens({'input_tokens': 9, 'cache_creation_input_tokens': 4241})</span>
-</span><span id="line-135"><span class="sd">    4250</span>
-</span><span id="line-136"><span class="sd">    """</span>
-</span><span id="line-137">    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">INPUT_KEYS</span><span class="p">)</span></div>
+</span><span id="line-132"><span class="k">def</span><span class="w"> </span><span class="nf">input_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-133"><span class="w">    </span><span class="sd">"""Billed input of one call: fresh input plus both halves of the cache.</span>
+</span><span id="line-134">
+</span><span id="line-135"><span class="sd">    &gt;&gt;&gt; input_tokens({'input_tokens': 9, 'cache_creation_input_tokens': 4241})</span>
+</span><span id="line-136"><span class="sd">    4250</span>
+</span><span id="line-137"><span class="sd">    """</span>
+</span><span id="line-138">    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">INPUT_KEYS</span><span class="p">)</span></div>
 
-</span><span id="line-138">
 </span><span id="line-139">
+</span><span id="line-140">
 <div class="viewcode-block" id="total_tokens">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.total_tokens">[docs]</a>
-</span><span id="line-140"><span class="k">def</span><span class="w"> </span><span class="nf">total_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-141"><span class="w">    </span><span class="sd">"""Input (all three flavours) plus output.</span>
-</span><span id="line-142">
-</span><span id="line-143"><span class="sd">    &gt;&gt;&gt; total_tokens({'input_tokens': 10, 'output_tokens': 5})</span>
-</span><span id="line-144"><span class="sd">    15</span>
-</span><span id="line-145"><span class="sd">    """</span>
-</span><span id="line-146">    <span class="k">return</span> <span class="n">input_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span></div>
+</span><span id="line-141"><span class="k">def</span><span class="w"> </span><span class="nf">total_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-142"><span class="w">    </span><span class="sd">"""Input (all three flavours) plus output.</span>
+</span><span id="line-143">
+</span><span id="line-144"><span class="sd">    &gt;&gt;&gt; total_tokens({'input_tokens': 10, 'output_tokens': 5})</span>
+</span><span id="line-145"><span class="sd">    15</span>
+</span><span id="line-146"><span class="sd">    """</span>
+</span><span id="line-147">    <span class="k">return</span> <span class="n">input_tokens</span><span class="p">(</span><span class="n">usage</span><span class="p">)</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span></div>
 
-</span><span id="line-147">
 </span><span id="line-148">
-</span><span id="line-149"><span class="k">def</span><span class="w"> </span><span class="nf">_usage_record</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-150"><span class="w">    </span><span class="sd">"""Keep the scalar usage fields (cache ones included); drop the nested detail.</span>
-</span><span id="line-151">
-</span><span id="line-152"><span class="sd">    The CLI nests ``iterations``, ``cache_creation`` and ``server_tool_use`` inside</span>
-</span><span id="line-153"><span class="sd">    ``usage``; a cost model regresses on numbers, and a store keyed by session should</span>
-</span><span id="line-154"><span class="sd">    not carry a per-request log.</span>
-</span><span id="line-155">
-</span><span id="line-156"><span class="sd">    &gt;&gt;&gt; sorted(_usage_record({'input_tokens': 1, 'iterations': [{'x': 2}], 'speed': 's'}))</span>
-</span><span id="line-157"><span class="sd">    ['cache_creation_input_tokens', 'cache_read_input_tokens', 'input_tokens', 'n_iterations', 'output_tokens']</span>
-</span><span id="line-158"><span class="sd">    """</span>
-</span><span id="line-159">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">INPUT_KEYS</span><span class="p">}</span>
-</span><span id="line-160">    <span class="n">out</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
-</span><span id="line-161">    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">usage</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-162">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
-</span><span id="line-163">            <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
-</span><span id="line-164">    <span class="n">iters</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"iterations"</span><span class="p">)</span>
-</span><span id="line-165">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">iters</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span id="line-166">        <span class="n">out</span><span class="p">[</span><span class="s2">"n_iterations"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">iters</span><span class="p">)</span>
-</span><span id="line-167">    <span class="n">details</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens_details"</span><span class="p">)</span>
-</span><span id="line-168">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
-</span><span id="line-169">        <span class="n">details</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thinking_tokens"</span><span class="p">),</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
-</span><span id="line-170">    <span class="p">):</span>
-</span><span id="line-171">        <span class="n">out</span><span class="p">[</span><span class="s2">"thinking_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">details</span><span class="p">[</span><span class="s2">"thinking_tokens"</span><span class="p">])</span>
-</span><span id="line-172">    <span class="k">return</span> <span class="n">out</span>
-</span><span id="line-173">
+</span><span id="line-149">
+</span><span id="line-150"><span class="k">def</span><span class="w"> </span><span class="nf">_usage_record</span><span class="p">(</span><span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-151"><span class="w">    </span><span class="sd">"""Keep the scalar usage fields (cache ones included); drop the nested detail.</span>
+</span><span id="line-152">
+</span><span id="line-153"><span class="sd">    The CLI nests ``iterations``, ``cache_creation`` and ``server_tool_use`` inside</span>
+</span><span id="line-154"><span class="sd">    ``usage``; a cost model regresses on numbers, and a store keyed by session should</span>
+</span><span id="line-155"><span class="sd">    not carry a per-request log.</span>
+</span><span id="line-156">
+</span><span id="line-157"><span class="sd">    &gt;&gt;&gt; sorted(_usage_record({'input_tokens': 1, 'iterations': [{'x': 2}], 'speed': 's'}))</span>
+</span><span id="line-158"><span class="sd">    ['cache_creation_input_tokens', 'cache_read_input_tokens', 'input_tokens', 'n_iterations', 'output_tokens']</span>
+</span><span id="line-159"><span class="sd">    """</span>
+</span><span id="line-160">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">INPUT_KEYS</span><span class="p">}</span>
+</span><span id="line-161">    <span class="n">out</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+</span><span id="line-162">    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">usage</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-163">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
+</span><span id="line-164">            <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+</span><span id="line-165">    <span class="n">iters</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"iterations"</span><span class="p">)</span>
+</span><span id="line-166">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">iters</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span id="line-167">        <span class="n">out</span><span class="p">[</span><span class="s2">"n_iterations"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">iters</span><span class="p">)</span>
+</span><span id="line-168">    <span class="n">details</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_tokens_details"</span><span class="p">)</span>
+</span><span id="line-169">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
+</span><span id="line-170">        <span class="n">details</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thinking_tokens"</span><span class="p">),</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
+</span><span id="line-171">    <span class="p">):</span>
+</span><span id="line-172">        <span class="n">out</span><span class="p">[</span><span class="s2">"thinking_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">details</span><span class="p">[</span><span class="s2">"thinking_tokens"</span><span class="p">])</span>
+</span><span id="line-173">    <span class="k">return</span> <span class="n">out</span>
 </span><span id="line-174">
-</span><span id="line-175"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_json_loose</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-176">    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-177">    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"```"</span><span class="p">):</span>
-</span><span id="line-178">        <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"`"</span><span class="p">)</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"json"</span><span class="p">)</span>
-</span><span id="line-179">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-180">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span id="line-181">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-182">        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"{"</span><span class="p">),</span> <span class="n">text</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"}"</span><span class="p">)</span>
-</span><span id="line-183">        <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="n">end</span><span class="p">:</span>
-</span><span id="line-184">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-185">                <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
-</span><span id="line-186">            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-187">                <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-188">    <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-189">
+</span><span id="line-175">
+</span><span id="line-176"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_json_loose</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-177">    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-178">    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"```"</span><span class="p">):</span>
+</span><span id="line-179">        <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"`"</span><span class="p">)</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"json"</span><span class="p">)</span>
+</span><span id="line-180">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-181">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span id="line-182">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-183">        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"{"</span><span class="p">),</span> <span class="n">text</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"}"</span><span class="p">)</span>
+</span><span id="line-184">        <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="n">end</span><span class="p">:</span>
+</span><span id="line-185">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-186">                <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+</span><span id="line-187">            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-188">                <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-189">    <span class="k">return</span> <span class="kc">None</span>
 </span><span id="line-190">
-</span><span id="line-191"><span class="k">def</span><span class="w"> </span><span class="nf">_model_name</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">fallback</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-192"><span class="w">    </span><span class="sd">"""The model the CLI actually used, from ``modelUsage``'s single key."""</span>
-</span><span id="line-193">    <span class="n">mu</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"modelUsage"</span><span class="p">)</span>
-</span><span id="line-194">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">mu</span><span class="p">:</span>
-</span><span id="line-195">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">mu</span><span class="p">)))</span>
-</span><span id="line-196">    <span class="k">return</span> <span class="n">fallback</span>
-</span><span id="line-197">
+</span><span id="line-191">
+</span><span id="line-192"><span class="k">def</span><span class="w"> </span><span class="nf">_model_name</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">fallback</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-193"><span class="w">    </span><span class="sd">"""The model the CLI actually used, from ``modelUsage``'s single key."""</span>
+</span><span id="line-194">    <span class="n">mu</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"modelUsage"</span><span class="p">)</span>
+</span><span id="line-195">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">mu</span><span class="p">:</span>
+</span><span id="line-196">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">mu</span><span class="p">)))</span>
+</span><span id="line-197">    <span class="k">return</span> <span class="n">fallback</span>
 </span><span id="line-198">
-</span><span id="line-199"><span class="k">def</span><span class="w"> </span><span class="nf">_schema_note</span><span class="p">(</span><span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-200"><span class="w">    </span><span class="sd">"""A terse, compact-JSON instruction standing in for ``--json-schema`` in loose mode.</span>
-</span><span id="line-201">
-</span><span id="line-202"><span class="sd">    &gt;&gt;&gt; note = _schema_note({'type': 'object', 'properties': {'x': {'type': 'string'}}})</span>
-</span><span id="line-203"><span class="sd">    &gt;&gt;&gt; note.startswith('Respond with')</span>
-</span><span id="line-204"><span class="sd">    True</span>
-</span><span id="line-205"><span class="sd">    """</span>
-</span><span id="line-206">    <span class="n">compact</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">schema</span><span class="p">),</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
-</span><span id="line-207">    <span class="k">return</span> <span class="p">(</span>
-</span><span id="line-208">        <span class="s2">"Respond with a single JSON object matching this JSON Schema, and nothing "</span>
-</span><span id="line-209">        <span class="sa">f</span><span class="s2">"else (no prose, no markdown, no code fences): </span><span class="si">{</span><span class="n">compact</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-210">    <span class="p">)</span>
-</span><span id="line-211">
+</span><span id="line-199">
+</span><span id="line-200"><span class="k">def</span><span class="w"> </span><span class="nf">_schema_note</span><span class="p">(</span><span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-201"><span class="w">    </span><span class="sd">"""A terse, compact-JSON instruction standing in for ``--json-schema`` in loose mode.</span>
+</span><span id="line-202">
+</span><span id="line-203"><span class="sd">    &gt;&gt;&gt; note = _schema_note({'type': 'object', 'properties': {'x': {'type': 'string'}}})</span>
+</span><span id="line-204"><span class="sd">    &gt;&gt;&gt; note.startswith('Respond with')</span>
+</span><span id="line-205"><span class="sd">    True</span>
+</span><span id="line-206"><span class="sd">    """</span>
+</span><span id="line-207">    <span class="n">compact</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">schema</span><span class="p">),</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
+</span><span id="line-208">    <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-209">        <span class="s2">"Respond with a single JSON object matching this JSON Schema, and nothing "</span>
+</span><span id="line-210">        <span class="sa">f</span><span class="s2">"else (no prose, no markdown, no code fences): </span><span class="si">{</span><span class="n">compact</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-211">    <span class="p">)</span>
 </span><span id="line-212">
-</span><span id="line-213"><span class="k">def</span><span class="w"> </span><span class="nf">_command</span><span class="p">(</span>
-</span><span id="line-214">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-215">    <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-216">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-217">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-218">    <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-219">    <span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-220">    <span class="n">strict_schema</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span id="line-221"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-222"><span class="w">    </span><span class="sd">"""Build the ``claude -p`` argv for one judge call (the prompt itself goes on stdin).</span>
-</span><span id="line-223">
-</span><span id="line-224"><span class="sd">    Factored out of :func:`claude_judge` so a test can assert on the built command</span>
-</span><span id="line-225"><span class="sd">    without running ``claude`` — in particular, that ``--json-schema`` is only ever</span>
-</span><span id="line-226"><span class="sd">    added when ``strict_schema=True``.</span>
-</span><span id="line-227">
-</span><span id="line-228"><span class="sd">    &gt;&gt;&gt; _command(claude_bin='claude', model='haiku', effort=None, system=None,</span>
-</span><span id="line-229"><span class="sd">    ...          schema={'type': 'object'}, strict_schema=False)[-2:]</span>
-</span><span id="line-230"><span class="sd">    ['--model', 'haiku']</span>
-</span><span id="line-231"><span class="sd">    &gt;&gt;&gt; '--json-schema' in _command(claude_bin='claude', model='haiku', effort=None,</span>
-</span><span id="line-232"><span class="sd">    ...                            system=None, schema={'type': 'object'}, strict_schema=True)</span>
-</span><span id="line-233"><span class="sd">    True</span>
-</span><span id="line-234"><span class="sd">    """</span>
-</span><span id="line-235">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="n">claude_bin</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="o">*</span><span class="n">SANDBOX_FLAGS</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">]</span>
-</span><span id="line-236">    <span class="k">if</span> <span class="n">effort</span><span class="p">:</span>
-</span><span id="line-237">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--effort"</span><span class="p">,</span> <span class="n">effort</span><span class="p">]</span>
-</span><span id="line-238">    <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
-</span><span id="line-239">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
-</span><span id="line-240">    <span class="k">if</span> <span class="n">strict_schema</span> <span class="ow">and</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-241">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--json-schema"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">schema</span><span class="p">))]</span>
-</span><span id="line-242">    <span class="k">return</span> <span class="n">cmd</span>
-</span><span id="line-243">
+</span><span id="line-213">
+</span><span id="line-214"><span class="k">def</span><span class="w"> </span><span class="nf">_command</span><span class="p">(</span>
+</span><span id="line-215">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-216">    <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-217">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-218">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-219">    <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-220">    <span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-221">    <span class="n">strict_schema</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span id="line-222"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-223"><span class="w">    </span><span class="sd">"""Build the ``claude -p`` argv for one judge call (the prompt itself goes on stdin).</span>
+</span><span id="line-224">
+</span><span id="line-225"><span class="sd">    Factored out of :func:`claude_judge` so a test can assert on the built command</span>
+</span><span id="line-226"><span class="sd">    without running ``claude`` — in particular, that ``--json-schema`` is only ever</span>
+</span><span id="line-227"><span class="sd">    added when ``strict_schema=True``.</span>
+</span><span id="line-228">
+</span><span id="line-229"><span class="sd">    &gt;&gt;&gt; _command(claude_bin='claude', model='haiku', effort=None, system=None,</span>
+</span><span id="line-230"><span class="sd">    ...          schema={'type': 'object'}, strict_schema=False)[-2:]</span>
+</span><span id="line-231"><span class="sd">    ['--model', 'haiku']</span>
+</span><span id="line-232"><span class="sd">    &gt;&gt;&gt; '--json-schema' in _command(claude_bin='claude', model='haiku', effort=None,</span>
+</span><span id="line-233"><span class="sd">    ...                            system=None, schema={'type': 'object'}, strict_schema=True)</span>
+</span><span id="line-234"><span class="sd">    True</span>
+</span><span id="line-235"><span class="sd">    """</span>
+</span><span id="line-236">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="n">claude_bin</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="o">*</span><span class="n">SANDBOX_FLAGS</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">]</span>
+</span><span id="line-237">    <span class="k">if</span> <span class="n">effort</span><span class="p">:</span>
+</span><span id="line-238">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--effort"</span><span class="p">,</span> <span class="n">effort</span><span class="p">]</span>
+</span><span id="line-239">    <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
+</span><span id="line-240">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
+</span><span id="line-241">    <span class="k">if</span> <span class="n">strict_schema</span> <span class="ow">and</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-242">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--json-schema"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">schema</span><span class="p">))]</span>
+</span><span id="line-243">    <span class="k">return</span> <span class="n">cmd</span>
 </span><span id="line-244">
+</span><span id="line-245">
 <div class="viewcode-block" id="claude_judge">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.claude_judge">[docs]</a>
-</span><span id="line-245"><span class="k">def</span><span class="w"> </span><span class="nf">claude_judge</span><span class="p">(</span>
-</span><span id="line-246">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-247">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-248">    <span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-249">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_MODEL</span><span class="p">,</span>
-</span><span id="line-250">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-251">    <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-252">    <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT_S</span><span class="p">,</span>
-</span><span id="line-253">    <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
-</span><span id="line-254">    <span class="n">strict_schema</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-255">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_STABLE</span><span class="p">,</span>
-</span><span id="line-256"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judgment</span><span class="p">:</span>
-</span><span id="line-257"><span class="w">    </span><span class="sd">"""Run ``claude -p`` headless on ``prompt`` and return a :class:`Judgment`.</span>
-</span><span id="line-258">
-</span><span id="line-259"><span class="sd">    ``cwd`` is the folder ``claude`` runs in (default: :data:`DFLT_JUDGE_CWD`, never</span>
-</span><span id="line-260"><span class="sd">    the caller's; ``None`` inherits it). A folder that cannot be made or entered is</span>
-</span><span id="line-261"><span class="sd">    a failed judgment, never an exception.</span>
-</span><span id="line-262">
-</span><span id="line-263"><span class="sd">    Tools are disabled and customizations skipped (:data:`SANDBOX_FLAGS`): the judge</span>
-</span><span id="line-264"><span class="sd">    reads what it is given and answers; it never explores. ``schema`` requests</span>
-</span><span id="line-265"><span class="sd">    structured output.</span>
-</span><span id="line-266">
-</span><span id="line-267"><span class="sd">    By default (``strict_schema=False``, see the module docstring) ``schema`` is</span>
-</span><span id="line-268"><span class="sd">    never passed to the CLI as ``--json-schema`` — that is what triggers the CLI's</span>
-</span><span id="line-269"><span class="sd">    own retry-with-full-conversation behaviour on a rejected answer. Instead the</span>
-</span><span id="line-270"><span class="sd">    schema is embedded in the prompt (or the system prompt, when one is given) as a</span>
-</span><span id="line-271"><span class="sd">    terse instruction, and the answer is parsed with :func:`_parse_json_loose`. An</span>
-</span><span id="line-272"><span class="sd">    answer that still does not parse is not retried; it comes back as a</span>
-</span><span id="line-273"><span class="sd">    ``Judgment`` with ``error='unparseable JSON'`` and ``data=None`` — the usage the</span>
-</span><span id="line-274"><span class="sd">    call actually spent is still recorded, because the call still happened.</span>
-</span><span id="line-275">
-</span><span id="line-276"><span class="sd">    With ``strict_schema=True``, ``schema`` is passed as ``--json-schema`` and the</span>
-</span><span id="line-277"><span class="sd">    parsed object comes back under ``structured_output`` — today's behaviour,</span>
-</span><span id="line-278"><span class="sd">    retries included.</span>
-</span><span id="line-279"><span class="sd">    """</span>
-</span><span id="line-280">    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">claude_bin</span><span class="p">)</span>
-</span><span id="line-281">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-282">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-283">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
-</span><span id="line-284">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">claude_bin</span><span class="si">!r}</span><span class="s2"> not found on PATH"</span><span class="p">,</span>
-</span><span id="line-285">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-286">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-287">        <span class="p">)</span>
-</span><span id="line-288">    <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">strict_schema</span><span class="p">:</span>
-</span><span id="line-289">        <span class="n">note</span> <span class="o">=</span> <span class="n">_schema_note</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
-</span><span id="line-290">        <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
-</span><span id="line-291">            <span class="n">system</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">system</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-292">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-293">            <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-294">    <span class="n">cmd</span> <span class="o">=</span> <span class="n">_command</span><span class="p">(</span>
-</span><span id="line-295">        <span class="n">claude_bin</span><span class="o">=</span><span class="n">found</span><span class="p">,</span>  <span class="c1"># absolute: the child runs from another folder</span>
-</span><span id="line-296">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-297">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
-</span><span id="line-298">        <span class="n">system</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
-</span><span id="line-299">        <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span>
-</span><span id="line-300">        <span class="n">strict_schema</span><span class="o">=</span><span class="n">strict_schema</span><span class="p">,</span>
-</span><span id="line-301">    <span class="p">)</span>
-</span><span id="line-302">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-303">        <span class="c1"># check=False: a failed judge is data (it becomes the `error` below), never an</span>
-</span><span id="line-304">        <span class="c1"># exception that takes the batch down with it.</span>
-</span><span id="line-305">        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span id="line-306">            <span class="n">cmd</span><span class="p">,</span>
-</span><span id="line-307">            <span class="nb">input</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
-</span><span id="line-308">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-309">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-310">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">,</span>
-</span><span id="line-311">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span id="line-312">            <span class="n">cwd</span><span class="o">=</span><span class="n">judge_cwd</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span>
-</span><span id="line-313">        <span class="p">)</span>
-</span><span id="line-314">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the folder or the binary is gone: data, not a crash</span>
-</span><span id="line-315">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-316">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
-</span><span id="line-317">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not start </span><span class="si">{</span><span class="n">claude_bin</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="line-318">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-319">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-320">        <span class="p">)</span>
-</span><span id="line-321">    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
-</span><span id="line-322">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-323">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
-</span><span id="line-324">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"timeout after </span><span class="si">{</span><span class="n">timeout_s</span><span class="si">}</span><span class="s2">s"</span><span class="p">,</span>
-</span><span id="line-325">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-326">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-327">        <span class="p">)</span>
-</span><span id="line-328">    <span class="n">raw</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span id="line-329">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-330">        <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">500</span><span class="p">]</span>
-</span><span id="line-331">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-332">            <span class="n">text</span><span class="o">=</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">,</span>
-</span><span id="line-333">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-334">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-335">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-336">            <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span>
-</span><span id="line-337">            <span class="k">else</span> <span class="s2">"unparseable claude output"</span><span class="p">,</span>
-</span><span id="line-338">        <span class="p">)</span>
-</span><span id="line-339">    <span class="n">usage</span> <span class="o">=</span> <span class="n">_usage_record</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-340">    <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-341">        <span class="n">raw</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span>
-</span><span id="line-342">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span>
-</span><span id="line-343">        <span class="k">else</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">))</span>
-</span><span id="line-344">    <span class="p">)</span>
-</span><span id="line-345">    <span class="c1"># The CLI exits 0 on an errored turn (an unauthenticated call returns</span>
-</span><span id="line-346">    <span class="c1"># `is_error: true` and returncode 0), so the flag in the payload is the check.</span>
-</span><span id="line-347">    <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-348">    <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-349">        <span class="n">error</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'subtype'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'error'</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="p">(</span><span class="n">text</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">300</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-350">    <span class="n">data</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-351">    <span class="k">if</span> <span class="n">strict_schema</span><span class="p">:</span>
-</span><span id="line-352">        <span class="n">data</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"structured_output"</span><span class="p">)</span>
-</span><span id="line-353">        <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="line-354">            <span class="n">data</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-355">    <span class="k">elif</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="line-356">        <span class="n">data</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-357">        <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-358">            <span class="n">error</span> <span class="o">=</span> <span class="s2">"unparseable JSON"</span>
-</span><span id="line-359">    <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-360">        <span class="n">text</span><span class="o">=</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-361">        <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
-</span><span id="line-362">        <span class="n">usage</span><span class="o">=</span><span class="n">usage</span><span class="p">,</span>
-</span><span id="line-363">        <span class="n">cost_usd</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"total_cost_usd"</span><span class="p">),</span>
-</span><span id="line-364">        <span class="n">duration_ms</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration_ms"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration_api_ms"</span><span class="p">),</span>
-</span><span id="line-365">        <span class="n">model</span><span class="o">=</span><span class="n">_model_name</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">model</span><span class="p">),</span>
-</span><span id="line-366">        <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-367">        <span class="n">num_turns</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span>
-</span><span id="line-368">            <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"num_turns"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">((</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"iterations"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-</span><span id="line-369">        <span class="p">),</span>
-</span><span id="line-370">        <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">,</span>
-</span><span id="line-371">        <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
-</span><span id="line-372">    <span class="p">)</span></div>
+</span><span id="line-246"><span class="k">def</span><span class="w"> </span><span class="nf">claude_judge</span><span class="p">(</span>
+</span><span id="line-247">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-248">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-249">    <span class="n">schema</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-250">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_MODEL</span><span class="p">,</span>
+</span><span id="line-251">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-252">    <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-253">    <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT_S</span><span class="p">,</span>
+</span><span id="line-254">    <span class="n">claude_bin</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
+</span><span id="line-255">    <span class="n">strict_schema</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-256">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_STABLE</span><span class="p">,</span>
+</span><span id="line-257"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judgment</span><span class="p">:</span>
+</span><span id="line-258"><span class="w">    </span><span class="sd">"""Run ``claude -p`` headless on ``prompt`` and return a :class:`Judgment`.</span>
+</span><span id="line-259">
+</span><span id="line-260"><span class="sd">    ``cwd`` is the folder ``claude`` runs in (default: :data:`DFLT_JUDGE_CWD`, never</span>
+</span><span id="line-261"><span class="sd">    the caller's; ``None`` inherits it). A folder that cannot be made or entered is</span>
+</span><span id="line-262"><span class="sd">    a failed judgment, never an exception.</span>
+</span><span id="line-263">
+</span><span id="line-264"><span class="sd">    Tools are disabled and customizations skipped (:data:`SANDBOX_FLAGS`): the judge</span>
+</span><span id="line-265"><span class="sd">    reads what it is given and answers; it never explores. ``schema`` requests</span>
+</span><span id="line-266"><span class="sd">    structured output.</span>
+</span><span id="line-267">
+</span><span id="line-268"><span class="sd">    By default (``strict_schema=False``, see the module docstring) ``schema`` is</span>
+</span><span id="line-269"><span class="sd">    never passed to the CLI as ``--json-schema`` — that is what triggers the CLI's</span>
+</span><span id="line-270"><span class="sd">    own retry-with-full-conversation behaviour on a rejected answer. Instead the</span>
+</span><span id="line-271"><span class="sd">    schema is embedded in the prompt (or the system prompt, when one is given) as a</span>
+</span><span id="line-272"><span class="sd">    terse instruction, and the answer is parsed with :func:`_parse_json_loose`. An</span>
+</span><span id="line-273"><span class="sd">    answer that still does not parse is not retried; it comes back as a</span>
+</span><span id="line-274"><span class="sd">    ``Judgment`` with ``error='unparseable JSON'`` and ``data=None`` — the usage the</span>
+</span><span id="line-275"><span class="sd">    call actually spent is still recorded, because the call still happened.</span>
+</span><span id="line-276">
+</span><span id="line-277"><span class="sd">    With ``strict_schema=True``, ``schema`` is passed as ``--json-schema`` and the</span>
+</span><span id="line-278"><span class="sd">    parsed object comes back under ``structured_output`` — today's behaviour,</span>
+</span><span id="line-279"><span class="sd">    retries included.</span>
+</span><span id="line-280"><span class="sd">    """</span>
+</span><span id="line-281">    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">claude_bin</span><span class="p">)</span>
+</span><span id="line-282">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-283">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-284">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+</span><span id="line-285">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">claude_bin</span><span class="si">!r}</span><span class="s2"> not found on PATH"</span><span class="p">,</span>
+</span><span id="line-286">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-287">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-288">        <span class="p">)</span>
+</span><span id="line-289">    <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">strict_schema</span><span class="p">:</span>
+</span><span id="line-290">        <span class="n">note</span> <span class="o">=</span> <span class="n">_schema_note</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
+</span><span id="line-291">        <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
+</span><span id="line-292">            <span class="n">system</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">system</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-293">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-294">            <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-295">    <span class="n">cmd</span> <span class="o">=</span> <span class="n">_command</span><span class="p">(</span>
+</span><span id="line-296">        <span class="n">claude_bin</span><span class="o">=</span><span class="n">found</span><span class="p">,</span>  <span class="c1"># absolute: the child runs from another folder</span>
+</span><span id="line-297">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-298">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+</span><span id="line-299">        <span class="n">system</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
+</span><span id="line-300">        <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span>
+</span><span id="line-301">        <span class="n">strict_schema</span><span class="o">=</span><span class="n">strict_schema</span><span class="p">,</span>
+</span><span id="line-302">    <span class="p">)</span>
+</span><span id="line-303">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-304">        <span class="c1"># check=False: a failed judge is data (it becomes the `error` below), never an</span>
+</span><span id="line-305">        <span class="c1"># exception that takes the batch down with it.</span>
+</span><span id="line-306">        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span id="line-307">            <span class="n">cmd</span><span class="p">,</span>
+</span><span id="line-308">            <span class="nb">input</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span id="line-309">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-310">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-311">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">,</span>
+</span><span id="line-312">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="line-313">            <span class="n">cwd</span><span class="o">=</span><span class="n">judge_cwd</span><span class="p">(</span><span class="n">cwd</span><span class="p">),</span>
+</span><span id="line-314">        <span class="p">)</span>
+</span><span id="line-315">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the folder or the binary is gone: data, not a crash</span>
+</span><span id="line-316">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-317">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+</span><span id="line-318">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not start </span><span class="si">{</span><span class="n">claude_bin</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="line-319">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-320">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-321">        <span class="p">)</span>
+</span><span id="line-322">    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+</span><span id="line-323">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-324">            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+</span><span id="line-325">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"timeout after </span><span class="si">{</span><span class="n">timeout_s</span><span class="si">}</span><span class="s2">s"</span><span class="p">,</span>
+</span><span id="line-326">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-327">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-328">        <span class="p">)</span>
+</span><span id="line-329">    <span class="n">raw</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span id="line-330">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-331">        <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">500</span><span class="p">]</span>
+</span><span id="line-332">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-333">            <span class="n">text</span><span class="o">=</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">,</span>
+</span><span id="line-334">            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-335">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-336">            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-337">            <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span>
+</span><span id="line-338">            <span class="k">else</span> <span class="s2">"unparseable claude output"</span><span class="p">,</span>
+</span><span id="line-339">        <span class="p">)</span>
+</span><span id="line-340">    <span class="n">usage</span> <span class="o">=</span> <span class="n">_usage_record</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-341">    <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-342">        <span class="n">raw</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span>
+</span><span id="line-343">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span>
+</span><span id="line-344">        <span class="k">else</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">))</span>
+</span><span id="line-345">    <span class="p">)</span>
+</span><span id="line-346">    <span class="c1"># The CLI exits 0 on an errored turn (an unauthenticated call returns</span>
+</span><span id="line-347">    <span class="c1"># `is_error: true` and returncode 0), so the flag in the payload is the check.</span>
+</span><span id="line-348">    <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-349">    <span class="k">if</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-350">        <span class="n">error</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'subtype'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'error'</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="p">(</span><span class="n">text</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">300</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-351">    <span class="n">data</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-352">    <span class="k">if</span> <span class="n">strict_schema</span><span class="p">:</span>
+</span><span id="line-353">        <span class="n">data</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"structured_output"</span><span class="p">)</span>
+</span><span id="line-354">        <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-355">            <span class="n">data</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-356">    <span class="k">elif</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-357">        <span class="n">data</span> <span class="o">=</span> <span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-358">        <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-359">            <span class="n">error</span> <span class="o">=</span> <span class="s2">"unparseable JSON"</span>
+</span><span id="line-360">    <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-361">        <span class="n">text</span><span class="o">=</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-362">        <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+</span><span id="line-363">        <span class="n">usage</span><span class="o">=</span><span class="n">usage</span><span class="p">,</span>
+</span><span id="line-364">        <span class="n">cost_usd</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"total_cost_usd"</span><span class="p">),</span>
+</span><span id="line-365">        <span class="n">duration_ms</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration_ms"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration_api_ms"</span><span class="p">),</span>
+</span><span id="line-366">        <span class="n">model</span><span class="o">=</span><span class="n">_model_name</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">model</span><span class="p">),</span>
+</span><span id="line-367">        <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-368">        <span class="n">num_turns</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span>
+</span><span id="line-369">            <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"num_turns"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">((</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"iterations"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</span><span id="line-370">        <span class="p">),</span>
+</span><span id="line-371">        <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">,</span>
+</span><span id="line-372">        <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
+</span><span id="line-373">    <span class="p">)</span></div>
 
-</span><span id="line-373">
 </span><span id="line-374">
+</span><span id="line-375">
 <div class="viewcode-block" id="replay_judge">
 <a class="viewcode-back" href="../../_autosummary/astern.judge.html#astern.judge.replay_judge">[docs]</a>
-</span><span id="line-375"><span class="k">def</span><span class="w"> </span><span class="nf">replay_judge</span><span class="p">(</span><span class="n">answers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judge</span><span class="p">:</span>
-</span><span id="line-376"><span class="w">    </span><span class="sd">"""A judge that answers from a mapping of prompt → text; for tests and dry runs.</span>
-</span><span id="line-377">
-</span><span id="line-378"><span class="sd">    A prompt with no recorded answer is an *error* judgment unless ``default`` is</span>
-</span><span id="line-379"><span class="sd">    given — silently answering ``""`` would let a test mistake a missing recording</span>
-</span><span id="line-380"><span class="sd">    for a real (empty) verdict, which is the one thing a replay judge must not do.</span>
-</span><span id="line-381">
-</span><span id="line-382"><span class="sd">    &gt;&gt;&gt; replay_judge({})('unseen').error</span>
-</span><span id="line-383"><span class="sd">    'no recorded answer'</span>
-</span><span id="line-384"><span class="sd">    &gt;&gt;&gt; replay_judge({}, default='{}')('unseen').error is None</span>
-</span><span id="line-385"><span class="sd">    True</span>
-</span><span id="line-386"><span class="sd">    """</span>
-</span><span id="line-387">
-</span><span id="line-388">    <span class="k">def</span><span class="w"> </span><span class="nf">judge</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judgment</span><span class="p">:</span>
-</span><span id="line-389">        <span class="n">text</span> <span class="o">=</span> <span class="n">answers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
-</span><span id="line-390">        <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-391">            <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-392">                <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
-</span><span id="line-393">                <span class="n">model</span><span class="o">=</span><span class="s2">"replay"</span><span class="p">,</span>
-</span><span id="line-394">                <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-395">                <span class="n">error</span><span class="o">=</span><span class="s2">"no recorded answer"</span><span class="p">,</span>
-</span><span id="line-396">            <span class="p">)</span>
-</span><span id="line-397">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
-</span><span id="line-398">            <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
-</span><span id="line-399">            <span class="n">data</span><span class="o">=</span><span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-400">            <span class="n">usage</span><span class="o">=</span><span class="p">{</span>
-</span><span id="line-401">                <span class="s2">"input_tokens"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span> <span class="o">//</span> <span class="mi">4</span><span class="p">),</span>
-</span><span id="line-402">                <span class="s2">"cache_creation_input_tokens"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span><span id="line-403">                <span class="s2">"cache_read_input_tokens"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span><span id="line-404">                <span class="s2">"output_tokens"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">//</span> <span class="mi">4</span><span class="p">),</span>
-</span><span id="line-405">            <span class="p">},</span>
-</span><span id="line-406">            <span class="n">cost_usd</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-</span><span id="line-407">            <span class="n">duration_ms</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-</span><span id="line-408">            <span class="n">model</span><span class="o">=</span><span class="s2">"replay"</span><span class="p">,</span>
-</span><span id="line-409">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
-</span><span id="line-410">        <span class="p">)</span>
-</span><span id="line-411">
-</span><span id="line-412">    <span class="k">return</span> <span class="n">judge</span></div>
+</span><span id="line-376"><span class="k">def</span><span class="w"> </span><span class="nf">replay_judge</span><span class="p">(</span><span class="n">answers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judge</span><span class="p">:</span>
+</span><span id="line-377"><span class="w">    </span><span class="sd">"""A judge that answers from a mapping of prompt → text; for tests and dry runs.</span>
+</span><span id="line-378">
+</span><span id="line-379"><span class="sd">    A prompt with no recorded answer is an *error* judgment unless ``default`` is</span>
+</span><span id="line-380"><span class="sd">    given — silently answering ``""`` would let a test mistake a missing recording</span>
+</span><span id="line-381"><span class="sd">    for a real (empty) verdict, which is the one thing a replay judge must not do.</span>
+</span><span id="line-382">
+</span><span id="line-383"><span class="sd">    &gt;&gt;&gt; replay_judge({})('unseen').error</span>
+</span><span id="line-384"><span class="sd">    'no recorded answer'</span>
+</span><span id="line-385"><span class="sd">    &gt;&gt;&gt; replay_judge({}, default='{}')('unseen').error is None</span>
+</span><span id="line-386"><span class="sd">    True</span>
+</span><span id="line-387"><span class="sd">    """</span>
+</span><span id="line-388">
+</span><span id="line-389">    <span class="k">def</span><span class="w"> </span><span class="nf">judge</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Judgment</span><span class="p">:</span>
+</span><span id="line-390">        <span class="n">text</span> <span class="o">=</span> <span class="n">answers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
+</span><span id="line-391">        <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-392">            <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-393">                <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+</span><span id="line-394">                <span class="n">model</span><span class="o">=</span><span class="s2">"replay"</span><span class="p">,</span>
+</span><span id="line-395">                <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-396">                <span class="n">error</span><span class="o">=</span><span class="s2">"no recorded answer"</span><span class="p">,</span>
+</span><span id="line-397">            <span class="p">)</span>
+</span><span id="line-398">        <span class="k">return</span> <span class="n">Judgment</span><span class="p">(</span>
+</span><span id="line-399">            <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+</span><span id="line-400">            <span class="n">data</span><span class="o">=</span><span class="n">_parse_json_loose</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-401">            <span class="n">usage</span><span class="o">=</span><span class="p">{</span>
+</span><span id="line-402">                <span class="s2">"input_tokens"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span> <span class="o">//</span> <span class="mi">4</span><span class="p">),</span>
+</span><span id="line-403">                <span class="s2">"cache_creation_input_tokens"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span><span id="line-404">                <span class="s2">"cache_read_input_tokens"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span><span id="line-405">                <span class="s2">"output_tokens"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">//</span> <span class="mi">4</span><span class="p">),</span>
+</span><span id="line-406">            <span class="p">},</span>
+</span><span id="line-407">            <span class="n">cost_usd</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+</span><span id="line-408">            <span class="n">duration_ms</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+</span><span id="line-409">            <span class="n">model</span><span class="o">=</span><span class="s2">"replay"</span><span class="p">,</span>
+</span><span id="line-410">            <span class="n">prompt_chars</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span>
+</span><span id="line-411">        <span class="p">)</span>
+</span><span id="line-412">
+</span><span id="line-413">    <span class="k">return</span> <span class="n">judge</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -629,7 +630,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../../_static/documentation_options.js?v=0e525676"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

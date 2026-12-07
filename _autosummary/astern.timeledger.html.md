@@ -87,7 +87,7 @@ with consecutive events in the same cwd and day merged into one run, in order; a
 `{"ts", "cwd", "chars", "session", "dispatched"}`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.timeledger.commit_kind(email, name, body, , owner)
 
@@ -115,7 +115,7 @@ Repositories whose path relative to `root` starts with one of `exclude` are skip
 Each commit is `{"hash", "date", "repo", "path", "kind"}`, once per hash.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.timeledger.is_owner_prompt(record)
 
@@ -138,7 +138,7 @@ Several [`activity()`](#astern.timeledger.activity) results (one per machine, e.
 Prompts seen twice (same session and time) are kept once.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.timeledger.prefix_bucket(rules, , root, root_bucket='unmapped')
 
@@ -178,4 +178,4 @@ One row per bucket from [`activity()`](#astern.timeledger.activity)’s result (
 `until` or the last event).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

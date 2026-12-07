@@ -111,7 +111,7 @@ The paths one commit touched.
 One commit as `{sha, short_sha, subject, author, date, session_id}`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.provenance.entire_available(repo)
 
@@ -127,6 +127,9 @@ Is the `entire` binary on PATH *and* enabled in this repo?
 Generation-time provenance, and therefore the better answer when it exists —
 Entire recorded the checkpoint as the line was written. It only speaks for work
 done after the repo was enabled, which is why astern’s own chain runs regardless.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### astern.provenance.introducing_commit(repo, rel_path, text)
 
@@ -153,7 +156,7 @@ It is lower for a path than for a line: `mod.py` is short but still specific,
 where a six-character *line* is not.
 
 * **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.provenance.line_text(repo, rel_path, line)
 
@@ -205,7 +208,7 @@ that merely re-wrote the same file is the answer to a different question.
 ```
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.provenance.repo_root(path)
 

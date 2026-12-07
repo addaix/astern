@@ -92,7 +92,7 @@ turn they came from. With `rules` (files or folders of markdown), also the rule
 covering the theme, its date, and `recurred_after_rule`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.corrections.is_correction(prompt, , cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"))
 
@@ -121,7 +121,7 @@ The rule line covering most of a theme’s idf weight, if it covers enough.
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.corrections.pairwise_similarity(texts, , embedder=None)
 

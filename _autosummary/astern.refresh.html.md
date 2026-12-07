@@ -61,7 +61,7 @@ an hour later so the refresh has finished.
 and their words. Pass them when the owner asked; whenthen stores them with the job.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.refresh.refresh(, index=True, max_age_hours=26.0, store=None)
 
@@ -70,7 +70,7 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 `index=False` skips the index build (it needs the optional `astern[recall]`).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.refresh.stamp(key, , store=None)
 
@@ -87,4 +87,4 @@ Newest sync and index build with their ages; `ok` when both are under the limit.
 what turns staleness into a non-zero exit for the scheduler.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
