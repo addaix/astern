@@ -32,7 +32,7 @@ def _duration_ms(turns: list[dict[str, Any]]) -> int:
     return tot
 
 
-@lens("stats", version=1, kind="H")
+@lens("stats", version=2, kind="H")
 def stats(
     session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
 ) -> list[dict[str, Any]]:
@@ -75,7 +75,7 @@ def stats(
         "started_at": turns[0].get("timestamp", "")
         if turns
         else session.get("started_at", ""),
-        "ended_at": turns[-1].get("timestamp", "")
+        "ended_at": (turns[-1].get("ended_at") or turns[-1].get("timestamp", ""))
         if turns
         else session.get("ended_at", ""),
         "cost_state": session.get("cost_state"),
