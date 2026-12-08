@@ -1,4 +1,4 @@
-> built 2026-12-07 06:28 UTC from a8d5ce9 (main) · astern 0.0.38. Details: build_info.json
+> built 2026-12-08 10:53 UTC from 3e049b9 (main) · astern 0.0.39. Details: build_info.json
 
 # index.html.md
 
@@ -84,20 +84,18 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 Three grains, indexed as three `ir` corpora because they answer different questions:
 
-| Corpus             | One record is                                                                                                                                                                                         | Best for                    |
-|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
-| `session_synopses` | a whole session as the `synopsis` lens distilled it — goal, problems and solutions, decisions, corrections                                                                                            | **what was decided**        |
-| `session_turns`    | one turn of a top-level session (`kind == "session"`): the prompt and the assistant’s closing text                                                                                                    | **what was actually tried** |
-| `subagent_turns`   | one turn of a delegated transcript (`kind in ("subagent", "workflow")`), carrying `parent_id` and the parent’s title/project                                                                          | **what an agent did**       |
-| `episodes`         | a run of consecutive turns on one topic, as the `episodes` lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes): the prompts, the closing answer, any recap | **the thinking around X**   |
+| Corpus             | One record is                                                                                                                                                                                                                                                                                           | Best for                    |
+|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
+| `session_synopses` | a whole session as the `synopsis` lens distilled it — goal, problems and solutions, decisions, corrections                                                                                                                                                                                              | **what was decided**        |
+| `session_turns`    | one turn of a top-level session (`kind == "session"`): the prompt and the assistant’s closing text                                                                                                                                                                                                      | **what was actually tried** |
+| `subagent_turns`   | one turn of a delegated transcript (`kind in ("subagent", "workflow")`), carrying `parent_id` and the parent’s title/project                                                                                                                                                                            | **what an agent did**       |
+| `episodes`         | a run of consecutive turns on one topic, as the `episodes` lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes; `segment(split_on=vector_jump(...))` adds an opt-in `topic` cut from per-turn vectors you supply): the prompts, the closing answer, any recap | **the thinking around X**   |
 
 `astern index` (`grain='all'`) builds all four; `astern recall` searches only `session_synopses` and `session_turns` by default. `subagent_turns` is opt-in (name it in `--grains`, e.g. `--grains subagent_turns`, or pass `include_subagents=True` to `astern.recall.recall`): a subagent’s “user prompt” is the *parent* session’s task instruction, not a human asking a question, so mixed in unfiltered it duplicates the parent’s own content and drowns it out — it answers *what did an agent do*, not *what did we decide*. `episodes` is opt-in too (`--grains episodes`) until it proves itself against the other two.
 
 Unfiltered, a recall also reaches the `skills` and `reports` corpora when this machine has them (weighted below the sessions, so they inform rather than crowd out). `--project X` and `--since-days N` are hard metadata filters; a project is resolved *through the store* into its session ids, because a session about a project often runs from a group dir or a worktree whose name says nothing about it.
 
 Embedding is local and offline: ir’s `all-MiniLM-L6-v2` by default — **no API key, no per-query cost** — with `--embedder light` (numpy-only hashing) for a build with no model download. Each hit carries a `pointer`, the `astern show` command that fetches the full record: a hit is an address, not an answer. The shipped `astern-recall` skill drives the whole loop, ending in a briefing written to the repo the question was about.
-
-`episodes` — a fourth grain, consecutive turns on one topic — is deliberately not built yet (issue #7).
 
 ## Never spending a token twice
 
@@ -3704,7 +3702,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-07 06:28 UTC** from commit <a href="https://github.com/addaix/astern/commit/a8d5ce947398ba10268b530a5eee9b9ae9920b72"><code>a8d5ce9</code></a> on branch <code>main</code>, for **astern 0.0.38** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:53 UTC** from commit <a href="https://github.com/addaix/astern/commit/3e049b9e3d820907117928546b6fd115aa191a23"><code>3e049b9</code></a> on branch <code>main</code>, for **astern 0.0.39** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3713,7 +3711,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/a8d5ce947398ba10268b530a5eee9b9ae9920b72"><code>a8d5ce947398ba10268b530a5eee9b9ae9920b72</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/3e049b9e3d820907117928546b6fd115aa191a23"><code>3e049b9e3d820907117928546b6fd115aa191a23</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3724,9 +3722,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/47763770871">47763770871</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48044022365">48044022365</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a8d5ce947398ba10268b530a5eee9b9ae9920b72</code> (in the history of the built commit) |
+| Event commit | <code>3e049b9e3d820907117928546b6fd115aa191a23</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3751,13 +3749,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.38/">0.0.38</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.39/">0.0.39</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout a8d5ce947398ba10268b530a5eee9b9ae9920b72
+git checkout 3e049b9e3d820907117928546b6fd115aa191a23
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

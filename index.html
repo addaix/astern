@@ -307,7 +307,7 @@
 <td><p><strong>what an agent did</strong></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">episodes</span></code></p></td>
-<td><p>a run of consecutive turns on one topic, as the <code class="docutils literal notranslate"><span class="pre">episodes</span></code> lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes): the prompts, the closing answer, any recap</p></td>
+<td><p>a run of consecutive turns on one topic, as the <code class="docutils literal notranslate"><span class="pre">episodes</span></code> lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes; <code class="docutils literal notranslate"><span class="pre">segment(split_on=vector_jump(...))</span></code> adds an opt-in <code class="docutils literal notranslate"><span class="pre">topic</span></code> cut from per-turn vectors you supply): the prompts, the closing answer, any recap</p></td>
 <td><p><strong>the thinking around X</strong></p></td>
 </tr>
 </tbody>
@@ -315,7 +315,6 @@
 <p><code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">index</span></code> (<code class="docutils literal notranslate"><span class="pre">grain='all'</span></code>) builds all four; <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">recall</span></code> searches only <code class="docutils literal notranslate"><span class="pre">session_synopses</span></code> and <code class="docutils literal notranslate"><span class="pre">session_turns</span></code> by default. <code class="docutils literal notranslate"><span class="pre">subagent_turns</span></code> is opt-in (name it in <code class="docutils literal notranslate"><span class="pre">--grains</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">--grains</span> <span class="pre">subagent_turns</span></code>, or pass <code class="docutils literal notranslate"><span class="pre">include_subagents=True</span></code> to <code class="docutils literal notranslate"><span class="pre">astern.recall.recall</span></code>): a subagent’s “user prompt” is the <em>parent</em> session’s task instruction, not a human asking a question, so mixed in unfiltered it duplicates the parent’s own content and drowns it out — it answers <em>what did an agent do</em>, not <em>what did we decide</em>. <code class="docutils literal notranslate"><span class="pre">episodes</span></code> is opt-in too (<code class="docutils literal notranslate"><span class="pre">--grains</span> <span class="pre">episodes</span></code>) until it proves itself against the other two.</p>
 <p>Unfiltered, a recall also reaches the <code class="docutils literal notranslate"><span class="pre">skills</span></code> and <code class="docutils literal notranslate"><span class="pre">reports</span></code> corpora when this machine has them (weighted below the sessions, so they inform rather than crowd out). <code class="docutils literal notranslate"><span class="pre">--project</span> <span class="pre">X</span></code> and <code class="docutils literal notranslate"><span class="pre">--since-days</span> <span class="pre">N</span></code> are hard metadata filters; a project is resolved <em>through the store</em> into its session ids, because a session about a project often runs from a group dir or a worktree whose name says nothing about it.</p>
 <p>Embedding is local and offline: ir’s <code class="docutils literal notranslate"><span class="pre">all-MiniLM-L6-v2</span></code> by default — <strong>no API key, no per-query cost</strong> — with <code class="docutils literal notranslate"><span class="pre">--embedder</span> <span class="pre">light</span></code> (numpy-only hashing) for a build with no model download. Each hit carries a <code class="docutils literal notranslate"><span class="pre">pointer</span></code>, the <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">show</span></code> command that fetches the full record: a hit is an address, not an answer. The shipped <code class="docutils literal notranslate"><span class="pre">astern-recall</span></code> skill drives the whole loop, ending in a briefing written to the repo the question was about.</p>
-<p><code class="docutils literal notranslate"><span class="pre">episodes</span></code> — a fourth grain, consecutive turns on one topic — is deliberately not built yet (issue #7).</p>
 </section>
 <section id="never-spending-a-token-twice">
 <h2>Never spending a token twice<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#never-spending-a-token-twice" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#never-spending-a-token-twice'">¶</a></h2>
@@ -425,7 +424,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 06:28 UTC from <a href="https://github.com/addaix/astern/commit/a8d5ce947398ba10268b530a5eee9b9ae9920b72">a8d5ce9</a> (main) · astern 0.0.38 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 10:53 UTC from <a href="https://github.com/addaix/astern/commit/3e049b9e3d820907117928546b6fd115aa191a23">3e049b9</a> (main) · astern 0.0.39 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -457,7 +456,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=423071ad"></script>
+<script src="_static/documentation_options.js?v=e648f5b4"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
