@@ -22,8 +22,11 @@ A new episode starts before a turn when one of these says the topic changed:
   ignored.
 
 Turns that touch no file never split on files: a question between two edits stays
-in its episode. Splitting on embedding distance between adjacent turns is a later
-signal (it needs an embedder, which an ``H`` lens may not call).
+in its episode. A caller of :func:`segment` can add one more signal with ``split_on``
+(``topic``): :func:`vector_jump` makes one from vectors computed elsewhere, which also
+sees a change of subject in turns that touch no file. The ``episodes`` lens does not use
+it unless its caller hands one over (``ctx["split_on"]``): an ``H`` lens may not call
+an embedder itself.
 
 An episode's ``recap`` is the human-readable summary written at its end: an
 ``away_summary`` if the person left, else the compaction summary that continued it
@@ -46,7 +49,9 @@ made of nothing but one is dropped.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from datetime import datetime, timedelta
+from math import sqrt
 from typing import Any
 
 from astern.lenses import finding, lens
@@ -186,17 +191,67 @@ def _idle_hours(prev: dict[str, Any], turn: dict[str, Any]) -> float | None:
     return (start - end).total_seconds() / 3600
 
 
+def turn_key(turn: dict[str, Any]) -> Hashable:
+    """A turn's identity within its session, as :mod:`astern.recall` ids it: its uuid,
+    else its index (a position, recounted each time a transcript is read).
+
+    >>> turn_key({"uuid": "u7", "index": 3}), turn_key({"index": 3})
+    ('u7', 3)
+    """
+    return turn.get("uuid") or turn.get("index")
+
+
+def vector_jump(
+    vectors: Mapping[Hashable, Sequence[float]],
+    *,
+    max_distance: float,
+    key: Callable[[dict[str, Any]], Hashable] = turn_key,
+) -> Callable[[dict[str, Any], dict[str, Any]], bool]:
+    """A ``split_on`` for :func:`segment`: the cosine distance between the vectors of two
+    adjacent turns is over ``max_distance``. ``vectors`` are by ``key(turn)``; a pair in
+    which one has no vector, a zero vector, or a length unlike the other's never splits.
+
+    >>> split = vector_jump({0: [1, 0], 1: [1, 0.1], 2: [0, 1]}, max_distance=0.5)
+    >>> split({"index": 0}, {"index": 1}), split({"index": 1}, {"index": 2})
+    (False, True)
+    >>> split({"index": 2}, {"index": 3})
+    False
+    """
+
+    def jumped(prev: dict[str, Any], turn: dict[str, Any]) -> bool:
+        a, b = vectors.get(key(prev)), vectors.get(key(turn))
+        if a is None or b is None or len(a) != len(b):
+            return False
+        norms = sqrt(sum(x * x for x in a)) * sqrt(sum(x * x for x in b))
+        if not norms:
+            return False
+        dot = sum(x * y for x, y in zip(a, b))
+        return 1 - dot / norms > max_distance
+
+    return jumped
+
+
+def _has_prose(turn: dict[str, Any]) -> bool:
+    text = (turn.get("user_prompt") or "") + (turn.get("assistant_summary") or "")
+    return bool(text.strip()) and not is_compact_summary(turn)
+
+
 def segment(
     turns: list[dict[str, Any]],
     *,
     gap_hours: float = DFLT_GAP_HOURS,
     file_window: int = DFLT_FILE_WINDOW,
+    split_on: Callable[[dict[str, Any], dict[str, Any]], bool] | None = None,
 ) -> list[dict[str, Any]]:
     """Cut ``turns`` into episodes; see the module docstring for the rules.
 
     Each episode is a dict: ``start_index``, ``end_index`` (turn indexes, inclusive),
-    ``starts_on`` (``start``, ``compact``, ``away``, ``gap`` or ``files``), ``turns``
-    (the turn records), ``files`` (sorted), and ``recap`` (or ``""``).
+    ``starts_on`` (``start``, ``compact``, ``away``, ``gap``, ``files`` or ``topic``),
+    ``turns`` (the turn records), ``files`` (sorted), and ``recap`` (or ``""``).
+
+    ``split_on(previous_turn, turn)`` is asked when no other rule cuts. The previous
+    turn is the episode's last one with prose (a prompt or a summary of its answer);
+    compaction summaries are never passed (their text is not what anyone was doing).
     """
     episodes: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
@@ -229,6 +284,10 @@ def segment(
                 now = turn_files(turn)
                 if recent and now and not (recent & now):
                     reason = "files"
+            if not reason and not summary and split_on is not None:
+                prev = next((t for t in reversed(current) if _has_prose(t)), None)
+                if prev is not None and split_on(prev, turn):
+                    reason = "topic"
             if reason:
                 if summary and not away_recap:  # the summary recaps what just closed
                     compact_recap = _summary_text(turn)
@@ -272,7 +331,7 @@ def episodes(
     if (session.get("kind") or "session") != "session":
         return []
     out = []
-    for position, ep in enumerate(segment(turns)):
+    for position, ep in enumerate(segment(turns, split_on=ctx.get("split_on"))):
         first, last = ep["turns"][0], ep["turns"][-1]
         prompts = [
             (t.get("user_prompt") or "").strip()[:PROMPT_CHARS]
