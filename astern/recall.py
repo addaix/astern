@@ -65,10 +65,12 @@ SESSION_KINDS = frozenset({"session"})
 SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 
 #: The grains :func:`recall` searches when ``grains="all"`` (the default) and
-#: ``include_subagents`` is not set — the two that answer "what was decided" /
-#: "what was actually tried" by *this* session. ``subagent_turns`` joins only
-#: when named explicitly or ``include_subagents=True``.
-DFLT_RECALL_GRAINS = ("session_synopses", "session_turns")
+#: ``include_subagents`` is not set — the ones that answer "what was decided" /
+#: "what was actually tried" by *this* session. ``episodes`` joined after a
+#: comparison on real questions (astern#55: precision@5 over 8 questions, 14/40
+#: against 11/40 for the other two, at the same text length per hit).
+#: ``subagent_turns`` joins only when named explicitly or ``include_subagents=True``.
+DFLT_RECALL_GRAINS = ("session_synopses", "session_turns", "episodes")
 
 #: How much of an episode's text a record carries, and of each part of it: the recap
 #: first (the best summary there is), then the prompts, then the closing answer.
@@ -826,9 +828,9 @@ def _recall_grain_names(grains: str, *, include_subagents: bool) -> list[str]:
     ask.
 
     >>> _recall_grain_names('all', include_subagents=False)
-    ['session_synopses', 'session_turns']
+    ['session_synopses', 'session_turns', 'episodes']
     >>> _recall_grain_names('all', include_subagents=True)
-    ['session_synopses', 'session_turns', 'subagent_turns']
+    ['session_synopses', 'session_turns', 'episodes', 'subagent_turns']
     >>> _recall_grain_names('subagent_turns', include_subagents=False)
     ['subagent_turns']
     """

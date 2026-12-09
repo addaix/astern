@@ -425,7 +425,9 @@ def test_recall_returns_small_cited_hits(fake_ir):
 def test_recall_passes_the_project_filter_and_drops_companion_corpora(fake_ir, store):
     out = R.recall("x", project="astern", store=store)
     (_, corpora, kwargs) = next(c for c in fake_ir if c[0] == "discover")
+    # episodes is a default grain, but this machine has not built it: searched without it
     assert corpora == ("session_synopses", "session_turns")
+    assert any("not built: episodes" in note for note in out["notes"])
     # The store resolves a project to its session ids — a vd filter has no
     # substring operator, and s2's cwd (/p/other) is not this project's.
     assert kwargs["filter"] == {"session_id": {"$in": ["s1"]}}
