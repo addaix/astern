@@ -356,3 +356,68 @@ def test_agent_config_inside_a_worktree_is_not_a_topic_file():
         ]
     }
     assert turn_files(turn) == {"/r/repo/.claude/worktrees/feat/src/a.py"}
+
+
+# --- a message injected hours into a turn (#60) ---------------------------------------
+
+
+def _late(
+    index, *, inj_at="2026-12-01T19:00:00Z", ended="2026-12-01T20:00:00Z", text="redo it"
+):
+    """A turn whose work stopped at 10:05, then another session's message at ``inj_at``."""
+    turn = _t(index, ts="2026-12-01T10:00:00Z", files=["/a.py"], prompt="fix a")
+    turn["ended_at"] = ended
+    turn["injected"] = [
+        {"uuid": "m1", "after": "2026-12-01T10:05:00Z", "timestamp": inj_at, "text": text}
+    ]
+    return turn
+
+
+def test_a_message_hours_into_a_turn_starts_an_episode_there():
+    turns = [_t(0, ts="2026-12-01T09:50:00Z", files=["/a.py"]), _late(1)]
+    eps = segment(turns)
+    assert [(e["start_index"], e["end_index"], e["starts_on"]) for e in eps] == [
+        (0, 1, "start"),
+        (1, 1, "gap"),
+    ]
+    assert eps[0]["end"]["uuid"] == "m1" and eps[1]["start"]["uuid"] == "m1"
+
+
+@pytest.mark.parametrize(
+    "inj_at,ended",
+    [
+        ("2026-12-01T11:00:00Z", "2026-12-01T20:00:00Z"),  # within gap_hours of the work
+        ("2026-12-01T19:00:00Z", "2026-12-01T19:00:00Z"),  # nothing followed it
+    ],
+)
+def test_a_message_soon_after_work_or_setting_nothing_off_does_not_cut(inj_at, ended):
+    assert _cuts([_late(0, inj_at=inj_at, ended=ended)]) == [(0, 0, "start")]
+
+
+def test_a_turn_stored_before_injected_existed_is_cut_as_before():
+    turn = _late(0)
+    del turn["injected"]
+    assert _cuts([turn]) == [(0, 0, "start")]
+
+
+def test_the_episodes_on_both_sides_of_a_mid_turn_cut_say_so():
+    found = episodes({"session_id": "s"}, [_late(0, text="Another session: redo it")])
+    before, after = (f["evidence"] for f in found)
+    assert (
+        before["ended_at"] == "2026-12-01T10:05:00Z" and before["closing_summary"] == ""
+    )
+    assert before["prompts"] == ["fix a"] and "start_uuid" not in before
+    assert after["started_at"] == "2026-12-01T19:00:00Z" and after["start_uuid"] == "m1"
+    assert after["prompts"] == ["Another session: redo it"]
+    assert (
+        after["closing_summary"] == "answer 0"
+        and after["ended_at"] == "2026-12-01T20:00:00Z"
+    )
+
+
+def test_recall_ids_stay_unique_when_an_episode_starts_inside_a_turn():
+    store = MemoryStore()
+    store.sessions["s1"] = {"session_id": "s1", "kind": "session"}
+    store.turns["s1"] = [_late(0)]
+    ids = [r["id"] for r in R.records("episodes", store=store)]
+    assert ids == ["s1:ep0", "s1:ep0-m1"]

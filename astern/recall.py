@@ -451,8 +451,10 @@ def _episode_records(
             continue
         start = ev.get("start_index")
         n_turns = int(ev.get("n_turns") or 1)
+        # an episode that starts inside a turn shares its start_index with the one before
+        inside = f"-{ev['start_uuid'] or f'p{position}'}" if "start_uuid" in ev else ""
         yield {
-            "id": f"{sid}:ep{start if start is not None else f'p{position}'}",
+            "id": f"{sid}:ep{start if start is not None else f'p{position}'}{inside}",
             "text": text,
             **fields,
             "started_at": ev.get("started_at") or "",

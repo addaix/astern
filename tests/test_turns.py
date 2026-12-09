@@ -348,3 +348,48 @@ def test_a_resume_does_not_end_the_previous_turn():
     assert [ep["starts_on"] for ep in segment(turns)][-1] in ("gap", "away")
     turns[0]["system"] = [s for s in turns[0]["system"] if s["subtype"] != "away_summary"]
     assert [ep["starts_on"] for ep in segment(turns)] == ["start", "gap"]
+
+
+def test_a_turn_keeps_its_injected_messages_with_the_work_before_each():
+    from astern.turns import iter_turns
+
+    recs = [
+        {
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-12-01T10:00:00Z",
+            "message": {"role": "user", "content": "fix the bug"},
+        },
+        {
+            "type": "assistant",
+            "uuid": "a1",
+            "timestamp": "2026-12-01T10:05:00Z",
+            "message": {"id": "m1", "content": [{"type": "text", "text": "Fixed."}]},
+        },
+        {
+            "type": "user",
+            "uuid": "x1",
+            "isMeta": True,
+            "timestamp": "2026-12-01T19:00:00Z",
+            "message": {
+                "role": "user",
+                "content": "Another Claude session sent a message: redo it",
+            },
+        },
+        {
+            "type": "assistant",
+            "uuid": "a2",
+            "timestamp": "2026-12-01T19:10:00Z",
+            "message": {"id": "m2", "content": [{"type": "text", "text": "Redone."}]},
+        },
+    ]
+    (turn,) = iter_turns(recs)
+    assert turn["injected"] == [
+        {
+            "uuid": "x1",
+            "timestamp": "2026-12-01T19:00:00Z",
+            "after": "2026-12-01T10:05:00Z",
+            "text": "Another Claude session sent a message: redo it",
+        }
+    ]
+    assert turn["ended_at"] == "2026-12-01T19:10:00Z"

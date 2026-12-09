@@ -15,7 +15,13 @@ A new episode starts before a turn when one of these says the topic changed:
 - ``gap``: more than ``gap_hours`` passed between the end of the previous turn (the
   latest of its start plus its ``turn_duration`` and its last work record: an
   assistant line, a tool result, a ``turn_duration`` or ``stop_hook_summary``; what a
-  resume or an away recap writes is not work) and this one;
+  resume or an away recap writes is not work) and this one. Also *inside* a turn: a
+  message injected into it (another session's message, a task notification: the turn's
+  ``injected`` records) more than ``gap_hours`` after the work before it, when work
+  followed, starts a new episode there. That turn then ends one episode (``ended_at`` is
+  the work before the message, and it has no closing answer of its own) and starts the
+  next (``start_uuid`` is the message's, its first prompt the message). Turn-level
+  facts (files, tools) count in both;
 - ``files``: the turn reads or edits project files, the episode's last ``file_window``
   turns did too, and the two sets share none. Files under a ``.claude`` folder (skills,
   plans, memory, read because instructions say so) are not about the topic and are
@@ -247,7 +253,9 @@ def segment(
 
     Each episode is a dict: ``start_index``, ``end_index`` (turn indexes, inclusive),
     ``starts_on`` (``start``, ``compact``, ``away``, ``gap``, ``files`` or ``topic``),
-    ``turns`` (the turn records), ``files`` (sorted), and ``recap`` (or ``""``).
+    ``turns`` (the turn records), ``files`` (sorted), and ``recap`` (or ``""``); and
+    ``start`` / ``end``, the injected record it starts at or ends before, when it starts
+    or ends inside a turn.
 
     ``split_on(previous_turn, turn)`` is asked when no other rule cuts. The previous
     turn is the episode's last one with prose (a prompt or a summary of its answer);
@@ -257,19 +265,26 @@ def segment(
     current: list[dict[str, Any]] = []
     starts_on, pending = "start", ""
     away_recap, compact_recap = "", ""
+    start: dict[str, Any] | None = None  # the injected record the episode started at
 
-    def close():
-        nonlocal current, away_recap, compact_recap
+    def close(end: dict[str, Any] | None = None):
+        nonlocal current, away_recap, compact_recap, start
         if current and not all(
             is_compact_summary(t) and not (t.get("assistant_summary") or "").strip()
             for t in current
         ):
             episodes.append(
-                _episode(current, starts_on, recap=away_recap or compact_recap)
+                _episode(
+                    current,
+                    starts_on,
+                    recap=away_recap or compact_recap,
+                    start=start,
+                    end=end,
+                )
             )
         elif current and episodes and not episodes[-1]["recap"]:
             episodes[-1]["recap"] = away_recap or compact_recap
-        current, away_recap, compact_recap = [], "", ""
+        current, away_recap, compact_recap, start = [], "", "", None
 
     for turn in turns:
         summary = is_compact_summary(turn)
@@ -296,6 +311,9 @@ def segment(
             elif summary and not compact_recap:
                 compact_recap = _summary_text(turn)
         current.append(turn)
+        for inj in late_injections(turn, gap_hours=gap_hours):
+            close(end=inj)  # the turn ends this episode at the work before the message...
+            current, starts_on, start = [turn], "gap", inj  # ...and starts the next
         pending, recap = _closing(turn)
         if recap:
             away_recap = recap[:RECAP_CHARS]
@@ -311,9 +329,16 @@ def _summary_text(turn: dict[str, Any]) -> str:
 
 
 def _episode(
-    turns: list[dict[str, Any]], starts_on: str, *, recap: str
+    turns: list[dict[str, Any]],
+    starts_on: str,
+    *,
+    recap: str,
+    start: dict[str, Any] | None = None,
+    end: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    """An episode of ``turns``; ``start``/``end``: the injected records it starts at or
+    ends before, when it starts or ends inside a turn."""
+    ep = {
         "start_index": turns[0].get("index"),
         "end_index": turns[-1].get("index"),
         "starts_on": starts_on,
@@ -321,9 +346,39 @@ def _episode(
         "files": sorted(set().union(*(turn_files(t) for t in turns))),
         "recap": recap,
     }
+    if start is not None:
+        ep["start"] = start
+    if end is not None:
+        ep["end"] = end
+    return ep
 
 
-@lens("episodes", version=2, kind="H")
+def late_injections(turn: dict[str, Any], *, gap_hours: float) -> list[dict[str, Any]]:
+    """The turn's injected records that arrived more than ``gap_hours`` after the work
+    before them, and that work followed (one with nothing after it set nothing off).
+
+    >>> turn = {"ended_at": "2026-12-01T20:00:00Z", "injected": [
+    ...     {"uuid": "m1", "after": "2026-12-01T10:00:00Z", "timestamp": "2026-12-01T10:30:00Z"},
+    ...     {"uuid": "m2", "after": "2026-12-01T10:40:00Z", "timestamp": "2026-12-01T19:00:00Z"}]}
+    >>> [i["uuid"] for i in late_injections(turn, gap_hours=4)]
+    ['m2']
+    >>> late_injections({**turn, "ended_at": "2026-12-01T19:00:00Z"}, gap_hours=4)
+    []
+    """
+    ended = _when(turn.get("ended_at") or "")
+    out = []
+    for inj in turn.get("injected") or []:
+        if not isinstance(inj, dict):
+            continue
+        after, at = _when(inj.get("after") or ""), _when(inj.get("timestamp") or "")
+        if after is None or at is None or ended is None or ended <= at:
+            continue
+        if (at - after).total_seconds() / 3600 > gap_hours:
+            out.append(inj)
+    return out
+
+
+@lens("episodes", version=3, kind="H")
 def episodes(
     session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
 ) -> list[dict[str, Any]]:
@@ -333,27 +388,40 @@ def episodes(
     out = []
     for position, ep in enumerate(segment(turns, split_on=ctx.get("split_on"))):
         first, last = ep["turns"][0], ep["turns"][-1]
+        start, end = ep.get("start"), ep.get("end")
         prompts = [
             (t.get("user_prompt") or "").strip()[:PROMPT_CHARS]
             for t in ep["turns"]
             if (t.get("user_prompt") or "").strip() and not is_compact_summary(t)
         ]
+        if (
+            start is not None
+        ):  # started inside its first turn: that turn's prompt is not its
+            prompts = [
+                p for p in [str(start.get("text") or "").strip()[:PROMPT_CHARS]] if p
+            ] + (prompts[1:] if (first.get("user_prompt") or "").strip() else prompts)
         ev = {
             "position": position,
             "start_index": ep["start_index"],
             "end_index": ep["end_index"],
             "n_turns": len(ep["turns"]),
             "starts_on": ep["starts_on"],
-            "started_at": first.get("timestamp") or "",
-            "ended_at": last.get("ended_at") or last.get("timestamp") or "",
+            "started_at": (start or {}).get("timestamp") or first.get("timestamp") or "",
+            "ended_at": (end or {}).get("after")
+            or last.get("ended_at")
+            or last.get("timestamp")
+            or "",
             "end_uuid": last.get("uuid"),
             "files": ep["files"][:MAX_FILES],
             "n_files": len(ep["files"]),
             "prompts": prompts[:MAX_PROMPTS],
-            "closing_summary": (last.get("assistant_summary") or "").strip()[
-                :SUMMARY_CHARS
-            ],
+            # ended inside its last turn: that turn's last answer came after the cut
+            "closing_summary": ""
+            if end is not None
+            else (last.get("assistant_summary") or "").strip()[:SUMMARY_CHARS],
             "recap": ep["recap"],
         }
+        if start is not None:
+            ev["start_uuid"] = start.get("uuid") or ""
         out.append(finding("episodes", session, kind="episode", evidence=ev, turn=first))
     return out
