@@ -66,3 +66,63 @@ def test_the_lens_passes_the_signal_it_is_handed():
     turns = [_turn(0), _turn(1)]
     found = episodes({"session_id": "s"}, turns, split_on=lambda a, b: True)
     assert [f["evidence"]["starts_on"] for f in found] == ["start", "topic"]
+
+
+# --- turn vectors from recall's corpus (astern#54) -----------------------------------
+
+
+def _stored(**by_uuid):
+    from types import SimpleNamespace as R
+
+    return {
+        f"s:{u}": [R(surface_kind=k, vector=v) for k, v in surfaces]
+        for u, surfaces in by_uuid.items()
+    }
+
+
+def test_turn_vectors_average_the_prompt_surfaces_and_skip_what_was_not_indexed():
+    from astern.recall import turn_vectors
+
+    stored = _stored(
+        u1=[("user_prompt", [1.0, 0.0]), ("user_prompt", [0.0, 1.0])],
+        u2=[("assistant_summary", [0.0, 1.0])],  # a continuation: no prompt, no vector
+        u3=[
+            ("user_prompt", [1.0, 0.0]),
+            ("user_prompt", [1.0, 0.0, 0.0]),
+        ],  # unlike lengths
+    )
+    turns = [{"uuid": u} for u in ("u1", "u2", "u3", "u4")] + [{"index": 9}]
+    got = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    assert got == {"u1": [0.5, 0.5]}
+    both = turn_vectors(
+        "s",
+        turns,
+        kinds=("user_prompt", "assistant_summary"),
+        records_of=lambda a: stored.get(a, []),
+    )
+    assert both["u2"] == [0.0, 1.0]
+
+
+def test_topic_split_cuts_where_two_prompts_are_far_apart():
+    from astern.lenses.episodes import segment
+    from astern.recall import topic_split
+
+    stored = _stored(
+        a=[("user_prompt", [1.0, 0.0])],
+        b=[("user_prompt", [0.9, 0.1])],
+        c=[("user_prompt", [0.0, 1.0])],
+    )
+    turns = [
+        {
+            "index": i,
+            "uuid": u,
+            "user_prompt": f"prompt {u}",
+            "timestamp": f"2026-12-01T10:0{i}:00Z",
+        }
+        for i, u in enumerate("abc")
+    ]
+    split = topic_split("s", turns, records_of=lambda a: stored.get(a, []))
+    episodes = segment(turns, split_on=split)
+    assert [e["starts_on"] for e in episodes] == ["start", "topic"]
+    assert [e["start_index"] for e in episodes] == [0, 2]
+    assert segment(turns) == segment(turns, split_on=None)  # off by default

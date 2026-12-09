@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -631,6 +631,79 @@ def subagent_turn_records() -> list[dict[str, Any]]:
     instruction, not a human asking a question — never dilute ``session_turns``.
     """
     return list(records("subagent_turns"))
+
+
+#: the surfaces of a ``session_turns`` record whose vectors stand for its turn: the prompt
+#: only, measured on a real store (astern#54): the assistant's summary adds a vector to
+#: continuation turns, which then read as a new topic about half the time
+DFLT_TURN_VECTOR_KINDS = ("user_prompt",)
+#: the cosine distance between two prompts over which the episodes lens starts a new topic;
+#: measured on 150 sessions (1332 turns, 80 cuts by the other rules): 8 more cuts, of which 5 in a
+#: sample of 8 were real changes of subject
+DFLT_TOPIC_DISTANCE = 0.7
+
+
+def turn_vectors(
+    sid: str,
+    turns: Iterable[dict[str, Any]],
+    *,
+    kinds: Sequence[str] = DFLT_TURN_VECTOR_KINDS,
+    records_of: Callable[[str], Iterable[Any]] | None = None,
+) -> dict[Hashable, list[float]]:
+    """Each turn's vector, from recall's ``session_turns`` corpus: the mean of its surfaces of
+    ``kinds``, keyed as :func:`astern.lenses.episodes.turn_key` keys it. A turn that was not
+    indexed, or has no surface of those kinds, has none.
+
+    ``records_of(artifact_id)`` gives an artifact's stored records (each with
+    ``surface_kind`` and ``vector``); the default reads the local corpus through ``ir``'s
+    ledger, and never embeds anything.
+
+    >>> from types import SimpleNamespace as R
+    >>> stored = {"s:u1": [R(surface_kind="user_prompt", vector=[1.0, 0.0]),
+    ...                    R(surface_kind="assistant_summary", vector=[0.0, 1.0])],
+    ...           "s:u2": [R(surface_kind="assistant_summary", vector=[0.0, 1.0])]}
+    >>> turn_vectors("s", [{"uuid": "u1"}, {"uuid": "u2"}, {"uuid": "u3"}],
+    ...              records_of=lambda a: stored.get(a, []))
+    {'u1': [1.0, 0.0]}
+    """
+    from astern.lenses.episodes import turn_key
+
+    if records_of is None:
+        retrieve = _ir().retrieve
+        store = _ir().CorpusStore.local("session_turns")
+
+        def records_of(artifact_id: str) -> list[Any]:
+            try:
+                return retrieve.records_for_artifact(store, artifact_id)
+            except KeyError:  # not indexed (yet): no vector, never an error
+                return []
+
+    wanted, out = set(kinds), {}
+    for turn in turns:
+        if not turn.get("uuid"):
+            continue  # recall ids a turn by its uuid; one without was never indexed
+        vectors = [
+            list(r.vector)
+            for r in records_of(f"{sid}:{turn['uuid']}")
+            if r.surface_kind in wanted and r.vector is not None and len(r.vector)
+        ]
+        if vectors and len({len(v) for v in vectors}) == 1:
+            out[turn_key(turn)] = [sum(xs) / len(vectors) for xs in zip(*vectors)]
+    return out
+
+
+def topic_split(
+    sid: str,
+    turns: Sequence[dict[str, Any]],
+    *,
+    max_distance: float = DFLT_TOPIC_DISTANCE,
+    **vector_kw: Any,
+) -> Callable[[dict[str, Any], dict[str, Any]], bool]:
+    """A ``split_on`` for the episodes lens (``ctx["split_on"]``) that cuts where two prompts
+    of a session are further apart than ``max_distance``, with :func:`turn_vectors`."""
+    from astern.lenses.episodes import vector_jump
+
+    return vector_jump(turn_vectors(sid, turns, **vector_kw), max_distance=max_distance)
 
 
 def episode_records() -> list[dict[str, Any]]:
