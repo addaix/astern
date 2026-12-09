@@ -421,3 +421,95 @@ def test_recall_ids_stay_unique_when_an_episode_starts_inside_a_turn():
     store.turns["s1"] = [_late(0)]
     ids = [r["id"] for r in R.records("episodes", store=store)]
     assert ids == ["s1:ep0", "s1:ep0-m1"]
+
+
+# --- review round 1 of #70: stale times, several messages, recaps, compaction ---------
+
+
+def test_a_stale_prompt_time_is_not_idle_time():
+    """The turn's prompt says 02:00, but the turn before ended at 17:00: no work came before
+    the 19:00 message, so only two hours were idle, not seventeen."""
+    before = _t(0, ts="2026-12-01T16:00:00Z")
+    before["ended_at"] = "2026-12-01T17:00:00Z"
+    turn = _t(1, ts="2026-12-01T02:00:00Z")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [
+        {
+            "uuid": "m1",
+            "after": "2026-12-01T02:00:00Z",
+            "timestamp": "2026-12-01T19:00:00Z",
+        }
+    ]
+    assert [c[2] for c in _cuts([before, turn])] == ["start"]
+
+
+def test_several_messages_with_no_work_between_cut_once():
+    turn = _late(0)
+    turn["injected"].append(
+        {
+            "uuid": "m2",
+            "after": "2026-12-01T10:05:00Z",
+            "timestamp": "2026-12-01T19:30:00Z",
+        }
+    )
+    eps = segment([turn])
+    assert [e["starts_on"] for e in eps] == ["start", "gap"] and eps[1]["start"][
+        "uuid"
+    ] == "m1"
+
+
+def test_two_late_messages_with_work_between_cut_twice_in_order():
+    turn = _late(0, ended="2026-12-02T09:00:00Z")
+    turn["injected"].append(
+        {
+            "uuid": "m2",
+            "after": "2026-12-01T20:00:00Z",
+            "timestamp": "2026-12-02T08:00:00Z",
+        }
+    )
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn])]
+    assert [e["start_uuid"] if "start_uuid" in e else "" for e in found] == [
+        "",
+        "m1",
+        "m2",
+    ]
+    for e in found:  # no episode ends before it starts
+        assert e["ended_at"] >= e["started_at"]
+
+
+def test_an_away_recap_written_before_the_message_recaps_the_episode_it_closes():
+    turn = _late(0)
+    turn["system"] = [
+        {
+            "subtype": "away_summary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "content": "fixed a",
+        }
+    ]
+    eps = segment([turn])
+    assert eps[0]["recap"] == "fixed a" and eps[1]["recap"] == ""
+
+
+def test_a_compaction_summary_cut_mid_turn_keeps_the_next_turns_prompt():
+    from astern.lenses.episodes import COMPACT_SUMMARY_PREFIX
+
+    turn = _late(0)
+    turn["user_prompt"] = COMPACT_SUMMARY_PREFIX + " the summary."
+    turn["assistant_summary"] = "resumed"
+    after = _t(1, ts="2026-12-01T20:30:00Z", files=["/a.py"], prompt="and then b")
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn, after])]
+    assert found[-1]["prompts"] == ["redo it", "and then b"]
+
+
+def test_an_older_turns_version_is_read_again():
+    from astern import ledger
+    from astern.turns import TURNS_VERSION
+
+    fp = {"size": 10, "mtime": 1.0}
+    entry = {"source": {"fingerprint": fp}}  # stored before turns had a version
+    assert ledger.source_changed(entry, fp) is True
+    ledger.touch_source(
+        entry, path="p", home="h", fingerprint=fp, n_turns=1, last_uuid="u"
+    )
+    assert entry["source"]["turns_version"] == TURNS_VERSION
+    assert ledger.source_changed(entry, fp) is False

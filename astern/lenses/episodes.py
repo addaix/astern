@@ -286,6 +286,7 @@ def segment(
             episodes[-1]["recap"] = away_recap or compact_recap
         current, away_recap, compact_recap, start = [], "", "", None
 
+    previous: dict[str, Any] | None = None  # the turn before, in the whole session
     for turn in turns:
         summary = is_compact_summary(turn)
         if current:
@@ -311,14 +312,53 @@ def segment(
             elif summary and not compact_recap:
                 compact_recap = _summary_text(turn)
         current.append(turn)
-        for inj in late_injections(turn, gap_hours=gap_hours):
+        floors = [
+            w
+            for w in (
+                _ended(previous) if previous is not None else None,
+                _when((start or {}).get("timestamp") or ""),
+            )
+            if w is not None
+        ]
+        cuts = late_injections(turn, gap_hours=gap_hours, since=max(floors, default=None))
+        cut_at = None
+        for inj in cuts:
+            at = _when(inj.get("timestamp") or "")
+            # an away recap written in the idle time recaps the episode that closes here
+            for when, text in _away_summaries(turn):
+                if (
+                    text
+                    and when is not None
+                    and when <= at
+                    and (cut_at is None or when > cut_at)
+                ):
+                    away_recap = text[:RECAP_CHARS]
             close(end=inj)  # the turn ends this episode at the work before the message...
             current, starts_on, start = [turn], "gap", inj  # ...and starts the next
+            cut_at = at
         pending, recap = _closing(turn)
+        if cut_at is not None:  # only a recap written after the last cut is the new one's
+            later = [
+                t for w, t in _away_summaries(turn) if t and (w is None or w > cut_at)
+            ]
+            recap = later[-1] if later else ""
         if recap:
             away_recap = recap[:RECAP_CHARS]
+        previous = turn
     close()
     return episodes
+
+
+def _not_before(ended: str, started: str) -> str:
+    """``ended``, or ``started`` when a stale timestamp put the end first.
+
+    >>> _not_before("2026-12-01T10:00:00Z", "2026-12-01T15:00:00Z")
+    '2026-12-01T15:00:00Z'
+    >>> _not_before("2026-12-01T16:00:00Z", "2026-12-01T15:00:00Z")
+    '2026-12-01T16:00:00Z'
+    """
+    e, s = _when(ended), _when(started)
+    return started if e is not None and s is not None and e < s else ended
 
 
 def _summary_text(turn: dict[str, Any]) -> str:
@@ -353,9 +393,16 @@ def _episode(
     return ep
 
 
-def late_injections(turn: dict[str, Any], *, gap_hours: float) -> list[dict[str, Any]]:
+def late_injections(
+    turn: dict[str, Any], *, gap_hours: float, since: datetime | None = None
+) -> list[dict[str, Any]]:
     """The turn's injected records that arrived more than ``gap_hours`` after the work
     before them, and that work followed (one with nothing after it set nothing off).
+
+    The idle time is measured from the latest of the work before the record and ``since``
+    (the end of the turn before, the episode's own start): a prompt's stale timestamp never
+    stands for work that came later. Of several records with no work between them, the
+    first is the cut.
 
     >>> turn = {"ended_at": "2026-12-01T20:00:00Z", "injected": [
     ...     {"uuid": "m1", "after": "2026-12-01T10:00:00Z", "timestamp": "2026-12-01T10:30:00Z"},
@@ -366,16 +413,29 @@ def late_injections(turn: dict[str, Any], *, gap_hours: float) -> list[dict[str,
     []
     """
     ended = _when(turn.get("ended_at") or "")
-    out = []
+    out: list[dict[str, Any]] = []
     for inj in turn.get("injected") or []:
         if not isinstance(inj, dict):
             continue
         after, at = _when(inj.get("after") or ""), _when(inj.get("timestamp") or "")
         if after is None or at is None or ended is None or ended <= at:
             continue
+        if out and inj.get("after") == out[-1].get("after"):
+            continue  # no work since the last cut: it set nothing off of its own
+        if since is not None and since > after:
+            after = since
         if (at - after).total_seconds() / 3600 > gap_hours:
             out.append(inj)
     return out
+
+
+def _away_summaries(turn: dict[str, Any]) -> list[tuple[datetime | None, str]]:
+    """The turn's away recaps, with their times."""
+    return [
+        (_when(rec.get("timestamp") or ""), str(rec.get("content") or "").strip())
+        for rec in turn.get("system") or []
+        if isinstance(rec, dict) and rec.get("subtype") == "away_summary"
+    ]
 
 
 @lens("episodes", version=3, kind="H")
@@ -399,7 +459,12 @@ def episodes(
         ):  # started inside its first turn: that turn's prompt is not its
             prompts = [
                 p for p in [str(start.get("text") or "").strip()[:PROMPT_CHARS]] if p
-            ] + (prompts[1:] if (first.get("user_prompt") or "").strip() else prompts)
+            ] + (
+                prompts[1:]
+                if (first.get("user_prompt") or "").strip()
+                and not is_compact_summary(first)
+                else prompts
+            )
         ev = {
             "position": position,
             "start_index": ep["start_index"],
@@ -407,10 +472,13 @@ def episodes(
             "n_turns": len(ep["turns"]),
             "starts_on": ep["starts_on"],
             "started_at": (start or {}).get("timestamp") or first.get("timestamp") or "",
-            "ended_at": (end or {}).get("after")
-            or last.get("ended_at")
-            or last.get("timestamp")
-            or "",
+            "ended_at": _not_before(
+                (end or {}).get("after")
+                or last.get("ended_at")
+                or last.get("timestamp")
+                or "",
+                (start or {}).get("timestamp") or first.get("timestamp") or "",
+            ),
             "end_uuid": last.get("uuid"),
             "files": ep["files"][:MAX_FILES],
             "n_files": len(ep["files"]),

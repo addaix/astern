@@ -353,6 +353,11 @@ def _ended_at(user_msg: dict[str, Any], turn: list[dict[str, Any]]) -> str:
 
 #: How much of an injected message's text a turn keeps (:func:`_injected`).
 INJECTED_TEXT_CHARS = 300
+#: The shape of the turns :func:`iter_turns` extracts. Raise it when a field is added that
+#: lenses read (2: ``injected``): ``astern sync`` then re-reads every transcript once, even
+#: unchanged ones, so stored turns gain the field. Re-reading costs no tokens: turn indexes
+#: do not change, so the L lenses still skip what they have done.
+TURNS_VERSION = 2
 
 
 def _injected(
