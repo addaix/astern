@@ -468,7 +468,7 @@ def test_two_late_messages_with_work_between_cut_twice_in_order():
         }
     )
     found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn])]
-    assert [e["start_uuid"] if "start_uuid" in e else "" for e in found] == [
+    assert [e.get("start_uuid", "") for e in found] == [
         "",
         "m1",
         "m2",
