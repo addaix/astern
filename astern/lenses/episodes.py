@@ -185,6 +185,23 @@ def _ended(turn: dict[str, Any]) -> datetime | None:
     return max([start + timedelta(milliseconds=ms), *(e for e in ends if e is not None)])
 
 
+def _last_stamp(turn: dict[str, Any]) -> datetime | None:
+    """The latest time a turn's own records carry (its start, its last work, its kept
+    ``turn_duration`` / ``stop_hook_summary`` lines), never one computed from a duration.
+
+    >>> _last_stamp({"timestamp": "2026-12-01T09:00:00Z",
+    ...              "system": [{"subtype": "turn_duration", "durationMs": 36000000}]}).hour
+    9
+    """
+    stamps = [_when(turn.get("timestamp") or ""), _when(turn.get("ended_at") or "")]
+    stamps += [
+        _when(rec.get("timestamp") or "")
+        for rec in turn.get("system") or []
+        if isinstance(rec, dict) and rec.get("subtype") in WORK_SYSTEM_SUBTYPES
+    ]
+    return max((s for s in stamps if s is not None), default=None)
+
+
 def _idle_hours(prev: dict[str, Any], turn: dict[str, Any]) -> float | None:
     """Hours between the end of ``prev`` and the start of ``turn`` (``None``: unknown).
 
@@ -315,7 +332,7 @@ def segment(
         floors = [
             w
             for w in (
-                _ended(previous) if previous is not None else None,
+                _last_stamp(previous) if previous is not None else None,
                 _when((start or {}).get("timestamp") or ""),
             )
             if w is not None
@@ -336,12 +353,17 @@ def segment(
             close(end=inj)  # the turn ends this episode at the work before the message...
             current, starts_on, start = [turn], "gap", inj  # ...and starts the next
             cut_at = at
-        pending, recap = _closing(turn)
-        if cut_at is not None:  # only a recap written after the last cut is the new one's
+        if cut_at is None:
+            pending, recap = _closing(turn)
+        else:  # what was written before the last cut closed the episode before it
             later = [
-                t for w, t in _away_summaries(turn) if t and (w is None or w > cut_at)
+                rec
+                for rec in turn.get("system") or []
+                if isinstance(rec, dict)
+                and (w := _when(rec.get("timestamp") or "")) is not None
+                and w > cut_at
             ]
-            recap = later[-1] if later else ""
+            pending, recap = _closing({**turn, "system": later})
         if recap:
             away_recap = recap[:RECAP_CHARS]
         previous = turn
@@ -418,6 +440,7 @@ def late_injections(
         if not isinstance(inj, dict):
             continue
         after, at = _when(inj.get("after") or ""), _when(inj.get("timestamp") or "")
+        after = after or since  # no time for the work before: the floor still measures
         if after is None or at is None or ended is None or ended <= at:
             continue
         if out and inj.get("after") == out[-1].get("after"):

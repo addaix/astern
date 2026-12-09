@@ -355,8 +355,9 @@ def _ended_at(user_msg: dict[str, Any], turn: list[dict[str, Any]]) -> str:
 INJECTED_TEXT_CHARS = 300
 #: The shape of the turns :func:`iter_turns` extracts. Raise it when a field is added that
 #: lenses read (2: ``injected``): ``astern sync`` then re-reads every transcript once, even
-#: unchanged ones, so stored turns gain the field. Re-reading costs no tokens: turn indexes
-#: do not change, so the L lenses still skip what they have done.
+#: unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (``sync``
+#: runs only H lenses). A transcript last read by an older turn split may come back with
+#: more turns, shifting indexes that an L lens's ``through_index`` points at.
 TURNS_VERSION = 2
 
 

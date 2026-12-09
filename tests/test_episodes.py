@@ -513,3 +513,62 @@ def test_an_older_turns_version_is_read_again():
     )
     assert entry["source"]["turns_version"] == TURNS_VERSION
     assert ledger.source_changed(entry, fp) is False
+
+
+# --- review round 2 of #70 ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "rec",
+    [
+        {
+            "subtype": "away_summary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "content": "fixed a",
+        },
+        {
+            "subtype": "compact_boundary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "compactMetadata": {"trigger": "manual"},
+        },
+    ],
+)
+def test_a_recap_or_compact_used_by_a_mid_turn_cut_does_not_cut_again(rec):
+    turn = _late(0)
+    turn["system"] = [rec]
+    follow = _t(1, ts="2026-12-01T20:10:00Z", files=["/a.py"])
+    assert [c[2] for c in _cuts([turn, follow])] == ["start", "gap"]
+
+
+def test_a_message_without_a_time_for_the_work_before_is_measured_from_the_turn_before():
+    before = _t(0, ts="2026-12-01T09:00:00Z")
+    before["ended_at"] = "2026-12-01T09:30:00Z"
+    turn = _t(1, ts="")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [{"uuid": "m1", "after": "", "timestamp": "2026-12-01T19:00:00Z"}]
+    assert [c[2] for c in _cuts([before, turn])] == ["start", "gap"]
+
+
+def test_a_long_turn_duration_does_not_hide_a_late_message_in_the_next_turn():
+    before = _t(
+        0,
+        ts="2026-12-01T09:00:00Z",
+        system=[{"subtype": "turn_duration", "durationMs": 36_000_000}],
+    )
+    turn = _t(1, ts="2026-12-01T09:40:00Z")
+    turn["ended_at"] = "2026-12-01T22:00:00Z"
+    turn["injected"] = [
+        {
+            "uuid": "m1",
+            "after": "2026-12-01T09:45:00Z",
+            "timestamp": "2026-12-01T21:00:00Z",
+        }
+    ]
+    assert "gap" in [c[2] for c in _cuts([before, turn])]
+
+
+def test_no_episode_ends_before_it_starts_even_with_stale_times():
+    first = _t(0, ts="2026-12-01T15:00:00Z", files=["/a.py"])
+    stale = _t(1, ts="2026-12-01T02:00:00Z", files=["/a.py"])  # a stale, earlier stamp
+    (ev,) = (f["evidence"] for f in episodes({"session_id": "s"}, [first, stale]))
+    assert ev["ended_at"] >= ev["started_at"]
