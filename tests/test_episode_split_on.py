@@ -1,5 +1,7 @@
 """``segment(split_on=...)``: an extra cut signal, from vectors computed elsewhere (#54)."""
 
+import pytest
+
 from astern.lenses.episodes import (
     COMPACT_SUMMARY_PREFIX,
     episodes,
@@ -92,8 +94,11 @@ def test_turn_vectors_average_the_prompt_surfaces_and_skip_what_was_not_indexed(
         ],  # unlike lengths
     )
     turns = [{"uuid": u} for u in ("u1", "u2", "u3", "u4")] + [{"index": 9}]
-    got = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    got = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
     assert got == {"u1": [0.5, 0.5]}
+    # carried: a turn without a prompt of its own stands for the last prompt before it
+    carried = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    assert carried == {k: [0.5, 0.5] for k in ("u1", "u2", "u3", "u4", 9)}
     both = turn_vectors(
         "s",
         turns,
@@ -126,3 +131,46 @@ def test_topic_split_cuts_where_two_prompts_are_far_apart():
     assert [e["starts_on"] for e in episodes] == ["start", "topic"]
     assert [e["start_index"] for e in episodes] == [0, 2]
     assert segment(turns) == segment(turns, split_on=None)  # off by default
+
+
+def test_a_continuation_between_two_prompts_does_not_hide_the_topic_change():
+    """The lens compares a turn with the last earlier one with prose, often a continuation
+    (a summary, no prompt): carried, it stands for the prompt before it."""
+    from astern.lenses.episodes import segment
+    from astern.recall import topic_split
+
+    stored = _stored(a=[("user_prompt", [1.0, 0.0])], c=[("user_prompt", [0.0, 1.0])])
+    turns = [
+        {
+            "index": 0,
+            "uuid": "a",
+            "user_prompt": "about x",
+            "timestamp": "2026-12-01T10:00:00Z",
+        },
+        {
+            "index": 1,
+            "uuid": "b",
+            "assistant_summary": "went on",
+            "timestamp": "2026-12-01T10:01:00Z",
+        },
+        {
+            "index": 2,
+            "uuid": "c",
+            "user_prompt": "about y",
+            "timestamp": "2026-12-01T10:02:00Z",
+        },
+    ]
+    split = topic_split("s", turns, records_of=lambda a: stored.get(a, []))
+    assert [e["starts_on"] for e in segment(turns, split_on=split)] == ["start", "topic"]
+
+
+def test_a_corpus_never_built_is_an_error_and_is_not_created(tmp_path, monkeypatch):
+    pytest.importorskip("ir")
+    import ir.config
+
+    from astern.recall import turn_vectors
+
+    monkeypatch.setattr(ir.config, "data_dir", lambda: tmp_path)
+    with pytest.raises(FileNotFoundError, match="astern index"):
+        turn_vectors("s", [{"uuid": "u"}])
+    assert not (tmp_path / "corpora").exists()

@@ -638,8 +638,8 @@ def subagent_turn_records() -> list[dict[str, Any]]:
 #: continuation turns, which then read as a new topic about half the time
 DFLT_TURN_VECTOR_KINDS = ("user_prompt",)
 #: the cosine distance between two prompts over which the episodes lens starts a new topic;
-#: measured on 150 sessions (1332 turns, 80 cuts by the other rules): 8 more cuts, of which 5 in a
-#: sample of 8 were real changes of subject
+#: measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over
+#: continuation turns: 15 more cuts, of which 9 were real changes of subject (astern#54)
 DFLT_TOPIC_DISTANCE = 0.7
 
 
@@ -649,47 +649,76 @@ def turn_vectors(
     *,
     kinds: Sequence[str] = DFLT_TURN_VECTOR_KINDS,
     records_of: Callable[[str], Iterable[Any]] | None = None,
+    carry: bool = True,
 ) -> dict[Hashable, list[float]]:
     """Each turn's vector, from recall's ``session_turns`` corpus: the mean of its surfaces of
-    ``kinds``, keyed as :func:`astern.lenses.episodes.turn_key` keys it. A turn that was not
-    indexed, or has no surface of those kinds, has none.
+    ``kinds``, keyed as :func:`astern.lenses.episodes.turn_key` keys it.
+
+    A turn with no surface of those kinds (a continuation, with no prompt of its own) takes
+    the vector of the last turn before it that had one when ``carry`` is on, so the episodes
+    lens, which compares a turn with the last one before it that has prose, compares prompt
+    with prompt. A turn before any vector has none.
 
     ``records_of(artifact_id)`` gives an artifact's stored records (each with
     ``surface_kind`` and ``vector``); the default reads the local corpus through ``ir``'s
-    ledger, and never embeds anything.
+    ledger, never embeds anything, and raises :class:`FileNotFoundError` when the corpus was
+    never built (``astern index``) rather than creating it empty.
 
     >>> from types import SimpleNamespace as R
     >>> stored = {"s:u1": [R(surface_kind="user_prompt", vector=[1.0, 0.0]),
     ...                    R(surface_kind="assistant_summary", vector=[0.0, 1.0])],
     ...           "s:u2": [R(surface_kind="assistant_summary", vector=[0.0, 1.0])]}
-    >>> turn_vectors("s", [{"uuid": "u1"}, {"uuid": "u2"}, {"uuid": "u3"}],
-    ...              records_of=lambda a: stored.get(a, []))
+    >>> turns = [{"uuid": "u0"}, {"uuid": "u1"}, {"uuid": "u2"}]
+    >>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    {'u1': [1.0, 0.0], 'u2': [1.0, 0.0]}
+    >>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
     {'u1': [1.0, 0.0]}
     """
     from astern.lenses.episodes import turn_key
 
     if records_of is None:
-        retrieve = _ir().retrieve
-        store = _ir().CorpusStore.local("session_turns")
-
-        def records_of(artifact_id: str) -> list[Any]:
-            try:
-                return retrieve.records_for_artifact(store, artifact_id)
-            except KeyError:  # not indexed (yet): no vector, never an error
-                return []
-
-    wanted, out = set(kinds), {}
+        records_of = _corpus_records("session_turns", kinds=kinds)
+    wanted, out, last = set(kinds), {}, None
     for turn in turns:
-        if not turn.get("uuid"):
-            continue  # recall ids a turn by its uuid; one without was never indexed
-        vectors = [
-            list(r.vector)
-            for r in records_of(f"{sid}:{turn['uuid']}")
-            if r.surface_kind in wanted and r.vector is not None and len(r.vector)
-        ]
+        # recall ids a turn by its uuid; one without is indexed by its position, which is
+        # recounted each time a transcript is read, so it is not trusted to name the same turn
+        vectors = (
+            [
+                [float(x) for x in r.vector]
+                for r in records_of(f"{sid}:{turn['uuid']}")
+                if r.surface_kind in wanted and r.vector is not None and len(r.vector)
+            ]
+            if turn.get("uuid")
+            else []
+        )
         if vectors and len({len(v) for v in vectors}) == 1:
-            out[turn_key(turn)] = [sum(xs) / len(vectors) for xs in zip(*vectors)]
+            last = [sum(xs) / len(vectors) for xs in zip(*vectors)]
+            out[turn_key(turn)] = last
+        elif carry and last is not None:
+            out[turn_key(turn)] = last
     return out
+
+
+def _corpus_records(name: str, *, kinds: Sequence[str]) -> Callable[[str], list[Any]]:
+    """``records_of`` over the local corpus ``name``, which must have been built."""
+    ir = _ir()
+    from ir.config import data_dir, safe_name
+    from ir.retrieve import NoLedgerEntry, records_for_artifact
+
+    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+        raise FileNotFoundError(
+            f"the {name!r} corpus is not built on this machine: run `astern index` first"
+        )
+    store = ir.CorpusStore.local(name)
+    kind = kinds[0] if len(kinds) == 1 else None  # one kind: ir filters it
+
+    def records_of(artifact_id: str) -> list[Any]:
+        try:
+            return records_for_artifact(store, artifact_id, surface_kind=kind)
+        except NoLedgerEntry:  # not indexed (yet): no vector. A stale ledger still raises
+            return []
+
+    return records_of
 
 
 def topic_split(
