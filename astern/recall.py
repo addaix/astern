@@ -165,7 +165,8 @@ _MISSING_IR = (
 
 
 def _ir():
-    """Import ``ir``, or say what to install. The one place ``ir`` is imported."""
+    """Import ``ir``, or say what to install. Called before any other ``ir`` import, so a
+    missing ``ir`` always gets this message."""
     try:
         import ir
     except ImportError as e:  # pragma: no cover - exercised by the message test
@@ -639,7 +640,7 @@ def subagent_turn_records() -> list[dict[str, Any]]:
 DFLT_TURN_VECTOR_KINDS = ("user_prompt",)
 #: the cosine distance between two prompts over which the episodes lens starts a new topic;
 #: measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over
-#: continuation turns: 15 more cuts, of which 9 were real changes of subject (astern#54)
+#: continuation turns: 14 more cuts, of which 9 were real changes of subject (astern#54)
 DFLT_TOPIC_DISTANCE = 0.7
 
 
@@ -657,7 +658,9 @@ def turn_vectors(
     A turn with no surface of those kinds (a continuation, with no prompt of its own) takes
     the vector of the last turn before it that had one when ``carry`` is on, so the episodes
     lens, which compares a turn with the last one before it that has prose, compares prompt
-    with prompt. A turn before any vector has none.
+    with prompt. A turn before any vector has none; a compaction summary neither has one nor
+    passes one on. The carry runs across cuts made by the other rules: the first prompt after
+    such a cut is compared with the last one before it, a topic cut there is redundant.
 
     ``records_of(artifact_id)`` gives an artifact's stored records (each with
     ``surface_kind`` and ``vector``); the default reads the local corpus through ``ir``'s
@@ -674,12 +677,16 @@ def turn_vectors(
     >>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
     {'u1': [1.0, 0.0]}
     """
-    from astern.lenses.episodes import turn_key
+    from astern.lenses.episodes import is_compact_summary, turn_key
 
     if records_of is None:
         records_of = _corpus_records("session_turns", kinds=kinds)
     wanted, out, last = set(kinds), {}, None
     for turn in turns:
+        if is_compact_summary(turn):
+            # recall indexes the summary as its prompt, but the lens never compares with it:
+            # neither a vector of its own nor one to pass on
+            continue
         # recall ids a turn by its uuid; one without is indexed by its position, which is
         # recounted each time a transcript is read, so it is not trusted to name the same turn
         vectors = (
@@ -710,6 +717,12 @@ def _corpus_records(name: str, *, kinds: Sequence[str]) -> Callable[[str], list[
             f"the {name!r} corpus is not built on this machine: run `astern index` first"
         )
     store = ir.CorpusStore.local(name)
+    if (
+        next(iter(store.ledger_items()), None) is None
+    ):  # left by a failed or partial build
+        raise FileNotFoundError(
+            f"the {name!r} corpus on this machine is empty: run `astern index` first"
+        )
     kind = kinds[0] if len(kinds) == 1 else None  # one kind: ir filters it
 
     def records_of(artifact_id: str) -> list[Any]:

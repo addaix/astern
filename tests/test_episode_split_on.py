@@ -174,3 +174,31 @@ def test_a_corpus_never_built_is_an_error_and_is_not_created(tmp_path, monkeypat
     with pytest.raises(FileNotFoundError, match="astern index"):
         turn_vectors("s", [{"uuid": "u"}])
     assert not (tmp_path / "corpora").exists()
+
+
+def test_a_compaction_summary_neither_has_a_vector_nor_passes_one_on():
+    from astern.lenses.episodes import COMPACT_SUMMARY_PREFIX
+    from astern.recall import turn_vectors
+
+    stored = _stored(a=[("user_prompt", [1.0, 0.0])], s=[("user_prompt", [0.0, 1.0])])
+    turns = [
+        {"uuid": "a", "user_prompt": "about x"},
+        {"uuid": "s", "user_prompt": COMPACT_SUMMARY_PREFIX + " the summary"},
+        {"uuid": "b", "assistant_summary": "went on"},
+    ]
+    got = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    assert got == {"a": [1.0, 0.0], "b": [1.0, 0.0]}
+
+
+def test_a_built_but_empty_corpus_is_an_error(tmp_path, monkeypatch):
+    pytest.importorskip("ir")
+    import ir.config
+
+    from astern.recall import _corpus_records
+
+    monkeypatch.setattr(ir.config, "data_dir", lambda: tmp_path)
+    (tmp_path / "corpora" / ir.config.safe_name("session_turns")).mkdir(parents=True)
+    mem = ir.CorpusStore.memory()
+    monkeypatch.setattr(ir.CorpusStore, "local", classmethod(lambda cls, name: mem))
+    with pytest.raises(FileNotFoundError, match="empty"):
+        _corpus_records("session_turns", kinds=("user_prompt",))
