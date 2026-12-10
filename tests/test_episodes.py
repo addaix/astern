@@ -572,3 +572,65 @@ def test_no_episode_ends_before_it_starts_even_with_stale_times():
     stale = _t(1, ts="2026-12-01T02:00:00Z", files=["/a.py"])  # a stale, earlier stamp
     (ev,) = (f["evidence"] for f in episodes({"session_id": "s"}, [first, stale]))
     assert ev["ended_at"] >= ev["started_at"]
+
+
+# --- review round 3 of #70 ------------------------------------------------------------
+
+
+def test_an_episode_ending_at_a_message_closes_on_what_was_said_before_it():
+    turn = _late(0)
+    turn["injected"][0]["before_text"] = "a is fixed"
+    before, after = (f["evidence"] for f in episodes({"session_id": "s"}, [turn]))
+    assert (
+        before["closing_summary"] == "a is fixed"
+        and after["closing_summary"] == "answer 0"
+    )
+
+
+def test_injected_records_keep_the_last_words_before_them():
+    from astern.turns import _injected
+
+    turn = [
+        {
+            "type": "assistant",
+            "timestamp": "t1",
+            "message": {"content": [{"type": "text", "text": "done with a"}]},
+        },
+        {
+            "type": "user",
+            "isMeta": True,
+            "uuid": "m",
+            "timestamp": "t9",
+            "message": {"content": "go on"},
+        },
+    ]
+    (inj,) = _injected({"timestamp": "t0"}, turn)
+    assert inj["before_text"] == "done with a"
+
+
+def test_a_cut_without_a_time_for_the_work_before_ends_at_the_message():
+    before = _t(0, ts="2026-12-01T09:00:00Z")
+    before["ended_at"] = "2026-12-01T09:30:00Z"
+    turn = _t(1, ts="", prompt="q")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [
+        {"uuid": "m1", "after": "", "timestamp": "2026-12-01T19:00:00Z", "text": "go"}
+    ]
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [before, turn])]
+    assert found[0]["ended_at"] <= found[1]["started_at"] == "2026-12-01T19:00:00Z"
+
+
+def test_a_compaction_turn_cut_mid_turn_leaves_no_empty_episode():
+    from astern.lenses.episodes import COMPACT_SUMMARY_PREFIX
+
+    turn = _late(0)
+    turn["user_prompt"] = COMPACT_SUMMARY_PREFIX + " the summary."
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn])]
+    assert [e.get("start_uuid", "") for e in found] == ["m1"]
+
+
+def test_an_untimed_recap_after_a_cut_belongs_to_the_new_episode():
+    turn = _late(0)
+    turn["system"] = [{"subtype": "away_summary", "content": "redid a"}]
+    eps = segment([turn])
+    assert eps[0]["recap"] == "" and eps[-1]["recap"] == "redid a"

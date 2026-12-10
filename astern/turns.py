@@ -353,6 +353,7 @@ def _ended_at(user_msg: dict[str, Any], turn: list[dict[str, Any]]) -> str:
 
 #: How much of an injected message's text a turn keeps (:func:`_injected`).
 INJECTED_TEXT_CHARS = 300
+INJECTED_BEFORE_CHARS = 1200
 #: The shape of the turns :func:`iter_turns` extracts. Raise it when a field is added that
 #: lenses read (2: ``injected``): ``astern sync`` then re-reads every transcript once, even
 #: unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (``sync``
@@ -365,7 +366,8 @@ def _injected(
     user_msg: dict[str, Any], turn: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """The injected (``isMeta``) user records that fell inside the turn, each with the time
-    of the work just before it (``after``: the prompt's, when no work came first).
+    of the work just before it (``after``: the prompt's, when no work came first) and the
+    assistant's last words before it (``before_text``).
 
     A message from another session or a background task's notification continues the
     turn it arrives in, even hours after its work ended, and the work it sets off is new:
@@ -377,8 +379,13 @@ def _injected(
     ...      "message": {"content": "<task-notification>done</task-notification> go on"}}])]
     ['t1']
     """
-    out, after = [], str(user_msg.get("timestamp") or "")
+    out, after, said = [], str(user_msg.get("timestamp") or ""), ""
     for m in turn:
+        if m.get("type") == "assistant":
+            said = next(
+                (t.strip() for t in reversed(_text_blocks(_content(m))) if t.strip()),
+                said,
+            )
         if is_work_record(m) and m.get("timestamp"):
             after = str(m["timestamp"])
         elif m.get("type") == "user" and m.get("isMeta") and m.get("timestamp"):
@@ -389,6 +396,9 @@ def _injected(
                     "timestamp": str(m["timestamp"]),
                     "after": after,
                     "text": text[:INJECTED_TEXT_CHARS],
+                    # the assistant's last words before it: the closing answer of an
+                    # episode that ends at this record
+                    "before_text": said[:INJECTED_BEFORE_CHARS],
                 }
             )
     return out

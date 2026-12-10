@@ -286,9 +286,16 @@ def segment(
 
     def close(end: dict[str, Any] | None = None):
         nonlocal current, away_recap, compact_recap, start
+        # at a cut, the last turn's answer came after it: it is not this episode's text
+        answered = [
+            ""
+            if (end is not None and i == len(current) - 1)
+            else t.get("assistant_summary")
+            for i, t in enumerate(current)
+        ]
         if current and not all(
-            is_compact_summary(t) and not (t.get("assistant_summary") or "").strip()
-            for t in current
+            is_compact_summary(t) and not (a or "").strip()
+            for t, a in zip(current, answered)
         ):
             episodes.append(
                 _episode(
@@ -329,15 +336,11 @@ def segment(
             elif summary and not compact_recap:
                 compact_recap = _summary_text(turn)
         current.append(turn)
-        floors = [
-            w
-            for w in (
-                _last_stamp(previous) if previous is not None else None,
-                _when((start or {}).get("timestamp") or ""),
-            )
-            if w is not None
-        ]
-        cuts = late_injections(turn, gap_hours=gap_hours, since=max(floors, default=None))
+        cuts = late_injections(
+            turn,
+            gap_hours=gap_hours,
+            since=_last_stamp(previous) if previous is not None else None,
+        )
         cut_at = None
         for inj in cuts:
             at = _when(inj.get("timestamp") or "")
@@ -360,8 +363,7 @@ def segment(
                 rec
                 for rec in turn.get("system") or []
                 if isinstance(rec, dict)
-                and (w := _when(rec.get("timestamp") or "")) is not None
-                and w > cut_at
+                and ((w := _when(rec.get("timestamp") or "")) is None or w > cut_at)
             ]
             pending, recap = _closing({**turn, "system": later})
         if recap:
@@ -422,7 +424,7 @@ def late_injections(
     before them, and that work followed (one with nothing after it set nothing off).
 
     The idle time is measured from the latest of the work before the record and ``since``
-    (the end of the turn before, the episode's own start): a prompt's stale timestamp never
+    (the end of the turn before, from its own records): a prompt's stale timestamp never
     stands for work that came later. Of several records with no work between them, the
     first is the cut.
 
@@ -496,7 +498,7 @@ def episodes(
             "starts_on": ep["starts_on"],
             "started_at": (start or {}).get("timestamp") or first.get("timestamp") or "",
             "ended_at": _not_before(
-                (end or {}).get("after")
+                ((end.get("after") or end.get("timestamp")) if end is not None else "")
                 or last.get("ended_at")
                 or last.get("timestamp")
                 or "",
@@ -507,9 +509,11 @@ def episodes(
             "n_files": len(ep["files"]),
             "prompts": prompts[:MAX_PROMPTS],
             # ended inside its last turn: that turn's last answer came after the cut
-            "closing_summary": ""
-            if end is not None
-            else (last.get("assistant_summary") or "").strip()[:SUMMARY_CHARS],
+            "closing_summary": (
+                str(end.get("before_text") or "")
+                if end is not None
+                else (last.get("assistant_summary") or "")
+            ).strip()[:SUMMARY_CHARS],
             "recap": ep["recap"],
         }
         if start is not None:

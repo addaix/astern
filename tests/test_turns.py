@@ -390,6 +390,7 @@ def test_a_turn_keeps_its_injected_messages_with_the_work_before_each():
             "timestamp": "2026-12-01T19:00:00Z",
             "after": "2026-12-01T10:05:00Z",
             "text": "Another Claude session sent a message: redo it",
+            "before_text": "Fixed.",
         }
     ]
     assert turn["ended_at"] == "2026-12-01T19:10:00Z"
