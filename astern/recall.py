@@ -29,8 +29,8 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 - ``episodes`` — one record per run of consecutive turns on one topic, as the
   ``episodes`` lens cuts a top-level session (on compactions, away summaries, time
   gaps and file-set changes): the prompts, the closing answer and any recap. The
-  natural unit for *the thinking around X*. Opt-in like ``subagent_turns``: name
-  it in ``grains`` until it proves itself against the other two.
+  natural unit for *the thinking around X*. Searched by default since astern#55,
+  beside the other two.
 
 ``ir`` (and its ``ef`` / ``vd`` dependencies) is an optional extra:
 ``pip install "astern[recall]"``. Every import of it is lazy and inside
@@ -67,9 +67,13 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: The grains :func:`recall` searches when ``grains="all"`` (the default) and
 #: ``include_subagents`` is not set — the ones that answer "what was decided" /
 #: "what was actually tried" by *this* session. ``episodes`` joined after a
-#: comparison on real questions (astern#55): the grains are fused rank by rank, so at
-#: k=5 it takes one slot (the 3rd) from the old 5th hit; over 8 questions that slot was
-#: relevant 3 times against 2, and alone the grain scored 14/40 against 11/40.
+#: comparison on real questions (astern#55). The grains are fused rank by rank, so when
+#: all three return hits ``episodes`` holds every third slot (the 3rd and 6th at the
+#: default k=8), and the hits it displaces are the last of the other two. Over 8
+#: hand-judged questions the episode hits answered the question about as often as the
+#: hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
+#: naming the event where the other grains name only the session; the cost is that one
+#: session can now fill several slots (astern#74).
 #: ``subagent_turns`` joins only when named explicitly or ``include_subagents=True``.
 DFLT_RECALL_GRAINS = ("session_synopses", "session_turns", "episodes")
 
