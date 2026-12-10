@@ -1,4 +1,4 @@
-> built 2026-12-10 00:42 UTC from 73015a9 (main) · astern 0.0.43. Details: build_info.json
+> built 2026-12-10 14:45 UTC from 712131d (main) · astern 0.0.44. Details: build_info.json
 
 # index.html.md
 
@@ -3788,18 +3788,16 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-10 00:42 UTC** from commit <a href="https://github.com/addaix/astern/commit/73015a99d75fae40e5eb9b3375b6b9fb16b5f923"><code>73015a9</code></a> on branch <code>main</code>, for **astern 0.0.43** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 14:45 UTC** from commit <a href="https://github.com/addaix/astern/commit/712131d56ce3b259d258af64098b29679ebcffbf"><code>712131d</code></a> on branch <code>main</code>, for **astern 0.0.44** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.43) is behind the latest release on PyPI (0.0.44): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/73015a99d75fae40e5eb9b3375b6b9fb16b5f923"><code>73015a99d75fae40e5eb9b3375b6b9fb16b5f923</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/712131d56ce3b259d258af64098b29679ebcffbf"><code>712131d56ce3b259d258af64098b29679ebcffbf</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3810,9 +3808,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48441787926">48441787926</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48571337456">48571337456</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>73015a99d75fae40e5eb9b3375b6b9fb16b5f923</code> (in the history of the built commit) |
+| Event commit | <code>712131d56ce3b259d258af64098b29679ebcffbf</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3837,13 +3835,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.44/">0.0.44</a>, newer than the documented version (0.0.43).
+Latest release: <a href="https://pypi.org/project/astern/0.0.44/">0.0.44</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 73015a99d75fae40e5eb9b3375b6b9fb16b5f923
+git checkout 712131d56ce3b259d258af64098b29679ebcffbf
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
