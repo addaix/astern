@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -165,7 +165,8 @@ _MISSING_IR = (
 
 
 def _ir():
-    """Import ``ir``, or say what to install. The one place ``ir`` is imported."""
+    """Import ``ir``, or say what to install. Called before any other ``ir`` import, so a
+    missing ``ir`` always gets this message."""
     try:
         import ir
     except ImportError as e:  # pragma: no cover - exercised by the message test
@@ -631,6 +632,130 @@ def subagent_turn_records() -> list[dict[str, Any]]:
     instruction, not a human asking a question — never dilute ``session_turns``.
     """
     return list(records("subagent_turns"))
+
+
+#: the surfaces of a ``session_turns`` record whose vectors stand for its turn: the prompt
+#: only, measured on a real store (astern#54): the assistant's summary adds a vector to
+#: continuation turns, which then read as a new topic about half the time
+DFLT_TURN_VECTOR_KINDS = ("user_prompt",)
+#: the cosine distance between two prompts over which the episodes lens starts a new topic;
+#: measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over
+#: continuation turns: 14 more cuts, of which 9 were real changes of subject (astern#54)
+DFLT_TOPIC_DISTANCE = 0.7
+
+
+def turn_vectors(
+    sid: str,
+    turns: Iterable[dict[str, Any]],
+    *,
+    kinds: Sequence[str] = DFLT_TURN_VECTOR_KINDS,
+    records_of: Callable[[str], Iterable[Any]] | None = None,
+    carry: bool = True,
+) -> dict[Hashable, list[float]]:
+    """Each turn's vector, from recall's ``session_turns`` corpus: the mean of its surfaces of
+    ``kinds``, keyed as :func:`astern.lenses.episodes.turn_key` keys it.
+
+    A turn with no surface of those kinds (a continuation, with no prompt of its own) takes
+    the vector of the last turn before it that had one when ``carry`` is on, so the episodes
+    lens, which compares a turn with the last one before it that has prose, compares prompt
+    with prompt. A turn before any vector has none; a compaction summary neither has one nor
+    passes one on. The carry runs across cuts made by the other rules: a continuation just
+    after such a cut carries the prompt from before it, so the next prompt can still cut on
+    topic, leaving that continuation an episode of its own.
+
+    ``records_of(artifact_id)`` gives an artifact's stored records (each with
+    ``surface_kind`` and ``vector``); the default reads the local corpus through ``ir``'s
+    ledger, never embeds anything, and raises :class:`FileNotFoundError` when the corpus was
+    never built (``astern index``) rather than creating it empty.
+
+    >>> from types import SimpleNamespace as R
+    >>> stored = {"s:u1": [R(surface_kind="user_prompt", vector=[1.0, 0.0]),
+    ...                    R(surface_kind="assistant_summary", vector=[0.0, 1.0])],
+    ...           "s:u2": [R(surface_kind="assistant_summary", vector=[0.0, 1.0])]}
+    >>> turns = [{"uuid": "u0"}, {"uuid": "u1"}, {"uuid": "u2"}]
+    >>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+    {'u1': [1.0, 0.0], 'u2': [1.0, 0.0]}
+    >>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
+    {'u1': [1.0, 0.0]}
+    """
+    from astern.lenses.episodes import is_compact_summary, turn_key
+
+    if isinstance(kinds, str):
+        raise TypeError(f"kinds is a sequence of surface kinds, e.g. ({kinds!r},)")
+    if records_of is None:
+        records_of = _corpus_records("session_turns", kinds=kinds)
+    wanted, out, last = set(kinds), {}, None
+    for turn in turns:
+        if is_compact_summary(turn):
+            # recall indexes the summary as its prompt, but the lens never compares with it:
+            # neither a vector of its own nor one to pass on
+            continue
+        # recall ids a turn by its uuid; one without is indexed by its position, which is
+        # recounted each time a transcript is read, so it is not trusted to name the same turn
+        vectors = (
+            [
+                [float(x) for x in r.vector]
+                for r in records_of(f"{sid}:{turn['uuid']}")
+                if r.surface_kind in wanted and r.vector is not None and len(r.vector)
+            ]
+            if turn.get("uuid")
+            else []
+        )
+        if len({len(v) for v in vectors}) > 1:
+            raise ValueError(
+                f"turn {turn_key(turn)!r} of {sid!r} has vectors of different lengths:"
+                " the corpus mixes embedders, re-index it (`astern index`)"
+            )
+        if vectors:
+            last = [sum(xs) / len(vectors) for xs in zip(*vectors)]
+            out[turn_key(turn)] = last
+        elif carry and last is not None:
+            out[turn_key(turn)] = last
+    return out
+
+
+def _corpus_records(name: str, *, kinds: Sequence[str]) -> Callable[[str], list[Any]]:
+    """``records_of`` over the local corpus ``name``, which must have been built."""
+    ir = _ir()
+    from ir.config import data_dir, safe_name
+    from ir.retrieve import NoLedgerEntry, records_for_artifact
+
+    # look before opening: CorpusStore.local creates the corpus's folders, and its
+    # ledger_items reads every entry; one directory entry is enough to know it was built
+    ledger = data_dir() / "corpora" / safe_name(name) / "ledger"
+    try:
+        with os.scandir(ledger) as entries:
+            built = next(entries, None) is not None
+    except FileNotFoundError:
+        built = False
+    if not built:
+        raise FileNotFoundError(
+            f"the {name!r} corpus is not built on this machine: run `astern index` first"
+        )
+    store = ir.CorpusStore.local(name)
+    kind = kinds[0] if len(kinds) == 1 else None  # one kind: ir filters it
+
+    def records_of(artifact_id: str) -> list[Any]:
+        try:
+            return records_for_artifact(store, artifact_id, surface_kind=kind)
+        except NoLedgerEntry:  # not indexed (yet): no vector. A stale ledger still raises
+            return []
+
+    return records_of
+
+
+def topic_split(
+    sid: str,
+    turns: Sequence[dict[str, Any]],
+    *,
+    max_distance: float = DFLT_TOPIC_DISTANCE,
+    **vector_kw: Any,
+) -> Callable[[dict[str, Any], dict[str, Any]], bool]:
+    """A ``split_on`` for the episodes lens (``ctx["split_on"]``) that cuts where two prompts
+    of a session are further apart than ``max_distance``, with :func:`turn_vectors`."""
+    from astern.lenses.episodes import vector_jump
+
+    return vector_jump(turn_vectors(sid, turns, **vector_kw), max_distance=max_distance)
 
 
 def episode_records() -> list[dict[str, Any]]:
