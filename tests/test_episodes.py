@@ -356,3 +356,281 @@ def test_agent_config_inside_a_worktree_is_not_a_topic_file():
         ]
     }
     assert turn_files(turn) == {"/r/repo/.claude/worktrees/feat/src/a.py"}
+
+
+# --- a message injected hours into a turn (#60) ---------------------------------------
+
+
+def _late(
+    index, *, inj_at="2026-12-01T19:00:00Z", ended="2026-12-01T20:00:00Z", text="redo it"
+):
+    """A turn whose work stopped at 10:05, then another session's message at ``inj_at``."""
+    turn = _t(index, ts="2026-12-01T10:00:00Z", files=["/a.py"], prompt="fix a")
+    turn["ended_at"] = ended
+    turn["injected"] = [
+        {"uuid": "m1", "after": "2026-12-01T10:05:00Z", "timestamp": inj_at, "text": text}
+    ]
+    return turn
+
+
+def test_a_message_hours_into_a_turn_starts_an_episode_there():
+    turns = [_t(0, ts="2026-12-01T09:50:00Z", files=["/a.py"]), _late(1)]
+    eps = segment(turns)
+    assert [(e["start_index"], e["end_index"], e["starts_on"]) for e in eps] == [
+        (0, 1, "start"),
+        (1, 1, "gap"),
+    ]
+    assert eps[0]["end"]["uuid"] == "m1" and eps[1]["start"]["uuid"] == "m1"
+
+
+@pytest.mark.parametrize(
+    "inj_at,ended",
+    [
+        ("2026-12-01T11:00:00Z", "2026-12-01T20:00:00Z"),  # within gap_hours of the work
+        ("2026-12-01T19:00:00Z", "2026-12-01T19:00:00Z"),  # nothing followed it
+    ],
+)
+def test_a_message_soon_after_work_or_setting_nothing_off_does_not_cut(inj_at, ended):
+    assert _cuts([_late(0, inj_at=inj_at, ended=ended)]) == [(0, 0, "start")]
+
+
+def test_a_turn_stored_before_injected_existed_is_cut_as_before():
+    turn = _late(0)
+    del turn["injected"]
+    assert _cuts([turn]) == [(0, 0, "start")]
+
+
+def test_the_episodes_on_both_sides_of_a_mid_turn_cut_say_so():
+    found = episodes({"session_id": "s"}, [_late(0, text="Another session: redo it")])
+    before, after = (f["evidence"] for f in found)
+    assert (
+        before["ended_at"] == "2026-12-01T10:05:00Z" and before["closing_summary"] == ""
+    )
+    assert before["prompts"] == ["fix a"] and "start_uuid" not in before
+    assert after["started_at"] == "2026-12-01T19:00:00Z" and after["start_uuid"] == "m1"
+    assert after["prompts"] == ["Another session: redo it"]
+    assert (
+        after["closing_summary"] == "answer 0"
+        and after["ended_at"] == "2026-12-01T20:00:00Z"
+    )
+
+
+def test_recall_ids_stay_unique_when_an_episode_starts_inside_a_turn():
+    store = MemoryStore()
+    store.sessions["s1"] = {"session_id": "s1", "kind": "session"}
+    store.turns["s1"] = [_late(0)]
+    ids = [r["id"] for r in R.records("episodes", store=store)]
+    assert ids == ["s1:ep0", "s1:ep0-m1"]
+
+
+# --- review round 1 of #70: stale times, several messages, recaps, compaction ---------
+
+
+def test_a_stale_prompt_time_is_not_idle_time():
+    """The turn's prompt says 02:00, but the turn before ended at 17:00: no work came before
+    the 19:00 message, so only two hours were idle, not seventeen."""
+    before = _t(0, ts="2026-12-01T16:00:00Z")
+    before["ended_at"] = "2026-12-01T17:00:00Z"
+    turn = _t(1, ts="2026-12-01T02:00:00Z")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [
+        {
+            "uuid": "m1",
+            "after": "2026-12-01T02:00:00Z",
+            "timestamp": "2026-12-01T19:00:00Z",
+        }
+    ]
+    assert [c[2] for c in _cuts([before, turn])] == ["start"]
+
+
+def test_several_messages_with_no_work_between_cut_once():
+    turn = _late(0)
+    turn["injected"].append(
+        {
+            "uuid": "m2",
+            "after": "2026-12-01T10:05:00Z",
+            "timestamp": "2026-12-01T19:30:00Z",
+        }
+    )
+    eps = segment([turn])
+    assert [e["starts_on"] for e in eps] == ["start", "gap"] and eps[1]["start"][
+        "uuid"
+    ] == "m1"
+
+
+def test_two_late_messages_with_work_between_cut_twice_in_order():
+    turn = _late(0, ended="2026-12-02T09:00:00Z")
+    turn["injected"].append(
+        {
+            "uuid": "m2",
+            "after": "2026-12-01T20:00:00Z",
+            "timestamp": "2026-12-02T08:00:00Z",
+        }
+    )
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn])]
+    assert [e.get("start_uuid", "") for e in found] == [
+        "",
+        "m1",
+        "m2",
+    ]
+    for e in found:  # no episode ends before it starts
+        assert e["ended_at"] >= e["started_at"]
+
+
+def test_an_away_recap_written_before_the_message_recaps_the_episode_it_closes():
+    turn = _late(0)
+    turn["system"] = [
+        {
+            "subtype": "away_summary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "content": "fixed a",
+        }
+    ]
+    eps = segment([turn])
+    assert eps[0]["recap"] == "fixed a" and eps[1]["recap"] == ""
+
+
+def test_a_compaction_summary_cut_mid_turn_keeps_the_next_turns_prompt():
+    from astern.lenses.episodes import COMPACT_SUMMARY_PREFIX
+
+    turn = _late(0)
+    turn["user_prompt"] = COMPACT_SUMMARY_PREFIX + " the summary."
+    turn["assistant_summary"] = "resumed"
+    after = _t(1, ts="2026-12-01T20:30:00Z", files=["/a.py"], prompt="and then b")
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn, after])]
+    assert found[-1]["prompts"] == ["redo it", "and then b"]
+
+
+def test_an_older_turns_version_is_read_again():
+    from astern import ledger
+    from astern.turns import TURNS_VERSION
+
+    fp = {"size": 10, "mtime": 1.0}
+    entry = {"source": {"fingerprint": fp}}  # stored before turns had a version
+    assert ledger.source_changed(entry, fp) is True
+    ledger.touch_source(
+        entry, path="p", home="h", fingerprint=fp, n_turns=1, last_uuid="u"
+    )
+    assert entry["source"]["turns_version"] == TURNS_VERSION
+    assert ledger.source_changed(entry, fp) is False
+
+
+# --- review round 2 of #70 ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "rec",
+    [
+        {
+            "subtype": "away_summary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "content": "fixed a",
+        },
+        {
+            "subtype": "compact_boundary",
+            "timestamp": "2026-12-01T12:00:00Z",
+            "compactMetadata": {"trigger": "manual"},
+        },
+    ],
+)
+def test_a_recap_or_compact_used_by_a_mid_turn_cut_does_not_cut_again(rec):
+    turn = _late(0)
+    turn["system"] = [rec]
+    follow = _t(1, ts="2026-12-01T20:10:00Z", files=["/a.py"])
+    assert [c[2] for c in _cuts([turn, follow])] == ["start", "gap"]
+
+
+def test_a_message_without_a_time_for_the_work_before_is_measured_from_the_turn_before():
+    before = _t(0, ts="2026-12-01T09:00:00Z")
+    before["ended_at"] = "2026-12-01T09:30:00Z"
+    turn = _t(1, ts="")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [{"uuid": "m1", "after": "", "timestamp": "2026-12-01T19:00:00Z"}]
+    assert [c[2] for c in _cuts([before, turn])] == ["start", "gap"]
+
+
+def test_a_long_turn_duration_does_not_hide_a_late_message_in_the_next_turn():
+    before = _t(
+        0,
+        ts="2026-12-01T09:00:00Z",
+        system=[{"subtype": "turn_duration", "durationMs": 36_000_000}],
+    )
+    turn = _t(1, ts="2026-12-01T09:40:00Z")
+    turn["ended_at"] = "2026-12-01T22:00:00Z"
+    turn["injected"] = [
+        {
+            "uuid": "m1",
+            "after": "2026-12-01T09:45:00Z",
+            "timestamp": "2026-12-01T21:00:00Z",
+        }
+    ]
+    assert "gap" in [c[2] for c in _cuts([before, turn])]
+
+
+def test_no_episode_ends_before_it_starts_even_with_stale_times():
+    first = _t(0, ts="2026-12-01T15:00:00Z", files=["/a.py"])
+    stale = _t(1, ts="2026-12-01T02:00:00Z", files=["/a.py"])  # a stale, earlier stamp
+    (ev,) = (f["evidence"] for f in episodes({"session_id": "s"}, [first, stale]))
+    assert ev["ended_at"] >= ev["started_at"]
+
+
+# --- review round 3 of #70 ------------------------------------------------------------
+
+
+def test_an_episode_ending_at_a_message_closes_on_what_was_said_before_it():
+    turn = _late(0)
+    turn["injected"][0]["before_text"] = "a is fixed"
+    before, after = (f["evidence"] for f in episodes({"session_id": "s"}, [turn]))
+    assert (
+        before["closing_summary"] == "a is fixed"
+        and after["closing_summary"] == "answer 0"
+    )
+
+
+def test_injected_records_keep_the_last_words_before_them():
+    from astern.turns import _injected
+
+    turn = [
+        {
+            "type": "assistant",
+            "timestamp": "t1",
+            "message": {"content": [{"type": "text", "text": "done with a"}]},
+        },
+        {
+            "type": "user",
+            "isMeta": True,
+            "uuid": "m",
+            "timestamp": "t9",
+            "message": {"content": "go on"},
+        },
+    ]
+    (inj,) = _injected({"timestamp": "t0"}, turn)
+    assert inj["before_text"] == "done with a"
+
+
+def test_a_cut_without_a_time_for_the_work_before_ends_at_the_message():
+    before = _t(0, ts="2026-12-01T09:00:00Z")
+    before["ended_at"] = "2026-12-01T09:30:00Z"
+    turn = _t(1, ts="", prompt="q")
+    turn["ended_at"] = "2026-12-01T20:00:00Z"
+    turn["injected"] = [
+        {"uuid": "m1", "after": "", "timestamp": "2026-12-01T19:00:00Z", "text": "go"}
+    ]
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [before, turn])]
+    assert found[0]["ended_at"] <= found[1]["started_at"] == "2026-12-01T19:00:00Z"
+
+
+def test_a_compaction_turn_cut_mid_turn_leaves_no_empty_episode():
+    from astern.lenses.episodes import COMPACT_SUMMARY_PREFIX
+
+    turn = _late(0)
+    turn["user_prompt"] = COMPACT_SUMMARY_PREFIX + " the summary."
+    found = [f["evidence"] for f in episodes({"session_id": "s"}, [turn])]
+    assert [e.get("start_uuid", "") for e in found] == ["m1"]
+
+
+def test_an_untimed_recap_after_a_cut_belongs_to_the_new_episode():
+    turn = _late(0)
+    turn["system"] = [{"subtype": "away_summary", "content": "redid a"}]
+    eps = segment([turn])
+    assert eps[0]["recap"] == "" and eps[-1]["recap"] == "redid a"

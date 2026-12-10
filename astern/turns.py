@@ -4,7 +4,9 @@ The turn record is the unit every lens works on. Its shape is the one ``priv``'s
 ``claude_transcripts`` established and ``ir`` indexes, extended with what the mining
 lenses need and the indexer did not: the tool calls of the turn (name, a short
 digest of the input, whether the result was an error), the ``system`` records that
-fell inside the turn (``turn_duration``, ``compact_boundary``), and API usage
+fell inside the turn (``turn_duration``, ``compact_boundary``), the injected (``isMeta``)
+user records that did (``injected``: another session's message, a task notification, each
+with the time of the work before it), and API usage
 de-duplicated by ``message.id`` (one API turn spans several ``assistant`` lines that
 repeat the same ``usage``; summing per line overcounts by an order of magnitude).
 
@@ -349,6 +351,59 @@ def _ended_at(user_msg: dict[str, Any], turn: list[dict[str, Any]]) -> str:
     )
 
 
+#: How much of an injected message's text a turn keeps (:func:`_injected`).
+INJECTED_TEXT_CHARS = 300
+INJECTED_BEFORE_CHARS = 1200
+#: The shape of the turns :func:`iter_turns` extracts. Raise it when a field is added that
+#: lenses read (2: ``injected``): ``astern sync`` then re-reads every transcript once, even
+#: unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (``sync``
+#: runs only H lenses). A transcript last read by an older turn split may come back with
+#: more turns, shifting indexes that an L lens's ``through_index`` points at.
+TURNS_VERSION = 2
+
+
+def _injected(
+    user_msg: dict[str, Any], turn: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The injected (``isMeta``) user records that fell inside the turn, each with the time
+    of the work just before it (``after``: the prompt's, when no work came first) and the
+    assistant's last words before it (``before_text``).
+
+    A message from another session or a background task's notification continues the
+    turn it arrives in, even hours after its work ended, and the work it sets off is new:
+    ``after`` lets :func:`astern.lenses.episodes.segment` see that idle time and cut there.
+
+    >>> [i["after"] for i in _injected({"timestamp": "t0"}, [
+    ...     {"type": "assistant", "timestamp": "t1"},
+    ...     {"type": "user", "isMeta": True, "uuid": "m", "timestamp": "t9",
+    ...      "message": {"content": "<task-notification>done</task-notification> go on"}}])]
+    ['t1']
+    """
+    out, after, said = [], str(user_msg.get("timestamp") or ""), ""
+    for m in turn:
+        if m.get("type") == "assistant":
+            said = next(
+                (t.strip() for t in reversed(_text_blocks(_content(m))) if t.strip()),
+                said,
+            )
+        if is_work_record(m) and m.get("timestamp"):
+            after = str(m["timestamp"])
+        elif m.get("type") == "user" and m.get("isMeta") and m.get("timestamp"):
+            text = clean_prompt(" ".join(_text_blocks(_content(m))))
+            out.append(
+                {
+                    "uuid": m.get("uuid") or "",
+                    "timestamp": str(m["timestamp"]),
+                    "after": after,
+                    "text": text[:INJECTED_TEXT_CHARS],
+                    # the assistant's last words before it: the closing answer of an
+                    # episode that ends at this record
+                    "before_text": said[:INJECTED_BEFORE_CHARS],
+                }
+            )
+    return out
+
+
 def _system(turn: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
     for m in turn:
@@ -478,6 +533,7 @@ def iter_turns(records: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
             "n_errors": sum(1 for t in tools if t["is_error"]),
             "tool_result_chars": sum(t["result_chars"] for t in tools),
             "system": _system(turn),
+            "injected": _injected(user_msg, turn),
             "hooks": _hooks(turn),
             "models": _models(turn),
             "usage": _usage(turn),

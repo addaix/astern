@@ -94,9 +94,22 @@ def mark(
     }
 
 
-def source_changed(entry: dict[str, Any], fingerprint: dict[str, Any]) -> bool:
-    """Has the transcript file changed since the ledger last saw it?"""
-    return (entry.get("source") or {}).get("fingerprint") != fingerprint
+def source_changed(
+    entry: dict[str, Any],
+    fingerprint: dict[str, Any],
+    *,
+    turns_version: int | None = None,
+) -> bool:
+    """Has the transcript file changed since the ledger last saw it, or were its turns
+    extracted in an older shape (``turns_version``, default the current
+    :data:`astern.turns.TURNS_VERSION`; an entry without one is version 1)?"""
+    if turns_version is None:
+        from astern.turns import TURNS_VERSION as turns_version
+    source = entry.get("source") or {}
+    return (
+        source.get("fingerprint") != fingerprint
+        or source.get("turns_version", 1) != turns_version
+    )
 
 
 def touch_source(
@@ -108,10 +121,13 @@ def touch_source(
     n_turns: int,
     last_uuid: str,
 ) -> None:
+    from astern.turns import TURNS_VERSION
+
     entry["source"] = {
         "path": path,
         "home": home,
         "fingerprint": fingerprint,
+        "turns_version": TURNS_VERSION,
         "synced_at": _now(),
     }
     entry["n_turns"] = n_turns
