@@ -244,7 +244,7 @@ def test_episode_records_carry_every_metadata_key_ir_filters_on():
 
 
 def test_episodes_is_a_default_recall_grain_since_it_proved_itself():
-    """#55: it matched or beat synopses + turns on real questions, so it is searched by default."""
+    """#55: searched by default, beside synopses and turns."""
     assert "episodes" in R.GRAINS and "episodes" in R.CORPUS_SPECS
     assert R.CORPUS_SPECS["episodes"]["fetcher"] == "astern.recall:episode_records"
     assert "episodes" in R._recall_grain_names("all", include_subagents=False)

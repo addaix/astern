@@ -422,6 +422,19 @@ def test_recall_returns_small_cited_hits(fake_ir):
     assert out["abstained"] is False
 
 
+def test_a_built_episodes_corpus_is_searched_by_default(monkeypatch):
+    calls: list = []
+    monkeypatch.setitem(
+        sys.modules,
+        "ir",
+        _fake_ir(built=("session_synopses", "session_turns", "episodes"), calls=calls),
+    )
+    out = R.recall("x", companions=False)
+    (_, corpora, _) = next(c for c in calls if c[0] == "discover")
+    assert corpora == ("session_synopses", "session_turns", "episodes")
+    assert not any("not built" in note for note in out["notes"])
+
+
 def test_recall_passes_the_project_filter_and_drops_companion_corpora(fake_ir, store):
     out = R.recall("x", project="astern", store=store)
     (_, corpora, kwargs) = next(c for c in fake_ir if c[0] == "discover")

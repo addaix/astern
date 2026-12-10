@@ -90,4 +90,4 @@ For a quick question, answer with the session id (8 chars), its home and date. F
 
 - Never paste transcript content into a public artifact (issue, PR, committed doc) without checking it for secrets and home paths.
 - Coverage limits: a machine without an xa host entry is invisible; a machine's transcripts older than its `cleanupPeriodDays` are gone unless an earlier `astern sync` stored them (recall still finds those). claude.ai chats are not Claude Code transcripts and are not searched.
-- `episodes` (consecutive turns on one topic, opt-in: `--grains episodes`) is the grain for "the thinking around X" inside a long session; each hit's pointer opens the episode's first turn with `astern show`.
+- `episodes` (consecutive turns on one topic, searched by default; `--grains episodes` alone) is the grain for "the thinking around X" inside a long session; each hit's pointer opens the episode's first turn with `astern show`.

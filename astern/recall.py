@@ -67,8 +67,9 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: The grains :func:`recall` searches when ``grains="all"`` (the default) and
 #: ``include_subagents`` is not set — the ones that answer "what was decided" /
 #: "what was actually tried" by *this* session. ``episodes`` joined after a
-#: comparison on real questions (astern#55: precision@5 over 8 questions, 14/40
-#: against 11/40 for the other two, at the same text length per hit).
+#: comparison on real questions (astern#55): the grains are fused rank by rank, so at
+#: k=5 it takes one slot (the 3rd) from the old 5th hit; over 8 questions that slot was
+#: relevant 3 times against 2, and alone the grain scored 14/40 against 11/40.
 #: ``subagent_turns`` joins only when named explicitly or ``include_subagents=True``.
 DFLT_RECALL_GRAINS = ("session_synopses", "session_turns", "episodes")
 
@@ -1021,8 +1022,8 @@ def recall(
 ) -> dict[str, Any]:
     """What past sessions already thought about ``query`` — ``ir`` federated over the grains.
 
-    Searches ``session_synopses`` and ``session_turns`` (whichever are built) by
-    default, and — when no project/date filter is set — the ``skills`` and
+    Searches ``session_synopses``, ``session_turns`` and ``episodes`` (whichever are
+    built) by default, and — when no project/date filter is set — the ``skills`` and
     ``reports`` corpora if this machine has them. A filter excludes those two
     deliberately rather than silently: they carry no ``session_id`` or
     ``timestamp`` metadata, so a hard filter would drop every one of their hits

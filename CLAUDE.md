@@ -11,7 +11,7 @@ store.py     dol JsonFiles under ~/.local/share/astern/{sessions,turns,findings,
 ledger.py    idempotency: per session × lens → skip | incremental | full
 lenses/      registry (LENSES, @lens, finding()) + one module per lens
 judge.py     the LLM seam: claude_judge() = headless `claude -p --bare --output-format json`; replay_judge() for tests
-recall.py    the record source for search: store → ir corpora (`session_synopses`, `session_turns`, opt-in `subagent_turns` and `episodes`), then ir's discover  (embedder= seam)
+recall.py    the record source for search: store → ir corpora (`session_synopses`, `session_turns`, `episodes`, opt-in `subagent_turns`), then ir's discover  (embedder= seam)
 skills.py    the skills the package ships (astern/data/skills/) and the installer that links them into ~/.claude
 items.py     one record per item of work (issue/PR): join rule (trailer → branch → issue number), agent seconds, tokens by model, owner minutes; `distribution` refuses percentiles below min n
 provenance.py  code→session: git blame/-S, the Claude-Session trailer, the bridge-id join, the store search
