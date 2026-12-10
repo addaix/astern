@@ -6,7 +6,7 @@ renders the store into JSON-able records (:func:`records`), registers them with
 ``ir`` as named corpora and builds them (:func:`index`), and asks ``ir`` to
 search them (:func:`recall`).
 
-Three grains, deliberately separate corpora rather than one mixed pile:
+Four grains, deliberately separate corpora rather than one mixed pile:
 
 - ``session_synopses`` — one record per session, from the ``synopsis`` lens's
   findings: goal, problems and their solutions, decisions, corrections, rendered
@@ -29,8 +29,8 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 - ``episodes`` — one record per run of consecutive turns on one topic, as the
   ``episodes`` lens cuts a top-level session (on compactions, away summaries, time
   gaps and file-set changes): the prompts, the closing answer and any recap. The
-  natural unit for *the thinking around X*. Opt-in like ``subagent_turns``: name
-  it in ``grains`` until it proves itself against the other two.
+  natural unit for *the thinking around X*. Searched by default since astern#55,
+  beside the other two.
 
 ``ir`` (and its ``ef`` / ``vd`` dependencies) is an optional extra:
 ``pip install "astern[recall]"``. Every import of it is lazy and inside
@@ -65,10 +65,18 @@ SESSION_KINDS = frozenset({"session"})
 SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 
 #: The grains :func:`recall` searches when ``grains="all"`` (the default) and
-#: ``include_subagents`` is not set — the two that answer "what was decided" /
-#: "what was actually tried" by *this* session. ``subagent_turns`` joins only
-#: when named explicitly or ``include_subagents=True``.
-DFLT_RECALL_GRAINS = ("session_synopses", "session_turns")
+#: ``include_subagents`` is not set — the ones that answer "what was decided" /
+#: "what was actually tried" by *this* session. ``episodes`` joined after a
+#: comparison on real questions (astern#55). The grains are fused rank by rank, ties
+#: broken in this tuple's order (so the order is part of the contract): when each grain
+#: has at least k/3 hits, ``episodes`` holds every third slot (the 3rd and 6th at the
+#: default k=8), and a grain that runs dry gives its slots to the others. Over 8
+#: hand-judged questions the episode hits answered the question about as often as the
+#: hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
+#: naming the event where the other grains name only the session; the cost is that one
+#: session can now fill several slots (astern#74).
+#: ``subagent_turns`` joins only when named explicitly or ``include_subagents=True``.
+DFLT_RECALL_GRAINS = ("session_synopses", "session_turns", "episodes")
 
 #: How much of an episode's text a record carries, and of each part of it: the recap
 #: first (the best summary there is), then the prompts, then the closing answer.
@@ -826,9 +834,9 @@ def _recall_grain_names(grains: str, *, include_subagents: bool) -> list[str]:
     ask.
 
     >>> _recall_grain_names('all', include_subagents=False)
-    ['session_synopses', 'session_turns']
+    ['session_synopses', 'session_turns', 'episodes']
     >>> _recall_grain_names('all', include_subagents=True)
-    ['session_synopses', 'session_turns', 'subagent_turns']
+    ['session_synopses', 'session_turns', 'episodes', 'subagent_turns']
     >>> _recall_grain_names('subagent_turns', include_subagents=False)
     ['subagent_turns']
     """
@@ -1019,8 +1027,8 @@ def recall(
 ) -> dict[str, Any]:
     """What past sessions already thought about ``query`` — ``ir`` federated over the grains.
 
-    Searches ``session_synopses`` and ``session_turns`` (whichever are built) by
-    default, and — when no project/date filter is set — the ``skills`` and
+    Searches ``session_synopses``, ``session_turns`` and ``episodes`` (whichever are
+    built) by default, and — when no project/date filter is set — the ``skills`` and
     ``reports`` corpora if this machine has them. A filter excludes those two
     deliberately rather than silently: they carry no ``session_id`` or
     ``timestamp`` metadata, so a hard filter would drop every one of their hits

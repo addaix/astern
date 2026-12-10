@@ -243,10 +243,11 @@ def test_episode_records_carry_every_metadata_key_ir_filters_on():
     assert set(R.METADATA_KEYS["episodes"]) <= set(rec)
 
 
-def test_episodes_is_a_grain_but_not_a_default_recall_grain():
+def test_episodes_is_a_default_recall_grain_since_it_proved_itself():
+    """#55: searched by default, beside synopses and turns."""
     assert "episodes" in R.GRAINS and "episodes" in R.CORPUS_SPECS
     assert R.CORPUS_SPECS["episodes"]["fetcher"] == "astern.recall:episode_records"
-    assert "episodes" not in R._recall_grain_names("all", include_subagents=True)
+    assert "episodes" in R._recall_grain_names("all", include_subagents=False)
     assert R._recall_grain_names("episodes", include_subagents=False) == ["episodes"]
 
 
