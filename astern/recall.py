@@ -659,8 +659,9 @@ def turn_vectors(
     the vector of the last turn before it that had one when ``carry`` is on, so the episodes
     lens, which compares a turn with the last one before it that has prose, compares prompt
     with prompt. A turn before any vector has none; a compaction summary neither has one nor
-    passes one on. The carry runs across cuts made by the other rules: the first prompt after
-    such a cut is compared with the last one before it, a topic cut there is redundant.
+    passes one on. The carry runs across cuts made by the other rules: a continuation just
+    after such a cut carries the prompt from before it, so the next prompt can still cut on
+    topic, leaving that continuation an episode of its own.
 
     ``records_of(artifact_id)`` gives an artifact's stored records (each with
     ``surface_kind`` and ``vector``); the default reads the local corpus through ``ir``'s
@@ -679,6 +680,8 @@ def turn_vectors(
     """
     from astern.lenses.episodes import is_compact_summary, turn_key
 
+    if isinstance(kinds, str):
+        raise TypeError(f"kinds is a sequence of surface kinds, e.g. ({kinds!r},)")
     if records_of is None:
         records_of = _corpus_records("session_turns", kinds=kinds)
     wanted, out, last = set(kinds), {}, None
@@ -698,7 +701,12 @@ def turn_vectors(
             if turn.get("uuid")
             else []
         )
-        if vectors and len({len(v) for v in vectors}) == 1:
+        if len({len(v) for v in vectors}) > 1:
+            raise ValueError(
+                f"turn {turn_key(turn)!r} of {sid!r} has vectors of different lengths:"
+                " the corpus mixes embedders, re-index it (`astern index`)"
+            )
+        if vectors:
             last = [sum(xs) / len(vectors) for xs in zip(*vectors)]
             out[turn_key(turn)] = last
         elif carry and last is not None:
@@ -712,17 +720,19 @@ def _corpus_records(name: str, *, kinds: Sequence[str]) -> Callable[[str], list[
     from ir.config import data_dir, safe_name
     from ir.retrieve import NoLedgerEntry, records_for_artifact
 
-    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+    # look before opening: CorpusStore.local creates the corpus's folders, and its
+    # ledger_items reads every entry; one directory entry is enough to know it was built
+    ledger = data_dir() / "corpora" / safe_name(name) / "ledger"
+    try:
+        with os.scandir(ledger) as entries:
+            built = next(entries, None) is not None
+    except FileNotFoundError:
+        built = False
+    if not built:
         raise FileNotFoundError(
             f"the {name!r} corpus is not built on this machine: run `astern index` first"
         )
     store = ir.CorpusStore.local(name)
-    if (
-        next(iter(store.ledger_items()), None) is None
-    ):  # left by a failed or partial build
-        raise FileNotFoundError(
-            f"the {name!r} corpus on this machine is empty: run `astern index` first"
-        )
     kind = kinds[0] if len(kinds) == 1 else None  # one kind: ir filters it
 
     def records_of(artifact_id: str) -> list[Any]:

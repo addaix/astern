@@ -88,10 +88,6 @@ def test_turn_vectors_average_the_prompt_surfaces_and_skip_what_was_not_indexed(
     stored = _stored(
         u1=[("user_prompt", [1.0, 0.0]), ("user_prompt", [0.0, 1.0])],
         u2=[("assistant_summary", [0.0, 1.0])],  # a continuation: no prompt, no vector
-        u3=[
-            ("user_prompt", [1.0, 0.0]),
-            ("user_prompt", [1.0, 0.0, 0.0]),
-        ],  # unlike lengths
     )
     turns = [{"uuid": u} for u in ("u1", "u2", "u3", "u4")] + [{"index": 9}]
     got = turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
@@ -166,11 +162,9 @@ def test_a_continuation_between_two_prompts_does_not_hide_the_topic_change():
 
 def test_a_corpus_never_built_is_an_error_and_is_not_created(tmp_path, monkeypatch):
     pytest.importorskip("ir")
-    import ir.config
-
     from astern.recall import turn_vectors
 
-    monkeypatch.setattr(ir.config, "data_dir", lambda: tmp_path)
+    monkeypatch.setenv("IR_DATA_DIR", str(tmp_path))
     with pytest.raises(FileNotFoundError, match="astern index"):
         turn_vectors("s", [{"uuid": "u"}])
     assert not (tmp_path / "corpora").exists()
@@ -190,15 +184,34 @@ def test_a_compaction_summary_neither_has_a_vector_nor_passes_one_on():
     assert got == {"a": [1.0, 0.0], "b": [1.0, 0.0]}
 
 
-def test_a_built_but_empty_corpus_is_an_error(tmp_path, monkeypatch):
+def test_a_built_but_empty_corpus_is_an_error_and_is_left_as_it_was(
+    tmp_path, monkeypatch
+):
     pytest.importorskip("ir")
     import ir.config
 
-    from astern.recall import _corpus_records
+    from astern.recall import turn_vectors
 
-    monkeypatch.setattr(ir.config, "data_dir", lambda: tmp_path)
-    (tmp_path / "corpora" / ir.config.safe_name("session_turns")).mkdir(parents=True)
-    mem = ir.CorpusStore.memory()
-    monkeypatch.setattr(ir.CorpusStore, "local", classmethod(lambda cls, name: mem))
-    with pytest.raises(FileNotFoundError, match="empty"):
-        _corpus_records("session_turns", kinds=("user_prompt",))
+    monkeypatch.setenv("IR_DATA_DIR", str(tmp_path))
+    corpus = tmp_path / "corpora" / ir.config.safe_name("session_turns")
+    (corpus / "ledger").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="astern index"):
+        turn_vectors("s", [{"uuid": "u"}])
+    assert [p.name for p in corpus.iterdir()] == [
+        "ledger"
+    ]  # nothing opened, nothing made
+
+
+def test_kinds_must_be_a_sequence_not_one_string():
+    from astern.recall import turn_vectors
+
+    with pytest.raises(TypeError, match="sequence"):
+        turn_vectors("s", [], kinds="user_prompt", records_of=lambda a: [])
+
+
+def test_vectors_of_different_lengths_are_an_error_not_a_silent_carry():
+    from astern.recall import turn_vectors
+
+    stored = _stored(a=[("user_prompt", [1.0, 0.0]), ("user_prompt", [1.0, 0.0, 0.0])])
+    with pytest.raises(ValueError, match="re-index"):
+        turn_vectors("s", [{"uuid": "a"}], records_of=lambda a: stored.get(a, []))
