@@ -293,36 +293,52 @@
 </span><span id="line-96">
 <div class="viewcode-block" id="source_changed">
 <a class="viewcode-back" href="../../_autosummary/astern.ledger.html#astern.ledger.source_changed">[docs]</a>
-</span><span id="line-97"><span class="k">def</span><span class="w"> </span><span class="nf">source_changed</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-98"><span class="w">    </span><span class="sd">"""Has the transcript file changed since the ledger last saw it?"""</span>
-</span><span id="line-99">    <span class="k">return</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fingerprint</span></div>
+</span><span id="line-97"><span class="k">def</span><span class="w"> </span><span class="nf">source_changed</span><span class="p">(</span>
+</span><span id="line-98">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-99">    <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-100">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-101">    <span class="n">turns_version</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-102"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-103"><span class="w">    </span><span class="sd">"""Has the transcript file changed since the ledger last saw it, or were its turns</span>
+</span><span id="line-104"><span class="sd">    extracted in an older shape (``turns_version``, default the current</span>
+</span><span id="line-105"><span class="sd">    :data:`astern.turns.TURNS_VERSION`; an entry without one is version 1)?"""</span>
+</span><span id="line-106">    <span class="k">if</span> <span class="n">turns_version</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-107">        <span class="kn">from</span><span class="w"> </span><span class="nn">astern.turns</span><span class="w"> </span><span class="kn">import</span> <span class="n">TURNS_VERSION</span> <span class="k">as</span> <span class="n">turns_version</span>
+</span><span id="line-108">    <span class="n">source</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-109">    <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-110">        <span class="n">source</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">fingerprint</span>
+</span><span id="line-111">        <span class="ow">or</span> <span class="n">source</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"turns_version"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="n">turns_version</span>
+</span><span id="line-112">    <span class="p">)</span></div>
 
-</span><span id="line-100">
-</span><span id="line-101">
-</span><span id="line-102"><span class="k">def</span><span class="w"> </span><span class="nf">touch_source</span><span class="p">(</span>
-</span><span id="line-103">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-</span><span id="line-104">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-105">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-106">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-107">    <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-</span><span id="line-108">    <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-109">    <span class="n">last_uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-110"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-111">    <span class="n">entry</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-112">        <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
-</span><span id="line-113">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
-</span><span id="line-114">        <span class="s2">"fingerprint"</span><span class="p">:</span> <span class="n">fingerprint</span><span class="p">,</span>
-</span><span id="line-115">        <span class="s2">"synced_at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span id="line-116">    <span class="p">}</span>
-</span><span id="line-117">    <span class="n">entry</span><span class="p">[</span><span class="s2">"n_turns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_turns</span>
-</span><span id="line-118">    <span class="n">entry</span><span class="p">[</span><span class="s2">"last_turn_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_uuid</span>
-</span><span id="line-119">
-</span><span id="line-120">
-</span><span id="line-121"><span class="k">def</span><span class="w"> </span><span class="nf">get_entry</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-122">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-123">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ledger</span><span class="p">[</span><span class="n">session_id</span><span class="p">])</span>
-</span><span id="line-124">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span id="line-125">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-113">
+</span><span id="line-114">
+</span><span id="line-115"><span class="k">def</span><span class="w"> </span><span class="nf">touch_source</span><span class="p">(</span>
+</span><span id="line-116">    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-117">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-118">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-119">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-120">    <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-121">    <span class="n">n_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-122">    <span class="n">last_uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-123"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-124">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern.turns</span><span class="w"> </span><span class="kn">import</span> <span class="n">TURNS_VERSION</span>
+</span><span id="line-125">
+</span><span id="line-126">    <span class="n">entry</span><span class="p">[</span><span class="s2">"source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-127">        <span class="s2">"path"</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
+</span><span id="line-128">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
+</span><span id="line-129">        <span class="s2">"fingerprint"</span><span class="p">:</span> <span class="n">fingerprint</span><span class="p">,</span>
+</span><span id="line-130">        <span class="s2">"turns_version"</span><span class="p">:</span> <span class="n">TURNS_VERSION</span><span class="p">,</span>
+</span><span id="line-131">        <span class="s2">"synced_at"</span><span class="p">:</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span id="line-132">    <span class="p">}</span>
+</span><span id="line-133">    <span class="n">entry</span><span class="p">[</span><span class="s2">"n_turns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_turns</span>
+</span><span id="line-134">    <span class="n">entry</span><span class="p">[</span><span class="s2">"last_turn_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_uuid</span>
+</span><span id="line-135">
+</span><span id="line-136">
+</span><span id="line-137"><span class="k">def</span><span class="w"> </span><span class="nf">get_entry</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">session_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-138">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-139">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ledger</span><span class="p">[</span><span class="n">session_id</span><span class="p">])</span>
+</span><span id="line-140">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span id="line-141">        <span class="k">return</span> <span class="p">{}</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -336,7 +352,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=84bd753f"></script>
+    <script src="../../_static/documentation_options.js?v=20c5f126"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

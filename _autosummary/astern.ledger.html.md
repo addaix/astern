@@ -33,12 +33,12 @@ again for the turns it already paid for.
 
 ### Functions
 
-| `get_entry`(ledger, session_id)                                                                |                                                                            |
-|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| [`mark`](#astern.ledger.mark)(entry, \*, lens, version, through_index) | Record that `lens` (at `version`) has now seen turns `[0, through_index)`. |
-| [`plan`](#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.        |
-| [`source_changed`](#astern.ledger.source_changed)(entry, fingerprint)            | Has the transcript file changed since the ledger last saw it?              |
-| `touch_source`(entry, \*, path, home, ...)                                                     |                                                                            |
+| `get_entry`(ledger, session_id)                                                                |                                                                                                                                                                                                                                                                                               |
+|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`mark`](#astern.ledger.mark)(entry, \*, lens, version, through_index) | Record that `lens` (at `version`) has now seen turns `[0, through_index)`.                                                                                                                                                                                                                    |
+| [`plan`](#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.                                                                                                                                                                                                                           |
+| [`source_changed`](#astern.ledger.source_changed)(entry, fingerprint, \*[, ...]) | Has the transcript file changed since the ledger last saw it, or were its turns extracted in an older shape (`turns_version`, default the current [`astern.turns.TURNS_VERSION`](astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)? |
+| `touch_source`(entry, \*, path, home, ...)                                                     |                                                                                                                                                                                                                                                                                               |
 
 ### Classes
 
@@ -66,9 +66,11 @@ Decide what a lens has to do for a session, given its ledger entry.
 * **Return type:**
   [`Plan`](#astern.ledger.Plan)
 
-### astern.ledger.source_changed(entry, fingerprint)
+### astern.ledger.source_changed(entry, fingerprint, , turns_version=None)
 
-Has the transcript file changed since the ledger last saw it?
+Has the transcript file changed since the ledger last saw it, or were its turns
+extracted in an older shape (`turns_version`, default the current
+[`astern.turns.TURNS_VERSION`](astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

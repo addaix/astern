@@ -1,4 +1,4 @@
-> built 2026-12-08 11:00 UTC from 0810eb4 (main) · astern 0.0.40. Details: build_info.json
+> built 2026-12-10 00:06 UTC from b54d551 (main) · astern 0.0.41. Details: build_info.json
 
 # index.html.md
 
@@ -84,12 +84,12 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 Three grains, indexed as three `ir` corpora because they answer different questions:
 
-| Corpus             | One record is                                                                                                                                                                                                                                                                                           | Best for                    |
-|--------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
-| `session_synopses` | a whole session as the `synopsis` lens distilled it — goal, problems and solutions, decisions, corrections                                                                                                                                                                                              | **what was decided**        |
-| `session_turns`    | one turn of a top-level session (`kind == "session"`): the prompt and the assistant’s closing text                                                                                                                                                                                                      | **what was actually tried** |
-| `subagent_turns`   | one turn of a delegated transcript (`kind in ("subagent", "workflow")`), carrying `parent_id` and the parent’s title/project                                                                                                                                                                            | **what an agent did**       |
-| `episodes`         | a run of consecutive turns on one topic, as the `episodes` lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes; `segment(split_on=vector_jump(...))` adds an opt-in `topic` cut from per-turn vectors you supply): the prompts, the closing answer, any recap | **the thinking around X**   |
+| Corpus             | One record is                                                                                                                                                                                                                                                                                                                                                                                                          | Best for                    |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
+| `session_synopses` | a whole session as the `synopsis` lens distilled it — goal, problems and solutions, decisions, corrections                                                                                                                                                                                                                                                                                                             | **what was decided**        |
+| `session_turns`    | one turn of a top-level session (`kind == "session"`): the prompt and the assistant’s closing text                                                                                                                                                                                                                                                                                                                     | **what was actually tried** |
+| `subagent_turns`   | one turn of a delegated transcript (`kind in ("subagent", "workflow")`), carrying `parent_id` and the parent’s title/project                                                                                                                                                                                                                                                                                           | **what an agent did**       |
+| `episodes`         | a run of consecutive turns on one topic, as the `episodes` lens cuts a top-level session (on compactions, away summaries, time gaps (also inside a turn, where a message from another session or a task notification arrives hours after its work) and file-set changes; `segment(split_on=vector_jump(...))` adds an opt-in `topic` cut from per-turn vectors you supply): the prompts, the closing answer, any recap | **the thinking around X**   |
 
 `astern index` (`grain='all'`) builds all four; `astern recall` searches only `session_synopses` and `session_turns` by default. `subagent_turns` is opt-in (name it in `--grains`, e.g. `--grains subagent_turns`, or pass `include_subagents=True` to `astern.recall.recall`): a subagent’s “user prompt” is the *parent* session’s task instruction, not a human asking a question, so mixed in unfiltered it duplicates the parent’s own content and drowns it out — it answers *what did an agent do*, not *what did we decide*. `episodes` is opt-in too (`--grains episodes`) until it proves itself against the other two.
 
@@ -1295,12 +1295,12 @@ again for the turns it already paid for.
 
 ### Functions
 
-| `get_entry`(ledger, session_id)                                                                |                                                                            |
-|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| [`mark`](_autosummary/astern.ledger.html.md#astern.ledger.mark)(entry, \*, lens, version, through_index) | Record that `lens` (at `version`) has now seen turns `[0, through_index)`. |
-| [`plan`](_autosummary/astern.ledger.html.md#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.        |
-| [`source_changed`](_autosummary/astern.ledger.html.md#astern.ledger.source_changed)(entry, fingerprint)            | Has the transcript file changed since the ledger last saw it?              |
-| `touch_source`(entry, \*, path, home, ...)                                                     |                                                                            |
+| `get_entry`(ledger, session_id)                                                                |                                                                                                                                                                                                                                                                                               |
+|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`mark`](_autosummary/astern.ledger.html.md#astern.ledger.mark)(entry, \*, lens, version, through_index) | Record that `lens` (at `version`) has now seen turns `[0, through_index)`.                                                                                                                                                                                                                    |
+| [`plan`](_autosummary/astern.ledger.html.md#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.                                                                                                                                                                                                                           |
+| [`source_changed`](_autosummary/astern.ledger.html.md#astern.ledger.source_changed)(entry, fingerprint, \*[, ...]) | Has the transcript file changed since the ledger last saw it, or were its turns extracted in an older shape (`turns_version`, default the current [`astern.turns.TURNS_VERSION`](_autosummary/astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)? |
+| `touch_source`(entry, \*, path, home, ...)                                                     |                                                                                                                                                                                                                                                                                               |
 
 ### Classes
 
@@ -1328,9 +1328,11 @@ Decide what a lens has to do for a session, given its ledger entry.
 * **Return type:**
   [`Plan`](_autosummary/astern.ledger.html.md#astern.ledger.Plan)
 
-### astern.ledger.source_changed(entry, fingerprint)
+### astern.ledger.source_changed(entry, fingerprint, , turns_version=None)
 
-Has the transcript file changed since the ledger last saw it?
+Has the transcript file changed since the ledger last saw it, or were its turns
+extracted in an older shape (`turns_version`, default the current
+[`astern.turns.TURNS_VERSION`](_autosummary/astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -3367,7 +3369,9 @@ The turn record is the unit every lens works on. Its shape is the one `priv`’s
 `claude_transcripts` established and `ir` indexes, extended with what the mining
 lenses need and the indexer did not: the tool calls of the turn (name, a short
 digest of the input, whether the result was an error), the `system` records that
-fell inside the turn (`turn_duration`, `compact_boundary`), and API usage
+fell inside the turn (`turn_duration`, `compact_boundary`), the injected (`isMeta`)
+user records that did (`injected`: another session’s message, a task notification, each
+with the time of the work before it), and API usage
 de-duplicated by `message.id` (one API turn spans several `assistant` lines that
 repeat the same `usage`; summing per line overcounts by an order of magnitude).
 
@@ -3402,6 +3406,8 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`MAX_INPUT_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](_autosummary/astern.turns.html.md#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
 | [`WORK_SYSTEM_SUBTYPES`](_autosummary/astern.turns.html.md#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
+| [`INJECTED_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.INJECTED_TEXT_CHARS)  | How much of an injected message's text a turn keeps (`_injected()`).                                                                                                                                   |
+| [`TURNS_VERSION`](_autosummary/astern.turns.html.md#astern.turns.TURNS_VERSION)        | The shape of the turns [`iter_turns()`](_autosummary/astern.turns.html.md#astern.turns.iter_turns) extracts.                                                                                                         |
 | [`MAX_HOOK_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.MAX_HOOK_TEXT_CHARS)  | Characters of a hook's output kept on its turn record (the message the agent saw).                                                                                                                     |
 
 ### Functions
@@ -3424,6 +3430,10 @@ Openings and phrases that mark a “user” prompt as written by an agent or the
 person: a dispatch brief’s reply contract, a relayed cross-session message, a background
 task’s result. Pass your own with `markers=`; matching is by substring on the cleaned prompt.
 
+### astern.turns.INJECTED_TEXT_CHARS *= 300*
+
+How much of an injected message’s text a turn keeps (`_injected()`).
+
 ### astern.turns.KEPT_SYSTEM_SUBTYPES *= ('turn_duration', 'compact_boundary', 'away_summary', 'stop_hook_summary')*
 
 Which `system` subtypes are kept on the turn record (others are counted only).
@@ -3441,6 +3451,14 @@ blob can’t blow up the store.
 ### astern.turns.META_TYPES *= ('ai-title', 'custom-title', 'agent-name', 'pr-link', 'cost-state', 'permission-mode', 'worktree-state', 'frame-link', 'bridge-session')*
 
 Session-level records that are worth keeping as metadata, keyed by their type.
+
+### astern.turns.TURNS_VERSION *= 2*
+
+The shape of the turns [`iter_turns()`](_autosummary/astern.turns.html.md#astern.turns.iter_turns) extracts. Raise it when a field is added that
+lenses read (2: `injected`): `astern sync` then re-reads every transcript once, even
+unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (`sync`
+runs only H lenses). A transcript last read by an older turn split may come back with
+more turns, shifting indexes that an L lens’s `through_index` points at.
 
 ### astern.turns.WORK_SYSTEM_SUBTYPES *= ('turn_duration', 'stop_hook_summary')*
 
@@ -3702,16 +3720,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-08 11:00 UTC** from commit <a href="https://github.com/addaix/astern/commit/0810eb4fc125437fd4e4f33b91534bf5c4fcfc10"><code>0810eb4</code></a> on branch <code>main</code>, for **astern 0.0.40** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 00:06 UTC** from commit <a href="https://github.com/addaix/astern/commit/b54d551bc758e280794c875c8cf94da87621237d"><code>b54d551</code></a> on branch <code>main</code>, for **astern 0.0.41** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.41) is behind the latest release on PyPI (0.0.42): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/0810eb4fc125437fd4e4f33b91534bf5c4fcfc10"><code>0810eb4fc125437fd4e4f33b91534bf5c4fcfc10</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/b54d551bc758e280794c875c8cf94da87621237d"><code>b54d551bc758e280794c875c8cf94da87621237d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3722,9 +3742,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48045194934">48045194934</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48436472983">48436472983</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0810eb4fc125437fd4e4f33b91534bf5c4fcfc10</code> (in the history of the built commit) |
+| Event commit | <code>b54d551bc758e280794c875c8cf94da87621237d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3749,13 +3769,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.40/">0.0.40</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.42/">0.0.42</a>, newer than the documented version (0.0.41).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 0810eb4fc125437fd4e4f33b91534bf5c4fcfc10
+git checkout b54d551bc758e280794c875c8cf94da87621237d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

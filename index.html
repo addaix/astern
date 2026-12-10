@@ -307,7 +307,7 @@
 <td><p><strong>what an agent did</strong></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">episodes</span></code></p></td>
-<td><p>a run of consecutive turns on one topic, as the <code class="docutils literal notranslate"><span class="pre">episodes</span></code> lens cuts a top-level session (on compactions, away summaries, time gaps and file-set changes; <code class="docutils literal notranslate"><span class="pre">segment(split_on=vector_jump(...))</span></code> adds an opt-in <code class="docutils literal notranslate"><span class="pre">topic</span></code> cut from per-turn vectors you supply): the prompts, the closing answer, any recap</p></td>
+<td><p>a run of consecutive turns on one topic, as the <code class="docutils literal notranslate"><span class="pre">episodes</span></code> lens cuts a top-level session (on compactions, away summaries, time gaps (also inside a turn, where a message from another session or a task notification arrives hours after its work) and file-set changes; <code class="docutils literal notranslate"><span class="pre">segment(split_on=vector_jump(...))</span></code> adds an opt-in <code class="docutils literal notranslate"><span class="pre">topic</span></code> cut from per-turn vectors you supply): the prompts, the closing answer, any recap</p></td>
 <td><p><strong>the thinking around X</strong></p></td>
 </tr>
 </tbody>
@@ -424,7 +424,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 11:00 UTC from <a href="https://github.com/addaix/astern/commit/0810eb4fc125437fd4e4f33b91534bf5c4fcfc10">0810eb4</a> (main) · astern 0.0.40 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 00:06 UTC from <a href="https://github.com/addaix/astern/commit/b54d551bc758e280794c875c8cf94da87621237d">b54d551</a> (main) · astern 0.0.41 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -456,7 +456,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=84bd753f"></script>
+<script src="_static/documentation_options.js?v=20c5f126"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

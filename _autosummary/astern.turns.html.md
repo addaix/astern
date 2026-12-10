@@ -6,7 +6,9 @@ The turn record is the unit every lens works on. Its shape is the one `priv`’s
 `claude_transcripts` established and `ir` indexes, extended with what the mining
 lenses need and the indexer did not: the tool calls of the turn (name, a short
 digest of the input, whether the result was an error), the `system` records that
-fell inside the turn (`turn_duration`, `compact_boundary`), and API usage
+fell inside the turn (`turn_duration`, `compact_boundary`), the injected (`isMeta`)
+user records that did (`injected`: another session’s message, a task notification, each
+with the time of the work before it), and API usage
 de-duplicated by `message.id` (one API turn spans several `assistant` lines that
 repeat the same `usage`; summing per line overcounts by an order of magnitude).
 
@@ -41,6 +43,8 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
 | [`WORK_SYSTEM_SUBTYPES`](#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
+| [`INJECTED_TEXT_CHARS`](#astern.turns.INJECTED_TEXT_CHARS)  | How much of an injected message's text a turn keeps (`_injected()`).                                                                                                                                   |
+| [`TURNS_VERSION`](#astern.turns.TURNS_VERSION)        | The shape of the turns [`iter_turns()`](#astern.turns.iter_turns) extracts.                                                                                                         |
 | [`MAX_HOOK_TEXT_CHARS`](#astern.turns.MAX_HOOK_TEXT_CHARS)  | Characters of a hook's output kept on its turn record (the message the agent saw).                                                                                                                     |
 
 ### Functions
@@ -63,6 +67,10 @@ Openings and phrases that mark a “user” prompt as written by an agent or the
 person: a dispatch brief’s reply contract, a relayed cross-session message, a background
 task’s result. Pass your own with `markers=`; matching is by substring on the cleaned prompt.
 
+### astern.turns.INJECTED_TEXT_CHARS *= 300*
+
+How much of an injected message’s text a turn keeps (`_injected()`).
+
 ### astern.turns.KEPT_SYSTEM_SUBTYPES *= ('turn_duration', 'compact_boundary', 'away_summary', 'stop_hook_summary')*
 
 Which `system` subtypes are kept on the turn record (others are counted only).
@@ -80,6 +88,14 @@ blob can’t blow up the store.
 ### astern.turns.META_TYPES *= ('ai-title', 'custom-title', 'agent-name', 'pr-link', 'cost-state', 'permission-mode', 'worktree-state', 'frame-link', 'bridge-session')*
 
 Session-level records that are worth keeping as metadata, keyed by their type.
+
+### astern.turns.TURNS_VERSION *= 2*
+
+The shape of the turns [`iter_turns()`](#astern.turns.iter_turns) extracts. Raise it when a field is added that
+lenses read (2: `injected`): `astern sync` then re-reads every transcript once, even
+unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (`sync`
+runs only H lenses). A transcript last read by an older turn split may come back with
+more turns, shifting indexes that an L lens’s `through_index` points at.
 
 ### astern.turns.WORK_SYSTEM_SUBTYPES *= ('turn_duration', 'stop_hook_summary')*
 

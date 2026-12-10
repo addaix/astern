@@ -14,6 +14,8 @@ astern.turns
       MAX_INPUT_TEXT_CHARS
       BRIEF_MARKERS
       WORK_SYSTEM_SUBTYPES
+      INJECTED_TEXT_CHARS
+      TURNS_VERSION
       MAX_HOOK_TEXT_CHARS
    
    .. rubric:: Functions
