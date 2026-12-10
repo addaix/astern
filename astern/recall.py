@@ -6,7 +6,7 @@ renders the store into JSON-able records (:func:`records`), registers them with
 ``ir`` as named corpora and builds them (:func:`index`), and asks ``ir`` to
 search them (:func:`recall`).
 
-Three grains, deliberately separate corpora rather than one mixed pile:
+Four grains, deliberately separate corpora rather than one mixed pile:
 
 - ``session_synopses`` — one record per session, from the ``synopsis`` lens's
   findings: goal, problems and their solutions, decisions, corrections, rendered
@@ -67,9 +67,10 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: The grains :func:`recall` searches when ``grains="all"`` (the default) and
 #: ``include_subagents`` is not set — the ones that answer "what was decided" /
 #: "what was actually tried" by *this* session. ``episodes`` joined after a
-#: comparison on real questions (astern#55). The grains are fused rank by rank, so when
-#: all three return hits ``episodes`` holds every third slot (the 3rd and 6th at the
-#: default k=8), and the hits it displaces are the last of the other two. Over 8
+#: comparison on real questions (astern#55). The grains are fused rank by rank, ties
+#: broken in this tuple's order (so the order is part of the contract): when each grain
+#: has at least k/3 hits, ``episodes`` holds every third slot (the 3rd and 6th at the
+#: default k=8), and a grain that runs dry gives its slots to the others. Over 8
 #: hand-judged questions the episode hits answered the question about as often as the
 #: hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
 #: naming the event where the other grains name only the session; the cost is that one

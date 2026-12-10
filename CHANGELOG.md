@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so when all three return hits every third slot is an episode (the 3rd and 6th at the default k=8); a machine that has not built `episodes` searches the other two and says so.
+- `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so while each grain has hits to give every third slot is an episode (the 3rd and 6th at the default k=8; a grain that runs dry gives its slots to the others); a machine that has not built `episodes` searches the other two and says so.
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
