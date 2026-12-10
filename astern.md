@@ -1,4 +1,4 @@
-> built 2026-12-10 00:24 UTC from 217e49a (main) · astern 0.0.42. Details: build_info.json
+> built 2026-12-10 00:42 UTC from 73015a9 (main) · astern 0.0.43. Details: build_info.json
 
 # index.html.md
 
@@ -82,7 +82,7 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 `astern recall "<query>"` answers *what did we already think, try and decide about X* without re-reading a transcript. astern is only the **record source** here: `ir` owns the indexing and the search, and the multi-hop search loop belongs to `raglab`. Install the extra (`pip install "astern[recall]"`), run `astern index` after a `sync`, and ask.
 
-Three grains, indexed as three `ir` corpora because they answer different questions:
+Four grains, indexed as four `ir` corpora because they answer different questions:
 
 | Corpus             | One record is                                                                                                                                                                                                                                                                                                                                                                                                          | Best for                    |
 |--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------|
@@ -91,7 +91,7 @@ Three grains, indexed as three `ir` corpora because they answer different questi
 | `subagent_turns`   | one turn of a delegated transcript (`kind in ("subagent", "workflow")`), carrying `parent_id` and the parent’s title/project                                                                                                                                                                                                                                                                                           | **what an agent did**       |
 | `episodes`         | a run of consecutive turns on one topic, as the `episodes` lens cuts a top-level session (on compactions, away summaries, time gaps (also inside a turn, where a message from another session or a task notification arrives hours after its work) and file-set changes; `segment(split_on=vector_jump(...))` adds an opt-in `topic` cut from per-turn vectors you supply): the prompts, the closing answer, any recap | **the thinking around X**   |
 
-`astern index` (`grain='all'`) builds all four; `astern recall` searches only `session_synopses` and `session_turns` by default. `subagent_turns` is opt-in (name it in `--grains`, e.g. `--grains subagent_turns`, or pass `include_subagents=True` to `astern.recall.recall`): a subagent’s “user prompt” is the *parent* session’s task instruction, not a human asking a question, so mixed in unfiltered it duplicates the parent’s own content and drowns it out — it answers *what did an agent do*, not *what did we decide*. `episodes` is opt-in too (`--grains episodes`) until it proves itself against the other two.
+`astern index` (`grain='all'`) builds all four; `astern recall` searches `session_synopses`, `session_turns` and `episodes` by default. `subagent_turns` is opt-in (name it in `--grains`, e.g. `--grains subagent_turns`, or pass `include_subagents=True` to `astern.recall.recall`): a subagent’s “user prompt” is the *parent* session’s task instruction, not a human asking a question, so mixed in unfiltered it duplicates the parent’s own content and drowns it out — it answers *what did an agent do*, not *what did we decide*. `episodes` joined the defaults after a comparison on real questions (#55): fused rank by rank with the other two, it holds every third slot while each grain has hits to give (the 3rd and 6th at the default `--k 8`), and over 8 questions its hits answered about as often as the ones they displaced, slightly more (4 against 3), at the cost of one session sometimes filling several slots (#74); a machine whose `episodes` corpus is not built yet searches the others and says so.
 
 Unfiltered, a recall also reaches the `skills` and `reports` corpora when this machine has them (weighted below the sessions, so they inform rather than crowd out). `--project X` and `--since-days N` are hard metadata filters; a project is resolved *through the store* into its session ids, because a session about a project often runs from a group dir or a worktree whose name says nothing about it.
 
@@ -1934,7 +1934,7 @@ renders the store into JSON-able records ([`records()`](_autosummary/astern.reca
 `ir` as named corpora and builds them ([`index()`](_autosummary/astern.recall.html.md#astern.recall.index)), and asks `ir` to
 search them ([`recall()`](_autosummary/astern.recall.html.md#astern.recall.recall)).
 
-Three grains, deliberately separate corpora rather than one mixed pile:
+Four grains, deliberately separate corpora rather than one mixed pile:
 
 - `session_synopses` — one record per session, from the `synopsis` lens’s
   findings: goal, problems and their solutions, decisions, corrections, rendered
@@ -1956,8 +1956,8 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 - `episodes` — one record per run of consecutive turns on one topic, as the
   `episodes` lens cuts a top-level session (on compactions, away summaries, time
   gaps and file-set changes): the prompts, the closing answer and any recap. The
-  natural unit for *the thinking around X*. Opt-in like `subagent_turns`: name
-  it in `grains` until it proves itself against the other two.
+  natural unit for *the thinking around X*. Searched by default since astern#55,
+  beside the other two.
 
 `ir` (and its `ef` / `vd` dependencies) is an optional extra:
 `pip install "astern[recall]"`. Every import of it is lazy and inside
@@ -1978,7 +1978,7 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 | [`GRAINS`](_autosummary/astern.recall.html.md#astern.recall.GRAINS)                 | The grains astern indexes, and the ir corpus name each becomes.                                                                                                                                                                                                        |
 |-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`SESSION_KINDS`](_autosummary/astern.recall.html.md#astern.recall.SESSION_KINDS)          | A session's own `kind` field (see `astern.sources.KINDS`) selects which grain its turns feed.                                                                                                                                                                          |
-| [`DFLT_RECALL_GRAINS`](_autosummary/astern.recall.html.md#astern.recall.DFLT_RECALL_GRAINS)     | The grains [`recall()`](_autosummary/astern.recall.html.md#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the two that answer "what was decided" / "what was actually tried" by *this* session.                             |
+| [`DFLT_RECALL_GRAINS`](_autosummary/astern.recall.html.md#astern.recall.DFLT_RECALL_GRAINS)     | The grains [`recall()`](_autosummary/astern.recall.html.md#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the ones that answer "what was decided" / "what was actually tried" by *this* session.                            |
 | [`EPISODE_TEXT_CHARS`](_autosummary/astern.recall.html.md#astern.recall.EPISODE_TEXT_CHARS)     | the recap first (the best summary there is), then the prompts, then the closing answer.                                                                                                                                                                                |
 | [`DFLT_EMBEDDER`](_autosummary/astern.recall.html.md#astern.recall.DFLT_EMBEDDER)          | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                                                  |
 | [`DFLT_MODE`](_autosummary/astern.recall.html.md#astern.recall.DFLT_MODE)              | dense + BM25, fused.                                                                                                                                                                                                                                                   |
@@ -2041,12 +2041,20 @@ retries”, “ledger”), which is exactly where the lexical leg earns its keep
 * **Type:**
   Retrieval mode for [`recall()`](_autosummary/astern.recall.html.md#astern.recall.recall)
 
-### astern.recall.DFLT_RECALL_GRAINS *= ('session_synopses', 'session_turns')*
+### astern.recall.DFLT_RECALL_GRAINS *= ('session_synopses', 'session_turns', 'episodes')*
 
 The grains [`recall()`](_autosummary/astern.recall.html.md#astern.recall.recall) searches when `grains="all"` (the default) and
-`include_subagents` is not set — the two that answer “what was decided” /
-“what was actually tried” by *this* session. `subagent_turns` joins only
-when named explicitly or `include_subagents=True`.
+`include_subagents` is not set — the ones that answer “what was decided” /
+“what was actually tried” by *this* session. `episodes` joined after a
+comparison on real questions (astern#55). The grains are fused rank by rank, ties
+broken in this tuple’s order (so the order is part of the contract): when each grain
+has at least k/3 hits, `episodes` holds every third slot (the 3rd and 6th at the
+default k=8), and a grain that runs dry gives its slots to the others. Over 8
+hand-judged questions the episode hits answered the question about as often as the
+hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
+naming the event where the other grains name only the session; the cost is that one
+session can now fill several slots (astern#74).
+`subagent_turns` joins only when named explicitly or `include_subagents=True`.
 
 ### astern.recall.DFLT_TOPIC_DISTANCE *= 0.7*
 
@@ -2145,8 +2153,8 @@ that never saw this call’s arguments.
 
 What past sessions already thought about `query` — `ir` federated over the grains.
 
-Searches `session_synopses` and `session_turns` (whichever are built) by
-default, and — when no project/date filter is set — the `skills` and
+Searches `session_synopses`, `session_turns` and `episodes` (whichever are
+built) by default, and — when no project/date filter is set — the `skills` and
 `reports` corpora if this machine has them. A filter excludes those two
 deliberately rather than silently: they carry no `session_id` or
 `timestamp` metadata, so a hard filter would drop every one of their hits
@@ -3780,18 +3788,18 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-10 00:24 UTC** from commit <a href="https://github.com/addaix/astern/commit/217e49adb3489e2ba21f72d7897fb2ba28496ae9"><code>217e49a</code></a> on branch <code>main</code>, for **astern 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 00:42 UTC** from commit <a href="https://github.com/addaix/astern/commit/73015a99d75fae40e5eb9b3375b6b9fb16b5f923"><code>73015a9</code></a> on branch <code>main</code>, for **astern 0.0.43** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.42) is behind the latest release on PyPI (0.0.43): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.43) is behind the latest release on PyPI (0.0.44): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/217e49adb3489e2ba21f72d7897fb2ba28496ae9"><code>217e49adb3489e2ba21f72d7897fb2ba28496ae9</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/73015a99d75fae40e5eb9b3375b6b9fb16b5f923"><code>73015a99d75fae40e5eb9b3375b6b9fb16b5f923</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3802,9 +3810,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48439182472">48439182472</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48441787926">48441787926</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>217e49adb3489e2ba21f72d7897fb2ba28496ae9</code> (in the history of the built commit) |
+| Event commit | <code>73015a99d75fae40e5eb9b3375b6b9fb16b5f923</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3829,13 +3837,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.43/">0.0.43</a>, newer than the documented version (0.0.42).
+Latest release: <a href="https://pypi.org/project/astern/0.0.44/">0.0.44</a>, newer than the documented version (0.0.43).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 217e49adb3489e2ba21f72d7897fb2ba28496ae9
+git checkout 73015a99d75fae40e5eb9b3375b6b9fb16b5f923
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

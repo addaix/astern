@@ -8,7 +8,7 @@ renders the store into JSON-able records ([`records()`](#astern.recall.records))
 `ir` as named corpora and builds them ([`index()`](#astern.recall.index)), and asks `ir` to
 search them ([`recall()`](#astern.recall.recall)).
 
-Three grains, deliberately separate corpora rather than one mixed pile:
+Four grains, deliberately separate corpora rather than one mixed pile:
 
 - `session_synopses` — one record per session, from the `synopsis` lens’s
   findings: goal, problems and their solutions, decisions, corrections, rendered
@@ -30,8 +30,8 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 - `episodes` — one record per run of consecutive turns on one topic, as the
   `episodes` lens cuts a top-level session (on compactions, away summaries, time
   gaps and file-set changes): the prompts, the closing answer and any recap. The
-  natural unit for *the thinking around X*. Opt-in like `subagent_turns`: name
-  it in `grains` until it proves itself against the other two.
+  natural unit for *the thinking around X*. Searched by default since astern#55,
+  beside the other two.
 
 `ir` (and its `ef` / `vd` dependencies) is an optional extra:
 `pip install "astern[recall]"`. Every import of it is lazy and inside
@@ -52,7 +52,7 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 | [`GRAINS`](#astern.recall.GRAINS)                 | The grains astern indexes, and the ir corpus name each becomes.                                                                                                                                                                                                        |
 |-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`SESSION_KINDS`](#astern.recall.SESSION_KINDS)          | A session's own `kind` field (see `astern.sources.KINDS`) selects which grain its turns feed.                                                                                                                                                                          |
-| [`DFLT_RECALL_GRAINS`](#astern.recall.DFLT_RECALL_GRAINS)     | The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the two that answer "what was decided" / "what was actually tried" by *this* session.                             |
+| [`DFLT_RECALL_GRAINS`](#astern.recall.DFLT_RECALL_GRAINS)     | The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the ones that answer "what was decided" / "what was actually tried" by *this* session.                            |
 | [`EPISODE_TEXT_CHARS`](#astern.recall.EPISODE_TEXT_CHARS)     | the recap first (the best summary there is), then the prompts, then the closing answer.                                                                                                                                                                                |
 | [`DFLT_EMBEDDER`](#astern.recall.DFLT_EMBEDDER)          | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                                                  |
 | [`DFLT_MODE`](#astern.recall.DFLT_MODE)              | dense + BM25, fused.                                                                                                                                                                                                                                                   |
@@ -115,12 +115,20 @@ retries”, “ledger”), which is exactly where the lexical leg earns its keep
 * **Type:**
   Retrieval mode for [`recall()`](#astern.recall.recall)
 
-### astern.recall.DFLT_RECALL_GRAINS *= ('session_synopses', 'session_turns')*
+### astern.recall.DFLT_RECALL_GRAINS *= ('session_synopses', 'session_turns', 'episodes')*
 
 The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and
-`include_subagents` is not set — the two that answer “what was decided” /
-“what was actually tried” by *this* session. `subagent_turns` joins only
-when named explicitly or `include_subagents=True`.
+`include_subagents` is not set — the ones that answer “what was decided” /
+“what was actually tried” by *this* session. `episodes` joined after a
+comparison on real questions (astern#55). The grains are fused rank by rank, ties
+broken in this tuple’s order (so the order is part of the contract): when each grain
+has at least k/3 hits, `episodes` holds every third slot (the 3rd and 6th at the
+default k=8), and a grain that runs dry gives its slots to the others. Over 8
+hand-judged questions the episode hits answered the question about as often as the
+hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
+naming the event where the other grains name only the session; the cost is that one
+session can now fill several slots (astern#74).
+`subagent_turns` joins only when named explicitly or `include_subagents=True`.
 
 ### astern.recall.DFLT_TOPIC_DISTANCE *= 0.7*
 
@@ -219,8 +227,8 @@ that never saw this call’s arguments.
 
 What past sessions already thought about `query` — `ir` federated over the grains.
 
-Searches `session_synopses` and `session_turns` (whichever are built) by
-default, and — when no project/date filter is set — the `skills` and
+Searches `session_synopses`, `session_turns` and `episodes` (whichever are
+built) by default, and — when no project/date filter is set — the `skills` and
 `reports` corpora if this machine has them. A filter excludes those two
 deliberately rather than silently: they carry no `session_id` or
 `timestamp` metadata, so a hard filter would drop every one of their hits
