@@ -49,32 +49,36 @@ Three grains, deliberately separate corpora rather than one mixed pile:
 
 ### Module Attributes
 
-| [`GRAINS`](#astern.recall.GRAINS)             | The grains astern indexes, and the ir corpus name each becomes.                                                                                                                                                                            |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`SESSION_KINDS`](#astern.recall.SESSION_KINDS)      | A session's own `kind` field (see `astern.sources.KINDS`) selects which grain its turns feed.                                                                                                                                              |
-| [`DFLT_RECALL_GRAINS`](#astern.recall.DFLT_RECALL_GRAINS) | The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the two that answer "what was decided" / "what was actually tried" by *this* session. |
-| [`EPISODE_TEXT_CHARS`](#astern.recall.EPISODE_TEXT_CHARS) | the recap first (the best summary there is), then the prompts, then the closing answer.                                                                                                                                                    |
-| [`DFLT_EMBEDDER`](#astern.recall.DFLT_EMBEDDER)      | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                      |
-| [`DFLT_MODE`](#astern.recall.DFLT_MODE)          | dense + BM25, fused.                                                                                                                                                                                                                       |
-| [`SNIPPET_CHARS`](#astern.recall.SNIPPET_CHARS)      | How much of a hit's text a recall result carries.                                                                                                                                                                                          |
-| [`COMPANION_CORPORA`](#astern.recall.COMPANION_CORPORA)  | Corpora outside astern that a recall reaches into when they are registered *and* built — the skills you already have, the reports you already wrote.                                                                                       |
-| [`COMPANION_WEIGHT`](#astern.recall.COMPANION_WEIGHT)   | Federated rank-fusion weight for the companion corpora.                                                                                                                                                                                    |
-| [`METADATA_KEYS`](#astern.recall.METADATA_KEYS)      | Record fields lifted into ir's hard-filter metadata, per grain.                                                                                                                                                                            |
-| [`CORPUS_SPECS`](#astern.recall.CORPUS_SPECS)       | grain -> the registry entry `ir` persists for it.                                                                                                                                                                                          |
-| [`REGISTRY_SETTINGS`](#astern.recall.REGISTRY_SETTINGS)  | What an ir registry entry holds beside its spec, set on this machine (`ir` settings).                                                                                                                                                      |
+| [`GRAINS`](#astern.recall.GRAINS)                 | The grains astern indexes, and the ir corpus name each becomes.                                                                                                                                                                                                        |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`SESSION_KINDS`](#astern.recall.SESSION_KINDS)          | A session's own `kind` field (see `astern.sources.KINDS`) selects which grain its turns feed.                                                                                                                                                                          |
+| [`DFLT_RECALL_GRAINS`](#astern.recall.DFLT_RECALL_GRAINS)     | The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the default) and `include_subagents` is not set — the two that answer "what was decided" / "what was actually tried" by *this* session.                             |
+| [`EPISODE_TEXT_CHARS`](#astern.recall.EPISODE_TEXT_CHARS)     | the recap first (the best summary there is), then the prompts, then the closing answer.                                                                                                                                                                                |
+| [`DFLT_EMBEDDER`](#astern.recall.DFLT_EMBEDDER)          | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                                                  |
+| [`DFLT_MODE`](#astern.recall.DFLT_MODE)              | dense + BM25, fused.                                                                                                                                                                                                                                                   |
+| [`SNIPPET_CHARS`](#astern.recall.SNIPPET_CHARS)          | How much of a hit's text a recall result carries.                                                                                                                                                                                                                      |
+| [`COMPANION_CORPORA`](#astern.recall.COMPANION_CORPORA)      | Corpora outside astern that a recall reaches into when they are registered *and* built — the skills you already have, the reports you already wrote.                                                                                                                   |
+| [`COMPANION_WEIGHT`](#astern.recall.COMPANION_WEIGHT)       | Federated rank-fusion weight for the companion corpora.                                                                                                                                                                                                                |
+| [`METADATA_KEYS`](#astern.recall.METADATA_KEYS)          | Record fields lifted into ir's hard-filter metadata, per grain.                                                                                                                                                                                                        |
+| [`DFLT_TURN_VECTOR_KINDS`](#astern.recall.DFLT_TURN_VECTOR_KINDS) | the prompt only, measured on a real store (astern#54): the assistant's summary adds a vector to continuation turns, which then read as a new topic about half the time                                                                                                 |
+| [`DFLT_TOPIC_DISTANCE`](#astern.recall.DFLT_TOPIC_DISTANCE)    | the cosine distance between two prompts over which the episodes lens starts a new topic; measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over continuation turns: 14 more cuts, of which 9 were real changes of subject (astern#54) |
+| [`CORPUS_SPECS`](#astern.recall.CORPUS_SPECS)           | grain -> the registry entry `ir` persists for it.                                                                                                                                                                                                                      |
+| [`REGISTRY_SETTINGS`](#astern.recall.REGISTRY_SETTINGS)      | What an ir registry entry holds beside its spec, set on this machine (`ir` settings).                                                                                                                                                                                  |
 
 ### Functions
 
-| [`episode_records`](#astern.recall.episode_records)()                            | Every episode record of the top-level sessions in the default store — `ir`'s fetcher.   |
-|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`episode_text`](#astern.recall.episode_text)(evidence, \*[, max_chars, ...]) | The prose an episode finding becomes: its recap, prompts and closing answer.            |
-| [`index`](#astern.recall.index)([grain, store, embedder, refresh])     | Register the astern corpora with `ir` and build them.                                   |
-| [`recall`](#astern.recall.recall)(query, \*[, grains, project, ...])    | What past sessions already thought about `query` — `ir` federated over the grains.      |
-| [`records`](#astern.recall.records)(grain, \*[, store, project, ...])    | Yield the JSON-able records of one `grain`, in the shape `ir` indexes.                  |
-| [`subagent_turn_records`](#astern.recall.subagent_turn_records)()                      | Every subagent/workflow turn record in the default store — `ir`'s fetcher.              |
-| [`synopsis_records`](#astern.recall.synopsis_records)()                           | Every session-synopsis record in the default store — `ir`'s fetcher.                    |
-| [`synopsis_text`](#astern.recall.synopsis_text)(evidence)                      | The prose a synopsis finding becomes: goal, outcome, problems, decisions.               |
-| [`turn_records`](#astern.recall.turn_records)()                               | Every top-level-session turn record in the default store — `ir`'s fetcher.              |
+| [`episode_records`](#astern.recall.episode_records)()                            | Every episode record of the top-level sessions in the default store — `ir`'s fetcher.                                                                                                                        |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`episode_text`](#astern.recall.episode_text)(evidence, \*[, max_chars, ...]) | The prose an episode finding becomes: its recap, prompts and closing answer.                                                                                                                                 |
+| [`index`](#astern.recall.index)([grain, store, embedder, refresh])     | Register the astern corpora with `ir` and build them.                                                                                                                                                        |
+| [`recall`](#astern.recall.recall)(query, \*[, grains, project, ...])    | What past sessions already thought about `query` — `ir` federated over the grains.                                                                                                                           |
+| [`records`](#astern.recall.records)(grain, \*[, store, project, ...])    | Yield the JSON-able records of one `grain`, in the shape `ir` indexes.                                                                                                                                       |
+| [`subagent_turn_records`](#astern.recall.subagent_turn_records)()                      | Every subagent/workflow turn record in the default store — `ir`'s fetcher.                                                                                                                                   |
+| [`synopsis_records`](#astern.recall.synopsis_records)()                           | Every session-synopsis record in the default store — `ir`'s fetcher.                                                                                                                                         |
+| [`synopsis_text`](#astern.recall.synopsis_text)(evidence)                      | The prose a synopsis finding becomes: goal, outcome, problems, decisions.                                                                                                                                    |
+| [`topic_split`](#astern.recall.topic_split)(sid, turns, \*[, max_distance])  | A `split_on` for the episodes lens (`ctx["split_on"]`) that cuts where two prompts of a session are further apart than `max_distance`, with [`turn_vectors()`](#astern.recall.turn_vectors). |
+| [`turn_records`](#astern.recall.turn_records)()                               | Every top-level-session turn record in the default store — `ir`'s fetcher.                                                                                                                                   |
+| [`turn_vectors`](#astern.recall.turn_vectors)(sid, turns, \*[, kinds, ...])   | Each turn's vector, from recall's `session_turns` corpus: the mean of its surfaces of `kinds`, keyed as `astern.lenses.episodes.turn_key()` keys it.                                                         |
 
 ### astern.recall.COMPANION_CORPORA *= ('skills', 'reports')*
 
@@ -117,6 +121,21 @@ The grains [`recall()`](#astern.recall.recall) searches when `grains="all"` (the
 `include_subagents` is not set — the two that answer “what was decided” /
 “what was actually tried” by *this* session. `subagent_turns` joins only
 when named explicitly or `include_subagents=True`.
+
+### astern.recall.DFLT_TOPIC_DISTANCE *= 0.7*
+
+the cosine distance between two prompts over which the episodes lens starts a new topic;
+measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over
+continuation turns: 14 more cuts, of which 9 were real changes of subject (astern#54)
+
+### astern.recall.DFLT_TURN_VECTOR_KINDS *= ('user_prompt',)*
+
+the prompt
+only, measured on a real store (astern#54): the assistant’s summary adds a vector to
+continuation turns, which then read as a new topic about half the time
+
+* **Type:**
+  the surfaces of a `session_turns` record whose vectors stand for its turn
 
 ### astern.recall.EPISODE_TEXT_CHARS *= 4000*
 
@@ -290,9 +309,50 @@ Decisions:
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### astern.recall.topic_split(sid, turns, , max_distance=0.7, \*\*vector_kw)
+
+A `split_on` for the episodes lens (`ctx["split_on"]`) that cuts where two prompts
+of a session are further apart than `max_distance`, with [`turn_vectors()`](#astern.recall.turn_vectors).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 ### astern.recall.turn_records()
 
 Every top-level-session turn record in the default store — `ir`’s fetcher.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.recall.turn_vectors(sid, turns, , kinds=('user_prompt',), records_of=None, carry=True)
+
+Each turn’s vector, from recall’s `session_turns` corpus: the mean of its surfaces of
+`kinds`, keyed as `astern.lenses.episodes.turn_key()` keys it.
+
+A turn with no surface of those kinds (a continuation, with no prompt of its own) takes
+the vector of the last turn before it that had one when `carry` is on, so the episodes
+lens, which compares a turn with the last one before it that has prose, compares prompt
+with prompt. A turn before any vector has none; a compaction summary neither has one nor
+passes one on. The carry runs across cuts made by the other rules: a continuation just
+after such a cut carries the prompt from before it, so the next prompt can still cut on
+topic, leaving that continuation an episode of its own.
+
+`records_of(artifact_id)` gives an artifact’s stored records (each with
+`surface_kind` and `vector`); the default reads the local corpus through `ir`’s
+ledger, never embeds anything, and raises [`FileNotFoundError`](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) when the corpus was
+never built (`astern index`) rather than creating it empty.
+
+```pycon
+>>> from types import SimpleNamespace as R
+>>> stored = {"s:u1": [R(surface_kind="user_prompt", vector=[1.0, 0.0]),
+...                    R(surface_kind="assistant_summary", vector=[0.0, 1.0])],
+...           "s:u2": [R(surface_kind="assistant_summary", vector=[0.0, 1.0])]}
+>>> turns = [{"uuid": "u0"}, {"uuid": "u1"}, {"uuid": "u2"}]
+>>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []))
+{'u1': [1.0, 0.0], 'u2': [1.0, 0.0]}
+>>> turn_vectors("s", turns, records_of=lambda a: stored.get(a, []), carry=False)
+{'u1': [1.0, 0.0]}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`Hashable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Hashable), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]

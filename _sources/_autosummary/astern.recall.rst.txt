@@ -18,6 +18,8 @@ astern.recall
       COMPANION_CORPORA
       COMPANION_WEIGHT
       METADATA_KEYS
+      DFLT_TURN_VECTOR_KINDS
+      DFLT_TOPIC_DISTANCE
       CORPUS_SPECS
       REGISTRY_SETTINGS
    
@@ -33,5 +35,7 @@ astern.recall
       subagent_turn_records
       synopsis_records
       synopsis_text
+      topic_split
       turn_records
+      turn_vectors
    
