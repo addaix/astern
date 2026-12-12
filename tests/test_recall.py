@@ -478,8 +478,9 @@ def test_recall_unfiltered_includes_companion_corpora_when_built(monkeypatch):
         _fake_ir(built=("session_synopses", "session_turns", "skills"), calls=calls),
     )
     R.recall("x")
-    (_, corpora, _kw) = next(c for c in calls if c[0] == "discover")
-    assert "skills" in corpora
+    discovers = [c for c in calls if c[0] == "discover"]
+    assert discovers[0][1] == ("session_synopses", "session_turns")  # not fused with them
+    assert ("skills",) in [c[1] for c in discovers]
 
 
 def test_recall_says_what_to_run_when_nothing_is_built(monkeypatch):
@@ -714,3 +715,48 @@ def test_the_cli_flag_turns_dedup_off_not_on(monkeypatch):
     assert seen["dedup"] is True
     tools.recall("x", all_hits=True)
     assert seen["dedup"] is False
+
+
+def _companion_ir(monkeypatch, *, companion_abstains, built=("session_synopses", "skills")):
+    calls: list = []
+    sess = [_hit_of("s1", "session_synopses", 0.9)]
+    skill = [_Disclosure("my-skill", 0.02, "How to publish", {}, "skills")]
+
+    def discover(corpora, query, **kw):
+        calls.append((tuple(corpora), kw))
+        if tuple(corpora) == ("skills",):
+            result = _Result(skill)
+            result.abstained = companion_abstains
+            return result
+        return _Result(sess)
+
+    module = _fake_ir(built=built)
+    module.discover = discover
+    monkeypatch.setitem(sys.modules, "ir", module)
+    return calls
+
+
+def test_a_companion_with_the_only_relevant_hit_is_added_after_the_sessions(monkeypatch):
+    calls = _companion_ir(monkeypatch, companion_abstains=False)
+    out = R.recall("how to publish")
+    assert [h["grain"] for h in out["hits"]] == ["session_synopses", "skills"]
+    assert out["hits"][1]["title"] == "my-skill"
+    assert [c[0] for c in calls] == [("session_synopses",), ("skills",)]
+    assert calls[1][1]["k"] == R.COMPANION_QUOTA
+
+
+def test_a_companion_ir_abstains_on_adds_nothing(monkeypatch):
+    _companion_ir(monkeypatch, companion_abstains=True)
+    assert [h["grain"] for h in R.recall("x")["hits"]] == ["session_synopses"]
+
+
+def test_a_filter_still_leaves_the_companions_out(monkeypatch, store):
+    calls = _companion_ir(monkeypatch, companion_abstains=False)
+    R.recall("x", project="astern", store=store)
+    assert ("skills",) not in [c[0] for c in calls]
+
+
+def test_recall_with_only_a_companion_built_returns_its_hit(monkeypatch):
+    _companion_ir(monkeypatch, companion_abstains=False, built=("skills",))
+    out = R.recall("x")
+    assert [h["grain"] for h in out["hits"]] == ["skills"] and not out["abstained"]
