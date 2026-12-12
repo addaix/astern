@@ -100,16 +100,6 @@ DFLT_MODE = "hybrid"
 #: the full record is one ``astern show`` away, which is what ``pointer`` says.
 SNIPPET_CHARS = 600
 
-#: Corpora outside astern that a recall reaches into when they are registered
-#: *and* built — the skills you already have, the reports you already wrote.
-COMPANION_CORPORA = ("skills", "reports")
-
-#: Federated rank-fusion weight for the companion corpora. Below 1.0 because the
-#: question asked here is *what did past sessions say*: a skill or a report is a
-#: welcome answer, but it should not take half the slots from the sessions on the
-#: strength of a rank it earned in a corpus of a different size.
-COMPANION_WEIGHT = 0.5
-
 #: How many times k hits :func:`recall` first asks ``ir`` for when it keeps one hit per
 #: session (``dedup``). One session can fill many slots (every matching turn is a hit), so
 #: when that yields fewer than k sessions the ask doubles, up to ``DEDUP_MAX_FETCH`` hits.
@@ -1062,18 +1052,16 @@ def recall(
     k: int = 8,
     mode: str | None = None,
     store: str | Store | None = None,
-    companions: bool = True,
     include_subagents: bool = False,
     dedup: bool = True,
 ) -> dict[str, Any]:
     """What past sessions already thought about ``query`` — ``ir`` federated over the grains.
 
     Searches ``session_synopses``, ``session_turns`` and ``episodes`` (whichever are
-    built) by default, and — when no project/date filter is set — the ``skills`` and
-    ``reports`` corpora if this machine has them. A filter excludes those two
-    deliberately rather than silently: they carry no ``session_id`` or
-    ``timestamp`` metadata, so a hard filter would drop every one of their hits
-    without saying so.
+    built) by default. The ``skills`` and ``reports`` corpora are not searched: ``ir``
+    has no relevance floor for a single corpus (its selector always commits the top hit),
+    and fused with the sessions their score never cleared the cutoff (astern#75); search
+    them with ``ir`` directly.
 
     ``subagent_turns`` (what a delegated agent did, not what was decided) is
     excluded by default — a subagent's "user prompt" is the parent's task
@@ -1107,14 +1095,6 @@ def recall(
                 f"not built: {', '.join(missing)} — run `astern index` "
                 f"(after `astern sync`) to build them"
             )
-        if companions and filter_ is None:
-            extra, _ = _built_corpora(ir, list(COMPANION_CORPORA))
-            built += extra
-        elif companions and filter_ is not None:
-            notes.append(
-                f"{'/'.join(COMPANION_CORPORA)} skipped: they carry no project or "
-                f"timestamp metadata, so a filtered search cannot include them"
-            )
         if not built:
             return {
                 "query": query,
@@ -1131,10 +1111,6 @@ def recall(
                 mode=mode or DFLT_MODE,
                 filter=filter_,
                 max_k=fetch,
-                merge_weights={
-                    name: (COMPANION_WEIGHT if name in COMPANION_CORPORA else 1.0)
-                    for name in built
-                },
             )
             hits = [_hit(d) for d in result.results]
             if not dedup:

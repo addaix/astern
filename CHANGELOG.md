@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `astern recall` no longer searches the `skills` and `reports` corpora, and its `companions` keyword is gone (#75). Fused at weight 0.5 their best score always sat under the selector's cutoff (none appeared in real recalls), and a search of their own would always return their top hit, since `ir` has no relevance floor for a single corpus. The docs said recall "reaches" them; it did not.
+
 - `astern recall` keeps one hit per session across the grains (#74): the best one stays and the session's other matching grains are listed on it as `also` (grain, turn, pointer), so k slots name k sessions. `ir` is asked for more hits (doubling while fewer than k sessions came back). `--all-hits` (`dedup=False` on `astern.recall.recall`) returns the fused hits as before.
 
 - `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so while each grain has hits to give every third slot is an episode (the 3rd and 6th at the default k=8; a grain that runs dry gives its slots to the others); a machine that has not built `episodes` searches the other two and says so.
