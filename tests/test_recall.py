@@ -708,7 +708,9 @@ def test_recall_never_searches_the_skills_or_reports_corpora(monkeypatch):
     monkeypatch.setitem(
         sys.modules,
         "ir",
-        _fake_ir(built=("session_synopses", "session_turns", "skills", "reports"), calls=calls),
+        _fake_ir(
+            built=("session_synopses", "session_turns", "skills", "reports"), calls=calls
+        ),
     )
     out = R.recall("x")
     discovers = [c for c in calls if c[0] == "discover"]
