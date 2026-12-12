@@ -89,6 +89,7 @@ def _run_lens(
         version=lens_.version,
         n_turns=len(turns),
         incremental=lens_.incremental,
+        turns=turns,
     )
     if force and p.action == "skip":
         p = _ledger.Plan("full", 0, "forced")
@@ -635,6 +636,7 @@ def judge(
             version=lens_.version,
             n_turns=len(turns),
             incremental=lens_.incremental,
+            turns=turns,
         )
         row = {
             "session_id": sid,
@@ -857,6 +859,7 @@ def estimate(
             version=lens_.version,
             n_turns=len(turns),
             incremental=lens_.incremental,
+            turns=turns,
         )
         if p.action == "skip":
             continue

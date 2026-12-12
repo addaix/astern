@@ -53,6 +53,24 @@ def test_plan_full_on_version_bump_even_when_shrunk_or_equal_turns():
     assert p.action == "full"
 
 
+def test_plan_full_when_the_turn_list_changed_under_the_lens():
+    entry = {}
+    ledger.mark(entry, lens="problems", version=1, through_index=2, through_uuid="u2")
+    kw = {"lens": "problems", "version": 1, "incremental": True}
+    prefix = [{"uuid": "u1"}, {"uuid": "u2"}, {"uuid": "u3"}]
+    assert ledger.plan(entry, n_turns=3, turns=prefix, **kw).action == "incremental"
+    inserted = [{"uuid": "u1"}, {"uuid": "x"}, {"uuid": "u2"}, {"uuid": "u3"}]
+    p = ledger.plan(entry, n_turns=4, turns=inserted, **kw)
+    assert (p.action, p.from_index) == ("full", 0) and "no longer" in p.reason
+    shrunk = ledger.plan(entry, n_turns=1, turns=[{"uuid": "u1"}], **kw)
+    assert shrunk.action == "full" and "shrank" in shrunk.reason
+    # without the turns, or a recorded uuid, there is nothing to compare
+    assert ledger.plan(entry, n_turns=4, **kw).action == "incremental"
+    bare = {}
+    ledger.mark(bare, lens="problems", version=1, through_index=2)
+    assert ledger.plan(bare, n_turns=4, turns=inserted, **kw).action == "incremental"
+
+
 # --- mark(): usage accumulation ------------------------------------------------
 
 
