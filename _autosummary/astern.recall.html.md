@@ -59,6 +59,8 @@ Four grains, deliberately separate corpora rather than one mixed pile:
 | [`SNIPPET_CHARS`](#astern.recall.SNIPPET_CHARS)          | How much of a hit's text a recall result carries.                                                                                                                                                                                                                      |
 | [`COMPANION_CORPORA`](#astern.recall.COMPANION_CORPORA)      | Corpora outside astern that a recall reaches into when they are registered *and* built — the skills you already have, the reports you already wrote.                                                                                                                   |
 | [`COMPANION_WEIGHT`](#astern.recall.COMPANION_WEIGHT)       | Federated rank-fusion weight for the companion corpora.                                                                                                                                                                                                                |
+| [`DEDUP_OVERFETCH`](#astern.recall.DEDUP_OVERFETCH)        | How many times k hits [`recall()`](#astern.recall.recall) first asks `ir` for when it keeps one hit per session (`dedup`).                                                                                                                       |
+| [`ALSO_MAX`](#astern.recall.ALSO_MAX)               | At most this many other matching grains are listed on a hit as `also`.                                                                                                                                                                                                 |
 | [`METADATA_KEYS`](#astern.recall.METADATA_KEYS)          | Record fields lifted into ir's hard-filter metadata, per grain.                                                                                                                                                                                                        |
 | [`DFLT_TURN_VECTOR_KINDS`](#astern.recall.DFLT_TURN_VECTOR_KINDS) | the prompt only, measured on a real store (astern#54): the assistant's summary adds a vector to continuation turns, which then read as a new topic about half the time                                                                                                 |
 | [`DFLT_TOPIC_DISTANCE`](#astern.recall.DFLT_TOPIC_DISTANCE)    | the cosine distance between two prompts over which the episodes lens starts a new topic; measured on 150 sessions (1332 turns, 80 cuts by the other rules), vectors carried over continuation turns: 14 more cuts, of which 9 were real changes of subject (astern#54) |
@@ -80,6 +82,10 @@ Four grains, deliberately separate corpora rather than one mixed pile:
 | [`turn_records`](#astern.recall.turn_records)()                               | Every top-level-session turn record in the default store — `ir`'s fetcher.                                                                                                                                   |
 | [`turn_vectors`](#astern.recall.turn_vectors)(sid, turns, \*[, kinds, ...])   | Each turn's vector, from recall's `session_turns` corpus: the mean of its surfaces of `kinds`, keyed as `astern.lenses.episodes.turn_key()` keys it.                                                         |
 
+### astern.recall.ALSO_MAX *= 5*
+
+At most this many other matching grains are listed on a hit as `also`.
+
 ### astern.recall.COMPANION_CORPORA *= ('skills', 'reports')*
 
 Corpora outside astern that a recall reaches into when they are registered
@@ -96,6 +102,12 @@ strength of a rank it earned in a corpus of a different size.
 
 grain -> the registry entry `ir` persists for it. The fetchers are named,
 never passed: an entry that held a callable could not be written to disk.
+
+### astern.recall.DEDUP_OVERFETCH *= 3*
+
+How many times k hits [`recall()`](#astern.recall.recall) first asks `ir` for when it keeps one hit per
+session (`dedup`). One session can fill many slots (every matching turn is a hit), so
+when that yields fewer than k sessions the ask doubles, up to `DEDUP_MAX_FETCH` hits.
 
 ### astern.recall.DFLT_EMBEDDER *= 'default'*
 
@@ -127,7 +139,7 @@ default k=8), and a grain that runs dry gives its slots to the others. Over 8
 hand-judged questions the episode hits answered the question about as often as the
 hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
 naming the event where the other grains name only the session; the cost is that one
-session can now fill several slots (astern#74).
+session could fill several slots, which `recall` now collapses to one hit (astern#74).
 `subagent_turns` joins only when named explicitly or `include_subagents=True`.
 
 ### astern.recall.DFLT_TOPIC_DISTANCE *= 0.7*
@@ -223,7 +235,7 @@ that never saw this call’s arguments.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recall.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, companions=True, include_subagents=False)
+### astern.recall.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, companions=True, include_subagents=False, dedup=True)
 
 What past sessions already thought about `query` — `ir` federated over the grains.
 
@@ -239,6 +251,13 @@ excluded by default — a subagent’s “user prompt” is the parent’s task
 instruction, and unfiltered it duplicates the parent’s own turns and drowns
 them out. Name it in `grains` or pass `include_subagents=True` to search
 it too.
+
+With `dedup` (the default) the k slots name k sessions: after fusion only a session’s
+best hit stays, and its other matching grains are listed on it (`also`: grain, turn and
+pointer of each). `ir` is asked for more hits, doubling while fewer than k sessions
+came back and more exist. `n_retrieved` and `notes` describe that whole pool, not the
+hits returned. `dedup=False` returns the fused hits as they come, where one session
+can take several slots.
 
 Returns hits with a `pointer` — the command that fetches the full record —
 because the point is to read the few that matter, not to paste prose here.

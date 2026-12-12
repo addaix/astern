@@ -200,7 +200,7 @@ The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None)
+### astern.tools.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, all_hits=False)
 
 What past sessions already thought, tried and decided about `query`.
 
@@ -208,7 +208,8 @@ Runs `ir`’s `discover` across the astern corpora (and, unfiltered, the
 `skills` / `reports` corpora when this machine has them) and returns a
 few high-precision hits, each with the `pointer` — an `astern show`
 command — that fetches the full record. Reading those is the caller’s job:
-a hit is an address, not an answer.
+a hit is an address, not an answer. One hit per session (the others it matched
+are on it as `also`) unless `all_hits`.
 
 Needs `astern index` to have run at least once.
 
