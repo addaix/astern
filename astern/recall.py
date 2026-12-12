@@ -110,6 +110,11 @@ COMPANION_CORPORA = ("skills", "reports")
 #: strength of a rank it earned in a corpus of a different size.
 COMPANION_WEIGHT = 0.5
 
+#: How many times k hits :func:`recall` asks ``ir`` for when it keeps one hit per session
+#: (``dedup``): the session grains can name one session up to three times (its synopsis, a
+#: turn, an episode), so k sessions can need up to this many times k fused hits.
+DEDUP_OVERFETCH = 3
+
 #: Record fields lifted into ir's hard-filter metadata, per grain. This is the
 #: JSON-friendly stand-in for a ``metadata_of`` callable (which a registry entry
 #: could not carry) — see ``ir.CorpusSource.from_records``.
@@ -1013,6 +1018,33 @@ def _hit(disclosure) -> dict[str, Any]:
     }
 
 
+def _dedup_by_session(hits: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
+    """The best hit per session, at most ``k``, the others named on it as ``also``.
+
+    ``hits`` come best first. A hit with no ``session_id`` (a skill, a report) is its own.
+
+    >>> a = {"session_id": "s1", "grain": "session_synopses", "turn_index": None}
+    >>> b = {"session_id": "s1", "grain": "episodes", "turn_index": 12}
+    >>> c = {"session_id": "", "grain": "skills", "turn_index": None}
+    >>> [(h["grain"], h.get("also")) for h in _dedup_by_session([a, b, c], 8)]
+    [('session_synopses', ['episodes 12']), ('skills', None)]
+    """
+    kept: dict[str, dict[str, Any]] = {}
+    out: list[dict[str, Any]] = []
+    for hit in hits:
+        sid = hit["session_id"]
+        if sid and sid in kept:
+            turn = hit["turn_index"]
+            kept[sid].setdefault("also", []).append(
+                hit["grain"] + ("" if turn is None else f" {turn}")
+            )
+        else:
+            if sid:
+                kept[sid] = hit
+            out.append(hit)
+    return out[:k]
+
+
 def recall(
     query: str,
     *,
@@ -1024,6 +1056,7 @@ def recall(
     store: str | Store | None = None,
     companions: bool = True,
     include_subagents: bool = False,
+    dedup: bool = True,
 ) -> dict[str, Any]:
     """What past sessions already thought about ``query`` — ``ir`` federated over the grains.
 
@@ -1039,6 +1072,11 @@ def recall(
     instruction, and unfiltered it duplicates the parent's own turns and drowns
     them out. Name it in ``grains`` or pass ``include_subagents=True`` to search
     it too.
+
+    With ``dedup`` (the default) the k slots name k sessions: after fusion only a session's
+    best hit stays, and its other matching grains are listed on it (``also``, e.g.
+    ``["episodes 12", "session_turns 40"]``). ``dedup=False`` returns the fused hits as they
+    come, where one session can take several slots.
 
     Returns hits with a ``pointer`` — the command that fetches the full record —
     because the point is to read the few that matter, not to paste prose here.
@@ -1074,24 +1112,28 @@ def recall(
                 "abstained": True,
                 "notes": notes or ["no astern corpus is built"],
             }
+        fetch = int(k) * (DEDUP_OVERFETCH if dedup else 1)
         result = ir.discover(
             built,
             query,
-            k=int(k),
+            k=fetch,
             mode=mode or DFLT_MODE,
             filter=filter_,
-            max_k=int(k),
+            max_k=fetch,
             merge_weights={
                 name: (COMPANION_WEIGHT if name in COMPANION_CORPORA else 1.0)
                 for name in built
             },
         )
+    hits = [_hit(d) for d in result.results]
+    if dedup:
+        hits = _dedup_by_session(hits, int(k))
     return {
         "query": query,
         "corpora": built,
         "mode": mode or DFLT_MODE,
         "filter": filter_,
-        "hits": [_hit(d) for d in result.results],
+        "hits": hits,
         "abstained": bool(result.abstained),
         "n_retrieved": result.n_retrieved,
         "notes": notes + ([result.reason] if result.reason else []),

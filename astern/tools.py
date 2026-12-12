@@ -957,6 +957,7 @@ def recall(
     k: int = 8,
     mode: str | None = None,
     store: str | Store | None = None,
+    dedup: bool = True,
 ) -> dict[str, Any]:
     """What past sessions already thought, tried and decided about ``query``.
 
@@ -978,6 +979,7 @@ def recall(
         k=int(k),
         mode=mode,
         store=store,
+        dedup=bool(dedup),
     )
 
 

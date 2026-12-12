@@ -290,7 +290,7 @@ class _Corpus:
         return self._n
 
 
-def _fake_ir(*, built=("session_synopses", "session_turns"), calls=None):
+def _fake_ir(*, built=("session_synopses", "session_turns"), calls=None, results=None):
     """A stand-in ``ir`` module: enough surface for index()/recall(), no embedding."""
     module = types.ModuleType("ir")
     registry_entries: dict = {}
@@ -333,6 +333,8 @@ def _fake_ir(*, built=("session_synopses", "session_turns"), calls=None):
 
     def discover(corpora, query, **kw):
         (calls if calls is not None else []).append(("discover", tuple(corpora), kw))
+        if results is not None:
+            return _Result(list(results))
         return _Result(
             [
                 _Disclosure(
@@ -608,3 +610,49 @@ def test_index_and_recall_for_real_with_the_light_embedder(tmp_path, monkeypatch
 def test_mk_records_is_used_by_the_integration_fixture():
     """Guard the fixture import the integration test relies on."""
     assert mk_records("s", "/c", turns=[{"prompt": "p"}])
+
+
+def _hit_of(sid, grain, score, turn=None):
+    return _Disclosure(
+        f"{sid}-{grain}",
+        score,
+        f"text of {grain}",
+        {"session_id": sid, "turn_index": turn, "timestamp": "2026-09-01T12:00:00Z"},
+        grain,
+    )
+
+
+_THREE_GRAINS_ONE_SESSION = [
+    _hit_of("s1", "session_synopses", 0.9),
+    _hit_of("s1", "episodes", 0.8, 12),
+    _hit_of("s1", "session_turns", 0.7, 40),
+    _hit_of("s2", "session_synopses", 0.6),
+]
+
+
+def test_recall_keeps_the_best_hit_per_session_and_lists_the_other_grains(monkeypatch):
+    monkeypatch.setitem(sys.modules, "ir", _fake_ir(results=_THREE_GRAINS_ONE_SESSION))
+    out = R.recall("x", companions=False)
+    assert [h["session_id"] for h in out["hits"]] == ["s1", "s2"]
+    assert out["hits"][0]["grain"] == "session_synopses"
+    assert out["hits"][0]["also"] == ["episodes 12", "session_turns 40"]
+    assert "also" not in out["hits"][1]
+
+
+def test_recall_dedup_false_returns_the_fused_hits_as_they_come(monkeypatch):
+    calls: list = []
+    monkeypatch.setitem(
+        sys.modules, "ir", _fake_ir(results=_THREE_GRAINS_ONE_SESSION, calls=calls)
+    )
+    out = R.recall("x", companions=False, dedup=False, k=8)
+    assert [h["session_id"] for h in out["hits"]] == ["s1", "s1", "s1", "s2"]
+    assert next(c for c in calls if c[0] == "discover")[2]["k"] == 8  # no over-fetch
+
+
+def test_recall_dedup_asks_for_more_hits_and_cuts_back_to_k(monkeypatch):
+    calls: list = []
+    many = [_hit_of(f"s{i}", "session_synopses", 1 - i / 100) for i in range(10)]
+    monkeypatch.setitem(sys.modules, "ir", _fake_ir(results=many, calls=calls))
+    out = R.recall("x", companions=False, k=4)
+    assert next(c for c in calls if c[0] == "discover")[2]["k"] == 4 * R.DEDUP_OVERFETCH
+    assert [h["session_id"] for h in out["hits"]] == ["s0", "s1", "s2", "s3"]
