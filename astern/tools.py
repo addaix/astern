@@ -129,6 +129,7 @@ def _run_lens(
         version=lens_.version,
         through_index=len(turns),
         through_uuid=turns[-1]["uuid"] if turns else "",
+        through_digest=_ledger.turns_digest(turns),
         usage=usage,
     )
     store.ledger[sid] = entry

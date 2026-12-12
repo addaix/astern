@@ -36,6 +36,7 @@ again for the turns it already paid for.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -53,24 +54,45 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _anchor_lost(
-    state: dict[str, Any], turns: Sequence[dict[str, Any]] | None
-) -> str | None:
+def turns_digest(turns: Sequence[dict[str, Any]]) -> str:
+    """A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable."""
+    h = hashlib.sha1()
+    for t in turns:
+        h.update(str(t.get("uuid") or "").encode())
+        h.update(b"\n")
+    return h.hexdigest()[:16]
+
+
+def _current_turns_version() -> int:
+    from astern.turns import TURNS_VERSION
+
+    return TURNS_VERSION
+
+
+def _turns_changed(state: dict[str, Any], turns: Sequence[dict[str, Any]]) -> str | None:
     """Why the turns a lens saw are no longer the first ``through_index`` of ``turns``, if so.
 
-    ``through_uuid`` is the uuid of the last turn the lens saw. A re-read that split the
-    transcript differently (:data:`astern.turns.TURNS_VERSION`) can insert turns mid-session
-    and shift the indexes, so ``through_index`` would point past turns never judged.
-    Without ``turns``, or a recorded uuid, there is nothing to check.
+    A re-read that split the transcript differently (:data:`astern.turns.TURNS_VERSION`) can
+    insert or move turns mid-session and shift the indexes, so ``through_index`` would point
+    past turns never judged. ``through_digest`` (every uuid the lens saw) catches any such
+    change; an entry from before it has only ``through_uuid``, the last one. With neither
+    there is nothing to compare.
     """
-    through, uuid = int(state.get("through_index", 0)), state.get("through_uuid") or ""
-    if turns is None or not uuid or through <= 0:
-        return None
-    if through > len(turns):
-        return f"the session shrank below {through} turns"
-    if turns[through - 1].get("uuid") != uuid:
+    through = int(state.get("through_index", 0))
+    digest, uuid = state.get("through_digest") or "", state.get("through_uuid") or ""
+    if digest:
+        if turns_digest(turns[:through]) != digest:
+            return "the turns the lens saw are no longer the first ones"
+    elif uuid and turns[through - 1].get("uuid") != uuid:
         return f"turn {through} is no longer the one the lens stopped at"
     return None
+
+
+def _resplit(state: dict[str, Any]) -> bool:
+    """Whether the turns were split by another :data:`~astern.turns.TURNS_VERSION` than the
+    lens saw. An entry that does not say is taken as the same: re-paying is the costly guess."""
+    seen = state.get("turns_version")
+    return seen is not None and seen != _current_turns_version()
 
 
 def plan(
@@ -84,18 +106,32 @@ def plan(
 ) -> Plan:
     """Decide what a lens has to do for a session, given its ledger entry.
 
-    Pass ``turns`` (the session's current turn list) to have the lens's stopping point checked
-    against it: when the turn at ``through_index`` is not the one recorded, the turn list
-    changed under the lens, so it starts over (``full``) instead of trusting shifted indexes.
+    Pass ``turns`` (the session's current turn list) to have what the lens saw checked
+    against it: when the turns up to ``through_index`` are not the ones recorded, the turn
+    list changed under the lens, so it starts over (``full``) instead of trusting shifted
+    indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
+    the transcript in the store (another home, a lagging mirror), not a change: ``skip``.
+    An empty ``turns`` is a missing turns record, never a reason to pay a judge.
     """
     state = (entry.get("lenses") or {}).get(lens)
+    if n_turns <= 0 or (turns is not None and not turns):
+        return Plan("skip", 0, "no turns to analyze")
     if not state:
         return Plan("full", 0, "never analyzed")
     if state.get("version") != version:
         return Plan("full", 0, f"lens version {state.get('version')} → {version}")
-    if lost := _anchor_lost(state, turns):
-        return Plan("full", 0, f"{lost}: re-analyzing")
     through = int(state.get("through_index", 0))
+    if turns is not None and through > 0:
+        if through > len(turns):
+            if _resplit(state):
+                return Plan("full", 0, "the turn split changed: re-analyzing")
+            return Plan(
+                "skip",
+                len(turns),
+                f"an older copy of the session ({len(turns)} of {through} turns seen)",
+            )
+        if lost := _turns_changed(state, turns):
+            return Plan("full", 0, f"{lost}: re-analyzing")
     if through >= n_turns:
         return Plan("skip", n_turns, "all turns covered")
     if incremental:
@@ -110,9 +146,13 @@ def mark(
     version: int,
     through_index: int,
     through_uuid: str = "",
+    through_digest: str = "",
     usage: dict[str, Any] | None = None,
 ) -> None:
     """Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.
+
+    ``through_uuid`` is the last of them and ``through_digest`` (:func:`turns_digest`) all of
+    them; with the turn split's version they let :func:`plan` tell a re-split from growth.
 
     ``usage`` accumulates across incremental runs so the entry always says what the
     session has cost this lens in total.
@@ -127,6 +167,8 @@ def mark(
         "version": version,
         "through_index": through_index,
         "through_uuid": through_uuid,
+        "through_digest": through_digest,
+        "turns_version": _current_turns_version(),
         "at": _now(),
         "runs": (prev.get("runs", 0) if prev.get("version") == version else 0) + 1,
         "usage": total,

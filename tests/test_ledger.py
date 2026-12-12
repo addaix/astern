@@ -54,6 +54,7 @@ def test_plan_full_on_version_bump_even_when_shrunk_or_equal_turns():
 
 
 def test_plan_full_when_the_turn_list_changed_under_the_lens():
+    """An entry with only ``through_uuid`` (before ``through_digest``) checks the last turn."""
     entry = {}
     ledger.mark(entry, lens="problems", version=1, through_index=2, through_uuid="u2")
     kw = {"lens": "problems", "version": 1, "incremental": True}
@@ -62,8 +63,9 @@ def test_plan_full_when_the_turn_list_changed_under_the_lens():
     inserted = [{"uuid": "u1"}, {"uuid": "x"}, {"uuid": "u2"}, {"uuid": "u3"}]
     p = ledger.plan(entry, n_turns=4, turns=inserted, **kw)
     assert (p.action, p.from_index) == ("full", 0) and "no longer" in p.reason
+    # fewer turns, same split: an older copy of the transcript, never a reason to pay again
     shrunk = ledger.plan(entry, n_turns=1, turns=[{"uuid": "u1"}], **kw)
-    assert shrunk.action == "full" and "shrank" in shrunk.reason
+    assert shrunk.action == "skip" and "older copy" in shrunk.reason
     # the same count with another turn at the anchor used to be a skip
     swapped = [{"uuid": "u1"}, {"uuid": "y"}, {"uuid": "u3"}]
     assert ledger.plan(entry, n_turns=3, turns=swapped, **kw).action == "full"
@@ -177,3 +179,45 @@ def test_get_entry_returns_a_copy_not_a_live_reference():
     e = ledger.get_entry(store, "sid")
     e["n_turns"] = 999
     assert store["sid"]["n_turns"] == 1
+
+
+def _seen(uuids, **kw):
+    entry, turns = {}, [{"uuid": u} for u in uuids]
+    ledger.mark(
+        entry,
+        lens="problems",
+        version=1,
+        through_index=len(turns),
+        through_uuid=turns[-1]["uuid"],
+        through_digest=ledger.turns_digest(turns),
+        **kw,
+    )
+    return entry
+
+
+_KW = {"lens": "problems", "version": 1, "incremental": True}
+
+
+def test_the_digest_catches_a_re_split_that_keeps_the_last_turn_in_place():
+    entry = _seen(["u1", "u2", "u3"])
+    moved = [{"uuid": "u1"}, {"uuid": "x"}, {"uuid": "u3"}, {"uuid": "u4"}]  # u2 → x
+    p = ledger.plan(entry, n_turns=4, turns=moved, **_KW)
+    assert p.action == "full" and "no longer" in p.reason
+    grown = [{"uuid": u} for u in ("u1", "u2", "u3", "u4")]
+    assert ledger.plan(entry, n_turns=4, turns=grown, **_KW).action == "incremental"
+
+
+def test_an_empty_turn_list_never_pays_a_judge():
+    entry = _seen(["u1", "u2", "u3"])
+    assert ledger.plan(entry, n_turns=0, turns=[], **_KW).action == "skip"
+    assert ledger.plan({}, n_turns=0, turns=[], **_KW).action == "skip"
+
+
+def test_fewer_turns_are_a_re_split_only_when_the_turn_split_changed(monkeypatch):
+    entry = _seen(["u1", "u2", "u3"])
+    assert entry["lenses"]["problems"]["turns_version"] == ledger._current_turns_version()
+    older = [{"uuid": "u1"}, {"uuid": "u2"}]
+    assert ledger.plan(entry, n_turns=2, turns=older, **_KW).action == "skip"
+    monkeypatch.setattr(ledger, "_current_turns_version", lambda: 999)
+    p = ledger.plan(entry, n_turns=2, turns=older, **_KW)
+    assert p.action == "full" and "split" in p.reason
