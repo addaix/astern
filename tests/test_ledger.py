@@ -64,6 +64,9 @@ def test_plan_full_when_the_turn_list_changed_under_the_lens():
     assert (p.action, p.from_index) == ("full", 0) and "no longer" in p.reason
     shrunk = ledger.plan(entry, n_turns=1, turns=[{"uuid": "u1"}], **kw)
     assert shrunk.action == "full" and "shrank" in shrunk.reason
+    # the same count with another turn at the anchor used to be a skip
+    swapped = [{"uuid": "u1"}, {"uuid": "y"}, {"uuid": "u3"}]
+    assert ledger.plan(entry, n_turns=3, turns=swapped, **kw).action == "full"
     # without the turns, or a recorded uuid, there is nothing to compare
     assert ledger.plan(entry, n_turns=4, **kw).action == "incremental"
     bare = {}

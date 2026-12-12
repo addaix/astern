@@ -99,7 +99,7 @@ Every lens run goes through the **ledger**: one entry per session, keyed on the 
 
 - **skip** — this lens version already covered every turn that exists in the transcript.
 - **incremental** — the session grew (it was resumed); only lenses that declare `incremental=True` get handed just the new turns (`from_index` onward) plus their own prior findings, and extend rather than redo.
-- **full** — never analyzed, or analyzed by an older lens version; everything is reprocessed.
+- **full** — never analyzed, or analyzed by an older lens version, or the turn at the lens's stopping point is no longer the one it recorded (a re-read split the transcript differently and shifted the indexes); everything is reprocessed.
 
 A heuristic lens (`kind='H'`) costs nothing, so paying for `full` on every source change is fine. The ledger earns its keep on the LLM lenses (`kind='L'`): a resumed session must not pay again for turns it already paid for, and `astern sync` never re-reads a transcript whose size and mtime it already has on file.
 
