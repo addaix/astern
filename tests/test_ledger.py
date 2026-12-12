@@ -213,11 +213,24 @@ def test_an_empty_turn_list_never_pays_a_judge():
     assert ledger.plan({}, n_turns=0, turns=[], **_KW).action == "skip"
 
 
-def test_fewer_turns_are_a_re_split_only_when_the_turn_split_changed(monkeypatch):
-    entry = _seen(["u1", "u2", "u3"])
-    assert entry["lenses"]["problems"]["turns_version"] == ledger._current_turns_version()
+def test_fewer_turns_are_a_re_split_only_when_the_stored_split_changed():
+    entry = _seen(["u1", "u2", "u3"], first_uuid="u1", turns_version=2)
+    entry["source"] = {"turns_version": 2}
     older = [{"uuid": "u1"}, {"uuid": "u2"}]
     assert ledger.plan(entry, n_turns=2, turns=older, **_KW).action == "skip"
-    monkeypatch.setattr(ledger, "_current_turns_version", lambda: 999)
+    entry["source"]["turns_version"] = 3  # sync re-split the stored turns
     p = ledger.plan(entry, n_turns=2, turns=older, **_KW)
     assert p.action == "full" and "split" in p.reason
+
+
+def test_fewer_turns_from_another_session_are_not_an_older_copy():
+    entry = _seen(["u1", "u2", "u3"], first_uuid="u1")
+    other = [{"uuid": "zz"}, {"uuid": "yy"}]
+    p = ledger.plan(entry, n_turns=2, turns=other, **_KW)
+    assert p.action == "full" and "not the session" in p.reason
+
+
+def test_the_digest_keeps_the_order_of_the_turns():
+    entry = _seen(["u1", "u2", "u3"])
+    swapped = [{"uuid": "u2"}, {"uuid": "u1"}, {"uuid": "u3"}, {"uuid": "u4"}]
+    assert ledger.plan(entry, n_turns=4, turns=swapped, **_KW).action == "full"

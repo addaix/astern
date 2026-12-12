@@ -4,11 +4,15 @@ One ledger entry per session. It records the source file's fingerprint (size and
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 :func:`plan` turns that into one of three actions:
 
-- ``skip``        — this lens version already covered every turn that exists.
+- ``skip``        — this lens version already covered every turn that exists, or the
+                    store holds an older copy of the session (fewer turns, same split,
+                    same first turn), or there are no turns at all.
 - ``incremental`` — the session grew (it was resumed); analyze only the new turns,
                     from ``from_index``. Only lenses that declare ``incremental=True``
                     get this; the rest fall back to ``full``.
-- ``full``        — never analyzed, or analyzed by an older lens version.
+- ``full``        — never analyzed, analyzed by an older lens version, or the turns the
+                    lens saw are no longer the first ones (a re-split, caught by a digest
+                    of their uuids).
 
 A heuristic lens costs nothing, so for it ``full`` on any source change is fine.
 The ledger earns its keep on the LLM lenses, where a resumed session must not pay
@@ -63,12 +67,6 @@ def turns_digest(turns: Sequence[dict[str, Any]]) -> str:
     return h.hexdigest()[:16]
 
 
-def _current_turns_version() -> int:
-    from astern.turns import TURNS_VERSION
-
-    return TURNS_VERSION
-
-
 def _turns_changed(state: dict[str, Any], turns: Sequence[dict[str, Any]]) -> str | None:
     """Why the turns a lens saw are no longer the first ``through_index`` of ``turns``, if so.
 
@@ -88,11 +86,13 @@ def _turns_changed(state: dict[str, Any], turns: Sequence[dict[str, Any]]) -> st
     return None
 
 
-def _resplit(state: dict[str, Any]) -> bool:
-    """Whether the turns were split by another :data:`~astern.turns.TURNS_VERSION` than the
-    lens saw. An entry that does not say is taken as the same: re-paying is the costly guess."""
+def _resplit(state: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Whether the stored turns were split by another :data:`~astern.turns.TURNS_VERSION`
+    than the turns the lens saw (``touch_source`` records the stored one). An entry that does
+    not say is taken as the same: re-paying is the costly guess."""
     seen = state.get("turns_version")
-    return seen is not None and seen != _current_turns_version()
+    now = (entry.get("source") or {}).get("turns_version")
+    return seen is not None and now is not None and seen != now
 
 
 def plan(
@@ -123,8 +123,15 @@ def plan(
     through = int(state.get("through_index", 0))
     if turns is not None and through > 0:
         if through > len(turns):
-            if _resplit(state):
+            if _resplit(state, entry):
                 return Plan("full", 0, "the turn split changed: re-analyzing")
+            first = state.get("first_uuid") or ""
+            if first and turns[0].get("uuid") != first:
+                return Plan(
+                    "full",
+                    0,
+                    "fewer turns, and not the session the lens saw: re-analyzing",
+                )
             return Plan(
                 "skip",
                 len(turns),
@@ -147,12 +154,16 @@ def mark(
     through_index: int,
     through_uuid: str = "",
     through_digest: str = "",
+    first_uuid: str = "",
+    turns_version: int | None = None,
     usage: dict[str, Any] | None = None,
 ) -> None:
     """Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.
 
-    ``through_uuid`` is the last of them and ``through_digest`` (:func:`turns_digest`) all of
-    them; with the turn split's version they let :func:`plan` tell a re-split from growth.
+    ``through_uuid`` is the last of them, ``first_uuid`` the first and ``through_digest``
+    (:func:`turns_digest`) all of them; with ``turns_version``, the split of the stored turns
+    the lens saw (the entry's ``source``), they let :func:`plan` tell a re-split from growth
+    or from an older copy.
 
     ``usage`` accumulates across incremental runs so the entry always says what the
     session has cost this lens in total.
@@ -168,7 +179,8 @@ def mark(
         "through_index": through_index,
         "through_uuid": through_uuid,
         "through_digest": through_digest,
-        "turns_version": _current_turns_version(),
+        "first_uuid": first_uuid,
+        "turns_version": turns_version,
         "at": _now(),
         "runs": (prev.get("runs", 0) if prev.get("version") == version else 0) + 1,
         "usage": total,
