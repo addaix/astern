@@ -29,6 +29,12 @@ again for the turns it already paid for.
 'full'
 >>> plan(e, lens='problems', version=1, n_turns=14, incremental=False).action
 'full'
+>>> grown = [{'uuid': f'u{i + 1}'} for i in range(14)]  # u10 is still turn 10: just grew
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=grown).action
+'incremental'
+>>> shifted = [{'uuid': 'new'}] + grown[:-1]  # a turn was inserted before it
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=shifted).action
+'full'
 ```
 
 ### Functions
@@ -59,9 +65,13 @@ session has cost this lens in total.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.ledger.plan(entry, , lens, version, n_turns, incremental)
+### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None)
 
 Decide what a lens has to do for a session, given its ledger entry.
+
+Pass `turns` (the session’s current turn list) to have the lens’s stopping point checked
+against it: when the turn at `through_index` is not the one recorded, the turn list
+changed under the lens, so it starts over (`full`) instead of trusting shifted indexes.
 
 * **Return type:**
   [`Plan`](#astern.ledger.Plan)

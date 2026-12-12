@@ -1,4 +1,4 @@
-> built 2026-12-12 10:59 UTC from a3bffdd (main) · astern 0.0.47. Details: build_info.json
+> built 2026-12-12 11:03 UTC from 9c609de (main) · astern 0.0.48. Details: build_info.json
 
 # index.html.md
 
@@ -105,7 +105,7 @@ Every lens run goes through the **ledger**: one entry per session, keyed on the 
 
 - **skip** — this lens version already covered every turn that exists in the transcript.
 - **incremental** — the session grew (it was resumed); only lenses that declare `incremental=True` get handed just the new turns (`from_index` onward) plus their own prior findings, and extend rather than redo.
-- **full** — never analyzed, or analyzed by an older lens version; everything is reprocessed.
+- **full** — never analyzed, or analyzed by an older lens version, or the turn at the lens’s stopping point is no longer the one it recorded (a re-read split the transcript differently and shifted the indexes); everything is reprocessed.
 
 A heuristic lens (`kind='H'`) costs nothing, so paying for `full` on every source change is fine. The ledger earns its keep on the LLM lenses (`kind='L'`): a resumed session must not pay again for turns it already paid for, and `astern sync` never re-reads a transcript whose size and mtime it already has on file.
 
@@ -1293,6 +1293,12 @@ again for the turns it already paid for.
 'full'
 >>> plan(e, lens='problems', version=1, n_turns=14, incremental=False).action
 'full'
+>>> grown = [{'uuid': f'u{i + 1}'} for i in range(14)]  # u10 is still turn 10: just grew
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=grown).action
+'incremental'
+>>> shifted = [{'uuid': 'new'}] + grown[:-1]  # a turn was inserted before it
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=shifted).action
+'full'
 ```
 
 ### Functions
@@ -1323,9 +1329,13 @@ session has cost this lens in total.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.ledger.plan(entry, , lens, version, n_turns, incremental)
+### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None)
 
 Decide what a lens has to do for a session, given its ledger entry.
+
+Pass `turns` (the session’s current turn list) to have the lens’s stopping point checked
+against it: when the turn at `through_index` is not the one recorded, the turn list
+changed under the lens, so it starts over (`full`) instead of trusting shifted indexes.
 
 * **Return type:**
   [`Plan`](_autosummary/astern.ledger.html.md#astern.ledger.Plan)
@@ -3794,7 +3804,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-12 10:59 UTC** from commit <a href="https://github.com/addaix/astern/commit/a3bffddbff0a09ec071d6b187d389ed11b81bdde"><code>a3bffdd</code></a> on branch <code>main</code>, for **astern 0.0.47** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 11:03 UTC** from commit <a href="https://github.com/addaix/astern/commit/9c609dee7b6a4888ec6c599ebd3a1c148ca5361b"><code>9c609de</code></a> on branch <code>main</code>, for **astern 0.0.48** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3803,7 +3813,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/a3bffddbff0a09ec071d6b187d389ed11b81bdde"><code>a3bffddbff0a09ec071d6b187d389ed11b81bdde</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/9c609dee7b6a4888ec6c599ebd3a1c148ca5361b"><code>9c609dee7b6a4888ec6c599ebd3a1c148ca5361b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3814,9 +3824,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48965927910">48965927910</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48966372830">48966372830</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a3bffddbff0a09ec071d6b187d389ed11b81bdde</code> (in the history of the built commit) |
+| Event commit | <code>9c609dee7b6a4888ec6c599ebd3a1c148ca5361b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3841,13 +3851,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.47/">0.0.47</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.48/">0.0.48</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout a3bffddbff0a09ec071d6b187d389ed11b81bdde
+git checkout 9c609dee7b6a4888ec6c599ebd3a1c148ca5361b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
