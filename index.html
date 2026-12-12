@@ -149,7 +149,7 @@
 </span><span id="line-15">astern<span class="w"> </span>install-skills<span class="w">              </span><span class="c1"># link the shipped skills into ~/.claude/skills</span>
 </span></code></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">sync</span></code>, <code class="docutils literal notranslate"><span class="pre">sessions</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code> and <code class="docutils literal notranslate"><span class="pre">why</span></code> are shipped today. <code class="docutils literal notranslate"><span class="pre">report</span></code>, <code class="docutils literal notranslate"><span class="pre">judge</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span></code> are being built out by other agents against the same store and ledger; once they land, the one-command loop is <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span> <span class="pre">&amp;&amp;</span> <span class="pre">astern</span> <span class="pre">judge</span> <span class="pre">&amp;&amp;</span> <span class="pre">astern</span> <span class="pre">report</span> <span class="pre">friction</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sync</span></code>, <code class="docutils literal notranslate"><span class="pre">sessions</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">why</span></code>, <code class="docutils literal notranslate"><span class="pre">report</span></code>, <code class="docutils literal notranslate"><span class="pre">judge</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span></code> are shipped, so the one-command loop is <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span> <span class="pre">&amp;&amp;</span> <span class="pre">astern</span> <span class="pre">judge</span> <span class="pre">&amp;&amp;</span> <span class="pre">astern</span> <span class="pre">report</span> <span class="pre">friction</span></code>.</p>
 </section>
 <section id="what-it-extracts">
 <h2>What it extracts<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#what-it-extracts" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#what-it-extracts'">¶</a></h2>
@@ -199,6 +199,18 @@
 <td><p>What was this session for, what went wrong, and what does it suggest building?</p></td>
 <td><p>L</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">episodes</span></code></p></td>
+<td><p>Which runs of consecutive turns share one topic (the grain <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">recall</span></code> indexes)?</p></td>
+<td><p>H</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hooks</span></code></p></td>
+<td><p>Which hooks fired, which blocked, and did the session act on the blocks?</p></td>
+<td><p>H</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reach</span></code></p></td>
+<td><p>Which packages did each session work on, read, run or load a skill from?</p></td>
+<td><p>H</p></td>
+</tr>
 </tbody>
 </table>
 <p><strong>Planned</strong> (designed in the plan, not yet in the registry; <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">lenses</span></code> will not list them):</p>
@@ -214,20 +226,12 @@
 <td><p>What problem was each session solving, and how was it solved?</p></td>
 <td><p>L</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">recurring</span></code></p></td>
-<td><p>Which problems recur, and would a skill or subagent pay for itself?</p></td>
-<td><p>H over L</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">jargon-in</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">jargon-in</span></code></p></td>
 <td><p>Which of my phrasings point to an established term I don’t use?</p></td>
 <td><p>L</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">jargon-out</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">jargon-out</span></code></p></td>
 <td><p>Which terms do agents use that I don’t?</p></td>
-<td><p>H→L</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">corrections</span></code></p></td>
-<td><p>What did I correct or re-affirm, and which corrections repeat?</p></td>
 <td><p>H→L</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prompt-quality</span></code></p></td>
@@ -266,12 +270,9 @@
 <td><p>Which subagent / <code class="docutils literal notranslate"><span class="pre">Workflow</span></code> spawns paid for themselves?</p></td>
 <td><p>H</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">effect</span></code></p></td>
-<td><p>Did an adopted rule, skill or function reduce the pattern it targeted?</p></td>
-<td><p>H</p></td>
-</tr>
 </tbody>
 </table>
+<p><code class="docutils literal notranslate"><span class="pre">recurring</span></code>, <code class="docutils literal notranslate"><span class="pre">corrections</span></code> and <code class="docutils literal notranslate"><span class="pre">effect</span></code> were planned as lenses and ship as commands over the store and ledger instead (<code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">recurring</span></code>, <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">corrections</span></code>, <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">effect</span></code>), so they are not in the registry.</p>
 <p>Session handoffs (<code class="docutils literal notranslate"><span class="pre">Q</span></code>) are deliberately not a lens here — that’s <code class="docutils literal notranslate"><span class="pre">openloops</span></code>, linked rather than re-derived. The full catalogue, with the signal each lens reads and the sink it feeds, is plan §2 (see “The seams” below).</p>
 </section>
 <section id="every-home-both-accounts-and-the-other-machines">
@@ -424,7 +425,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-12 09:43 UTC from <a href="https://github.com/addaix/astern/commit/c0a67ac79b54be107096c3fbd68eaf0d62139ed5">c0a67ac</a> (main) · astern 0.0.46 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-12 10:59 UTC from <a href="https://github.com/addaix/astern/commit/a3bffddbff0a09ec071d6b187d389ed11b81bdde">a3bffdd</a> (main) · astern 0.0.47 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -456,7 +457,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=eb4c61eb"></script>
+<script src="_static/documentation_options.js?v=4f34e5f2"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

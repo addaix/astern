@@ -1,4 +1,4 @@
-> built 2026-12-12 09:43 UTC from c0a67ac (main) · astern 0.0.46. Details: build_info.json
+> built 2026-12-12 10:59 UTC from a3bffdd (main) · astern 0.0.47. Details: build_info.json
 
 # index.html.md
 
@@ -28,7 +28,7 @@ astern recall "what did we decide about the ledger"    # ...and ask it
 astern install-skills              # link the shipped skills into ~/.claude/skills
 ```
 
-`sync`, `sessions`, `show` and `why` are shipped today. `report`, `judge` and `estimate` are being built out by other agents against the same store and ledger; once they land, the one-command loop is `astern sync && astern judge && astern report friction`.
+`sync`, `sessions`, `show`, `why`, `report`, `judge` and `estimate` are shipped, so the one-command loop is `astern sync && astern judge && astern report friction`.
 
 ## What it extracts
 
@@ -47,16 +47,17 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `routing`  | When the owner asked a question of kind K, did the purpose-built command answer it, or did the session improvise? | H        |
 | `hygiene`  | Do agents read before they edit, and does that change over time?                                                  | H        |
 | `synopsis` | What was this session for, what went wrong, and what does it suggest building?                                    | L        |
+| `episodes` | Which runs of consecutive turns share one topic (the grain `astern recall` indexes)?                              | H        |
+| `hooks`    | Which hooks fired, which blocked, and did the session act on the blocks?                                          | H        |
+| `reach`    | Which packages did each session work on, read, run or load a skill from?                                          | H        |
 
 **Planned** (designed in the plan, not yet in the registry; `astern lenses` will not list them):
 
 | Lens                | Question                                                                | Method   |
 |---------------------|-------------------------------------------------------------------------|----------|
 | `problems`          | What problem was each session solving, and how was it solved?           | L        |
-| `recurring`         | Which problems recur, and would a skill or subagent pay for itself?     | H over L |
 | `jargon-in`         | Which of my phrasings point to an established term I don’t use?         | L        |
 | `jargon-out`        | Which terms do agents use that I don’t?                                 | H→L      |
-| `corrections`       | What did I correct or re-affirm, and which corrections repeat?          | H→L      |
 | `prompt-quality`    | Which prompt shapes lead to clean turns, which to flailing ones?        | H→L      |
 | `decisions`         | Which decisions were made, and why?                                     | L        |
 | `claims`            | Where did an agent claim “done” and a later turn show otherwise?        | H→L      |
@@ -66,7 +67,8 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `regression`        | Did the harness or model change behaviour?                              | H        |
 | `adherence`         | Which CLAUDE.md/skill rules are followed, ignored, or fought?           | L        |
 | `subagents`         | Which subagent / `Workflow` spawns paid for themselves?                 | H        |
-| `effect`            | Did an adopted rule, skill or function reduce the pattern it targeted?  | H        |
+
+`recurring`, `corrections` and `effect` were planned as lenses and ship as commands over the store and ledger instead (`astern recurring`, `astern corrections`, `astern effect`), so they are not in the registry.
 
 Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`, linked rather than re-derived. The full catalogue, with the signal each lens reads and the sink it feeds, is plan §2 (see “The seams” below).
 
@@ -3792,7 +3794,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-12 09:43 UTC** from commit <a href="https://github.com/addaix/astern/commit/c0a67ac79b54be107096c3fbd68eaf0d62139ed5"><code>c0a67ac</code></a> on branch <code>main</code>, for **astern 0.0.46** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 10:59 UTC** from commit <a href="https://github.com/addaix/astern/commit/a3bffddbff0a09ec071d6b187d389ed11b81bdde"><code>a3bffdd</code></a> on branch <code>main</code>, for **astern 0.0.47** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3801,7 +3803,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/c0a67ac79b54be107096c3fbd68eaf0d62139ed5"><code>c0a67ac79b54be107096c3fbd68eaf0d62139ed5</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/a3bffddbff0a09ec071d6b187d389ed11b81bdde"><code>a3bffddbff0a09ec071d6b187d389ed11b81bdde</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3812,9 +3814,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48959122663">48959122663</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/48965927910">48965927910</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c0a67ac79b54be107096c3fbd68eaf0d62139ed5</code> (in the history of the built commit) |
+| Event commit | <code>a3bffddbff0a09ec071d6b187d389ed11b81bdde</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3839,13 +3841,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.46/">0.0.46</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.47/">0.0.47</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout c0a67ac79b54be107096c3fbd68eaf0d62139ed5
+git checkout a3bffddbff0a09ec071d6b187d389ed11b81bdde
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
