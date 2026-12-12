@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import json
 import os
-import types
 from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -105,11 +104,11 @@ SNIPPET_CHARS = 600
 #: *and* built — the skills you already have, the reports you already wrote.
 COMPANION_CORPORA = ("skills", "reports")
 
-#: Each companion corpus is searched on its own and may add at most this many hits after
-#: the session hits (beyond k), and only when ``ir`` does not abstain on it. Fused with the
-#: sessions at a lower weight (the first design) their best score sat below the selector's
-#: relative cutoff, so none ever appeared (astern#75): a quota says what is promised.
-COMPANION_QUOTA = 1
+#: Federated rank-fusion weight for the companion corpora. Below 1.0 because the
+#: question asked here is *what did past sessions say*: a skill or a report is a
+#: welcome answer, but it should not take half the slots from the sessions on the
+#: strength of a rank it earned in a corpus of a different size.
+COMPANION_WEIGHT = 0.5
 
 #: How many times k hits :func:`recall` first asks ``ir`` for when it keeps one hit per
 #: session (``dedup``). One session can fill many slots (every matching turn is a hit), so
@@ -1071,8 +1070,7 @@ def recall(
 
     Searches ``session_synopses``, ``session_turns`` and ``episodes`` (whichever are
     built) by default, and — when no project/date filter is set — the ``skills`` and
-    ``reports`` corpora if this machine has them, each searched alone (at most
-    ``COMPANION_QUOTA`` hit each, added after the sessions', when ``ir`` does not abstain). A filter excludes those two
+    ``reports`` corpora if this machine has them. A filter excludes those two
     deliberately rather than silently: they carry no ``session_id`` or
     ``timestamp`` metadata, so a hard filter would drop every one of their hits
     without saying so.
@@ -1109,15 +1107,15 @@ def recall(
                 f"not built: {', '.join(missing)} — run `astern index` "
                 f"(after `astern sync`) to build them"
             )
-        extra: list[str] = []
         if companions and filter_ is None:
             extra, _ = _built_corpora(ir, list(COMPANION_CORPORA))
+            built += extra
         elif companions and filter_ is not None:
             notes.append(
                 f"{'/'.join(COMPANION_CORPORA)} skipped: they carry no project or "
                 f"timestamp metadata, so a filtered search cannot include them"
             )
-        if not built and not extra:
+        if not built:
             return {
                 "query": query,
                 "hits": [],
@@ -1125,8 +1123,7 @@ def recall(
                 "notes": notes or ["no astern corpus is built"],
             }
         fetch = int(k) * (DEDUP_OVERFETCH if dedup else 1)
-        result = types.SimpleNamespace(results=[], abstained=True, n_retrieved=0, reason="")
-        while built:
+        while True:
             result = ir.discover(
                 built,
                 query,
@@ -1134,6 +1131,10 @@ def recall(
                 mode=mode or DFLT_MODE,
                 filter=filter_,
                 max_k=fetch,
+                merge_weights={
+                    name: (COMPANION_WEIGHT if name in COMPANION_CORPORA else 1.0)
+                    for name in built
+                },
             )
             hits = [_hit(d) for d in result.results]
             if not dedup:
@@ -1143,21 +1144,13 @@ def recall(
             if len(hits) >= int(k) or len(result.results) < fetch or fetch >= DEDUP_MAX_FETCH:
                 break
             fetch = min(fetch * 2, DEDUP_MAX_FETCH)
-        if not built:
-            hits = []
-        for name in extra:  # each companion on its own: a quota, not a share of the fusion
-            found = ir.discover(
-                [name], query, k=COMPANION_QUOTA, mode=mode or DFLT_MODE, max_k=COMPANION_QUOTA
-            )
-            if not found.abstained:
-                hits += [_hit(d) for d in found.results][:COMPANION_QUOTA]
     return {
         "query": query,
-        "corpora": built + extra,
+        "corpora": built,
         "mode": mode or DFLT_MODE,
         "filter": filter_,
         "hits": hits,
-        "abstained": bool(result.abstained) and not hits,
+        "abstained": bool(result.abstained),
         "n_retrieved": result.n_retrieved,
         "notes": notes + ([result.reason] if result.reason else []),
     }

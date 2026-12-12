@@ -8,8 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `astern recall` searches the `skills` and `reports` corpora on their own and adds at most one hit from each after the session hits, when `ir` does not abstain (#75). Fused with the sessions at weight 0.5 their best score sat under the selector's cutoff, so none ever appeared in real recalls.
-
 - `astern recall` keeps one hit per session across the grains (#74): the best one stays and the session's other matching grains are listed on it as `also` (grain, turn, pointer), so k slots name k sessions. `ir` is asked for more hits (doubling while fewer than k sessions came back). `--all-hits` (`dedup=False` on `astern.recall.recall`) returns the fused hits as before.
 
 - `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so while each grain has hits to give every third slot is an episode (the 3rd and 6th at the default k=8; a grain that runs dry gives its slots to the others); a machine that has not built `episodes` searches the other two and says so.
