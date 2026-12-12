@@ -26,11 +26,17 @@ again for the turns it already paid for.
 'full'
 >>> plan(e, lens='problems', version=1, n_turns=14, incremental=False).action
 'full'
+>>> grown = [{'uuid': f'u{i + 1}'} for i in range(14)]  # u10 is still turn 10: just grew
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=grown).action
+'incremental'
+>>> shifted = [{'uuid': 'new'}] + grown[:-1]  # a turn was inserted before it
+>>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=shifted).action
+'full'
 """
 
 from __future__ import annotations
 
-from collections.abc import MutableMapping
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -47,15 +53,48 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _anchor_lost(
+    state: dict[str, Any], turns: Sequence[dict[str, Any]] | None
+) -> str | None:
+    """Why the turns a lens saw are no longer the first ``through_index`` of ``turns``, if so.
+
+    ``through_uuid`` is the uuid of the last turn the lens saw. A re-read that split the
+    transcript differently (:data:`astern.turns.TURNS_VERSION`) can insert turns mid-session
+    and shift the indexes, so ``through_index`` would point past turns never judged.
+    Without ``turns``, or a recorded uuid, there is nothing to check.
+    """
+    through, uuid = int(state.get("through_index", 0)), state.get("through_uuid") or ""
+    if turns is None or not uuid or through <= 0:
+        return None
+    if through > len(turns):
+        return f"the session shrank below {through} turns"
+    if turns[through - 1].get("uuid") != uuid:
+        return f"turn {through} is no longer the one the lens stopped at"
+    return None
+
+
 def plan(
-    entry: dict[str, Any], *, lens: str, version: int, n_turns: int, incremental: bool
+    entry: dict[str, Any],
+    *,
+    lens: str,
+    version: int,
+    n_turns: int,
+    incremental: bool,
+    turns: Sequence[dict[str, Any]] | None = None,
 ) -> Plan:
-    """Decide what a lens has to do for a session, given its ledger entry."""
+    """Decide what a lens has to do for a session, given its ledger entry.
+
+    Pass ``turns`` (the session's current turn list) to have the lens's stopping point checked
+    against it: when the turn at ``through_index`` is not the one recorded, the turn list
+    changed under the lens, so it starts over (``full``) instead of trusting shifted indexes.
+    """
     state = (entry.get("lenses") or {}).get(lens)
     if not state:
         return Plan("full", 0, "never analyzed")
     if state.get("version") != version:
         return Plan("full", 0, f"lens version {state.get('version')} → {version}")
+    if lost := _anchor_lost(state, turns):
+        return Plan("full", 0, f"{lost}: re-analyzing")
     through = int(state.get("through_index", 0))
     if through >= n_turns:
         return Plan("skip", n_turns, "all turns covered")

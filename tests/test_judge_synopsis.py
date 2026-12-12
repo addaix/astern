@@ -194,6 +194,25 @@ def test_new_turns_run_incrementally_and_the_judge_sees_the_prior_synopsis():
     assert sorted(store.judgments) == ["synopsis/sid/0", "synopsis/sid/1"]
 
 
+def test_a_turn_inserted_before_the_anchor_re_judges_the_session():
+    """A re-read that split the transcript differently shifts the indexes: do not trust them."""
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(2)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    session, grown = _session(3)
+    inserted = [grown[0], {**grown[0], "uuid": "inserted"}, *grown[1:]]
+    seen: list[str] = []
+
+    def spy(prompt, *, schema=None, **kw):
+        seen.append(prompt)
+        return _judge()(prompt, schema=schema, **kw)
+
+    res = _run_lens(store, "synopsis", session, inserted, judge=spy)
+    assert res["action"] == "full" and "no longer" in res["reason"]
+    assert "Previously in this session" not in seen[0]  # started over, not extended
+    assert len(store.findings["synopsis/sid"]) == 1
+
+
 def test_a_judge_error_does_not_advance_the_ledger():
     load_builtin_lenses()
     store, (session, turns) = MemoryStore(), _session(2)
