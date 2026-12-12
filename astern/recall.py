@@ -1141,7 +1141,11 @@ def recall(
                 break
             hits = _dedup_by_session(hits, int(k))
             # a full pool that named fewer than k sessions may hide more: ask for more
-            if len(hits) >= int(k) or len(result.results) < fetch or fetch >= DEDUP_MAX_FETCH:
+            if (
+                len(hits) >= int(k)
+                or len(result.results) < fetch
+                or fetch >= DEDUP_MAX_FETCH
+            ):
                 break
             fetch = min(fetch * 2, DEDUP_MAX_FETCH)
     return {
