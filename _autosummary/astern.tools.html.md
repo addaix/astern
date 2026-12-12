@@ -204,8 +204,7 @@ The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one 
 
 What past sessions already thought, tried and decided about `query`.
 
-Runs `ir`’s `discover` across the astern corpora (and, unfiltered, the
-`skills` / `reports` corpora when this machine has them) and returns a
+Runs `ir`’s `discover` across the astern corpora and returns a
 few high-precision hits, each with the `pointer` — an `astern show`
 command — that fetches the full record. Reading those is the caller’s job:
 a hit is an address, not an answer. One hit per session (the others it matched

@@ -57,8 +57,6 @@ Four grains, deliberately separate corpora rather than one mixed pile:
 | [`DFLT_EMBEDDER`](#astern.recall.DFLT_EMBEDDER)          | The embedder every astern corpus is built with unless told otherwise.                                                                                                                                                                                                  |
 | [`DFLT_MODE`](#astern.recall.DFLT_MODE)              | dense + BM25, fused.                                                                                                                                                                                                                                                   |
 | [`SNIPPET_CHARS`](#astern.recall.SNIPPET_CHARS)          | How much of a hit's text a recall result carries.                                                                                                                                                                                                                      |
-| [`COMPANION_CORPORA`](#astern.recall.COMPANION_CORPORA)      | Corpora outside astern that a recall reaches into when they are registered *and* built — the skills you already have, the reports you already wrote.                                                                                                                   |
-| [`COMPANION_WEIGHT`](#astern.recall.COMPANION_WEIGHT)       | Federated rank-fusion weight for the companion corpora.                                                                                                                                                                                                                |
 | [`DEDUP_OVERFETCH`](#astern.recall.DEDUP_OVERFETCH)        | How many times k hits [`recall()`](#astern.recall.recall) first asks `ir` for when it keeps one hit per session (`dedup`).                                                                                                                       |
 | [`ALSO_MAX`](#astern.recall.ALSO_MAX)               | At most this many other matching grains are listed on a hit as `also`.                                                                                                                                                                                                 |
 | [`METADATA_KEYS`](#astern.recall.METADATA_KEYS)          | Record fields lifted into ir's hard-filter metadata, per grain.                                                                                                                                                                                                        |
@@ -85,18 +83,6 @@ Four grains, deliberately separate corpora rather than one mixed pile:
 ### astern.recall.ALSO_MAX *= 5*
 
 At most this many other matching grains are listed on a hit as `also`.
-
-### astern.recall.COMPANION_CORPORA *= ('skills', 'reports')*
-
-Corpora outside astern that a recall reaches into when they are registered
-*and* built — the skills you already have, the reports you already wrote.
-
-### astern.recall.COMPANION_WEIGHT *= 0.5*
-
-Federated rank-fusion weight for the companion corpora. Below 1.0 because the
-question asked here is *what did past sessions say*: a skill or a report is a
-welcome answer, but it should not take half the slots from the sessions on the
-strength of a rank it earned in a corpus of a different size.
 
 ### astern.recall.CORPUS_SPECS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'episodes': {'fetcher': 'astern.recall:episode_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'turn_index', 'start_index', 'n_turns', 'starts_on', 'files', 'pointer'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_synopses': {'fetcher': 'astern.recall:synopsis_records', 'kind': 'records', 'metadata_keys': ['session_id', 'title', 'project', 'cwd', 'started_at', 'ended_at', 'timestamp', 'outcome', 'prs', 'n_turns'], 'strategy': {'name': 'Chunked', 'params': {'text_key': 'text'}}}, 'session_turns': {'fetcher': 'astern.recall:turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}, 'subagent_turns': {'fetcher': 'astern.recall:subagent_turn_records', 'kind': 'records', 'metadata_keys': ['turn_index', 'pointer', 'n_errors', 'n_tool_calls', 'tools', 'files', 'title', 'kind', 'parent_id', 'parent_title', 'parent_project'], 'strategy': {'name': 'ClaudeTurn', 'params': {'include_full': False}}}}*
 
@@ -235,16 +221,15 @@ that never saw this call’s arguments.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recall.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, companions=True, include_subagents=False, dedup=True)
+### astern.recall.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, include_subagents=False, dedup=True)
 
 What past sessions already thought about `query` — `ir` federated over the grains.
 
 Searches `session_synopses`, `session_turns` and `episodes` (whichever are
-built) by default, and — when no project/date filter is set — the `skills` and
-`reports` corpora if this machine has them. A filter excludes those two
-deliberately rather than silently: they carry no `session_id` or
-`timestamp` metadata, so a hard filter would drop every one of their hits
-without saying so.
+built) by default. The `skills` and `reports` corpora are not searched: `ir`
+has no relevance floor for a single corpus (its selector always commits the top hit),
+and fused with the sessions their score never cleared the cutoff (astern#75); search
+them with `ir` directly.
 
 `subagent_turns` (what a delegated agent did, not what was decided) is
 excluded by default — a subagent’s “user prompt” is the parent’s task
