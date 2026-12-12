@@ -22,7 +22,7 @@ astern recall "what did we decide about the ledger"    # ...and ask it
 astern install-skills              # link the shipped skills into ~/.claude/skills
 ```
 
-`sync`, `sessions`, `show` and `why` are shipped today. `report`, `judge` and `estimate` are being built out by other agents against the same store and ledger; once they land, the one-command loop is `astern sync && astern judge && astern report friction`.
+`sync`, `sessions`, `show`, `why`, `report`, `judge` and `estimate` are shipped, so the one-command loop is `astern sync && astern judge && astern report friction`.
 
 ## What it extracts
 
@@ -41,16 +41,17 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `routing` | When the owner asked a question of kind K, did the purpose-built command answer it, or did the session improvise? | H |
 | `hygiene` | Do agents read before they edit, and does that change over time? | H |
 | `synopsis` | What was this session for, what went wrong, and what does it suggest building? | L |
+| `episodes` | Which runs of consecutive turns share one topic (the grain `astern recall` indexes)? | H |
+| `hooks` | Which hooks fired, which blocked, and did the session act on the blocks? | H |
+| `reach` | Which packages did each session work on, read, run or load a skill from? | H |
 
 **Planned** (designed in the plan, not yet in the registry; `astern lenses` will not list them):
 
 | Lens | Question | Method |
 |---|---|---|
 | `problems` | What problem was each session solving, and how was it solved? | L |
-| `recurring` | Which problems recur, and would a skill or subagent pay for itself? | H over L |
 | `jargon-in` | Which of my phrasings point to an established term I don't use? | L |
 | `jargon-out` | Which terms do agents use that I don't? | H→L |
-| `corrections` | What did I correct or re-affirm, and which corrections repeat? | H→L |
 | `prompt-quality` | Which prompt shapes lead to clean turns, which to flailing ones? | H→L |
 | `decisions` | Which decisions were made, and why? | L |
 | `claims` | Where did an agent claim "done" and a later turn show otherwise? | H→L |
@@ -60,7 +61,8 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `regression` | Did the harness or model change behaviour? | H |
 | `adherence` | Which CLAUDE.md/skill rules are followed, ignored, or fought? | L |
 | `subagents` | Which subagent / `Workflow` spawns paid for themselves? | H |
-| `effect` | Did an adopted rule, skill or function reduce the pattern it targeted? | H |
+
+`recurring`, `corrections` and `effect` were planned as lenses and ship as commands over the store and ledger instead (`astern recurring`, `astern corrections`, `astern effect`), so they are not in the registry.
 
 Session handoffs (`Q`) are deliberately not a lens here — that's `openloops`, linked rather than re-derived. The full catalogue, with the signal each lens reads and the sink it feeds, is plan §2 (see "The seams" below).
 
