@@ -635,7 +635,10 @@ def test_recall_keeps_the_best_hit_per_session_and_lists_the_other_grains(monkey
     out = R.recall("x", companions=False)
     assert [h["session_id"] for h in out["hits"]] == ["s1", "s2"]
     assert out["hits"][0]["grain"] == "session_synopses"
-    assert out["hits"][0]["also"] == ["episodes 12", "session_turns 40"]
+    assert [(a["grain"], a["turn_index"]) for a in out["hits"][0]["also"]] == [
+        ("episodes", 12),
+        ("session_turns", 40),
+    ]
     assert "also" not in out["hits"][1]
 
 
@@ -656,3 +659,58 @@ def test_recall_dedup_asks_for_more_hits_and_cuts_back_to_k(monkeypatch):
     out = R.recall("x", companions=False, k=4)
     assert next(c for c in calls if c[0] == "discover")[2]["k"] == 4 * R.DEDUP_OVERFETCH
     assert [h["session_id"] for h in out["hits"]] == ["s0", "s1", "s2", "s3"]
+
+
+def test_recall_asks_for_more_when_one_session_fills_the_pool(monkeypatch):
+    """One long session can hold every slot of the first ask; the other sessions follow."""
+    calls: list = []
+    pool = [_hit_of("long", "session_turns", 1 - i / 100, i) for i in range(12)] + [
+        _hit_of(f"s{i}", "session_synopses", 0.5 - i / 100) for i in range(4)
+    ]
+
+    def discover(corpora, query, **kw):
+        calls.append(kw["k"])
+        return _Result(pool[: kw["k"]])
+
+    module = _fake_ir()
+    module.discover = discover
+    monkeypatch.setitem(sys.modules, "ir", module)
+    out = R.recall("x", companions=False, k=3)
+    assert calls == [9, 18]
+    assert [h["session_id"] for h in out["hits"]] == ["long", "s0", "s1"]
+
+
+def test_recall_stops_asking_when_the_pool_is_exhausted(monkeypatch):
+    calls: list = []
+
+    def discover(corpora, query, **kw):
+        calls.append(kw["k"])
+        return _Result([_hit_of("only", "session_turns", 0.9, 0)])
+
+    module = _fake_ir()
+    module.discover = discover
+    monkeypatch.setitem(sys.modules, "ir", module)
+    assert len(R.recall("x", companions=False, k=3)["hits"]) == 1 and calls == [9]
+
+
+def test_a_hit_with_no_session_and_a_turn_zero_survive_dedup():
+    hits = [
+        {"session_id": "s", "grain": "session_turns", "turn_index": 0, "pointer": "p"},
+        {"session_id": "s", "grain": "episodes", "turn_index": 0, "pointer": "q"},
+        {"session_id": "", "grain": "skills", "turn_index": None},
+        {"session_id": "", "grain": "reports", "turn_index": None},
+    ]
+    out = R._dedup_by_session(hits, 8)
+    assert [h["grain"] for h in out] == ["session_turns", "skills", "reports"]
+    assert out[0]["also"] == [{"grain": "episodes", "turn_index": 0, "pointer": "q"}]
+
+
+def test_the_cli_flag_turns_dedup_off_not_on(monkeypatch):
+    import astern.tools as tools
+
+    seen = {}
+    monkeypatch.setattr("astern.recall.recall", lambda q, **kw: seen.update(kw) or {})
+    tools.recall("x")
+    assert seen["dedup"] is True
+    tools.recall("x", all_hits=True)
+    assert seen["dedup"] is False

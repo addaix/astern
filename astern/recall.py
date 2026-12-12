@@ -74,7 +74,7 @@ SUBAGENT_KINDS = frozenset({"subagent", "workflow"})
 #: hand-judged questions the episode hits answered the question about as often as the
 #: hits they displaced, slightly more (4 against 3 at k=8, 3 against 2 at k=5), often
 #: naming the event where the other grains name only the session; the cost is that one
-#: session can now fill several slots (astern#74).
+#: session could fill several slots, which ``recall`` now collapses to one hit (astern#74).
 #: ``subagent_turns`` joins only when named explicitly or ``include_subagents=True``.
 DFLT_RECALL_GRAINS = ("session_synopses", "session_turns", "episodes")
 
@@ -110,10 +110,14 @@ COMPANION_CORPORA = ("skills", "reports")
 #: strength of a rank it earned in a corpus of a different size.
 COMPANION_WEIGHT = 0.5
 
-#: How many times k hits :func:`recall` asks ``ir`` for when it keeps one hit per session
-#: (``dedup``): the session grains can name one session up to three times (its synopsis, a
-#: turn, an episode), so k sessions can need up to this many times k fused hits.
+#: How many times k hits :func:`recall` first asks ``ir`` for when it keeps one hit per
+#: session (``dedup``). One session can fill many slots (every matching turn is a hit), so
+#: when that yields fewer than k sessions the ask doubles, up to ``DEDUP_MAX_FETCH`` hits.
 DEDUP_OVERFETCH = 3
+DEDUP_MAX_FETCH = 96
+
+#: At most this many other matching grains are listed on a hit as ``also``.
+ALSO_MAX = 5
 
 #: Record fields lifted into ir's hard-filter metadata, per grain. This is the
 #: JSON-friendly stand-in for a ``metadata_of`` callable (which a registry entry
@@ -1022,22 +1026,26 @@ def _dedup_by_session(hits: list[dict[str, Any]], k: int) -> list[dict[str, Any]
     """The best hit per session, at most ``k``, the others named on it as ``also``.
 
     ``hits`` come best first. A hit with no ``session_id`` (a skill, a report) is its own.
+    ``also`` (present only on a hit that absorbed others, at most :data:`ALSO_MAX`) lists
+    each as ``{"grain", "turn_index", "pointer"}``, so the most specific evidence stays
+    one ``astern show`` away.
 
     >>> a = {"session_id": "s1", "grain": "session_synopses", "turn_index": None}
-    >>> b = {"session_id": "s1", "grain": "episodes", "turn_index": 12}
+    >>> b = {"session_id": "s1", "grain": "episodes", "turn_index": 12, "pointer": "p"}
     >>> c = {"session_id": "", "grain": "skills", "turn_index": None}
     >>> [(h["grain"], h.get("also")) for h in _dedup_by_session([a, b, c], 8)]
-    [('session_synopses', ['episodes 12']), ('skills', None)]
+    [('session_synopses', [{'grain': 'episodes', 'turn_index': 12, 'pointer': 'p'}]), ('skills', None)]
     """
     kept: dict[str, dict[str, Any]] = {}
     out: list[dict[str, Any]] = []
     for hit in hits:
         sid = hit["session_id"]
         if sid and sid in kept:
-            turn = hit["turn_index"]
-            kept[sid].setdefault("also", []).append(
-                hit["grain"] + ("" if turn is None else f" {turn}")
-            )
+            also = kept[sid].setdefault("also", [])
+            if len(also) < ALSO_MAX:
+                also.append(
+                    {key: hit.get(key) for key in ("grain", "turn_index", "pointer")}
+                )
         else:
             if sid:
                 kept[sid] = hit
@@ -1074,9 +1082,11 @@ def recall(
     it too.
 
     With ``dedup`` (the default) the k slots name k sessions: after fusion only a session's
-    best hit stays, and its other matching grains are listed on it (``also``, e.g.
-    ``["episodes 12", "session_turns 40"]``). ``dedup=False`` returns the fused hits as they
-    come, where one session can take several slots.
+    best hit stays, and its other matching grains are listed on it (``also``: grain, turn and
+    pointer of each). ``ir`` is asked for more hits, doubling while fewer than k sessions
+    came back and more exist. ``n_retrieved`` and ``notes`` describe that whole pool, not the
+    hits returned. ``dedup=False`` returns the fused hits as they come, where one session
+    can take several slots.
 
     Returns hits with a ``pointer`` — the command that fetches the full record —
     because the point is to read the few that matter, not to paste prose here.
@@ -1113,21 +1123,27 @@ def recall(
                 "notes": notes or ["no astern corpus is built"],
             }
         fetch = int(k) * (DEDUP_OVERFETCH if dedup else 1)
-        result = ir.discover(
-            built,
-            query,
-            k=fetch,
-            mode=mode or DFLT_MODE,
-            filter=filter_,
-            max_k=fetch,
-            merge_weights={
-                name: (COMPANION_WEIGHT if name in COMPANION_CORPORA else 1.0)
-                for name in built
-            },
-        )
-    hits = [_hit(d) for d in result.results]
-    if dedup:
-        hits = _dedup_by_session(hits, int(k))
+        while True:
+            result = ir.discover(
+                built,
+                query,
+                k=fetch,
+                mode=mode or DFLT_MODE,
+                filter=filter_,
+                max_k=fetch,
+                merge_weights={
+                    name: (COMPANION_WEIGHT if name in COMPANION_CORPORA else 1.0)
+                    for name in built
+                },
+            )
+            hits = [_hit(d) for d in result.results]
+            if not dedup:
+                break
+            hits = _dedup_by_session(hits, int(k))
+            # a full pool that named fewer than k sessions may hide more: ask for more
+            if len(hits) >= int(k) or len(result.results) < fetch or fetch >= DEDUP_MAX_FETCH:
+                break
+            fetch = min(fetch * 2, DEDUP_MAX_FETCH)
     return {
         "query": query,
         "corpora": built,
