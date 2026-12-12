@@ -64,7 +64,7 @@ astern recall "how do we keep the miner from re-judging a resumed session"
 astern recall "vector store backend choice" --project vd --since-days 120 --k 12
 ```
 
-Flags: `--project`, `--since-days`, `--k`, `--grains session_synopses|session_turns|subagent_turns|episodes` (default synopses + turns + episodes), `--mode dense|lexical|hybrid` (default hybrid). `subagent_turns` answers "what did an agent do", and its "prompt" is the parent's instruction, so it is excluded by default. Unfiltered, recall also reaches the `skills` and `reports` corpora.
+Flags: `--project`, `--since-days`, `--k`, `--grains session_synopses|session_turns|subagent_turns|episodes` (default synopses + turns + episodes), `--mode dense|lexical|hybrid` (default hybrid), `--all-hits` (default: one hit per session, the session's other matching grains listed on it as `also`). `subagent_turns` answers "what did an agent do", and its "prompt" is the parent's instruction, so it is excluded by default. Unfiltered, recall also reaches the `skills` and `reports` corpora.
 
 ## 4. Judge the miss, reformulate, stop
 

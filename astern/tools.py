@@ -957,6 +957,7 @@ def recall(
     k: int = 8,
     mode: str | None = None,
     store: str | Store | None = None,
+    all_hits: bool = False,
 ) -> dict[str, Any]:
     """What past sessions already thought, tried and decided about ``query``.
 
@@ -964,7 +965,8 @@ def recall(
     ``skills`` / ``reports`` corpora when this machine has them) and returns a
     few high-precision hits, each with the ``pointer`` — an ``astern show``
     command — that fetches the full record. Reading those is the caller's job:
-    a hit is an address, not an answer.
+    a hit is an address, not an answer. One hit per session (the others it matched
+    are on it as ``also``) unless ``all_hits``.
 
     Needs ``astern index`` to have run at least once.
     """
@@ -978,6 +980,7 @@ def recall(
         k=int(k),
         mode=mode,
         store=store,
+        dedup=not all_hits,
     )
 
 
