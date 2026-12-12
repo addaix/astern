@@ -431,13 +431,13 @@ def test_a_built_episodes_corpus_is_searched_by_default(monkeypatch):
         "ir",
         _fake_ir(built=("session_synopses", "session_turns", "episodes"), calls=calls),
     )
-    out = R.recall("x", companions=False)
+    out = R.recall("x")
     (_, corpora, _) = next(c for c in calls if c[0] == "discover")
     assert corpora == ("session_synopses", "session_turns", "episodes")
     assert not any("not built" in note for note in out["notes"])
 
 
-def test_recall_passes_the_project_filter_and_drops_companion_corpora(fake_ir, store):
+def test_recall_passes_the_project_filter(fake_ir, store):
     out = R.recall("x", project="astern", store=store)
     (_, corpora, kwargs) = next(c for c in fake_ir if c[0] == "discover")
     # episodes is a default grain, but this machine has not built it: searched without it
@@ -446,7 +446,6 @@ def test_recall_passes_the_project_filter_and_drops_companion_corpora(fake_ir, s
     # The store resolves a project to its session ids — a vd filter has no
     # substring operator, and s2's cwd (/p/other) is not this project's.
     assert kwargs["filter"] == {"session_id": {"$in": ["s1"]}}
-    assert any("skipped" in note for note in out["notes"])
 
 
 def test_recall_says_when_no_session_matches_the_project(fake_ir, store):
@@ -468,18 +467,6 @@ def test_recall_project_matches_a_worktree_cwd(fake_ir):
     R.recall("x", project="astern", store=worktree)
     (_, _corpora, kwargs) = next(c for c in fake_ir if c[0] == "discover")
     assert kwargs["filter"] == {"session_id": {"$in": ["w1"]}}
-
-
-def test_recall_unfiltered_includes_companion_corpora_when_built(monkeypatch):
-    calls: list = []
-    monkeypatch.setitem(
-        sys.modules,
-        "ir",
-        _fake_ir(built=("session_synopses", "session_turns", "skills"), calls=calls),
-    )
-    R.recall("x")
-    (_, corpora, _kw) = next(c for c in calls if c[0] == "discover")
-    assert "skills" in corpora
 
 
 def test_recall_says_what_to_run_when_nothing_is_built(monkeypatch):
@@ -632,7 +619,7 @@ _THREE_GRAINS_ONE_SESSION = [
 
 def test_recall_keeps_the_best_hit_per_session_and_lists_the_other_grains(monkeypatch):
     monkeypatch.setitem(sys.modules, "ir", _fake_ir(results=_THREE_GRAINS_ONE_SESSION))
-    out = R.recall("x", companions=False)
+    out = R.recall("x")
     assert [h["session_id"] for h in out["hits"]] == ["s1", "s2"]
     assert out["hits"][0]["grain"] == "session_synopses"
     assert [(a["grain"], a["turn_index"]) for a in out["hits"][0]["also"]] == [
@@ -647,7 +634,7 @@ def test_recall_dedup_false_returns_the_fused_hits_as_they_come(monkeypatch):
     monkeypatch.setitem(
         sys.modules, "ir", _fake_ir(results=_THREE_GRAINS_ONE_SESSION, calls=calls)
     )
-    out = R.recall("x", companions=False, dedup=False, k=8)
+    out = R.recall("x", dedup=False, k=8)
     assert [h["session_id"] for h in out["hits"]] == ["s1", "s1", "s1", "s2"]
     assert next(c for c in calls if c[0] == "discover")[2]["k"] == 8  # no over-fetch
 
@@ -656,7 +643,7 @@ def test_recall_dedup_asks_for_more_hits_and_cuts_back_to_k(monkeypatch):
     calls: list = []
     many = [_hit_of(f"s{i}", "session_synopses", 1 - i / 100) for i in range(10)]
     monkeypatch.setitem(sys.modules, "ir", _fake_ir(results=many, calls=calls))
-    out = R.recall("x", companions=False, k=4)
+    out = R.recall("x", k=4)
     assert next(c for c in calls if c[0] == "discover")[2]["k"] == 4 * R.DEDUP_OVERFETCH
     assert [h["session_id"] for h in out["hits"]] == ["s0", "s1", "s2", "s3"]
 
@@ -675,7 +662,7 @@ def test_recall_asks_for_more_when_one_session_fills_the_pool(monkeypatch):
     module = _fake_ir()
     module.discover = discover
     monkeypatch.setitem(sys.modules, "ir", module)
-    out = R.recall("x", companions=False, k=3)
+    out = R.recall("x", k=3)
     assert calls == [9, 18]
     assert [h["session_id"] for h in out["hits"]] == ["long", "s0", "s1"]
 
@@ -690,7 +677,7 @@ def test_recall_stops_asking_when_the_pool_is_exhausted(monkeypatch):
     module = _fake_ir()
     module.discover = discover
     monkeypatch.setitem(sys.modules, "ir", module)
-    assert len(R.recall("x", companions=False, k=3)["hits"]) == 1 and calls == [9]
+    assert len(R.recall("x", k=3)["hits"]) == 1 and calls == [9]
 
 
 def test_a_hit_with_no_session_and_a_turn_zero_survive_dedup():
@@ -714,3 +701,16 @@ def test_the_cli_flag_turns_dedup_off_not_on(monkeypatch):
     assert seen["dedup"] is True
     tools.recall("x", all_hits=True)
     assert seen["dedup"] is False
+
+
+def test_recall_never_searches_the_skills_or_reports_corpora(monkeypatch):
+    calls: list = []
+    monkeypatch.setitem(
+        sys.modules,
+        "ir",
+        _fake_ir(built=("session_synopses", "session_turns", "skills", "reports"), calls=calls),
+    )
+    out = R.recall("x")
+    discovers = [c for c in calls if c[0] == "discover"]
+    assert [c[1] for c in discovers] == [("session_synopses", "session_turns")]
+    assert "merge_weights" not in discovers[0][2] and "skills" not in out["corpora"]
