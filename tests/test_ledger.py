@@ -213,6 +213,22 @@ def test_an_empty_turn_list_never_pays_a_judge():
     assert ledger.plan({}, n_turns=0, turns=[], **_KW).action == "skip"
 
 
+def test_a_heuristic_lens_still_reports_on_a_session_without_turns():
+    assert ledger.plan({}, n_turns=0, turns=[], kind="H", **_KW).action == "full"
+    entry = _seen(["u1"])
+    assert ledger.plan(entry, n_turns=0, turns=[], kind="H", **_KW).action == "skip"
+
+
+def test_a_source_that_does_not_say_its_split_is_version_1():
+    older = [{"uuid": "u1"}, {"uuid": "u2"}]
+    entry = _seen(["u1", "u2", "u3"], first_uuid="u1", turns_version=1)
+    entry["source"] = {"size": 1}  # written before turns_version was recorded
+    assert ledger.plan(entry, n_turns=2, turns=older, **_KW).action == "skip"
+    entry = _seen(["u1", "u2", "u3"], first_uuid="u1", turns_version=2)
+    entry["source"] = {"size": 1}
+    assert ledger.plan(entry, n_turns=2, turns=older, **_KW).action == "full"
+
+
 def test_fewer_turns_are_a_re_split_only_when_the_stored_split_changed():
     entry = _seen(["u1", "u2", "u3"], first_uuid="u1", turns_version=2)
     entry["source"] = {"turns_version": 2}

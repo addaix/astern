@@ -90,6 +90,7 @@ def _run_lens(
         n_turns=len(turns),
         incremental=lens_.incremental,
         turns=turns,
+        kind=lens_.kind,
     )
     if force and p.action == "skip":
         p = _ledger.Plan("full", 0, "forced")
@@ -131,7 +132,7 @@ def _run_lens(
         through_uuid=turns[-1]["uuid"] if turns else "",
         through_digest=_ledger.turns_digest(turns),
         first_uuid=turns[0]["uuid"] if turns else "",
-        turns_version=(entry.get("source") or {}).get("turns_version"),
+        turns_version=(entry.get("source") or {}).get("turns_version", 1),
         usage=usage,
     )
     store.ledger[sid] = entry
@@ -640,6 +641,7 @@ def judge(
             n_turns=len(turns),
             incremental=lens_.incremental,
             turns=turns,
+            kind=lens_.kind,
         )
         row = {
             "session_id": sid,
@@ -863,6 +865,7 @@ def estimate(
             n_turns=len(turns),
             incremental=lens_.incremental,
             turns=turns,
+            kind=lens_.kind,
         )
         if p.action == "skip":
             continue

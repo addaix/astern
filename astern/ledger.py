@@ -6,7 +6,9 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
 
 - ``skip``        — this lens version already covered every turn that exists, or the
                     store holds an older copy of the session (fewer turns, same split,
-                    same first turn), or there are no turns at all.
+                    same first turn; a shorter copy is trusted to be a prefix without
+                    checking), or there are no turns: a lens already run keeps its
+                    result, and an ``L`` lens never pays a judge for nothing.
 - ``incremental`` — the session grew (it was resumed); analyze only the new turns,
                     from ``from_index``. Only lenses that declare ``incremental=True``
                     get this; the rest fall back to ``full``.
@@ -88,10 +90,11 @@ def _turns_changed(state: dict[str, Any], turns: Sequence[dict[str, Any]]) -> st
 
 def _resplit(state: dict[str, Any], entry: dict[str, Any]) -> bool:
     """Whether the stored turns were split by another :data:`~astern.turns.TURNS_VERSION`
-    than the turns the lens saw (``touch_source`` records the stored one). An entry that does
-    not say is taken as the same: re-paying is the costly guess."""
+    than the turns the lens saw (``touch_source`` records the stored one). A lens state that
+    does not say is taken as the same (re-paying is the costly guess); a source that does not
+    say is version 1, as :func:`source_changed` reads it."""
     seen = state.get("turns_version")
-    now = (entry.get("source") or {}).get("turns_version")
+    now = (entry.get("source") or {}).get("turns_version", 1)
     return seen is not None and now is not None and seen != now
 
 
@@ -103,6 +106,7 @@ def plan(
     n_turns: int,
     incremental: bool,
     turns: Sequence[dict[str, Any]] | None = None,
+    kind: str = "L",
 ) -> Plan:
     """Decide what a lens has to do for a session, given its ledger entry.
 
@@ -111,11 +115,16 @@ def plan(
     list changed under the lens, so it starts over (``full``) instead of trusting shifted
     indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
     the transcript in the store (another home, a lagging mirror), not a change: ``skip``.
-    An empty ``turns`` is a missing turns record, never a reason to pay a judge.
+    No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
+    a lens's result and never pays a judge: ``skip``, except for a heuristic lens
+    (``kind`` other than ``'L'``) never run on the session, which costs nothing and may
+    report on the session itself.
     """
     state = (entry.get("lenses") or {}).get(lens)
     if n_turns <= 0 or (turns is not None and not turns):
-        return Plan("skip", 0, "no turns to analyze")
+        if state or kind == "L":
+            return Plan("skip", 0, "no turns to analyze")
+        return Plan("full", 0, "never analyzed (no turns)")
     if not state:
         return Plan("full", 0, "never analyzed")
     if state.get("version") != version:
