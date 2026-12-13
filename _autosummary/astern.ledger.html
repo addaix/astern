@@ -145,14 +145,26 @@
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 <a class="reference internal" href="#astern.ledger.plan" title="astern.ledger.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a> turns that into one of three actions:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">skip</span></code>        — this lens version already covered every turn that exists.</p></li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">skip</span></code>        — this lens version already covered every turn that exists, or the</dt><dd><p>store holds an older copy of the session (fewer turns, same split,
+same first turn; a shorter copy is trusted to be a prefix without
+checking), or there are no turns: a lens already run keeps its
+result, and an <code class="docutils literal notranslate"><span class="pre">L</span></code> lens never pays a judge for nothing.</p>
+</dd>
+</dl>
+</li>
 <li><dl class="simple">
 <dt><code class="docutils literal notranslate"><span class="pre">incremental</span></code> — the session grew (it was resumed); analyze only the new turns,</dt><dd><p>from <code class="docutils literal notranslate"><span class="pre">from_index</span></code>. Only lenses that declare <code class="docutils literal notranslate"><span class="pre">incremental=True</span></code>
 get this; the rest fall back to <code class="docutils literal notranslate"><span class="pre">full</span></code>.</p>
 </dd>
 </dl>
 </li>
-<li><p><code class="docutils literal notranslate"><span class="pre">full</span></code>        — never analyzed, or analyzed by an older lens version.</p></li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">full</span></code>        — never analyzed, analyzed by an older lens version, or the turns the</dt><dd><p>lens saw are no longer the first ones (a re-split, caught by a digest
+of their uuids).</p>
+</dd>
+</dl>
+</li>
 </ul>
 <p>A heuristic lens costs nothing, so for it <code class="docutils literal notranslate"><span class="pre">full</span></code> on any source change is fine.
 The ledger earns its keep on the LLM lenses, where a resumed session must not pay
@@ -195,6 +207,9 @@ again for the turns it already paid for.</p>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">touch_source</span></code>(entry, *, path, home, ...)</p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.ledger.turns_digest" title="astern.ledger.turns_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turns_digest</span></code></a>(turns)</p></td>
+<td><p>A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -214,8 +229,12 @@ again for the turns it already paid for.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.ledger.mark">
-<span class="sig-prename descclassname"><span class="pre">astern.ledger.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lens</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through_index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through_uuid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/ledger.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.ledger.mark" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.ledger.mark'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.ledger.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lens</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through_index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through_uuid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">through_digest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_uuid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns_version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/ledger.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.ledger.mark" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.ledger.mark'">¶</a></dt>
 <dd><p>Record that <code class="docutils literal notranslate"><span class="pre">lens</span></code> (at <code class="docutils literal notranslate"><span class="pre">version</span></code>) has now seen turns <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">through_index)</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">through_uuid</span></code> is the last of them, <code class="docutils literal notranslate"><span class="pre">first_uuid</span></code> the first and <code class="docutils literal notranslate"><span class="pre">through_digest</span></code>
+(<a class="reference internal" href="#astern.ledger.turns_digest" title="astern.ledger.turns_digest"><code class="xref py py-func docutils literal notranslate"><span class="pre">turns_digest()</span></code></a>) all of them; with <code class="docutils literal notranslate"><span class="pre">turns_version</span></code>, the split of the stored turns
+the lens saw (the entry’s <code class="docutils literal notranslate"><span class="pre">source</span></code>), they let <a class="reference internal" href="#astern.ledger.plan" title="astern.ledger.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a> tell a re-split from growth
+or from an older copy.</p>
 <p><code class="docutils literal notranslate"><span class="pre">usage</span></code> accumulates across incremental runs so the entry always says what the
 session has cost this lens in total.</p>
 <dl class="field-list simple">
@@ -226,11 +245,17 @@ session has cost this lens in total.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.ledger.plan">
-<span class="sig-prename descclassname"><span class="pre">astern.ledger.</span></span><span class="sig-name descname"><span class="pre">plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lens</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_turns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">incremental</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/ledger.html#plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.ledger.plan" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.ledger.plan'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.ledger.</span></span><span class="sig-name descname"><span class="pre">plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lens</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_turns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">incremental</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'L'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/ledger.html#plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.ledger.plan" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.ledger.plan'">¶</a></dt>
 <dd><p>Decide what a lens has to do for a session, given its ledger entry.</p>
-<p>Pass <code class="docutils literal notranslate"><span class="pre">turns</span></code> (the session’s current turn list) to have the lens’s stopping point checked
-against it: when the turn at <code class="docutils literal notranslate"><span class="pre">through_index</span></code> is not the one recorded, the turn list
-changed under the lens, so it starts over (<code class="docutils literal notranslate"><span class="pre">full</span></code>) instead of trusting shifted indexes.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">turns</span></code> (the session’s current turn list) to have what the lens saw checked
+against it: when the turns up to <code class="docutils literal notranslate"><span class="pre">through_index</span></code> are not the ones recorded, the turn
+list changed under the lens, so it starts over (<code class="docutils literal notranslate"><span class="pre">full</span></code>) instead of trusting shifted
+indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
+the transcript in the store (another home, a lagging mirror), not a change: <code class="docutils literal notranslate"><span class="pre">skip</span></code>.
+No turns (<code class="docutils literal notranslate"><span class="pre">n_turns</span></code> 0, or an empty <code class="docutils literal notranslate"><span class="pre">turns</span></code>: a missing turns record) never replaces
+a lens’s result and never pays a judge: <code class="docutils literal notranslate"><span class="pre">skip</span></code>, except for a heuristic lens
+(<code class="docutils literal notranslate"><span class="pre">kind</span></code> other than <code class="docutils literal notranslate"><span class="pre">'L'</span></code>) never run on the session, which costs nothing and may
+report on the session itself.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#astern.ledger.Plan" title="astern.ledger.Plan"><code class="xref py py-class docutils literal notranslate"><span class="pre">Plan</span></code></a></span></p>
@@ -249,6 +274,16 @@ extracted in an older shape (<code class="docutils literal notranslate"><span cl
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.ledger.turns_digest">
+<span class="sig-prename descclassname"><span class="pre">astern.ledger.</span></span><span class="sig-name descname"><span class="pre">turns_digest</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">turns</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/ledger.html#turns_digest"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.ledger.turns_digest" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.ledger.turns_digest'">¶</a></dt>
+<dd><p>A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -257,6 +292,7 @@ extracted in an older shape (<code class="docutils literal notranslate"><span cl
 <li><a :data-current="activeSection === '#astern.ledger.mark'" class="reference internal" href="#astern.ledger.mark"><code class="docutils literal notranslate"><span class="pre">mark()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.ledger.plan'" class="reference internal" href="#astern.ledger.plan"><code class="docutils literal notranslate"><span class="pre">plan()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.ledger.source_changed'" class="reference internal" href="#astern.ledger.source_changed"><code class="docutils literal notranslate"><span class="pre">source_changed()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.ledger.turns_digest'" class="reference internal" href="#astern.ledger.turns_digest"><code class="docutils literal notranslate"><span class="pre">turns_digest()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -270,7 +306,7 @@ extracted in an older shape (<code class="docutils literal notranslate"><span cl
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a72e4630"></script>
+<script src="../_static/documentation_options.js?v=0356c229"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

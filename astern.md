@@ -1,4 +1,4 @@
-> built 2026-12-12 11:03 UTC from 9c609de (main) · astern 0.0.48. Details: build_info.json
+> built 2026-12-13 02:17 UTC from 9eb2d1e (main) · astern 0.0.49. Details: build_info.json
 
 # index.html.md
 
@@ -103,9 +103,9 @@ Embedding is local and offline: ir’s `all-MiniLM-L6-v2` by default — **no AP
 
 Every lens run goes through the **ledger**: one entry per session, keyed on the transcript file’s fingerprint (size + mtime) and, per lens, its version and the last turn index it has seen. From that, `ledger.plan()` picks one of three actions:
 
-- **skip** — this lens version already covered every turn that exists in the transcript.
+- **skip** — this lens version already covered every turn that exists in the transcript, or the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror), or there are no turns at all. None of these pays a judge.
 - **incremental** — the session grew (it was resumed); only lenses that declare `incremental=True` get handed just the new turns (`from_index` onward) plus their own prior findings, and extend rather than redo.
-- **full** — never analyzed, or analyzed by an older lens version, or the turn at the lens’s stopping point is no longer the one it recorded (a re-read split the transcript differently and shifted the indexes); everything is reprocessed.
+- **full** — never analyzed, or analyzed by an older lens version, or the turns up to the lens’s stopping point are no longer the ones it saw (a re-read split the transcript differently and shifted the indexes: the ledger keeps a digest of their uuids and the turn-split version); everything is reprocessed.
 
 A heuristic lens (`kind='H'`) costs nothing, so paying for `full` on every source change is fine. The ledger earns its keep on the LLM lenses (`kind='L'`): a resumed session must not pay again for turns it already paid for, and `astern sync` never re-reads a transcript whose size and mtime it already has on file.
 
@@ -1270,11 +1270,17 @@ One ledger entry per session. It records the source file’s fingerprint (size a
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 [`plan()`](_autosummary/astern.ledger.html.md#astern.ledger.plan) turns that into one of three actions:
 
-- `skip`        — this lens version already covered every turn that exists.
+- `skip`        — this lens version already covered every turn that exists, or the
+  : store holds an older copy of the session (fewer turns, same split,
+    same first turn; a shorter copy is trusted to be a prefix without
+    checking), or there are no turns: a lens already run keeps its
+    result, and an `L` lens never pays a judge for nothing.
 - `incremental` — the session grew (it was resumed); analyze only the new turns,
   : from `from_index`. Only lenses that declare `incremental=True`
     get this; the rest fall back to `full`.
-- `full`        — never analyzed, or analyzed by an older lens version.
+- `full`        — never analyzed, analyzed by an older lens version, or the turns the
+  : lens saw are no longer the first ones (a re-split, caught by a digest
+    of their uuids).
 
 A heuristic lens costs nothing, so for it `full` on any source change is fine.
 The ledger earns its keep on the LLM lenses, where a resumed session must not pay
@@ -1309,6 +1315,7 @@ again for the turns it already paid for.
 | [`plan`](_autosummary/astern.ledger.html.md#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.                                                                                                                                                                                                                           |
 | [`source_changed`](_autosummary/astern.ledger.html.md#astern.ledger.source_changed)(entry, fingerprint, \*[, ...]) | Has the transcript file changed since the ledger last saw it, or were its turns extracted in an older shape (`turns_version`, default the current [`astern.turns.TURNS_VERSION`](_autosummary/astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)? |
 | `touch_source`(entry, \*, path, home, ...)                                                     |                                                                                                                                                                                                                                                                                               |
+| [`turns_digest`](_autosummary/astern.ledger.html.md#astern.ledger.turns_digest)(turns)                           | A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.                                                                                                                                                                                                         |
 
 ### Classes
 
@@ -1319,9 +1326,14 @@ again for the turns it already paid for.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-### astern.ledger.mark(entry, , lens, version, through_index, through_uuid='', usage=None)
+### astern.ledger.mark(entry, , lens, version, through_index, through_uuid='', through_digest='', first_uuid='', turns_version=None, usage=None)
 
 Record that `lens` (at `version`) has now seen turns `[0, through_index)`.
+
+`through_uuid` is the last of them, `first_uuid` the first and `through_digest`
+([`turns_digest()`](_autosummary/astern.ledger.html.md#astern.ledger.turns_digest)) all of them; with `turns_version`, the split of the stored turns
+the lens saw (the entry’s `source`), they let [`plan()`](_autosummary/astern.ledger.html.md#astern.ledger.plan) tell a re-split from growth
+or from an older copy.
 
 `usage` accumulates across incremental runs so the entry always says what the
 session has cost this lens in total.
@@ -1329,13 +1341,19 @@ session has cost this lens in total.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None)
+### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None, kind='L')
 
 Decide what a lens has to do for a session, given its ledger entry.
 
-Pass `turns` (the session’s current turn list) to have the lens’s stopping point checked
-against it: when the turn at `through_index` is not the one recorded, the turn list
-changed under the lens, so it starts over (`full`) instead of trusting shifted indexes.
+Pass `turns` (the session’s current turn list) to have what the lens saw checked
+against it: when the turns up to `through_index` are not the ones recorded, the turn
+list changed under the lens, so it starts over (`full`) instead of trusting shifted
+indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
+the transcript in the store (another home, a lagging mirror), not a change: `skip`.
+No turns (`n_turns` 0, or an empty `turns`: a missing turns record) never replaces
+a lens’s result and never pays a judge: `skip`, except for a heuristic lens
+(`kind` other than `'L'`) never run on the session, which costs nothing and may
+report on the session itself.
 
 * **Return type:**
   [`Plan`](_autosummary/astern.ledger.html.md#astern.ledger.Plan)
@@ -1348,6 +1366,13 @@ extracted in an older shape (`turns_version`, default the current
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.ledger.turns_digest(turns)
+
+A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/astern.lenses.html.md
@@ -3804,7 +3829,7 @@ Size and coverage of a rendered view — the cost model’s cheap regressor.
 
 # About this build
 
-This documentation was built on **2026-12-12 11:03 UTC** from commit <a href="https://github.com/addaix/astern/commit/9c609dee7b6a4888ec6c599ebd3a1c148ca5361b"><code>9c609de</code></a> on branch <code>main</code>, for **astern 0.0.48** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 02:17 UTC** from commit <a href="https://github.com/addaix/astern/commit/9eb2d1e024a989062e0273016f95dc2e2649a2f9"><code>9eb2d1e</code></a> on branch <code>main</code>, for **astern 0.0.49** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3813,7 +3838,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/astern/commit/9c609dee7b6a4888ec6c599ebd3a1c148ca5361b"><code>9c609dee7b6a4888ec6c599ebd3a1c148ca5361b</code></a> |
+| Commit              | <a href="https://github.com/addaix/astern/commit/9eb2d1e024a989062e0273016f95dc2e2649a2f9"><code>9eb2d1e024a989062e0273016f95dc2e2649a2f9</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -3824,9 +3849,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/astern</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/astern/actions/runs/48966372830">48966372830</a>        |
+| Run          | <a href="https://github.com/addaix/astern/actions/runs/49055442046">49055442046</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>9c609dee7b6a4888ec6c599ebd3a1c148ca5361b</code> (in the history of the built commit) |
+| Event commit | <code>9eb2d1e024a989062e0273016f95dc2e2649a2f9</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3851,13 +3876,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.48/">0.0.48</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.49/">0.0.49</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 9c609dee7b6a4888ec6c599ebd3a1c148ca5361b
+git checkout 9eb2d1e024a989062e0273016f95dc2e2649a2f9
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

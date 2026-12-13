@@ -6,11 +6,17 @@ One ledger entry per session. It records the source file’s fingerprint (size a
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 [`plan()`](#astern.ledger.plan) turns that into one of three actions:
 
-- `skip`        — this lens version already covered every turn that exists.
+- `skip`        — this lens version already covered every turn that exists, or the
+  : store holds an older copy of the session (fewer turns, same split,
+    same first turn; a shorter copy is trusted to be a prefix without
+    checking), or there are no turns: a lens already run keeps its
+    result, and an `L` lens never pays a judge for nothing.
 - `incremental` — the session grew (it was resumed); analyze only the new turns,
   : from `from_index`. Only lenses that declare `incremental=True`
     get this; the rest fall back to `full`.
-- `full`        — never analyzed, or analyzed by an older lens version.
+- `full`        — never analyzed, analyzed by an older lens version, or the turns the
+  : lens saw are no longer the first ones (a re-split, caught by a digest
+    of their uuids).
 
 A heuristic lens costs nothing, so for it `full` on any source change is fine.
 The ledger earns its keep on the LLM lenses, where a resumed session must not pay
@@ -45,6 +51,7 @@ again for the turns it already paid for.
 | [`plan`](#astern.ledger.plan)(entry, \*, lens, version, n_turns, ...)  | Decide what a lens has to do for a session, given its ledger entry.                                                                                                                                                                                                                           |
 | [`source_changed`](#astern.ledger.source_changed)(entry, fingerprint, \*[, ...]) | Has the transcript file changed since the ledger last saw it, or were its turns extracted in an older shape (`turns_version`, default the current [`astern.turns.TURNS_VERSION`](astern.turns.html.md#astern.turns.TURNS_VERSION); an entry without one is version 1)? |
 | `touch_source`(entry, \*, path, home, ...)                                                     |                                                                                                                                                                                                                                                                                               |
+| [`turns_digest`](#astern.ledger.turns_digest)(turns)                           | A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.                                                                                                                                                                                                         |
 
 ### Classes
 
@@ -55,9 +62,14 @@ again for the turns it already paid for.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-### astern.ledger.mark(entry, , lens, version, through_index, through_uuid='', usage=None)
+### astern.ledger.mark(entry, , lens, version, through_index, through_uuid='', through_digest='', first_uuid='', turns_version=None, usage=None)
 
 Record that `lens` (at `version`) has now seen turns `[0, through_index)`.
+
+`through_uuid` is the last of them, `first_uuid` the first and `through_digest`
+([`turns_digest()`](#astern.ledger.turns_digest)) all of them; with `turns_version`, the split of the stored turns
+the lens saw (the entry’s `source`), they let [`plan()`](#astern.ledger.plan) tell a re-split from growth
+or from an older copy.
 
 `usage` accumulates across incremental runs so the entry always says what the
 session has cost this lens in total.
@@ -65,13 +77,19 @@ session has cost this lens in total.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None)
+### astern.ledger.plan(entry, , lens, version, n_turns, incremental, turns=None, kind='L')
 
 Decide what a lens has to do for a session, given its ledger entry.
 
-Pass `turns` (the session’s current turn list) to have the lens’s stopping point checked
-against it: when the turn at `through_index` is not the one recorded, the turn list
-changed under the lens, so it starts over (`full`) instead of trusting shifted indexes.
+Pass `turns` (the session’s current turn list) to have what the lens saw checked
+against it: when the turns up to `through_index` are not the ones recorded, the turn
+list changed under the lens, so it starts over (`full`) instead of trusting shifted
+indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
+the transcript in the store (another home, a lagging mirror), not a change: `skip`.
+No turns (`n_turns` 0, or an empty `turns`: a missing turns record) never replaces
+a lens’s result and never pays a judge: `skip`, except for a heuristic lens
+(`kind` other than `'L'`) never run on the session, which costs nothing and may
+report on the session itself.
 
 * **Return type:**
   [`Plan`](#astern.ledger.Plan)
@@ -84,3 +102,10 @@ extracted in an older shape (`turns_version`, default the current
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.ledger.turns_digest(turns)
+
+A short fingerprint of the turn uuids, in order: what a lens saw, cheaply comparable.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

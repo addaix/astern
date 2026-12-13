@@ -321,9 +321,9 @@
 <h2>Never spending a token twice<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#never-spending-a-token-twice" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#never-spending-a-token-twice'">¶</a></h2>
 <p>Every lens run goes through the <strong>ledger</strong>: one entry per session, keyed on the transcript file’s fingerprint (size + mtime) and, per lens, its version and the last turn index it has seen. From that, <code class="docutils literal notranslate"><span class="pre">ledger.plan()</span></code> picks one of three actions:</p>
 <ul class="simple">
-<li><p><strong>skip</strong> — this lens version already covered every turn that exists in the transcript.</p></li>
+<li><p><strong>skip</strong> — this lens version already covered every turn that exists in the transcript, or the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror), or there are no turns at all. None of these pays a judge.</p></li>
 <li><p><strong>incremental</strong> — the session grew (it was resumed); only lenses that declare <code class="docutils literal notranslate"><span class="pre">incremental=True</span></code> get handed just the new turns (<code class="docutils literal notranslate"><span class="pre">from_index</span></code> onward) plus their own prior findings, and extend rather than redo.</p></li>
-<li><p><strong>full</strong> — never analyzed, or analyzed by an older lens version, or the turn at the lens’s stopping point is no longer the one it recorded (a re-read split the transcript differently and shifted the indexes); everything is reprocessed.</p></li>
+<li><p><strong>full</strong> — never analyzed, or analyzed by an older lens version, or the turns up to the lens’s stopping point are no longer the ones it saw (a re-read split the transcript differently and shifted the indexes: the ledger keeps a digest of their uuids and the turn-split version); everything is reprocessed.</p></li>
 </ul>
 <p>A heuristic lens (<code class="docutils literal notranslate"><span class="pre">kind='H'</span></code>) costs nothing, so paying for <code class="docutils literal notranslate"><span class="pre">full</span></code> on every source change is fine. The ledger earns its keep on the LLM lenses (<code class="docutils literal notranslate"><span class="pre">kind='L'</span></code>): a resumed session must not pay again for turns it already paid for, and <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span></code> never re-reads a transcript whose size and mtime it already has on file.</p>
 </section>
@@ -425,7 +425,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-12 11:03 UTC from <a href="https://github.com/addaix/astern/commit/9c609dee7b6a4888ec6c599ebd3a1c148ca5361b">9c609de</a> (main) · astern 0.0.48 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-13 02:17 UTC from <a href="https://github.com/addaix/astern/commit/9eb2d1e024a989062e0273016f95dc2e2649a2f9">9eb2d1e</a> (main) · astern 0.0.49 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -457,7 +457,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=a72e4630"></script>
+<script src="_static/documentation_options.js?v=0356c229"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
