@@ -6,11 +6,11 @@ One ledger entry per session. It records the source file’s fingerprint (size a
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 [`plan()`](#astern.ledger.plan) turns that into one of three actions:
 
-- `skip`        — this lens version already covered every turn that exists, or the
-  : store holds an older copy of the session (fewer turns, same split,
-    same first turn; a shorter copy is trusted to be a prefix without
-    checking), or there are no turns: a lens already run keeps its
-    result, and an `L` lens never pays a judge for nothing.
+- `skip`        — this lens version already covered every turn that exists; or, for
+  : an `L` (judged) lens, the store holds an older copy of the session
+    (fewer turns, same split, same first turn; a shorter copy is trusted
+    to be a prefix without checking) or there are no turns: an `L` lens
+    never pays a judge for nothing.
 - `incremental` — the session grew (it was resumed); analyze only the new turns,
   : from `from_index`. Only lenses that declare `incremental=True`
     get this; the rest fall back to `full`.
@@ -18,9 +18,10 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
   : lens saw are no longer the first ones (a re-split, caught by a digest
     of their uuids).
 
-A heuristic lens costs nothing, so for it `full` on any source change is fine.
-The ledger earns its keep on the LLM lenses, where a resumed session must not pay
-again for the turns it already paid for.
+A heuristic (`H`) lens costs nothing, so it re-runs (`full`) whenever its findings
+could point past the stored turns: on any shrink, to no turns included, and on a version
+change even with no turns, or when never run on the session. The ledger earns its keep on the LLM lenses, where a resumed
+session must not pay again for the turns it already paid for.
 
 ```pycon
 >>> e = {}
@@ -85,11 +86,15 @@ Pass `turns` (the session’s current turn list) to have what the lens saw check
 against it: when the turns up to `through_index` are not the ones recorded, the turn
 list changed under the lens, so it starts over (`full`) instead of trusting shifted
 indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
-the transcript in the store (another home, a lagging mirror), not a change: `skip`.
+the transcript in the store (another home, a lagging mirror), not a change: `skip`
+for a judged lens (`kind` `'L'`), so a lagging copy never pays a judge again. A
+heuristic lens (`kind` `'H'`) costs nothing and must not keep findings that point
+past the stored turns, so any shrink re-runs it: `full`.
 No turns (`n_turns` 0, or an empty `turns`: a missing turns record) never replaces
-a lens’s result and never pays a judge: `skip`, except for a heuristic lens
-(`kind` other than `'L'`) never run on the session, which costs nothing and may
-report on the session itself.
+a judged lens’s result and never pays a judge: `skip`. A heuristic lens never run on
+the session, run at another `version`, or run on turns that are gone, costs nothing and
+may report on the session itself: `full` (heuristic lenses run in `sync`, which
+re-reads a session whose turns record is missing, so no turns there means none).
 
 * **Return type:**
   [`Plan`](#astern.ledger.Plan)

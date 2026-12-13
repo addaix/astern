@@ -146,10 +146,10 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
 <a class="reference internal" href="#astern.ledger.plan" title="astern.ledger.plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan()</span></code></a> turns that into one of three actions:</p>
 <ul class="simple">
 <li><dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">skip</span></code>        — this lens version already covered every turn that exists, or the</dt><dd><p>store holds an older copy of the session (fewer turns, same split,
-same first turn; a shorter copy is trusted to be a prefix without
-checking), or there are no turns: a lens already run keeps its
-result, and an <code class="docutils literal notranslate"><span class="pre">L</span></code> lens never pays a judge for nothing.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">skip</span></code>        — this lens version already covered every turn that exists; or, for</dt><dd><p>an <code class="docutils literal notranslate"><span class="pre">L</span></code> (judged) lens, the store holds an older copy of the session
+(fewer turns, same split, same first turn; a shorter copy is trusted
+to be a prefix without checking) or there are no turns: an <code class="docutils literal notranslate"><span class="pre">L</span></code> lens
+never pays a judge for nothing.</p>
 </dd>
 </dl>
 </li>
@@ -166,9 +166,10 @@ of their uuids).</p>
 </dl>
 </li>
 </ul>
-<p>A heuristic lens costs nothing, so for it <code class="docutils literal notranslate"><span class="pre">full</span></code> on any source change is fine.
-The ledger earns its keep on the LLM lenses, where a resumed session must not pay
-again for the turns it already paid for.</p>
+<p>A heuristic (<code class="docutils literal notranslate"><span class="pre">H</span></code>) lens costs nothing, so it re-runs (<code class="docutils literal notranslate"><span class="pre">full</span></code>) whenever its findings
+could point past the stored turns: on any shrink, to no turns included, and on a version
+change even with no turns, or when never run on the session. The ledger earns its keep on the LLM lenses, where a resumed
+session must not pay again for the turns it already paid for.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">e</span> <span class="o">=</span> <span class="p">{}</span>
 </span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">lens</span><span class="o">=</span><span class="s1">'problems'</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_turns</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">incremental</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">action</span>
 </span><span id="line-3"><span class="go">'full'</span>
@@ -251,11 +252,15 @@ session has cost this lens in total.</p>
 against it: when the turns up to <code class="docutils literal notranslate"><span class="pre">through_index</span></code> are not the ones recorded, the turn
 list changed under the lens, so it starts over (<code class="docutils literal notranslate"><span class="pre">full</span></code>) instead of trusting shifted
 indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
-the transcript in the store (another home, a lagging mirror), not a change: <code class="docutils literal notranslate"><span class="pre">skip</span></code>.
+the transcript in the store (another home, a lagging mirror), not a change: <code class="docutils literal notranslate"><span class="pre">skip</span></code>
+for a judged lens (<code class="docutils literal notranslate"><span class="pre">kind</span></code> <code class="docutils literal notranslate"><span class="pre">'L'</span></code>), so a lagging copy never pays a judge again. A
+heuristic lens (<code class="docutils literal notranslate"><span class="pre">kind</span></code> <code class="docutils literal notranslate"><span class="pre">'H'</span></code>) costs nothing and must not keep findings that point
+past the stored turns, so any shrink re-runs it: <code class="docutils literal notranslate"><span class="pre">full</span></code>.
 No turns (<code class="docutils literal notranslate"><span class="pre">n_turns</span></code> 0, or an empty <code class="docutils literal notranslate"><span class="pre">turns</span></code>: a missing turns record) never replaces
-a lens’s result and never pays a judge: <code class="docutils literal notranslate"><span class="pre">skip</span></code>, except for a heuristic lens
-(<code class="docutils literal notranslate"><span class="pre">kind</span></code> other than <code class="docutils literal notranslate"><span class="pre">'L'</span></code>) never run on the session, which costs nothing and may
-report on the session itself.</p>
+a judged lens’s result and never pays a judge: <code class="docutils literal notranslate"><span class="pre">skip</span></code>. A heuristic lens never run on
+the session, run at another <code class="docutils literal notranslate"><span class="pre">version</span></code>, or run on turns that are gone, costs nothing and
+may report on the session itself: <code class="docutils literal notranslate"><span class="pre">full</span></code> (heuristic lenses run in <code class="docutils literal notranslate"><span class="pre">sync</span></code>, which
+re-reads a session whose turns record is missing, so no turns there means none).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#astern.ledger.Plan" title="astern.ledger.Plan"><code class="xref py py-class docutils literal notranslate"><span class="pre">Plan</span></code></a></span></p>
@@ -306,7 +311,7 @@ extracted in an older shape (<code class="docutils literal notranslate"><span cl
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=0356c229"></script>
+<script src="../_static/documentation_options.js?v=e072a57b"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

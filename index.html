@@ -321,7 +321,7 @@
 <h2>Never spending a token twice<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#never-spending-a-token-twice" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#never-spending-a-token-twice'">¶</a></h2>
 <p>Every lens run goes through the <strong>ledger</strong>: one entry per session, keyed on the transcript file’s fingerprint (size + mtime) and, per lens, its version and the last turn index it has seen. From that, <code class="docutils literal notranslate"><span class="pre">ledger.plan()</span></code> picks one of three actions:</p>
 <ul class="simple">
-<li><p><strong>skip</strong> — this lens version already covered every turn that exists in the transcript, or the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror), or there are no turns at all. None of these pays a judge.</p></li>
+<li><p><strong>skip</strong> — this lens version already covered every turn that exists in the transcript, or, for a judged lens, the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror) or there are no turns at all. None of these pays a judge. A heuristic lens costs nothing, so it re-runs on any shrink, to no turns included (its findings must not point past the stored turns), and on no turns when it was never run or its version changed; <code class="docutils literal notranslate"><span class="pre">--force</span></code> never sends a judge an empty session.</p></li>
 <li><p><strong>incremental</strong> — the session grew (it was resumed); only lenses that declare <code class="docutils literal notranslate"><span class="pre">incremental=True</span></code> get handed just the new turns (<code class="docutils literal notranslate"><span class="pre">from_index</span></code> onward) plus their own prior findings, and extend rather than redo.</p></li>
 <li><p><strong>full</strong> — never analyzed, or analyzed by an older lens version, or the turns up to the lens’s stopping point are no longer the ones it saw (a re-read split the transcript differently and shifted the indexes: the ledger keeps a digest of their uuids and the turn-split version); everything is reprocessed.</p></li>
 </ul>
@@ -425,7 +425,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-13 02:17 UTC from <a href="https://github.com/addaix/astern/commit/9eb2d1e024a989062e0273016f95dc2e2649a2f9">9eb2d1e</a> (main) · astern 0.0.49 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-13 10:44 UTC from <a href="https://github.com/addaix/astern/commit/afeac0bb9b86f7a4aad34c9c4cde5dd3e36fdbe9">afeac0b</a> (main) · astern 0.0.50 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -457,7 +457,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=0356c229"></script>
+<script src="_static/documentation_options.js?v=e072a57b"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
