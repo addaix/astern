@@ -127,8 +127,9 @@ def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_only():
     assert ledger.plan(entry, version=1, **kw).action == "skip"
     seen3 = {}
     ledger.mark(seen3, lens="stats", version=1, through_index=3)
-    # no turns at all is a missing turns record more often than a lost session: kept
-    assert ledger.plan(seen3, version=1, **kw).action == "skip"
+    gone = ledger.plan(seen3, version=1, **kw)  # 3 turns seen, none left: findings dangle
+    assert gone.action == "full" and "re-analyzing" in gone.reason
+    assert ledger.plan(seen3, version=1, **{**kw, "kind": "L"}).action == "skip"
     bumped = ledger.plan(entry, version=2, **kw)
     assert bumped.action == "full" and "1 → 2" in bumped.reason
     assert ledger.plan({}, version=2, **kw).action == "full"
@@ -278,7 +279,9 @@ def test_an_empty_turn_list_never_pays_a_judge():
 def test_a_heuristic_lens_still_reports_on_a_session_without_turns():
     assert ledger.plan({}, n_turns=0, turns=[], kind="H", **_KW).action == "full"
     entry = _seen(["u1"])
-    assert ledger.plan(entry, n_turns=0, turns=[], kind="H", **_KW).action == "skip"
+    # the lens saw a turn that is gone: it re-runs, free, rather than keep findings about it (#84)
+    assert ledger.plan(entry, n_turns=0, turns=[], kind="H", **_KW).action == "full"
+    assert ledger.plan(entry, n_turns=0, turns=[], kind="L", **_KW).action == "skip"
 
 
 def test_a_source_that_does_not_say_its_split_is_version_1():

@@ -30,6 +30,10 @@ from typing import Any
 FINDING_VERSION = 1
 
 
+#: A lens's kind: ``H`` (heuristic, free) or ``L`` (judged by a model, paid).
+KINDS = ("H", "L")
+
+
 @dataclass(frozen=True)
 class Lens:
     name: str
@@ -39,6 +43,12 @@ class Lens:
     incremental: bool
     doc: str
 
+    def __post_init__(self) -> None:
+        if self.kind not in KINDS:  # a paid lens must never pass for a free one
+            raise ValueError(
+                f"lens {self.name!r}: kind is one of {KINDS}, not {self.kind!r}"
+            )
+
     def __call__(
         self, session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
     ) -> list[dict[str, Any]]:
@@ -46,8 +56,6 @@ class Lens:
 
 
 LENSES: dict[str, Lens] = {}
-#: A lens's kind: ``H`` (heuristic, free) or ``L`` (judged by a model, paid).
-KINDS = ("H", "L")
 
 
 def lens(

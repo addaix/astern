@@ -17,9 +17,8 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
                     of their uuids).
 
 A heuristic (``H``) lens costs nothing, so it re-runs (``full``) whenever its findings
-could point past the stored turns: on any shrink to fewer turns, and on a version change
-even with no turns (no turns at all keeps a result already there: most often the turns
-record is missing, not the turns). The ledger earns its keep on the LLM lenses, where a resumed
+could point past the stored turns: on any shrink, to no turns included, and on a version
+change even with no turns. The ledger earns its keep on the LLM lenses, where a resumed
 session must not pay again for the turns it already paid for.
 
 >>> e = {}
@@ -122,9 +121,9 @@ def plan(
     past the stored turns, so any shrink re-runs it: ``full``.
     No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
     a judged lens's result and never pays a judge: ``skip``. A heuristic lens never run on
-    the session, or run at another ``version``, costs nothing and may report on the session
-    itself: ``full``; one already run at this version keeps its result, since no turns at
-    all is most often a turns record not yet written, not a session that lost them.
+    the session, run at another ``version``, or run on turns that are gone, costs nothing and
+    may report on the session itself: ``full`` (heuristic lenses run in ``sync``, which
+    re-reads a session whose turns record is missing, so no turns there means none).
     """
     state = (entry.get("lenses") or {}).get(lens)
     if n_turns <= 0 or (turns is not None and not turns):
@@ -136,6 +135,8 @@ def plan(
             return Plan(
                 "full", 0, f"lens version {state.get('version')} → {version} (no turns)"
             )
+        if int(state.get("through_index", 0)) > 0:  # its findings name turns now gone
+            return Plan("full", 0, "no turns left of those the lens saw: re-analyzing")
         return Plan("skip", 0, "no turns to analyze")
     if not state:
         return Plan("full", 0, "never analyzed")
