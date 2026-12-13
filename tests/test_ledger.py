@@ -120,7 +120,7 @@ def test_plan_a_legacy_entry_resplit_into_fewer_turns_reruns_a_heuristic_lens():
     assert p.action == "full"
 
 
-def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_only():
+def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_or_lost_turns():
     kw = {"lens": "stats", "n_turns": 0, "incremental": False, "kind": "H"}
     entry = {}
     ledger.mark(entry, lens="stats", version=1, through_index=0)

@@ -18,7 +18,7 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
 
 A heuristic (``H``) lens costs nothing, so it re-runs (``full``) whenever its findings
 could point past the stored turns: on any shrink, to no turns included, and on a version
-change even with no turns. The ledger earns its keep on the LLM lenses, where a resumed
+change even with no turns, or when never run on the session. The ledger earns its keep on the LLM lenses, where a resumed
 session must not pay again for the turns it already paid for.
 
 >>> e = {}
@@ -117,7 +117,7 @@ def plan(
     indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
     the transcript in the store (another home, a lagging mirror), not a change: ``skip``
     for a judged lens (``kind`` ``'L'``), so a lagging copy never pays a judge again. A
-    heuristic lens (any other ``kind``) costs nothing and must not keep findings that point
+    heuristic lens (``kind`` ``'H'``) costs nothing and must not keep findings that point
     past the stored turns, so any shrink re-runs it: ``full``.
     No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
     a judged lens's result and never pays a judge: ``skip``. A heuristic lens never run on
