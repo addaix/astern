@@ -125,6 +125,10 @@ def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_only():
     entry = {}
     ledger.mark(entry, lens="stats", version=1, through_index=0)
     assert ledger.plan(entry, version=1, **kw).action == "skip"
+    seen3 = {}
+    ledger.mark(seen3, lens="stats", version=1, through_index=3)
+    # no turns at all is a missing turns record more often than a lost session: kept
+    assert ledger.plan(seen3, version=1, **kw).action == "skip"
     bumped = ledger.plan(entry, version=2, **kw)
     assert bumped.action == "full" and "1 → 2" in bumped.reason
     assert ledger.plan({}, version=2, **kw).action == "full"
@@ -308,3 +312,12 @@ def test_the_digest_keeps_the_order_of_the_turns():
     entry = _seen(["u1", "u2", "u3"])
     swapped = [{"uuid": "u2"}, {"uuid": "u1"}, {"uuid": "u3"}, {"uuid": "u4"}]
     assert ledger.plan(entry, n_turns=4, turns=swapped, **_KW).action == "full"
+
+
+def test_a_lens_kind_other_than_h_or_l_is_refused():
+    import pytest
+
+    from astern.lenses import lens
+
+    with pytest.raises(ValueError, match="kind is one of"):
+        lens("paid_lens", kind="l")

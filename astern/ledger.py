@@ -4,11 +4,11 @@ One ledger entry per session. It records the source file's fingerprint (size and
 mtime) and, per lens, the lens version and the last turn index the lens has seen.
 :func:`plan` turns that into one of three actions:
 
-- ``skip``        — this lens version already covered every turn that exists, or the
-                    store holds an older copy of the session (fewer turns, same split,
-                    same first turn; a shorter copy is trusted to be a prefix without
-                    checking), or there are no turns: a lens already run keeps its
-                    result, and an ``L`` lens never pays a judge for nothing.
+- ``skip``        — this lens version already covered every turn that exists; or, for
+                    an ``L`` (judged) lens, the store holds an older copy of the session
+                    (fewer turns, same split, same first turn; a shorter copy is trusted
+                    to be a prefix without checking) or there are no turns: an ``L`` lens
+                    never pays a judge for nothing.
 - ``incremental`` — the session grew (it was resumed); analyze only the new turns,
                     from ``from_index``. Only lenses that declare ``incremental=True``
                     get this; the rest fall back to ``full``.
@@ -16,9 +16,11 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
                     lens saw are no longer the first ones (a re-split, caught by a digest
                     of their uuids).
 
-A heuristic lens costs nothing, so for it ``full`` on any source change is fine.
-The ledger earns its keep on the LLM lenses, where a resumed session must not pay
-again for the turns it already paid for.
+A heuristic (``H``) lens costs nothing, so it re-runs (``full``) whenever its findings
+could point past the stored turns: on any shrink to fewer turns, and on a version change
+even with no turns (no turns at all keeps a result already there: most often the turns
+record is missing, not the turns). The ledger earns its keep on the LLM lenses, where a resumed
+session must not pay again for the turns it already paid for.
 
 >>> e = {}
 >>> plan(e, lens='problems', version=1, n_turns=10, incremental=True).action
@@ -121,7 +123,8 @@ def plan(
     No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
     a judged lens's result and never pays a judge: ``skip``. A heuristic lens never run on
     the session, or run at another ``version``, costs nothing and may report on the session
-    itself: ``full``.
+    itself: ``full``; one already run at this version keeps its result, since no turns at
+    all is most often a turns record not yet written, not a session that lost them.
     """
     state = (entry.get("lenses") or {}).get(lens)
     if n_turns <= 0 or (turns is not None and not turns):
