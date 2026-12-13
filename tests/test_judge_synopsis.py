@@ -498,3 +498,17 @@ def test_fit_and_predict_never_price_with_a_line_through_one_size():
             predict(model, {"view_chars": x})["input_tokens"] for x in (1000, 50000)
         )
         assert 0 < small < big  # a bigger view never prices as free
+
+
+def test_one_tiny_view_or_a_negative_intercept_never_misprices():
+    from astern.estimate import predict
+
+    def call(x, tokens):
+        return {"features": {"view_chars": x, "n_turns": 2}, "num_turns": 1,
+                "usage": {"input_tokens": tokens, "output_tokens": 800}}  # fmt: skip
+
+    tiny = fit([call(300, 8000), call(20000, 6000), call(24000, 7000)])
+    assert tiny["method"] == "ratio"
+    assert predict(tiny, {"view_chars": 24000})["input_tokens"] < 3 * 7000
+    below = fit([call(4000, 2200)] * 3 + [call(24000, 20000)])
+    assert predict(below, {"view_chars": 500})["input_tokens"] > 0
