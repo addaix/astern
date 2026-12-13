@@ -141,7 +141,10 @@ def plan(
     the turns up to ``through_index`` are not the ones recorded, the turn list changed
     under the lens, so it starts over (``full``) instead of trusting shifted indexes. When
     the last turn it saw has grown since (``ended_at`` moved: it was read while live), that
-    turn is analyzed again: ``incremental`` from it, or ``full``.
+    turn is analyzed again: ``incremental`` from it, or ``full`` (a lens that is not
+    incremental re-reads the session each time its last turn grows). A later ``ended_at``
+    after a new turn split, with no new turn, is not taken for growth: the split may
+    compute it another way.
     Fewer turns than the lens saw, with the same turn split, is an older copy of the
     transcript in the store (another home, a lagging mirror), not a change: ``skip`` for a
     judged lens (``kind`` ``'L'``), so a lagging copy never pays a judge again.
@@ -204,8 +207,11 @@ def plan(
             return Plan("full", 0, "the turns were split another way: re-analyzing")
         if lost := _turns_changed(state, turns):
             return Plan("full", 0, f"{lost}: re-analyzing")
-    # a new split may compute ``ended_at`` another way: that is not the turn growing
-    grew = _anchor_grew(state, turns, through) and not _resplit(state, entry)
+    grew = _anchor_grew(state, turns, through)
+    if grew and through >= n_turns and _resplit(state, entry):
+        # a new split may compute ``ended_at`` another way: that alone never pays a judge;
+        # a run that new turns make anyway still takes the anchor turn again
+        grew = False
     if through >= n_turns and not grew:
         return Plan("skip", n_turns, "all turns covered")
     new = f"{n_turns - through} new turns" if through < n_turns else ""

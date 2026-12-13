@@ -65,6 +65,29 @@ PRIOR_OUTPUT_TOKENS = 900.0
 #: Below this many observations a slope is noise; :func:`fit` reports a ratio model
 #: instead and says so in ``method``.
 MIN_POINTS_FOR_OLS = 3
+#: ... and below this spread of view sizes ((max - min) / mean) there is no slope to fit
+#: either: re-runs of one session, or one whose last turn grew a little, sit at one size,
+#: and a line through them can point anywhere.
+MIN_VIEW_SPREAD = 0.25
+
+
+def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line of ``ys`` on ``xs``, or ``None`` when it would not mean
+    anything: fewer than :data:`MIN_POINTS_FOR_OLS` points, view sizes spread less than
+    :data:`MIN_VIEW_SPREAD`, or a slope that is not positive (a bigger view never costs
+    fewer tokens).
+
+    >>> _line([4000.0] * 11 + [4050.0], [2200.0] * 11 + [1990.0]) is None
+    True
+    >>> round(_line([1000.0, 2000.0, 4000.0], [1300.0, 1600.0, 2200.0])['coef'][1], 3)
+    0.3
+    """
+    if len(xs) < MIN_POINTS_FOR_OLS or not mean(xs):
+        return None
+    if (max(xs) - min(xs)) / mean(xs) < MIN_VIEW_SPREAD:
+        return None
+    fitted = _ols([[1.0, x] for x in xs], ys)
+    return fitted if fitted and fitted["coef"][1] > 0 else None
 
 
 def features(
@@ -236,11 +259,7 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     if n == 0:
         b0, b1, resid = PRIOR_INPUT_INTERCEPT, PRIOR_INPUT_PER_CHAR, PRIOR_INPUT_INTERCEPT
         r2 = None
-    elif (
-        n < MIN_POINTS_FOR_OLS
-        or len(set(xs)) < 2  # all at one view size (re-runs of one session): no slope
-        or (simple := _ols([[1.0, x] for x in xs], ins)) is None
-    ):
+    elif (simple := _line(xs, ins)) is None:  # too few points, or no slope to fit
         model["method"] = "ratio"
         b0 = PRIOR_INPUT_INTERCEPT
         b1 = max(0.0, mean((i - b0) / x for i, x in zip(ins, xs)))
@@ -293,8 +312,8 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         model["retry_rate"] = sum(1 for t in trips if t > 1) / len(trips)
         one = [(f, u) for (f, u), t in zip(pts, trips) if t <= 1]
         if len(one) >= MIN_POINTS_FOR_OLS:
-            single = _ols(
-                [[1.0, float(f["view_chars"])] for f, _ in one],
+            single = _line(
+                [float(f["view_chars"]) for f, _ in one],
                 [float(input_tokens(u)) for _, u in one],
             )
             if single:

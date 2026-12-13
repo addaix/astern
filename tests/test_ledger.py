@@ -430,3 +430,25 @@ def test_plan_takes_only_a_later_end_for_growth():
     entry["source"] = {"turns_version": 3}
     later = _live(3, ended="2026-12-01T10:05:00Z")
     assert ledger.plan(entry, turns=later, **_KW).action == "skip"
+
+
+def test_a_run_new_turns_make_anyway_takes_a_grown_anchor_even_after_a_resplit():
+    seen = _live(3, ended="2026-12-01T10:00:00Z")
+    entry = {"source": {"turns_version": 3}}
+    ledger.mark(
+        entry,
+        lens="problems",
+        version=1,
+        through_index=3,
+        through_uuid="u3",
+        through_digest=ledger.turns_digest(seen),
+        through_ended_at=seen[-1]["ended_at"],
+        turns_version=2,
+    )
+    grown = _live(3, ended="2026-12-01T10:05:00Z")
+    assert (
+        ledger.plan(entry, turns=grown, **_KW).action == "skip"
+    )  # growth alone: not paid
+    more = grown + [{"uuid": "u4", "ended_at": "2026-12-01T10:09:00Z"}]
+    p = ledger.plan(entry, turns=more, **_KW)
+    assert (p.action, p.from_index) == ("incremental", 2)

@@ -480,3 +480,21 @@ def test_a_dry_run_prices_the_prior_the_real_run_passes():
         f["evidence"]["goal"] for f in _prior_findings(store, "synopsis", "sid", 2)
     ] == ["first"]
     assert _prior_of(store, "synopsis", "sid", 2) == {"turn_index": 0, "goal": "first"}
+
+
+def test_fit_and_predict_never_price_with_a_line_through_one_size():
+    from astern.estimate import predict
+
+    def call(x, tokens):
+        return {"features": {"view_chars": x, "n_turns": 2}, "num_turns": 1,
+                "usage": {"input_tokens": tokens, "output_tokens": 800}}  # fmt: skip
+
+    one_size = [call(253789, 60000 + i * 37) for i in range(8)]  # one round trip each
+    grew = [call(4000, 2200)] * 11 + [call(4050, 1990)]  # a last turn that grew a little
+    for judged in (one_size, grew):
+        model = fit(judged)
+        assert model["method"] == "ratio" and "input_single_pass" not in model
+        small, big = (
+            predict(model, {"view_chars": x})["input_tokens"] for x in (1000, 50000)
+        )
+        assert 0 < small < big  # a bigger view never prices as free
