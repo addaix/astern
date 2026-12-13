@@ -30,6 +30,10 @@ from typing import Any
 FINDING_VERSION = 1
 
 
+#: A lens's kind: ``H`` (heuristic, free) or ``L`` (judged by a model, paid).
+KINDS = ("H", "L")
+
+
 @dataclass(frozen=True)
 class Lens:
     name: str
@@ -38,6 +42,12 @@ class Lens:
     fn: Callable[..., list[dict[str, Any]]]
     incremental: bool
     doc: str
+
+    def __post_init__(self) -> None:
+        if self.kind not in KINDS:  # a paid lens must never pass for a free one
+            raise ValueError(
+                f"lens {self.name!r}: kind is one of {KINDS}, not {self.kind!r}"
+            )
 
     def __call__(
         self, session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
@@ -51,7 +61,14 @@ LENSES: dict[str, Lens] = {}
 def lens(
     name: str, *, version: int = 1, kind: str = "H", incremental: bool = False
 ) -> Callable[[Callable[..., list[dict[str, Any]]]], Callable[..., list[dict[str, Any]]]]:
-    """Register a lens function under ``name``. Bump ``version`` when its output changes."""
+    """Register a lens function under ``name``. Bump ``version`` when its output changes.
+
+    ``kind`` is ``"H"`` (heuristic: free, re-run whenever in doubt) or ``"L"`` (judged: it
+    pays a model, so the ledger never re-runs it for nothing); anything else is refused, so a
+    paid lens can never be treated as a free one by a misspelt kind.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"lens {name!r}: kind is one of {KINDS}, not {kind!r}")
 
     def deco(fn):
         LENSES[name] = Lens(

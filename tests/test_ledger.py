@@ -76,6 +76,69 @@ def test_plan_full_when_the_turn_list_changed_under_the_lens():
     assert ledger.plan(bare, n_turns=4, turns=inserted, **kw).action == "incremental"
 
 
+def test_plan_an_older_copy_skips_only_a_judged_lens():
+    """A heuristic lens re-runs on any shrink: its findings must not point past the stored turns (#84)."""
+    turns3 = [{"uuid": "u1"}, {"uuid": "u2"}, {"uuid": "u3"}]
+    for kind, expected in (("L", "skip"), ("H", "full")):
+        entry = {}
+        ledger.mark(
+            entry,
+            lens="stats",
+            version=1,
+            through_index=3,
+            through_uuid="u3",
+            through_digest=ledger.turns_digest(turns3),
+            first_uuid="u1",
+        )
+        p = ledger.plan(
+            entry,
+            lens="stats",
+            version=1,
+            n_turns=1,
+            incremental=False,
+            turns=[{"uuid": "u1"}],
+            kind=kind,
+        )
+        assert (p.action, p.from_index) == (expected, 1 if expected == "skip" else 0), (
+            kind,
+            p,
+        )
+
+
+def test_plan_a_legacy_entry_resplit_into_fewer_turns_reruns_a_heuristic_lens():
+    entry = {}
+    ledger.mark(entry, lens="episodes", version=3, through_index=4)  # no uuid, no digest
+    p = ledger.plan(
+        entry,
+        lens="episodes",
+        version=3,
+        n_turns=2,
+        incremental=False,
+        turns=[{"uuid": "n1"}, {"uuid": "n2"}],
+        kind="H",
+    )
+    assert p.action == "full"
+
+
+def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_or_lost_turns():
+    kw = {"lens": "stats", "n_turns": 0, "incremental": False, "kind": "H"}
+    entry = {}
+    ledger.mark(entry, lens="stats", version=1, through_index=0)
+    assert ledger.plan(entry, version=1, **kw).action == "skip"
+    seen3 = {}
+    ledger.mark(seen3, lens="stats", version=1, through_index=3)
+    gone = ledger.plan(seen3, version=1, **kw)  # 3 turns seen, none left: findings dangle
+    assert gone.action == "full" and "re-analyzing" in gone.reason
+    assert ledger.plan(seen3, version=1, **{**kw, "kind": "L"}).action == "skip"
+    bumped = ledger.plan(entry, version=2, **kw)
+    assert bumped.action == "full" and "1 → 2" in bumped.reason
+    assert ledger.plan({}, version=2, **kw).action == "full"
+    # a judged lens never runs on no turns, whatever its version
+    judged = {**kw, "kind": "L"}
+    assert ledger.plan(entry, version=2, **judged).action == "skip"
+    assert ledger.plan({}, version=1, **judged).action == "skip"
+
+
 # --- mark(): usage accumulation ------------------------------------------------
 
 
@@ -216,7 +279,9 @@ def test_an_empty_turn_list_never_pays_a_judge():
 def test_a_heuristic_lens_still_reports_on_a_session_without_turns():
     assert ledger.plan({}, n_turns=0, turns=[], kind="H", **_KW).action == "full"
     entry = _seen(["u1"])
-    assert ledger.plan(entry, n_turns=0, turns=[], kind="H", **_KW).action == "skip"
+    # the lens saw a turn that is gone: it re-runs, free, rather than keep findings about it (#84)
+    assert ledger.plan(entry, n_turns=0, turns=[], kind="H", **_KW).action == "full"
+    assert ledger.plan(entry, n_turns=0, turns=[], kind="L", **_KW).action == "skip"
 
 
 def test_a_source_that_does_not_say_its_split_is_version_1():
@@ -250,3 +315,12 @@ def test_the_digest_keeps_the_order_of_the_turns():
     entry = _seen(["u1", "u2", "u3"])
     swapped = [{"uuid": "u2"}, {"uuid": "u1"}, {"uuid": "u3"}, {"uuid": "u4"}]
     assert ledger.plan(entry, n_turns=4, turns=swapped, **_KW).action == "full"
+
+
+def test_a_lens_kind_other_than_h_or_l_is_refused():
+    import pytest
+
+    from astern.lenses import lens
+
+    with pytest.raises(ValueError, match="kind is one of"):
+        lens("paid_lens", kind="l")

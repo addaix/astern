@@ -97,7 +97,7 @@ Embedding is local and offline: ir's `all-MiniLM-L6-v2` by default — **no API 
 
 Every lens run goes through the **ledger**: one entry per session, keyed on the transcript file's fingerprint (size + mtime) and, per lens, its version and the last turn index it has seen. From that, `ledger.plan()` picks one of three actions:
 
-- **skip** — this lens version already covered every turn that exists in the transcript, or the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror), or there are no turns at all. None of these pays a judge.
+- **skip** — this lens version already covered every turn that exists in the transcript, or, for a judged lens, the store holds an older copy of it (fewer turns, same turn split: another home, a lagging mirror) or there are no turns at all. None of these pays a judge. A heuristic lens costs nothing, so it re-runs on any shrink, to no turns included (its findings must not point past the stored turns), and on no turns when it was never run or its version changed; `--force` never sends a judge an empty session.
 - **incremental** — the session grew (it was resumed); only lenses that declare `incremental=True` get handed just the new turns (`from_index` onward) plus their own prior findings, and extend rather than redo.
 - **full** — never analyzed, or analyzed by an older lens version, or the turns up to the lens's stopping point are no longer the ones it saw (a re-read split the transcript differently and shifted the indexes: the ledger keeps a digest of their uuids and the turn-split version); everything is reprocessed.
 
