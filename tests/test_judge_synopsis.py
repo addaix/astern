@@ -417,3 +417,98 @@ def test_fit_falls_back_gracefully_below_three_points():
     assert predict(one, {"view_chars": 4000})["input_tokens"] == pytest.approx(
         2300, abs=5
     )
+
+
+def test_a_turn_judged_while_live_is_judged_again_once_it_grew():
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(2)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    state = store.ledger["sid"]["lenses"]["synopsis"]
+    assert state["through_ended_at"] == turns[-1]["ended_at"]
+    grown = [*turns[:-1], {**turns[-1], "ended_at": "2099-01-01T00:00:00Z"}]
+    res = _run_lens(store, "synopsis", session, grown, judge=_judge())
+    assert res["action"] == "incremental" and "grew" in res["reason"]
+    # the last turn was read again: one synopsis per scope, none left over from its first read
+    assert [f["evidence"]["turn_index"] for f in store.findings["synopsis/sid"]] == [0, 1]
+    assert (
+        _run_lens(store, "synopsis", session, grown, judge=_judge())["action"] == "skip"
+    )
+
+
+def test_a_rerun_from_the_same_turn_keeps_the_earlier_judge_call():
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(2)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    _run_lens(store, "synopsis", session, turns, judge=_judge(), force=True)
+    _run_lens(store, "synopsis", session, turns, judge=_judge(), force=True)
+    assert sorted(store.judgments) == [
+        "synopsis/sid/0",
+        "synopsis/sid/0-1",
+        "synopsis/sid/0-2",
+    ]
+    assert fit(store.judgments.values())["n"] == 3
+
+
+def test_fit_falls_back_to_a_ratio_when_every_point_has_one_view_size():
+    one = {
+        "features": {"view_chars": 4000, "n_turns": 2},
+        "usage": {"input_tokens": 2200, "output_tokens": 800},
+    }
+    model = fit([one] * 12)  # a session judged again and again: no slope to fit
+    assert model["method"] == "ratio" and model["n"] == 12
+
+
+def test_fit_never_fits_a_slope_through_one_view_size():
+    for x in (253789, 4000, 117):
+        one = {
+            "features": {"view_chars": x, "n_turns": 2},
+            "usage": {"input_tokens": 2200 + x % 7, "output_tokens": 800},
+        }
+        assert fit([one] * 7)["method"] == "ratio", x
+
+
+def test_a_dry_run_prices_the_prior_the_real_run_passes():
+    from astern.tools import _prior_findings, _prior_of
+
+    load_builtin_lenses()
+    store = MemoryStore()
+    store.findings["synopsis/sid"] = [
+        {"kind": "synopsis", "evidence": {"turn_index": 0, "goal": "first"}},
+        {"kind": "synopsis", "evidence": {"turn_index": 2, "goal": "partial"}},
+    ]
+    assert [
+        f["evidence"]["goal"] for f in _prior_findings(store, "synopsis", "sid", 2)
+    ] == ["first"]
+    assert _prior_of(store, "synopsis", "sid", 2) == {"turn_index": 0, "goal": "first"}
+
+
+def test_fit_and_predict_never_price_with_a_line_through_one_size():
+    from astern.estimate import predict
+
+    def call(x, tokens):
+        return {"features": {"view_chars": x, "n_turns": 2}, "num_turns": 1,
+                "usage": {"input_tokens": tokens, "output_tokens": 800}}  # fmt: skip
+
+    one_size = [call(253789, 60000 + i * 37) for i in range(8)]  # one round trip each
+    grew = [call(4000, 2200)] * 11 + [call(4050, 1990)]  # a last turn that grew a little
+    for judged in (one_size, grew):
+        model = fit(judged)
+        assert model["method"] == "ratio" and "input_single_pass" not in model
+        small, big = (
+            predict(model, {"view_chars": x})["input_tokens"] for x in (1000, 50000)
+        )
+        assert 0 < small < big  # a bigger view never prices as free
+
+
+def test_one_tiny_view_or_a_negative_intercept_never_misprices():
+    from astern.estimate import predict
+
+    def call(x, tokens):
+        return {"features": {"view_chars": x, "n_turns": 2}, "num_turns": 1,
+                "usage": {"input_tokens": tokens, "output_tokens": 800}}  # fmt: skip
+
+    tiny = fit([call(300, 8000), call(20000, 6000), call(24000, 7000)])
+    assert tiny["method"] == "ratio"
+    assert predict(tiny, {"view_chars": 24000})["input_tokens"] < 3 * 7000
+    below = fit([call(4000, 2200)] * 3 + [call(24000, 20000)])
+    assert predict(below, {"view_chars": 500})["input_tokens"] > 0

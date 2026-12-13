@@ -30,7 +30,7 @@ Three decisions:
   ``strict_schema=False``, which is what makes a 0% retry rate the normal case
   rather than the exception: :func:`predict` uses the ``input_single_pass`` line
   whenever the stored judgments' ``retry_rate`` for the current settings is 0 (a
-  batch that has not retried once), and falls back to the all-calls ``input`` line
+  batch that has not retried once) and that line could be fitted (see :func:`_line`), and falls back to the all-calls ``input`` line
   the moment even one retry is on record — a low overall R² then has an
   explanation instead of a shrug, and a prediction says in its own output
   (``input_model``) which line priced it.
@@ -65,6 +65,31 @@ PRIOR_OUTPUT_TOKENS = 900.0
 #: Below this many observations a slope is noise; :func:`fit` reports a ratio model
 #: instead and says so in ``method``.
 MIN_POINTS_FOR_OLS = 3
+#: ... and below this spread of view sizes ((max - min) / mean) there is no slope to fit
+#: either: re-runs of one session, or one whose last turn grew a little, sit at one size,
+#: and a line through them can point anywhere.
+MIN_VIEW_SPREAD = 0.25
+
+
+def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line of ``ys`` on ``xs``, or ``None`` when it would not mean
+    anything: fewer than :data:`MIN_POINTS_FOR_OLS` points, view sizes spread less than
+    :data:`MIN_VIEW_SPREAD`, a slope that is not positive (a bigger view never costs
+    fewer tokens), or a negative intercept (a small view never costs nothing).
+
+    >>> _line([4000.0] * 11 + [4050.0], [2200.0] * 11 + [1990.0]) is None
+    True
+    >>> round(_line([1000.0, 2000.0, 4000.0], [1300.0, 1600.0, 2200.0])['coef'][1], 3)
+    0.3
+    """
+    if len(xs) < MIN_POINTS_FOR_OLS or not mean(xs):
+        return None
+    if (max(xs) - min(xs)) / mean(xs) < MIN_VIEW_SPREAD:
+        return None
+    fitted = _ols([[1.0, x] for x in xs], ys)
+    if not fitted or fitted["coef"][1] <= 0 or fitted["coef"][0] < 0:
+        return None
+    return fitted
 
 
 def features(
@@ -202,8 +227,9 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Fit input tokens on view size; summarise output tokens, totals and cost.
 
     ``judgments`` are the records :mod:`astern.lenses.synopsis` stores (each with
-    ``features`` and ``usage``). With fewer than :data:`MIN_POINTS_FOR_OLS` points
-    the slope is a ratio through the measured intercept, and ``method`` says so.
+    ``features`` and ``usage``). When no line can be fitted (:func:`_line`: too few points,
+    sizes too close together, a slope or intercept that cannot be) the slope is a ratio
+    of sums through the prior intercept, and ``method`` says so.
 
     >>> fit([])['method']
     'prior'
@@ -236,15 +262,15 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     if n == 0:
         b0, b1, resid = PRIOR_INPUT_INTERCEPT, PRIOR_INPUT_PER_CHAR, PRIOR_INPUT_INTERCEPT
         r2 = None
-    elif n < MIN_POINTS_FOR_OLS:
+    elif (simple := _line(xs, ins)) is None:  # too few points, or no slope to fit
         model["method"] = "ratio"
         b0 = PRIOR_INPUT_INTERCEPT
-        b1 = max(0.0, mean((i - b0) / x for i, x in zip(ins, xs)))
+        # a ratio of sums, so one tiny view does not set the slope for all of them
+        b1 = max(0.0, (sum(ins) - b0 * n) / sum(xs)) if sum(xs) else 0.0
         resid = pstdev(ins) if n > 1 else 0.25 * mean(ins)
         r2 = None
     else:
         model["method"] = "ols"
-        simple = _ols([[1.0, x] for x in xs], ins)
         b0, b1 = simple["coef"]
         resid, r2 = simple["resid_std"], simple["r2"]
         multi = _ols([[1.0, x, float(f["n_turns"])] for (f, _), x in zip(pts, xs)], ins)
@@ -290,8 +316,8 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         model["retry_rate"] = sum(1 for t in trips if t > 1) / len(trips)
         one = [(f, u) for (f, u), t in zip(pts, trips) if t <= 1]
         if len(one) >= MIN_POINTS_FOR_OLS:
-            single = _ols(
-                [[1.0, float(f["view_chars"])] for f, _ in one],
+            single = _line(
+                [float(f["view_chars"]) for f, _ in one],
                 [float(input_tokens(u)) for _, u in one],
             )
             if single:

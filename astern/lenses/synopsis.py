@@ -15,7 +15,10 @@ Two invariants live here rather than in the prompt:
   covered because the call failed is how a batch quietly skips the sessions it
   could not read.
 - **Every call is recorded whole**, under ``judgments/synopsis/<sid>/<from_index>``,
-  with the free features next to the usage the judge reported. That pairing is the
+  with the free features next to the usage the judge reported. A later call from the
+  same turn (a ``full`` re-run, a version bump, ``--force``) takes that key, and the
+  earlier one moves to ``<from_index>-<n>``, so no observation is lost (two processes
+  judging the same session at once can still lose one: the move is not atomic). That pairing is the
   only data :mod:`astern.estimate` has, and it exists only if it is written at the
   moment of the call.
 
@@ -299,4 +302,10 @@ def _record(
     rec["features"] = feats
     rec["session_id"] = session.get("session_id", "")
     rec["lens"] = LENS_NAME
-    store.judgments[f"{LENS_NAME}/{session.get('session_id', '')}/{from_index}"] = rec
+    key = f"{LENS_NAME}/{session.get('session_id', '')}/{from_index}"
+    if key in store.judgments:  # a re-run from the same turn: keep the earlier call too
+        n = 1
+        while f"{key}-{n}" in store.judgments:
+            n += 1
+        store.judgments[f"{key}-{n}"] = store.judgments[key]
+    store.judgments[key] = rec

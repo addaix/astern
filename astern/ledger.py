@@ -10,34 +10,35 @@ mtime) and, per lens, the lens version and the last turn index the lens has seen
                     to be a prefix without checking) or there are no turns: an ``L`` lens
                     never pays a judge for nothing.
 - ``incremental`` — the session grew (it was resumed); analyze only the new turns,
-                    from ``from_index``. Only lenses that declare ``incremental=True``
+                    from ``from_index``, and the last turn seen again when it grew since
+                    (read while live). Only lenses that declare ``incremental=True``
                     get this; the rest fall back to ``full``.
 - ``full``        — never analyzed, analyzed by an older lens version, or the turns the
                     lens saw are no longer the first ones (a re-split, caught by a digest
                     of their uuids).
 
 A heuristic (``H``) lens costs nothing, so it re-runs (``full``) whenever its findings
-could point past the stored turns: on any shrink, to no turns included, and on a version
-change even with no turns, or when never run on the session. The ledger earns its keep on the LLM lenses, where a resumed
-session must not pay again for the turns it already paid for.
+could point past the stored turns or were computed from another shape of them: on any
+shrink, to no turns included, on a new turn split, and on a version change even with no
+turns, or when never run on the session. The ledger earns its keep on the LLM lenses,
+where a resumed session must not pay again for the turns it already paid for.
 
 >>> e = {}
->>> plan(e, lens='problems', version=1, n_turns=10, incremental=True).action
+>>> ten = [{'uuid': f'u{i + 1}'} for i in range(10)]
+>>> plan(e, lens='problems', version=1, turns=ten, incremental=True).action
 'full'
 >>> mark(e, lens='problems', version=1, through_index=10, through_uuid='u10')
->>> plan(e, lens='problems', version=1, n_turns=10, incremental=True).action
+>>> plan(e, lens='problems', version=1, turns=ten, incremental=True).action
 'skip'
->>> p = plan(e, lens='problems', version=1, n_turns=14, incremental=True); p.action, p.from_index
-('incremental', 10)
->>> plan(e, lens='problems', version=2, n_turns=14, incremental=True).action
-'full'
->>> plan(e, lens='problems', version=1, n_turns=14, incremental=False).action
-'full'
 >>> grown = [{'uuid': f'u{i + 1}'} for i in range(14)]  # u10 is still turn 10: just grew
->>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=grown).action
-'incremental'
+>>> p = plan(e, lens='problems', version=1, turns=grown, incremental=True); p.action, p.from_index
+('incremental', 10)
+>>> plan(e, lens='problems', version=2, turns=grown, incremental=True).action
+'full'
+>>> plan(e, lens='problems', version=1, turns=grown, incremental=False).action
+'full'
 >>> shifted = [{'uuid': 'new'}] + grown[:-1]  # a turn was inserted before it
->>> plan(e, lens='problems', version=1, n_turns=14, incremental=True, turns=shifted).action
+>>> plan(e, lens='problems', version=1, turns=shifted, incremental=True).action
 'full'
 """
 
@@ -99,34 +100,71 @@ def _resplit(state: dict[str, Any], entry: dict[str, Any]) -> bool:
     return seen is not None and now is not None and seen != now
 
 
+def _anchor_grew(
+    state: dict[str, Any], turns: Sequence[dict[str, Any]], through: int
+) -> bool:
+    """Whether the last turn the lens saw has grown since (``ended_at`` moved later): a lens
+    run while the session was live saw that turn before its assistant and tool records came
+    in, under the same uuid, so neither the uuid nor the digest can tell. An earlier
+    ``ended_at`` is a lagging copy, not growth; an entry from before ``through_ended_at``
+    was recorded, or a time that does not parse, cannot tell: ``False``."""
+    if not 0 < through <= len(turns):
+        return False
+    seen = _moment(state.get("through_ended_at"))
+    now = _moment(turns[through - 1].get("ended_at"))
+    return seen is not None and now is not None and now > seen
+
+
+def _moment(value: Any) -> datetime | None:
+    """An ISO time (``Z`` or an offset; naive read as UTC), or ``None``."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        moment = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 def plan(
     entry: dict[str, Any],
     *,
     lens: str,
     version: int,
-    n_turns: int,
+    turns: Sequence[dict[str, Any]],
     incremental: bool,
-    turns: Sequence[dict[str, Any]] | None = None,
     kind: str = "L",
 ) -> Plan:
-    """Decide what a lens has to do for a session, given its ledger entry.
+    """Decide what a lens has to do for a session, given its ledger entry and its turns.
 
-    Pass ``turns`` (the session's current turn list) to have what the lens saw checked
-    against it: when the turns up to ``through_index`` are not the ones recorded, the turn
-    list changed under the lens, so it starts over (``full``) instead of trusting shifted
-    indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
-    the transcript in the store (another home, a lagging mirror), not a change: ``skip``
-    for a judged lens (``kind`` ``'L'``), so a lagging copy never pays a judge again. A
-    heuristic lens (``kind`` ``'H'``) costs nothing and must not keep findings that point
-    past the stored turns, so any shrink re-runs it: ``full``.
-    No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
-    a judged lens's result and never pays a judge: ``skip``. A heuristic lens never run on
-    the session, run at another ``version``, or run on turns that are gone, costs nothing and
-    may report on the session itself: ``full`` (heuristic lenses run in ``sync``, which
-    re-reads a session whose turns record is missing, so no turns there means none).
+    What the lens saw is checked against ``turns`` (the session's current turn list): when
+    the turns up to ``through_index`` are not the ones recorded, the turn list changed
+    under the lens, so it starts over (``full``) instead of trusting shifted indexes. When
+    the last turn it saw has grown since (``ended_at`` moved: it was read while live), that
+    turn is analyzed again: ``incremental`` from it, or ``full`` (a lens that is not
+    incremental re-reads the session each time its last turn grows). A later ``ended_at``
+    after a new turn split, with no new turn, is not taken for growth: the split may
+    compute it another way.
+    Fewer turns than the lens saw, with the same turn split, is an older copy of the
+    transcript in the store (another home, a lagging mirror), not a change: ``skip`` for a
+    judged lens (``kind`` ``'L'``), so a lagging copy never pays a judge again.
+
+    A heuristic lens (``kind`` ``'H'``) costs nothing and must not keep findings that point
+    past the stored turns or were computed from another shape of them, so it re-runs
+    (``full``) on any shrink and whenever the turns were split by another
+    :data:`~astern.turns.TURNS_VERSION` than the one it saw. A judged lens is not re-run for
+    a new split alone (that would pay for every session at each bump); it is when the split
+    moved the turns it saw.
+
+    No turns (an empty ``turns``) never replaces a judged lens's result and never pays a
+    judge: ``skip``. A heuristic lens never run on the session, run at another
+    ``version``, or run on turns that are gone, costs nothing and may report on the
+    session itself: ``full`` (heuristic lenses run in ``sync``, which re-reads a session
+    whose turns record is missing, so no turns there means none).
     """
+    n_turns = len(turns)
     state = (entry.get("lenses") or {}).get(lens)
-    if n_turns <= 0 or (turns is not None and not turns):
+    if not turns:
         if kind == "L":
             return Plan("skip", 0, "no turns to analyze")
         if not state:
@@ -143,13 +181,13 @@ def plan(
     if state.get("version") != version:
         return Plan("full", 0, f"lens version {state.get('version')} → {version}")
     through = int(state.get("through_index", 0))
-    if turns is not None and through > 0:
-        if through > len(turns):
+    if through > 0:
+        if through > n_turns:
             if kind != "L":
                 return Plan(
                     "full",
                     0,
-                    f"fewer turns ({len(turns)} of {through} seen): re-analyzing",
+                    f"fewer turns ({n_turns} of {through} seen): re-analyzing",
                 )
             if _resplit(state, entry):
                 return Plan("full", 0, "the turn split changed: re-analyzing")
@@ -162,16 +200,27 @@ def plan(
                 )
             return Plan(
                 "skip",
-                len(turns),
-                f"an older copy of the session ({len(turns)} of {through} turns seen)",
+                n_turns,
+                f"an older copy of the session ({n_turns} of {through} turns seen)",
             )
+        if kind != "L" and _resplit(state, entry):
+            return Plan("full", 0, "the turns were split another way: re-analyzing")
         if lost := _turns_changed(state, turns):
             return Plan("full", 0, f"{lost}: re-analyzing")
-    if through >= n_turns:
+    grew = _anchor_grew(state, turns, through)
+    if grew and through >= n_turns and _resplit(state, entry):
+        # a new split may compute ``ended_at`` another way: that alone never pays a judge;
+        # a run that new turns make anyway still takes the anchor turn again
+        grew = False
+    if through >= n_turns and not grew:
         return Plan("skip", n_turns, "all turns covered")
+    new = f"{n_turns - through} new turns" if through < n_turns else ""
+    why = ", ".join(
+        x for x in (new, f"turn {through} grew since it was read" if grew else "") if x
+    )
     if incremental:
-        return Plan("incremental", through, f"{n_turns - through} new turns")
-    return Plan("full", 0, f"{n_turns - through} new turns, lens is not incremental")
+        return Plan("incremental", through - 1 if grew else through, why)
+    return Plan("full", 0, f"{why}, lens is not incremental")
 
 
 def mark(
@@ -182,14 +231,16 @@ def mark(
     through_index: int,
     through_uuid: str = "",
     through_digest: str = "",
+    through_ended_at: str = "",
     first_uuid: str = "",
     turns_version: int | None = None,
     usage: dict[str, Any] | None = None,
 ) -> None:
     """Record that ``lens`` (at ``version``) has now seen turns ``[0, through_index)``.
 
-    ``through_uuid`` is the last of them, ``first_uuid`` the first and ``through_digest``
-    (:func:`turns_digest`) all of them; with ``turns_version``, the split of the stored turns
+    ``through_uuid`` is the last of them, ``through_ended_at`` when that last turn ended
+    then (a turn read while live grows later under the same uuid), ``first_uuid`` the
+    first and ``through_digest`` (:func:`turns_digest`) all of them; with ``turns_version``, the split of the stored turns
     the lens saw (the entry's ``source``), they let :func:`plan` tell a re-split from growth
     or from an older copy.
 
@@ -207,6 +258,7 @@ def mark(
         "through_index": through_index,
         "through_uuid": through_uuid,
         "through_digest": through_digest,
+        "through_ended_at": through_ended_at,
         "first_uuid": first_uuid,
         "turns_version": turns_version,
         "at": _now(),

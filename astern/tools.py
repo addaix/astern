@@ -87,9 +87,8 @@ def _run_lens(
         entry,
         lens=lens_name,
         version=lens_.version,
-        n_turns=len(turns),
-        incremental=lens_.incremental,
         turns=turns,
+        incremental=lens_.incremental,
         kind=lens_.kind,
     )
     if force and p.action == "skip" and (turns or lens_.kind != "L"):
@@ -99,8 +98,8 @@ def _run_lens(
         return {"lens": lens_name, "action": "skip", "reason": p.reason}
     key = f"{lens_name}/{sid}"
     prior = (
-        list(store.findings[key])
-        if (p.action == "incremental" and key in store.findings)
+        _prior_findings(store, lens_name, sid, p.from_index)
+        if p.action == "incremental"
         else []
     )
     scope = turns[p.from_index :] if p.action == "incremental" else turns
@@ -132,6 +131,7 @@ def _run_lens(
         through_index=len(turns),
         through_uuid=turns[-1]["uuid"] if turns else "",
         through_digest=_ledger.turns_digest(turns),
+        through_ended_at=(turns[-1].get("ended_at") or "") if turns else "",
         first_uuid=turns[0]["uuid"] if turns else "",
         turns_version=(entry.get("source") or {}).get("turns_version", 1),
         usage=usage,
@@ -639,9 +639,8 @@ def judge(
             entry,
             lens=lens,
             version=lens_.version,
-            n_turns=len(turns),
-            incremental=lens_.incremental,
             turns=turns,
+            incremental=lens_.incremental,
             kind=lens_.kind,
         )
         row = {
@@ -657,7 +656,11 @@ def judge(
             continue
         scope = turns[p.from_index :] if p.action == "incremental" else turns
         if dry_run:
-            prior = _prior_of(store, lens, sid) if p.action == "incremental" else None
+            prior = (
+                _prior_of(store, lens, sid, p.from_index)
+                if p.action == "incremental"
+                else None
+            )
             view = _views.session_view(
                 session,
                 scope,
@@ -774,13 +777,32 @@ def _mk_claude_judge(*, model: str, effort: str | None, strict_schema: bool = Fa
     return judge_fn
 
 
-def _prior_of(store: Store, lens_name: str, sid: str) -> dict[str, Any] | None:
+def _prior_findings(
+    store: Store, lens_name: str, sid: str, from_index: int
+) -> list[dict[str, Any]]:
+    """A lens's findings an incremental run from ``from_index`` builds on: those anchored at
+    a turn it analyzes again (a last turn that grew since it was read) are found again, so
+    they are left out. A finding over several turns anchored earlier (a synopsis) stays,
+    with its earlier, partial reading of that turn."""
     key = f"{lens_name}/{sid}"
     if key not in store.findings:
-        return None
+        return []
+    return [
+        f
+        for f in store.findings[key]
+        if not isinstance((f.get("evidence") or {}).get("turn_index"), int)
+        or f["evidence"]["turn_index"] < from_index
+    ]
+
+
+def _prior_of(
+    store: Store, lens_name: str, sid: str, from_index: int
+) -> dict[str, Any] | None:
+    """The prior synopsis an incremental judge call from ``from_index`` is given: the same
+    one :func:`_run_lens` passes, so a dry run prices the real view."""
     from astern.lenses.synopsis import _prior_synopsis
 
-    return _prior_synopsis(list(store.findings[key]))
+    return _prior_synopsis(_prior_findings(store, lens_name, sid, from_index))
 
 
 def _last_judgment(
@@ -863,9 +885,8 @@ def estimate(
             _ledger.get_entry(store.ledger, sid),
             lens=lens,
             version=lens_.version,
-            n_turns=len(turns),
-            incremental=lens_.incremental,
             turns=turns,
+            incremental=lens_.incremental,
             kind=lens_.kind,
         )
         if p.action == "skip":
@@ -874,7 +895,9 @@ def estimate(
         view = _views.session_view(
             session,
             scope,
-            prior=_prior_of(store, lens, sid) if p.action == "incremental" else None,
+            prior=_prior_of(store, lens, sid, p.from_index)
+            if p.action == "incremental"
+            else None,
         )
         pending.append(
             _estimate.predict(cost_model, _estimate.features(session, scope, view))
