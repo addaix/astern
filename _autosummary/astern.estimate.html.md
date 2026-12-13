@@ -32,7 +32,7 @@ Three decisions:
   `strict_schema=False`, which is what makes a 0% retry rate the normal case
   rather than the exception: [`predict()`](#astern.estimate.predict) uses the `input_single_pass` line
   whenever the stored judgments’ `retry_rate` for the current settings is 0 (a
-  batch that has not retried once), and falls back to the all-calls `input` line
+  batch that has not retried once) and that line could be fitted (see `_line()`), and falls back to the all-calls `input` line
   the moment even one retry is on record — a low overall R² then has an
   explanation instead of a shrug, and a prediction says in its own output
   (`input_model`) which line priced it.
@@ -54,6 +54,7 @@ Three decisions:
 | [`PRIOR_INPUT_INTERCEPT`](#astern.estimate.PRIOR_INPUT_INTERCEPT)   | What one tool-less `claude -p` call costs before the view is added, and roughly how many input tokens a char of view buys (measured 2026-09-07 on haiku).    |
 |--------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`MIN_POINTS_FOR_OLS`](#astern.estimate.MIN_POINTS_FOR_OLS)      | Below this many observations a slope is noise; [`fit()`](#astern.estimate.fit) reports a ratio model instead and says so in `method`. |
+| [`MIN_VIEW_SPREAD`](#astern.estimate.MIN_VIEW_SPREAD)         |                                                                                                                                                              |
 | [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)      | A *non-zero* cache read does not mean a retry.                                                                                                               |
 
 ### Functions
@@ -75,6 +76,12 @@ Only a read comfortably above that block means the *conversation* was re-sent.
 
 Below this many observations a slope is noise; [`fit()`](#astern.estimate.fit) reports a ratio model
 instead and says so in `method`.
+
+### astern.estimate.MIN_VIEW_SPREAD *= 0.25*
+
+… and below this spread of view sizes ((max - min) / mean) there is no slope to fit
+either: re-runs of one session, or one whose last turn grew a little, sit at one size,
+and a line through them can point anywhere.
 
 ### astern.estimate.PRIOR_INPUT_INTERCEPT *= 1100.0*
 
@@ -104,8 +111,9 @@ so the features describe the same thing the usage will.
 Fit input tokens on view size; summarise output tokens, totals and cost.
 
 `judgments` are the records `astern.lenses.synopsis` stores (each with
-`features` and `usage`). With fewer than [`MIN_POINTS_FOR_OLS`](#astern.estimate.MIN_POINTS_FOR_OLS) points
-the slope is a ratio through the measured intercept, and `method` says so.
+`features` and `usage`). When no line can be fitted (`_line()`: too few points,
+sizes too close together, a slope or intercept that cannot be) the slope is a ratio
+of sums through the prior intercept, and `method` says so.
 
 ```pycon
 >>> fit([])['method']

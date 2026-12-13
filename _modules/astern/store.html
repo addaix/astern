@@ -200,7 +200,7 @@
 </span><span id="line-12"><span class="sd">- ``turns``      ``&lt;sid&gt;``                   the list of turn records of that session</span>
 </span><span id="line-13"><span class="sd">- ``findings``   ``&lt;lens&gt;/&lt;sid&gt;``            the list of findings one lens produced for one session</span>
 </span><span id="line-14"><span class="sd">- ``ledger``     ``&lt;sid&gt;``                   what has been analyzed, by which lens version, through which turn</span>
-</span><span id="line-15"><span class="sd">- ``judgments``  ``&lt;lens&gt;/&lt;sid&gt;/&lt;n&gt;``        raw judge calls: prompt size, output, usage — the cost model's data</span>
+</span><span id="line-15"><span class="sd">- ``judgments``  ``&lt;lens&gt;/&lt;sid&gt;/&lt;n&gt;``        raw judge calls: prompt size, output, usage — the cost model's data (the latest call from turn ``n``; earlier ones from that turn are ``&lt;n&gt;-&lt;k&gt;``)</span>
 </span><span id="line-16"><span class="sd">- ``candidates`` ``&lt;candidate id&gt;``          cross-session recurring patterns (:mod:`astern.recurring`): score, detector spec, status, issue link</span>
 </span><span id="line-17">
 </span><span id="line-18"><span class="sd">&gt;&gt;&gt; s = MemoryStore()</span>
@@ -344,7 +344,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../../_static/documentation_options.js?v=440a2162"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

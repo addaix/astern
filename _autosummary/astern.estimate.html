@@ -170,7 +170,7 @@ the headline line. <code class="docutils literal notranslate"><span class="pre">
 <code class="docutils literal notranslate"><span class="pre">strict_schema=False</span></code>, which is what makes a 0% retry rate the normal case
 rather than the exception: <a class="reference internal" href="#astern.estimate.predict" title="astern.estimate.predict"><code class="xref py py-func docutils literal notranslate"><span class="pre">predict()</span></code></a> uses the <code class="docutils literal notranslate"><span class="pre">input_single_pass</span></code> line
 whenever the stored judgments’ <code class="docutils literal notranslate"><span class="pre">retry_rate</span></code> for the current settings is 0 (a
-batch that has not retried once), and falls back to the all-calls <code class="docutils literal notranslate"><span class="pre">input</span></code> line
+batch that has not retried once) and that line could be fitted (see <code class="xref py py-func docutils literal notranslate"><span class="pre">_line()</span></code>), and falls back to the all-calls <code class="docutils literal notranslate"><span class="pre">input</span></code> line
 the moment even one retry is on record — a low overall R² then has an
 explanation instead of a shrug, and a prediction says in its own output
 (<code class="docutils literal notranslate"><span class="pre">input_model</span></code>) which line priced it.</p></li>
@@ -195,7 +195,10 @@ explanation instead of a shrug, and a prediction says in its own output
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.MIN_POINTS_FOR_OLS" title="astern.estimate.MIN_POINTS_FOR_OLS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_POINTS_FOR_OLS</span></code></a></p></td>
 <td><p>Below this many observations a slope is noise; <a class="reference internal" href="#astern.estimate.fit" title="astern.estimate.fit"><code class="xref py py-func docutils literal notranslate"><span class="pre">fit()</span></code></a> reports a ratio model instead and says so in <code class="docutils literal notranslate"><span class="pre">method</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.MIN_VIEW_SPREAD" title="astern.estimate.MIN_VIEW_SPREAD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_VIEW_SPREAD</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
 <td><p>A <em>non-zero</em> cache read does not mean a retry.</p></td>
 </tr>
 </tbody>
@@ -232,6 +235,13 @@ Only a read comfortably above that block means the <em>conversation</em> was re-
 instead and says so in <code class="docutils literal notranslate"><span class="pre">method</span></code>.</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="astern.estimate.MIN_VIEW_SPREAD">
+<span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">MIN_VIEW_SPREAD</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.25</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.MIN_VIEW_SPREAD" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.MIN_VIEW_SPREAD'">¶</a></dt>
+<dd><p>… and below this spread of view sizes ((max - min) / mean) there is no slope to fit
+either: re-runs of one session, or one whose last turn grew a little, sit at one size,
+and a line through them can point anywhere.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.PRIOR_INPUT_INTERCEPT">
 <span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">PRIOR_INPUT_INTERCEPT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1100.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.PRIOR_INPUT_INTERCEPT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.PRIOR_INPUT_INTERCEPT'">¶</a></dt>
 <dd><p>What one tool-less <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> call costs before the view is added, and roughly
@@ -261,8 +271,9 @@ so the features describe the same thing the usage will.</p>
 <span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">judgments</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/estimate.html#fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.fit" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.fit'">¶</a></dt>
 <dd><p>Fit input tokens on view size; summarise output tokens, totals and cost.</p>
 <p><code class="docutils literal notranslate"><span class="pre">judgments</span></code> are the records <code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.lenses.synopsis</span></code> stores (each with
-<code class="docutils literal notranslate"><span class="pre">features</span></code> and <code class="docutils literal notranslate"><span class="pre">usage</span></code>). With fewer than <a class="reference internal" href="#astern.estimate.MIN_POINTS_FOR_OLS" title="astern.estimate.MIN_POINTS_FOR_OLS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_POINTS_FOR_OLS</span></code></a> points
-the slope is a ratio through the measured intercept, and <code class="docutils literal notranslate"><span class="pre">method</span></code> says so.</p>
+<code class="docutils literal notranslate"><span class="pre">features</span></code> and <code class="docutils literal notranslate"><span class="pre">usage</span></code>). When no line can be fitted (<code class="xref py py-func docutils literal notranslate"><span class="pre">_line()</span></code>: too few points,
+sizes too close together, a slope or intercept that cannot be) the slope is a ratio
+of sums through the prior intercept, and <code class="docutils literal notranslate"><span class="pre">method</span></code> says so.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">fit</span><span class="p">([])[</span><span class="s1">'method'</span><span class="p">]</span>
 </span><span id="line-2"><span class="go">'prior'</span>
 </span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">fit</span><span class="p">([{</span><span class="s1">'features'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'view_chars'</span><span class="p">:</span> <span class="mi">4000</span><span class="p">,</span> <span class="s1">'n_turns'</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span>
@@ -326,6 +337,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 <ul>
 <li><a :data-current="activeSection === '#astern.estimate.FIXED_CACHE_TOKENS'" class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS"><code class="docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.MIN_POINTS_FOR_OLS'" class="reference internal" href="#astern.estimate.MIN_POINTS_FOR_OLS"><code class="docutils literal notranslate"><span class="pre">MIN_POINTS_FOR_OLS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.estimate.MIN_VIEW_SPREAD'" class="reference internal" href="#astern.estimate.MIN_VIEW_SPREAD"><code class="docutils literal notranslate"><span class="pre">MIN_VIEW_SPREAD</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.PRIOR_INPUT_INTERCEPT'" class="reference internal" href="#astern.estimate.PRIOR_INPUT_INTERCEPT"><code class="docutils literal notranslate"><span class="pre">PRIOR_INPUT_INTERCEPT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.features'" class="reference internal" href="#astern.estimate.features"><code class="docutils literal notranslate"><span class="pre">features()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.fit'" class="reference internal" href="#astern.estimate.fit"><code class="docutils literal notranslate"><span class="pre">fit()</span></code></a></li>
@@ -344,7 +356,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e072a57b"></script>
+<script src="../_static/documentation_options.js?v=440a2162"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

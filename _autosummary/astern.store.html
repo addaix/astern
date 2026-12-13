@@ -152,7 +152,7 @@ tests, an S3 store when the corpus outgrows a laptop.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">turns</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;sid&gt;</span></code>                   the list of turn records of that session</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">findings</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;lens&gt;/&lt;sid&gt;</span></code>            the list of findings one lens produced for one session</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ledger</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;sid&gt;</span></code>                   what has been analyzed, by which lens version, through which turn</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">judgments</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;lens&gt;/&lt;sid&gt;/&lt;n&gt;</span></code>        raw judge calls: prompt size, output, usage — the cost model’s data</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">judgments</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;lens&gt;/&lt;sid&gt;/&lt;n&gt;</span></code>        raw judge calls: prompt size, output, usage — the cost model’s data (the latest call from turn <code class="docutils literal notranslate"><span class="pre">n</span></code>; earlier ones from that turn are <code class="docutils literal notranslate"><span class="pre">&lt;n&gt;-&lt;k&gt;</span></code>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;candidate</span> <span class="pre">id&gt;</span></code>          cross-session recurring patterns (<a class="reference internal" href="astern.recurring.html#module-astern.recurring" title="astern.recurring"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.recurring</span></code></a>): score, detector spec, status, issue link</p></li>
 </ul>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">MemoryStore</span><span class="p">()</span>
@@ -239,7 +239,7 @@ tests, an S3 store when the corpus outgrows a laptop.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e072a57b"></script>
+<script src="../_static/documentation_options.js?v=440a2162"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

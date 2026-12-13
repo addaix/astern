@@ -10,6 +10,7 @@ astern.estimate
    
       PRIOR_INPUT_INTERCEPT
       MIN_POINTS_FOR_OLS
+      MIN_VIEW_SPREAD
       FIXED_CACHE_TOKENS
    
    .. rubric:: Functions
