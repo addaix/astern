@@ -12,7 +12,7 @@ Key shapes (all end in ``.json`` on disk; keys are relative paths):
 - ``turns``      ``<sid>``                   the list of turn records of that session
 - ``findings``   ``<lens>/<sid>``            the list of findings one lens produced for one session
 - ``ledger``     ``<sid>``                   what has been analyzed, by which lens version, through which turn
-- ``judgments``  ``<lens>/<sid>/<n>``        raw judge calls: prompt size, output, usage — the cost model's data
+- ``judgments``  ``<lens>/<sid>/<n>``        raw judge calls: prompt size, output, usage — the cost model's data (the latest call from turn ``n``; earlier ones from that turn are ``<n>-<k>``)
 - ``candidates`` ``<candidate id>``          cross-session recurring patterns (:mod:`astern.recurring`): score, detector spec, status, issue link
 
 >>> s = MemoryStore()

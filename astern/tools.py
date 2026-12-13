@@ -87,9 +87,8 @@ def _run_lens(
         entry,
         lens=lens_name,
         version=lens_.version,
-        n_turns=len(turns),
-        incremental=lens_.incremental,
         turns=turns,
+        incremental=lens_.incremental,
         kind=lens_.kind,
     )
     if force and p.action == "skip" and (turns or lens_.kind != "L"):
@@ -99,7 +98,12 @@ def _run_lens(
         return {"lens": lens_name, "action": "skip", "reason": p.reason}
     key = f"{lens_name}/{sid}"
     prior = (
-        list(store.findings[key])
+        [  # a turn analyzed again (it grew since it was read) is found again: drop its old findings
+            f
+            for f in store.findings[key]
+            if not isinstance((f.get("evidence") or {}).get("turn_index"), int)
+            or f["evidence"]["turn_index"] < p.from_index
+        ]
         if (p.action == "incremental" and key in store.findings)
         else []
     )
@@ -132,6 +136,7 @@ def _run_lens(
         through_index=len(turns),
         through_uuid=turns[-1]["uuid"] if turns else "",
         through_digest=_ledger.turns_digest(turns),
+        through_ended_at=(turns[-1].get("ended_at") or "") if turns else "",
         first_uuid=turns[0]["uuid"] if turns else "",
         turns_version=(entry.get("source") or {}).get("turns_version", 1),
         usage=usage,
@@ -639,9 +644,8 @@ def judge(
             entry,
             lens=lens,
             version=lens_.version,
-            n_turns=len(turns),
-            incremental=lens_.incremental,
             turns=turns,
+            incremental=lens_.incremental,
             kind=lens_.kind,
         )
         row = {
@@ -863,9 +867,8 @@ def estimate(
             _ledger.get_entry(store.ledger, sid),
             lens=lens,
             version=lens_.version,
-            n_turns=len(turns),
-            incremental=lens_.incremental,
             turns=turns,
+            incremental=lens_.incremental,
             kind=lens_.kind,
         )
         if p.action == "skip":

@@ -417,3 +417,42 @@ def test_fit_falls_back_gracefully_below_three_points():
     assert predict(one, {"view_chars": 4000})["input_tokens"] == pytest.approx(
         2300, abs=5
     )
+
+
+def test_a_turn_judged_while_live_is_judged_again_once_it_grew():
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(2)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    state = store.ledger["sid"]["lenses"]["synopsis"]
+    assert state["through_ended_at"] == turns[-1]["ended_at"]
+    grown = [*turns[:-1], {**turns[-1], "ended_at": "2099-01-01T00:00:00Z"}]
+    res = _run_lens(store, "synopsis", session, grown, judge=_judge())
+    assert res["action"] == "incremental" and "grew" in res["reason"]
+    # the last turn was read again: one synopsis per scope, none left over from its first read
+    assert [f["evidence"]["turn_index"] for f in store.findings["synopsis/sid"]] == [0, 1]
+    assert (
+        _run_lens(store, "synopsis", session, grown, judge=_judge())["action"] == "skip"
+    )
+
+
+def test_a_rerun_from_the_same_turn_keeps_the_earlier_judge_call():
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(2)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    _run_lens(store, "synopsis", session, turns, judge=_judge(), force=True)
+    _run_lens(store, "synopsis", session, turns, judge=_judge(), force=True)
+    assert sorted(store.judgments) == [
+        "synopsis/sid/0",
+        "synopsis/sid/0-1",
+        "synopsis/sid/0-2",
+    ]
+    assert fit(store.judgments.values())["n"] == 3
+
+
+def test_fit_falls_back_to_a_ratio_when_every_point_has_one_view_size():
+    one = {
+        "features": {"view_chars": 4000, "n_turns": 2},
+        "usage": {"input_tokens": 2200, "output_tokens": 800},
+    }
+    model = fit([one] * 12)  # a session judged again and again: no slope to fit
+    assert model["method"] == "ratio" and model["n"] == 12
