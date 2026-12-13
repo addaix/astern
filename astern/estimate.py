@@ -236,8 +236,11 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     if n == 0:
         b0, b1, resid = PRIOR_INPUT_INTERCEPT, PRIOR_INPUT_PER_CHAR, PRIOR_INPUT_INTERCEPT
         r2 = None
-    elif n < MIN_POINTS_FOR_OLS or (simple := _ols([[1.0, x] for x in xs], ins)) is None:
-        # too few points, or all at one view size (re-runs of one session): no line to fit
+    elif (
+        n < MIN_POINTS_FOR_OLS
+        or len(set(xs)) < 2  # all at one view size (re-runs of one session): no slope
+        or (simple := _ols([[1.0, x] for x in xs], ins)) is None
+    ):
         model["method"] = "ratio"
         b0 = PRIOR_INPUT_INTERCEPT
         b1 = max(0.0, mean((i - b0) / x for i, x in zip(ins, xs)))

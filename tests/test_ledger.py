@@ -401,3 +401,32 @@ def test_plan_takes_the_turns_and_derives_their_count():
     assert "n_turns" not in params and params["turns"].default is inspect.Parameter.empty
     with pytest.raises(TypeError):
         ledger.plan({}, lens="stats", version=1, incremental=False)
+
+
+def test_plan_takes_only_a_later_end_for_growth():
+    seen = _live(3, ended="2026-12-01T10:00:00Z")
+    entry = {}
+    ledger.mark(
+        entry,
+        lens="problems",
+        version=1,
+        through_index=3,
+        through_uuid="u3",
+        through_digest=ledger.turns_digest(seen),
+        through_ended_at=seen[-1]["ended_at"],
+        turns_version=2,
+    )
+    for ended in (
+        "2026-12-01T09:59:00Z",
+        "2026-12-01T10:00:00+00:00",
+        "2026-12-01T10:00:00.000Z",
+        "garbled",
+    ):
+        # a lagging copy, another spelling of the same time, or no time: never paid again
+        assert ledger.plan(entry, turns=_live(3, ended=ended), **_KW).action == "skip", (
+            ended
+        )
+    # a re-split may compute ended_at another way: a judged lens does not pay for that
+    entry["source"] = {"turns_version": 3}
+    later = _live(3, ended="2026-12-01T10:05:00Z")
+    assert ledger.plan(entry, turns=later, **_KW).action == "skip"

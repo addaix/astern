@@ -17,7 +17,8 @@ Two invariants live here rather than in the prompt:
 - **Every call is recorded whole**, under ``judgments/synopsis/<sid>/<from_index>``,
   with the free features next to the usage the judge reported. A later call from the
   same turn (a ``full`` re-run, a version bump, ``--force``) takes that key, and the
-  earlier one moves to ``<from_index>-<n>``, so no observation is lost. That pairing is the
+  earlier one moves to ``<from_index>-<n>``, so no observation is lost (two processes
+  judging the same session at once can still lose one: the move is not atomic). That pairing is the
   only data :mod:`astern.estimate` has, and it exists only if it is written at the
   moment of the call.
 

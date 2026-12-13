@@ -103,15 +103,27 @@ def _resplit(state: dict[str, Any], entry: dict[str, Any]) -> bool:
 def _anchor_grew(
     state: dict[str, Any], turns: Sequence[dict[str, Any]], through: int
 ) -> bool:
-    """Whether the last turn the lens saw has grown since (``ended_at`` moved): a lens run
-    while the session was live saw that turn before its assistant and tool records came in,
-    under the same uuid, so neither the uuid nor the digest can tell. An entry from before
-    ``through_ended_at`` was recorded cannot tell either: ``False``."""
-    seen = state.get("through_ended_at") or ""
-    if not seen or not 0 < through <= len(turns):
+    """Whether the last turn the lens saw has grown since (``ended_at`` moved later): a lens
+    run while the session was live saw that turn before its assistant and tool records came
+    in, under the same uuid, so neither the uuid nor the digest can tell. An earlier
+    ``ended_at`` is a lagging copy, not growth; an entry from before ``through_ended_at``
+    was recorded, or a time that does not parse, cannot tell: ``False``."""
+    if not 0 < through <= len(turns):
         return False
-    now = turns[through - 1].get("ended_at") or ""
-    return bool(now) and now != seen
+    seen = _moment(state.get("through_ended_at"))
+    now = _moment(turns[through - 1].get("ended_at"))
+    return seen is not None and now is not None and now > seen
+
+
+def _moment(value: Any) -> datetime | None:
+    """An ISO time (``Z`` or an offset; naive read as UTC), or ``None``."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        moment = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def plan(
@@ -192,7 +204,8 @@ def plan(
             return Plan("full", 0, "the turns were split another way: re-analyzing")
         if lost := _turns_changed(state, turns):
             return Plan("full", 0, f"{lost}: re-analyzing")
-    grew = _anchor_grew(state, turns, through)
+    # a new split may compute ``ended_at`` another way: that is not the turn growing
+    grew = _anchor_grew(state, turns, through) and not _resplit(state, entry)
     if through >= n_turns and not grew:
         return Plan("skip", n_turns, "all turns covered")
     new = f"{n_turns - through} new turns" if through < n_turns else ""

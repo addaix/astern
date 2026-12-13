@@ -456,3 +456,27 @@ def test_fit_falls_back_to_a_ratio_when_every_point_has_one_view_size():
     }
     model = fit([one] * 12)  # a session judged again and again: no slope to fit
     assert model["method"] == "ratio" and model["n"] == 12
+
+
+def test_fit_never_fits_a_slope_through_one_view_size():
+    for x in (253789, 4000, 117):
+        one = {
+            "features": {"view_chars": x, "n_turns": 2},
+            "usage": {"input_tokens": 2200 + x % 7, "output_tokens": 800},
+        }
+        assert fit([one] * 7)["method"] == "ratio", x
+
+
+def test_a_dry_run_prices_the_prior_the_real_run_passes():
+    from astern.tools import _prior_findings, _prior_of
+
+    load_builtin_lenses()
+    store = MemoryStore()
+    store.findings["synopsis/sid"] = [
+        {"kind": "synopsis", "evidence": {"turn_index": 0, "goal": "first"}},
+        {"kind": "synopsis", "evidence": {"turn_index": 2, "goal": "partial"}},
+    ]
+    assert [
+        f["evidence"]["goal"] for f in _prior_findings(store, "synopsis", "sid", 2)
+    ] == ["first"]
+    assert _prior_of(store, "synopsis", "sid", 2) == {"turn_index": 0, "goal": "first"}
