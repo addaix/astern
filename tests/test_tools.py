@@ -39,6 +39,13 @@ def test_sync_first_run_reads_all_and_runs_stats(tmp_path, store):
     assert store.findings["stats/s1"][0]["kind"] == "session_stats"
 
 
+def test_sync_still_runs_the_heuristic_lenses_on_a_session_without_turns(tmp_path, store):
+    spec = {"sid": "s0", "cwd": "/tmp/proj-a", "turns": []}
+    w = write_home(tmp_path, sessions=[spec, _proj_spec("s1", "/tmp/proj-b")])
+    tools.sync(str(w.home), store=store)
+    assert "stats/s0" in store.findings and "stats/s1" in store.findings
+
+
 def test_sync_second_run_reads_none_and_skips_every_lens(tmp_path, store):
     w = write_home(
         tmp_path,

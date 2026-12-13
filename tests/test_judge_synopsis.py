@@ -213,6 +213,44 @@ def test_a_turn_inserted_before_the_anchor_re_judges_the_session():
     assert len(store.findings["synopsis/sid"]) == 1
 
 
+@pytest.mark.parametrize("stored", [[], "older"])
+def test_an_empty_or_older_turn_list_does_not_re_judge_or_overwrite(stored):
+    """A missing turns record, or an older copy of the transcript, costs nothing (#81 review)."""
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(3)
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    before = list(store.findings["synopsis/sid"])
+    calls: list[str] = []
+
+    def spy(prompt, *, schema=None, **kw):
+        calls.append(prompt)
+        return _judge()(prompt, schema=schema, **kw)
+
+    view = [] if stored == [] else turns[:2]
+    res = _run_lens(store, "synopsis", session, view, judge=spy)
+    assert res["action"] == "skip" and calls == []
+    assert store.findings["synopsis/sid"] == before
+    res = _run_lens(store, "synopsis", session, turns, judge=spy)  # the full copy is back
+    assert res["action"] == "skip" and calls == []
+
+
+def test_a_lens_run_records_what_it_saw_for_the_next_plan():
+    """The production path writes the digest, the first uuid and the stored split."""
+    from astern import ledger
+
+    load_builtin_lenses()
+    store, (session, turns) = MemoryStore(), _session(3)
+    store.ledger["sid"] = {"source": {"turns_version": 2}}
+    _run_lens(store, "synopsis", session, turns, judge=_judge())
+    state = store.ledger["sid"]["lenses"]["synopsis"]
+    assert state["through_digest"] == ledger.turns_digest(turns)
+    assert state["first_uuid"] == turns[0]["uuid"] and state["turns_version"] == 2
+    # a re-split that keeps the last turn at its index is caught on the next run
+    moved = [turns[0], {**turns[1], "uuid": "moved"}, turns[2]]
+    res = _run_lens(store, "synopsis", session, moved, judge=_judge())
+    assert res["action"] == "full"
+
+
 def test_a_judge_error_does_not_advance_the_ledger():
     load_builtin_lenses()
     store, (session, turns) = MemoryStore(), _session(2)
