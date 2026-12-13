@@ -114,17 +114,26 @@ def plan(
     against it: when the turns up to ``through_index`` are not the ones recorded, the turn
     list changed under the lens, so it starts over (``full``) instead of trusting shifted
     indexes. Fewer turns than the lens saw, with the same turn split, is an older copy of
-    the transcript in the store (another home, a lagging mirror), not a change: ``skip``.
+    the transcript in the store (another home, a lagging mirror), not a change: ``skip``
+    for a judged lens (``kind`` ``'L'``), so a lagging copy never pays a judge again. A
+    heuristic lens (any other ``kind``) costs nothing and must not keep findings that point
+    past the stored turns, so any shrink re-runs it: ``full``.
     No turns (``n_turns`` 0, or an empty ``turns``: a missing turns record) never replaces
-    a lens's result and never pays a judge: ``skip``, except for a heuristic lens
-    (``kind`` other than ``'L'``) never run on the session, which costs nothing and may
-    report on the session itself.
+    a judged lens's result and never pays a judge: ``skip``. A heuristic lens never run on
+    the session, or run at another ``version``, costs nothing and may report on the session
+    itself: ``full``.
     """
     state = (entry.get("lenses") or {}).get(lens)
     if n_turns <= 0 or (turns is not None and not turns):
-        if state or kind == "L":
+        if kind == "L":
             return Plan("skip", 0, "no turns to analyze")
-        return Plan("full", 0, "never analyzed (no turns)")
+        if not state:
+            return Plan("full", 0, "never analyzed (no turns)")
+        if state.get("version") != version:
+            return Plan(
+                "full", 0, f"lens version {state.get('version')} → {version} (no turns)"
+            )
+        return Plan("skip", 0, "no turns to analyze")
     if not state:
         return Plan("full", 0, "never analyzed")
     if state.get("version") != version:
@@ -132,6 +141,12 @@ def plan(
     through = int(state.get("through_index", 0))
     if turns is not None and through > 0:
         if through > len(turns):
+            if kind != "L":
+                return Plan(
+                    "full",
+                    0,
+                    f"fewer turns ({len(turns)} of {through} seen): re-analyzing",
+                )
             if _resplit(state, entry):
                 return Plan("full", 0, "the turn split changed: re-analyzing")
             first = state.get("first_uuid") or ""

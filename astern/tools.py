@@ -92,7 +92,8 @@ def _run_lens(
         turns=turns,
         kind=lens_.kind,
     )
-    if force and p.action == "skip":
+    if force and p.action == "skip" and (turns or lens_.kind != "L"):
+        # forcing never sends a judge an empty view: a judged lens on no turns stays skipped
         p = _ledger.Plan("full", 0, "forced")
     if p.action == "skip":
         return {"lens": lens_name, "action": "skip", "reason": p.reason}

@@ -280,6 +280,28 @@ def test_run_lens_skip_when_already_covered(clean_lenses):
     assert len(calls) == 1  # not called again
 
 
+def test_run_lens_force_never_sends_a_judged_lens_an_empty_view(clean_lenses):
+    calls = []
+
+    @lens("fake_judged", version=1, kind="L", incremental=False)
+    def fake_judged(session, turns, **ctx):
+        calls.append(len(turns))
+        return []
+
+    @lens("fake_free", version=1, kind="H", incremental=False)
+    def fake_free(session, turns, **ctx):
+        calls.append(("H", len(turns)))
+        return []
+
+    store = MemoryStore()
+    session = {"session_id": "sid0"}
+    r = tools._run_lens(store, "fake_judged", session, [], force=True)
+    assert r["action"] == "skip" and calls == []
+    tools._run_lens(store, "fake_free", session, [])  # never run: runs on no turns
+    r = tools._run_lens(store, "fake_free", session, [], force=True)
+    assert r["action"] == "full" and calls == [("H", 0), ("H", 0)]
+
+
 def test_lens_names_unknown_raises():
     with pytest.raises(KeyError):
         tools._lens_names("not-a-real-lens", kind=None)

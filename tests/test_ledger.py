@@ -76,6 +76,64 @@ def test_plan_full_when_the_turn_list_changed_under_the_lens():
     assert ledger.plan(bare, n_turns=4, turns=inserted, **kw).action == "incremental"
 
 
+def test_plan_an_older_copy_skips_only_a_judged_lens():
+    """A heuristic lens re-runs on any shrink: its findings must not point past the stored turns (#84)."""
+    turns3 = [{"uuid": "u1"}, {"uuid": "u2"}, {"uuid": "u3"}]
+    for kind, expected in (("L", "skip"), ("H", "full")):
+        entry = {}
+        ledger.mark(
+            entry,
+            lens="stats",
+            version=1,
+            through_index=3,
+            through_uuid="u3",
+            through_digest=ledger.turns_digest(turns3),
+            first_uuid="u1",
+        )
+        p = ledger.plan(
+            entry,
+            lens="stats",
+            version=1,
+            n_turns=1,
+            incremental=False,
+            turns=[{"uuid": "u1"}],
+            kind=kind,
+        )
+        assert (p.action, p.from_index) == (expected, 1 if expected == "skip" else 0), (
+            kind,
+            p,
+        )
+
+
+def test_plan_a_legacy_entry_resplit_into_fewer_turns_reruns_a_heuristic_lens():
+    entry = {}
+    ledger.mark(entry, lens="episodes", version=3, through_index=4)  # no uuid, no digest
+    p = ledger.plan(
+        entry,
+        lens="episodes",
+        version=3,
+        n_turns=2,
+        incremental=False,
+        turns=[{"uuid": "n1"}, {"uuid": "n2"}],
+        kind="H",
+    )
+    assert p.action == "full"
+
+
+def test_plan_zero_turns_reruns_a_heuristic_lens_on_a_version_bump_only():
+    kw = {"lens": "stats", "n_turns": 0, "incremental": False, "kind": "H"}
+    entry = {}
+    ledger.mark(entry, lens="stats", version=1, through_index=0)
+    assert ledger.plan(entry, version=1, **kw).action == "skip"
+    bumped = ledger.plan(entry, version=2, **kw)
+    assert bumped.action == "full" and "1 → 2" in bumped.reason
+    assert ledger.plan({}, version=2, **kw).action == "full"
+    # a judged lens never runs on no turns, whatever its version
+    judged = {**kw, "kind": "L"}
+    assert ledger.plan(entry, version=2, **judged).action == "skip"
+    assert ledger.plan({}, version=1, **judged).action == "skip"
+
+
 # --- mark(): usage accumulation ------------------------------------------------
 
 
