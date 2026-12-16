@@ -67,7 +67,7 @@ Below this many records a distribution prints counts only, never percentiles.
 
 Token fields summed per model; `api_calls` is kept as a count of calls.
 
-### astern.items.distribution(records, , by=None, metric='agent_seconds', min_n=5, percentiles=(25, 50, 75, 90))
+### astern.items.distribution(records, `*`, by=None, metric='agent_seconds', min_n=5, percentiles=(25, 50, 75, 90))
 
 n, median and percentiles of `metric` per value of `kind[by]` (all if `by` is None).
 

@@ -24,7 +24,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 One or more steps of the pass raised; `args[0]` lists them.
 
-### astern.improve.improve(, max_issues=5, window_days=30, store=None)
+### astern.improve.improve(`*`, max_issues=5, window_days=30, store=None)
 
 Run `recurring`, `propose` and `effect` in order; raise [`StepFailed`](#astern.improve.StepFailed) at the end if any failed.
 

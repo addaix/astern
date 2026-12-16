@@ -49,7 +49,7 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 The store or the index is older than the threshold (or has never been built).
 
-### astern.refresh.install_schedule(, at='03:00', improve_at='03:30', delay='30s', source=None, quote=None, dry_run=False)
+### astern.refresh.install_schedule(`*`, at='03:00', improve_at='03:30', delay='30s', source=None, quote=None, dry_run=False)
 
 Register the intents and add the nightly jobs to `whenthen`. Idempotent.
 
@@ -63,7 +63,7 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.refresh.refresh(, index=True, max_age_hours=26.0, store=None)
+### astern.refresh.refresh(`*`, index=True, max_age_hours=26.0, store=None)
 
 `sync` every home, then rebuild the recall index (incremental); raise if stale after.
 
@@ -72,14 +72,14 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.refresh.stamp(key, , store=None)
+### astern.refresh.stamp(key, `*`, store=None)
 
 Record that `key` (`synced_at` or `indexed_at`) happened just now.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.refresh.status(, max_age_hours=26.0, strict=False, store=None)
+### astern.refresh.status(`*`, max_age_hours=26.0, strict=False, store=None)
 
 Newest sync and index build with their ages; `ok` when both are under the limit.
 

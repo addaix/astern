@@ -108,7 +108,7 @@ Comment on an existing issue with `gh`; raises when it fails.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.propose.default_owner_of(store, , setup_repo='thorwhalen/my_skills')
+### astern.propose.default_owner_of(store, `*`, setup_repo='thorwhalen/my_skills')
 
 Setup gaps and inferred rules → `setup_repo`; component gaps → the named package’s
 checkout’s remote, else the repo of the evidence sessions’ dominant working directory.
@@ -123,7 +123,7 @@ checkout’s remote, else the repo of the evidence sessions’ dominant working 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.propose.ge_file(repo, records, , map_dir)
+### astern.propose.ge_file(repo, records, `*`, map_dir)
 
 File with `ge file-batch` (idempotent through its map file); return `{key: url}`.
 
@@ -187,7 +187,7 @@ The comment for an issue already filed: counts only, plus a marker per candidate
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.propose.render_issue(cand, verdict, , private, merged=None)
+### astern.propose.render_issue(cand, verdict, `*`, private, merged=None)
 
 The record `ge file-batch` takes: key, title, body, labels. Scrubbed.
 

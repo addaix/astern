@@ -66,7 +66,7 @@ Evidence pointers kept per candidate (the rest are counted, not stored).
 
 Jaccard overlap of theme terms above which a correction theme is “the same” candidate.
 
-### astern.recurring.candidate_mark(id, status, , issue=None, note=None, store=None)
+### astern.recurring.candidate_mark(id, status, `*`, issue=None, note=None, store=None)
 
 Set a candidate’s `status` (and optionally its `issue` link and `note`).
 
@@ -75,7 +75,7 @@ Set a candidate’s `status` (and optionally its `issue` link and `note`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recurring.candidates(, status=None, top=20, signal=None, store=None)
+### astern.recurring.candidates(`*`, status=None, top=20, signal=None, store=None)
 
 Stored candidates, highest score first; `status` and `signal` filter.
 
@@ -89,7 +89,7 @@ Stored candidates, highest score first; `status` and `signal` filter.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recurring.detect_many(specs, , since=None, until=None, store=None, union=False)
+### astern.recurring.detect_many(specs, `*`, since=None, until=None, store=None, union=False)
 
 Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen.
 
@@ -109,7 +109,7 @@ One row for a pattern that several specs describe: their sessions, counted once.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recurring.recurring(, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
+### astern.recurring.recurring(`*`, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
 
 Cluster findings across sessions into scored candidates; store them; return the top.
 
@@ -120,7 +120,7 @@ stay as they were (a pattern that fell silent is information, not garbage).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recurring.scan(store, , signals=('rewrite', 'error', 'retry', 'correction'), since=None, until=None)
+### astern.recurring.scan(store, `*`, signals=('rewrite', 'error', 'retry', 'correction'), since=None, until=None)
 
 Every hit of the finding-based signals whose timestamp is in `[since, until)`.
 

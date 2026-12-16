@@ -84,7 +84,7 @@ The root of the package a path lies in (`$PP/...`, or a worktree), else `None`.
 * **Return type:**
   [`Universe`](#astern.packages.Universe)
 
-### astern.packages.discover_universe(pp=None, , claude_home=None, max_depth=3)
+### astern.packages.discover_universe(pp=None, `*`, claude_home=None, max_depth=3)
 
 Build a [`Universe`](#astern.packages.Universe) from the git repositories under `pp` (`$PP`) and a Claude home.
 

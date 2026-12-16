@@ -16,8 +16,9 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 
 ### Modules
 
-| [`claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                        |
+| [`chatgpt`](astern.chatgpt.html.md#module-astern.chatgpt)         | ChatGPT chats as a searchable home, from the official data export.                          |
 |----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)     | claude.ai chats as a searchable home, from the official data export.                        |
 | [`corrections`](astern.corrections.html.md#module-astern.corrections) | Corrections the user had to repeat: themes corrected in two or more sessions.               |
 | [`effect`](astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
 | [`entire`](astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |

@@ -46,7 +46,7 @@ False
 |----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`entire_status`](#astern.entire.entire_status)([repo])                       | What is already true of `repo`'s Entire setup — reads only, never runs `entire`. |
 
-### astern.entire.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
+### astern.entire.entire_enable(repo='.', `*`, push_sessions=False, telemetry=False, dry_run=False)
 
 Enable Entire’s Claude Code hooks in `repo`, safe by default.
 

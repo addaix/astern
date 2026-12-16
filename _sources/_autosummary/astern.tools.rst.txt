@@ -8,6 +8,7 @@ astern.tools
 
    .. autosummary::
    
+      chatgpt_import
       claude_ai_import
       corrections
       entire_enable

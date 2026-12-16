@@ -75,7 +75,7 @@ The bucket of time no rule and no previous bucket claims.
 
 The bucket of a cwd that is inside the root but matches no rule.
 
-### astern.timeledger.activity(home=None, , since, until=None, idle=300, dispatch_markers=('Reply in at most five lines',), files=None)
+### astern.timeledger.activity(home=None, `*`, since, until=None, idle=300, dispatch_markers=('Reply in at most five lines',), files=None)
 
 Agent active time and owner prompts from the transcripts of `home` (see
 [`astern.sources.homes()`](astern.sources.html.md#astern.sources.homes); `"all"` covers every account and mirrored machine).
@@ -89,7 +89,7 @@ with consecutive events in the same cwd and day merged into one run, in order; a
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.timeledger.commit_kind(email, name, body, , owner)
+### astern.timeledger.commit_kind(email, name, body, `*`, owner)
 
 `bot`, `others`, `agent` or `unmarked`, in that order of precedence.
 
@@ -140,7 +140,7 @@ Prompts seen twice (same session and time) are kept once.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.timeledger.prefix_bucket(rules, , root, root_bucket='unmapped')
+### astern.timeledger.prefix_bucket(rules, `*`, root, root_bucket='unmapped')
 
 A bucket map from `(prefix, bucket)` rules, prefixes relative to `root`; first match wins.
 

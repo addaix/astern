@@ -52,7 +52,7 @@ reopen, no verdict stored).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.effect.effect_report(, store=None)
+### astern.effect.effect_report(`*`, store=None)
 
 Shares of closed candidates with a verdict and with a reduction; the gaming counterparts.
 

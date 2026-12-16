@@ -67,7 +67,7 @@ the plan’s ≤8k-per-synopsis budget with room for the schema and the system p
 Floors for the proportional-shrink step. Below these a turn stops being evidence
 and becomes noise, so the next step (dropping whole turns) is the honest one.
 
-### astern.views.session_view(session, turns, , max_chars=24000, prompt_chars=1200, reply_chars=1500, prior=None)
+### astern.views.session_view(session, turns, `*`, max_chars=24000, prompt_chars=1200, reply_chars=1500, prior=None)
 
 A judge-sized markdown view of `turns`, never longer than `max_chars`.
 
@@ -88,7 +88,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.views.tool_summary(turn, , max_errors=3, digest_chars=70)
+### astern.views.tool_summary(turn, `*`, max_errors=3, digest_chars=70)
 
 One line for a turn’s tool calls: the mix, then the errors that matter.
 

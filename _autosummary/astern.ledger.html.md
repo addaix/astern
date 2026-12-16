@@ -64,7 +64,7 @@ where a resumed session must not pay again for the turns it already paid for.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-### astern.ledger.mark(entry, , lens, version, through_index, through_uuid='', through_digest='', through_ended_at='', first_uuid='', turns_version=None, usage=None)
+### astern.ledger.mark(entry, `*`, lens, version, through_index, through_uuid='', through_digest='', through_ended_at='', first_uuid='', turns_version=None, usage=None)
 
 Record that `lens` (at `version`) has now seen turns `[0, through_index)`.
 
@@ -80,7 +80,7 @@ session has cost this lens in total.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.ledger.plan(entry, , lens, version, turns, incremental, kind='L')
+### astern.ledger.plan(entry, `*`, lens, version, turns, incremental, kind='L')
 
 Decide what a lens has to do for a session, given its ledger entry and its turns.
 
@@ -112,7 +112,7 @@ whose turns record is missing, so no turns there means none).
 * **Return type:**
   [`Plan`](#astern.ledger.Plan)
 
-### astern.ledger.source_changed(entry, fingerprint, , turns_version=None)
+### astern.ledger.source_changed(entry, fingerprint, `*`, turns_version=None)
 
 Has the transcript file changed since the ledger last saw it, or were its turns
 extracted in an older shape (`turns_version`, default the current

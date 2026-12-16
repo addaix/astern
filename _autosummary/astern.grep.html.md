@@ -48,7 +48,7 @@ The fields a hit can come from. `user` is the human prompt (wrapper tags and
 system reminders stripped), `assistant` the assistant’s prose, `tool` the
 tool inputs (commands, file bodies, queries), `title` the session’s titles.
 
-### astern.grep.grep_sessions(pattern, , home='all', project=None, since_days=None, roles='user,assistant,title', kinds='session', ignore_case=True, k=20, context=100, max_snippets=3, sort='recent', use_rg=True)
+### astern.grep.grep_sessions(pattern, `*`, home='all', project=None, since_days=None, roles='user,assistant,title', kinds='session', ignore_case=True, k=20, context=100, max_snippets=3, sort='recent', use_rg=True)
 
 Sessions whose conversational text matches the regex `pattern`, best first.
 

@@ -51,7 +51,7 @@ Where an agent host looks: `target` → `$CLAUDE_CONFIG_DIR` → `~/.claude`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### astern.skills.install_skills(, target=None, only=None, force=False, dry_run=False)
+### astern.skills.install_skills(`*`, target=None, only=None, force=False, dry_run=False)
 
 Make the bundled skills visible to Claude Code. Idempotent.
 

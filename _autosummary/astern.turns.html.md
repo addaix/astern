@@ -121,7 +121,7 @@ Strip CLI wrapper tags (and their content) from a user line → prose only.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.turns.is_human_prompt(prompt, , markers=('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from'))
+### astern.turns.is_human_prompt(prompt, `*`, markers=('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from'))
 
 Did a person write this prompt, as opposed to a dispatch brief or a relayed message?
 

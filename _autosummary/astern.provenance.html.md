@@ -120,7 +120,7 @@ Is the `entire` binary on PATH *and* enabled in this repo?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### astern.provenance.entire_why(repo, rel_path, line, , timeout=60.0)
+### astern.provenance.entire_why(repo, rel_path, line, `*`, timeout=60.0)
 
 `entire why <file>:<line> --json`, verbatim; `None` when unavailable.
 
@@ -138,7 +138,7 @@ The oldest commit whose diff changed the count of `text` in `rel_path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.provenance.iter_hits(store, session_ids, text, , fields=('input_text',), min_chars=8)
+### astern.provenance.iter_hits(store, session_ids, text, `*`, fields=('input_text',), min_chars=8)
 
 Every tool call in those sessions whose input text contains `text`.
 
@@ -240,7 +240,7 @@ Local session ids whose `bridge_session_id` is the trailer’s claude.ai id.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.provenance.sessions_in_repo(store, repo, , around=None, window_days=14.0)
+### astern.provenance.sessions_in_repo(store, repo, `*`, around=None, window_days=14.0)
 
 Session ids whose `cwd` is inside `repo`, optionally near a commit date.
 

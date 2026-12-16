@@ -81,7 +81,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One transcript on disk, with the facts the ledger keys on (`size`, `mtime`).
 
-### astern.sources.discover_homes(, root=None, mirrors=None, imported=None)
+### astern.sources.discover_homes(`*`, root=None, mirrors=None, imported=None)
 
 Every home this machine can see: local accounts first, then mirrors.
 
@@ -149,12 +149,13 @@ directory name with the leading dot dropped (`claude`, `claude-iq`).
 
 Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.
 
-The claude.ai data export ([`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)) is the first.
+The claude.ai data export ([`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)) was the first; the ChatGPT
+export ([`astern.chatgpt`](astern.chatgpt.html.md#module-astern.chatgpt)) is the second.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### astern.sources.iter_session_files(home=None, , since_days=None, projects=None, max_sessions=None, kinds=('session',))
+### astern.sources.iter_session_files(home=None, `*`, since_days=None, projects=None, max_sessions=None, kinds=('session',))
 
 Yield transcript files across the given homes, newest first.
 
@@ -167,7 +168,7 @@ A transcript present in several homes is yielded once, from its newest copy.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`SessionFile`](#astern.sources.SessionFile)]
 
-### astern.sources.load_records(path, , loads=None)
+### astern.sources.load_records(path, `*`, loads=None)
 
 Parse one JSONL transcript, tolerating blank and malformed lines.
 
@@ -199,7 +200,7 @@ The directory holding mirrors of other machines’ homes, one subdir per host.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### astern.sources.pull_mirrors(, force=False, timeout=120.0, min_interval=600.0)
+### astern.sources.pull_mirrors(`*`, force=False, timeout=120.0, min_interval=600.0)
 
 Refresh the mirrors of other machines’ homes (`xa sync`), best effort.
 

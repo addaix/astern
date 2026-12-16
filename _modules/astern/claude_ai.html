@@ -114,6 +114,7 @@
   <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../_autosummary/astern.html">astern</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.chatgpt.html">astern.chatgpt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.claude_ai.html">astern.claude_ai</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.corrections.html">astern.corrections</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/astern.effect.html">astern.effect</a></li>
@@ -309,126 +310,139 @@
 </span><span id="line-112">
 <div class="viewcode-block" id="conversation_records">
 <a class="viewcode-back" href="../../_autosummary/astern.claude_ai.html#astern.claude_ai.conversation_records">[docs]</a>
-</span><span id="line-113"><span class="k">def</span><span class="w"> </span><span class="nf">conversation_records</span><span class="p">(</span><span class="n">conv</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-114"><span class="w">    </span><span class="sd">"""One conversation as Claude Code-shaped transcript records."""</span>
-</span><span id="line-115">    <span class="n">sid</span> <span class="o">=</span> <span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]</span>
-</span><span id="line-116">    <span class="k">yield</span> <span class="p">{</span>
-</span><span id="line-117">        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"claude-ai-meta"</span><span class="p">,</span>
-</span><span id="line-118">        <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span id="line-119">        <span class="s2">"href"</span><span class="p">:</span> <span class="n">HREF</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">uuid</span><span class="o">=</span><span class="n">sid</span><span class="p">),</span>
-</span><span id="line-120">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">),</span>
-</span><span id="line-121">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated_at"</span><span class="p">),</span>
-</span><span id="line-122">    <span class="p">}</span>
-</span><span id="line-123">    <span class="k">if</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
-</span><span id="line-124">        <span class="k">yield</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"ai-title"</span><span class="p">,</span> <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span> <span class="s2">"aiTitle"</span><span class="p">:</span> <span class="n">conv</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]}</span>
-</span><span id="line-125">    <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"chat_messages"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]:</span>
-</span><span id="line-126">        <span class="n">text</span> <span class="o">=</span> <span class="n">_message_text</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-</span><span id="line-127">        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span id="line-128">            <span class="k">continue</span>
-</span><span id="line-129">        <span class="n">human</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sender"</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"role"</span><span class="p">))</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"human"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span>
-</span><span id="line-130">        <span class="n">base</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-131">            <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-132">            <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span id="line-133">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-134">            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-135">        <span class="p">}</span>
-</span><span id="line-136">        <span class="k">if</span> <span class="n">human</span><span class="p">:</span>
-</span><span id="line-137">            <span class="k">yield</span> <span class="p">{</span><span class="o">**</span><span class="n">base</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">text</span><span class="p">}}</span>
-</span><span id="line-138">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-139">            <span class="k">yield</span> <span class="p">{</span>
-</span><span id="line-140">                <span class="o">**</span><span class="n">base</span><span class="p">,</span>
-</span><span id="line-141">                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
-</span><span id="line-142">                <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="line-143">                    <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
-</span><span id="line-144">                    <span class="s2">"id"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-145">                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-146">                    <span class="s2">"usage"</span><span class="p">:</span> <span class="p">{},</span>
-</span><span id="line-147">                    <span class="s2">"content"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">}],</span>
-</span><span id="line-148">                <span class="p">},</span>
-</span><span id="line-149">            <span class="p">}</span></div>
+</span><span id="line-113"><span class="k">def</span><span class="w"> </span><span class="nf">conversation_records</span><span class="p">(</span>
+</span><span id="line-114">    <span class="n">conv</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">href</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">HREF</span><span class="p">,</span> <span class="n">meta_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude-ai-meta"</span>
+</span><span id="line-115"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-116"><span class="w">    </span><span class="sd">"""One conversation as Claude Code-shaped transcript records.</span>
+</span><span id="line-117">
+</span><span id="line-118"><span class="sd">    ``href`` (a format string with ``{uuid}``) and ``meta_type`` name where the</span>
+</span><span id="line-119"><span class="sd">    conversation lives and which export it came from; another assistant's importer</span>
+</span><span id="line-120"><span class="sd">    (:mod:`astern.chatgpt`) passes its own and reuses everything else.</span>
+</span><span id="line-121"><span class="sd">    """</span>
+</span><span id="line-122">    <span class="n">sid</span> <span class="o">=</span> <span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]</span>
+</span><span id="line-123">    <span class="k">yield</span> <span class="p">{</span>
+</span><span id="line-124">        <span class="s2">"type"</span><span class="p">:</span> <span class="n">meta_type</span><span class="p">,</span>
+</span><span id="line-125">        <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span id="line-126">        <span class="s2">"href"</span><span class="p">:</span> <span class="n">href</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">uuid</span><span class="o">=</span><span class="n">sid</span><span class="p">),</span>
+</span><span id="line-127">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">),</span>
+</span><span id="line-128">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated_at"</span><span class="p">),</span>
+</span><span id="line-129">    <span class="p">}</span>
+</span><span id="line-130">    <span class="k">if</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
+</span><span id="line-131">        <span class="k">yield</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"ai-title"</span><span class="p">,</span> <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span> <span class="s2">"aiTitle"</span><span class="p">:</span> <span class="n">conv</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]}</span>
+</span><span id="line-132">    <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"chat_messages"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]:</span>
+</span><span id="line-133">        <span class="n">text</span> <span class="o">=</span> <span class="n">_message_text</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+</span><span id="line-134">        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span id="line-135">            <span class="k">continue</span>
+</span><span id="line-136">        <span class="n">human</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sender"</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"role"</span><span class="p">))</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"human"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span>
+</span><span id="line-137">        <span class="n">base</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-138">            <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-139">            <span class="s2">"sessionId"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span id="line-140">            <span class="s2">"cwd"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-141">            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-142">        <span class="p">}</span>
+</span><span id="line-143">        <span class="k">if</span> <span class="n">human</span><span class="p">:</span>
+</span><span id="line-144">            <span class="k">yield</span> <span class="p">{</span><span class="o">**</span><span class="n">base</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">text</span><span class="p">}}</span>
+</span><span id="line-145">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-146">            <span class="k">yield</span> <span class="p">{</span>
+</span><span id="line-147">                <span class="o">**</span><span class="n">base</span><span class="p">,</span>
+</span><span id="line-148">                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
+</span><span id="line-149">                <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="line-150">                    <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
+</span><span id="line-151">                    <span class="s2">"id"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-152">                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-153">                    <span class="s2">"usage"</span><span class="p">:</span> <span class="p">{},</span>
+</span><span id="line-154">                    <span class="s2">"content"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">}],</span>
+</span><span id="line-155">                <span class="p">},</span>
+</span><span id="line-156">            <span class="p">}</span></div>
 
-</span><span id="line-150">
-</span><span id="line-151">
-</span><span id="line-152"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">iso</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-153">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-154">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">((</span><span class="n">iso</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
-</span><span id="line-155">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-156">        <span class="k">return</span> <span class="kc">None</span>
 </span><span id="line-157">
 </span><span id="line-158">
+</span><span id="line-159"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">iso</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-160">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-161">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">((</span><span class="n">iso</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+</span><span id="line-162">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-163">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-164">
+</span><span id="line-165">
 <div class="viewcode-block" id="ingest">
 <a class="viewcode-back" href="../../_autosummary/astern.claude_ai.html#astern.claude_ai.ingest">[docs]</a>
-</span><span id="line-159"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
-</span><span id="line-160">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-161">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-162">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
-</span><span id="line-163">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-164">    <span class="n">conversations</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-165"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-166"><span class="w">    </span><span class="sd">"""Render an export into the ``claude-ai`` home; rewrite only what changed.</span>
-</span><span id="line-167">
-</span><span id="line-168"><span class="sd">    ``export``: a ZIP, a folder, or ``conversations.json``; without one, the newest</span>
-</span><span id="line-169"><span class="sd">    ``data-*.zip`` in ``folder``. ``conversations`` bypasses reading (already-parsed</span>
-</span><span id="line-170"><span class="sd">    list). Returns counts and the home's path.</span>
-</span><span id="line-171"><span class="sd">    """</span>
-</span><span id="line-172">    <span class="k">if</span> <span class="n">conversations</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-173">        <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-174">            <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-</span><span id="line-175">            <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span id="line-176">                <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no </span><span class="si">{</span><span class="n">EXPORT_GLOB</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-177">            <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-178">        <span class="n">conversations</span> <span class="o">=</span> <span class="n">read_conversations</span><span class="p">(</span><span class="n">export</span><span class="p">)</span>
-</span><span id="line-179">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
-</span><span id="line-180">    <span class="n">pdir</span> <span class="o">=</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">"projects"</span> <span class="o">/</span> <span class="n">PROJECT_DIR</span>
-</span><span id="line-181">    <span class="n">pdir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-182">    <span class="n">manifest_path</span> <span class="o">=</span> <span class="n">home</span> <span class="o">/</span> <span class="n">_MANIFEST</span>
-</span><span id="line-183">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-184">        <span class="n">manifest</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">manifest_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-</span><span id="line-185">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-186">        <span class="n">manifest</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-187">    <span class="n">written</span> <span class="o">=</span> <span class="n">unchanged</span> <span class="o">=</span> <span class="n">skipped</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-188">    <span class="k">for</span> <span class="n">conv</span> <span class="ow">in</span> <span class="n">conversations</span><span class="p">:</span>
-</span><span id="line-189">        <span class="k">if</span> <span class="ow">not</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">):</span>
-</span><span id="line-190">            <span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-191">            <span class="k">continue</span>
-</span><span id="line-192">        <span class="n">stamp</span> <span class="o">=</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-193">        <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-194">            <span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">])</span> <span class="o">==</span> <span class="n">stamp</span>
-</span><span id="line-195">            <span class="ow">and</span> <span class="p">(</span><span class="n">pdir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'uuid'</span><span class="p">]</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
-</span><span id="line-196">        <span class="p">):</span>
-</span><span id="line-197">            <span class="n">unchanged</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-198">            <span class="k">continue</span>
-</span><span id="line-199">        <span class="n">path</span> <span class="o">=</span> <span class="n">pdir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'uuid'</span><span class="p">]</span><span class="si">}</span><span class="s2">.jsonl"</span>
-</span><span id="line-200">        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
-</span><span id="line-201">            <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span id="line-202">                <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">conversation_records</span><span class="p">(</span><span class="n">conv</span><span class="p">)</span>
-</span><span id="line-203">            <span class="p">)</span>
-</span><span id="line-204">            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="line-205">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
-</span><span id="line-206">        <span class="p">)</span>
-</span><span id="line-207">        <span class="n">ts</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span>
-</span><span id="line-208">        <span class="k">if</span> <span class="n">ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-209">            <span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">ts</span><span class="p">))</span>
-</span><span id="line-210">        <span class="n">manifest</span><span class="p">[</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">stamp</span>
-</span><span id="line-211">        <span class="n">written</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-212">    <span class="n">manifest_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">manifest</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-</span><span id="line-213">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-214">        <span class="s2">"home"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span>
-</span><span id="line-215">        <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">)</span> <span class="k">if</span> <span class="n">export</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-216">        <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">,</span>
-</span><span id="line-217">        <span class="s2">"unchanged"</span><span class="p">:</span> <span class="n">unchanged</span><span class="p">,</span>
-</span><span id="line-218">        <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span>
-</span><span id="line-219">        <span class="s2">"n_conversations"</span><span class="p">:</span> <span class="n">written</span> <span class="o">+</span> <span class="n">unchanged</span><span class="p">,</span>
-</span><span id="line-220">    <span class="p">}</span></div>
+</span><span id="line-166"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
+</span><span id="line-167">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-168">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-169">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
+</span><span id="line-170">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-171">    <span class="n">conversations</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-172">    <span class="n">href</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">HREF</span><span class="p">,</span>
+</span><span id="line-173">    <span class="n">meta_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude-ai-meta"</span><span class="p">,</span>
+</span><span id="line-174">    <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PROJECT_DIR</span><span class="p">,</span>
+</span><span id="line-175"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-176"><span class="w">    </span><span class="sd">"""Render an export into the ``claude-ai`` home; rewrite only what changed.</span>
+</span><span id="line-177">
+</span><span id="line-178"><span class="sd">    ``export``: a ZIP, a folder, or ``conversations.json``; without one, the newest</span>
+</span><span id="line-179"><span class="sd">    ``data-*.zip`` in ``folder``. ``conversations`` bypasses reading (already-parsed</span>
+</span><span id="line-180"><span class="sd">    list, in this module's shape). ``href`` and ``meta_type`` are passed to</span>
+</span><span id="line-181"><span class="sd">    :func:`conversation_records`; ``project_dir`` names the home's one project</span>
+</span><span id="line-182"><span class="sd">    directory. Returns counts and the home's path.</span>
+</span><span id="line-183"><span class="sd">    """</span>
+</span><span id="line-184">    <span class="k">if</span> <span class="n">conversations</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-185">        <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-186">            <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span id="line-187">            <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-188">                <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no </span><span class="si">{</span><span class="n">EXPORT_GLOB</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-189">            <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-190">        <span class="n">conversations</span> <span class="o">=</span> <span class="n">read_conversations</span><span class="p">(</span><span class="n">export</span><span class="p">)</span>
+</span><span id="line-191">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
+</span><span id="line-192">    <span class="n">pdir</span> <span class="o">=</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">"projects"</span> <span class="o">/</span> <span class="n">project_dir</span>
+</span><span id="line-193">    <span class="n">pdir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-194">    <span class="n">manifest_path</span> <span class="o">=</span> <span class="n">home</span> <span class="o">/</span> <span class="n">_MANIFEST</span>
+</span><span id="line-195">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-196">        <span class="n">manifest</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">manifest_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span id="line-197">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-198">        <span class="n">manifest</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-199">    <span class="n">written</span> <span class="o">=</span> <span class="n">unchanged</span> <span class="o">=</span> <span class="n">skipped</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-200">    <span class="k">for</span> <span class="n">conv</span> <span class="ow">in</span> <span class="n">conversations</span><span class="p">:</span>
+</span><span id="line-201">        <span class="k">if</span> <span class="ow">not</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">):</span>
+</span><span id="line-202">            <span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-203">            <span class="k">continue</span>
+</span><span id="line-204">        <span class="n">stamp</span> <span class="o">=</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-205">        <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-206">            <span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">])</span> <span class="o">==</span> <span class="n">stamp</span>
+</span><span id="line-207">            <span class="ow">and</span> <span class="p">(</span><span class="n">pdir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'uuid'</span><span class="p">]</span><span class="si">}</span><span class="s2">.jsonl"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+</span><span id="line-208">        <span class="p">):</span>
+</span><span id="line-209">            <span class="n">unchanged</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-210">            <span class="k">continue</span>
+</span><span id="line-211">        <span class="n">path</span> <span class="o">=</span> <span class="n">pdir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'uuid'</span><span class="p">]</span><span class="si">}</span><span class="s2">.jsonl"</span>
+</span><span id="line-212">        <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+</span><span id="line-213">            <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span id="line-214">                <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-215">                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">conversation_records</span><span class="p">(</span><span class="n">conv</span><span class="p">,</span> <span class="n">href</span><span class="o">=</span><span class="n">href</span><span class="p">,</span> <span class="n">meta_type</span><span class="o">=</span><span class="n">meta_type</span><span class="p">)</span>
+</span><span id="line-216">            <span class="p">)</span>
+</span><span id="line-217">            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="line-218">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+</span><span id="line-219">        <span class="p">)</span>
+</span><span id="line-220">        <span class="n">ts</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span>
+</span><span id="line-221">        <span class="k">if</span> <span class="n">ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-222">            <span class="n">os</span><span class="o">.</span><span class="n">utime</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">ts</span><span class="p">))</span>
+</span><span id="line-223">        <span class="n">manifest</span><span class="p">[</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">stamp</span>
+</span><span id="line-224">        <span class="n">written</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-225">    <span class="n">manifest_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">manifest</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span id="line-226">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-227">        <span class="s2">"home"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">home</span><span class="p">),</span>
+</span><span id="line-228">        <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">)</span> <span class="k">if</span> <span class="n">export</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-229">        <span class="s2">"written"</span><span class="p">:</span> <span class="n">written</span><span class="p">,</span>
+</span><span id="line-230">        <span class="s2">"unchanged"</span><span class="p">:</span> <span class="n">unchanged</span><span class="p">,</span>
+</span><span id="line-231">        <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">,</span>
+</span><span id="line-232">        <span class="s2">"n_conversations"</span><span class="p">:</span> <span class="n">written</span> <span class="o">+</span> <span class="n">unchanged</span><span class="p">,</span>
+</span><span id="line-233">    <span class="p">}</span></div>
 
-</span><span id="line-221">
-</span><span id="line-222">
+</span><span id="line-234">
+</span><span id="line-235">
 <div class="viewcode-block" id="home">
 <a class="viewcode-back" href="../../_autosummary/astern.claude_ai.html#astern.claude_ai.home">[docs]</a>
-</span><span id="line-223"><span class="k">def</span><span class="w"> </span><span class="nf">home</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Home</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-224"><span class="w">    </span><span class="sd">"""The ``claude-ai`` :class:`~astern.sources.Home` if an export was ingested."""</span>
-</span><span id="line-225">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
-</span><span id="line-226">    <span class="k">return</span> <span class="n">Home</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">HOME_NAME</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">path</span> <span class="o">/</span> <span class="s2">"projects"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span id="line-236"><span class="k">def</span><span class="w"> </span><span class="nf">home</span><span class="p">(</span><span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Home</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-237"><span class="w">    </span><span class="sd">"""The ``claude-ai`` :class:`~astern.sources.Home` if an export was ingested."""</span>
+</span><span id="line-238">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
+</span><span id="line-239">    <span class="k">return</span> <span class="n">Home</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">HOME_NAME</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">path</span> <span class="o">/</span> <span class="s2">"projects"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -443,7 +457,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=440a2162"></script>
+    <script src="../../_static/documentation_options.js?v=73f2ab08"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -114,7 +114,7 @@ Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
 hooks, plugins and MCP; `--tools ""` empties the tool set; the persistence flag
 keeps the call out of `~/.claude/projects`.
 
-### astern.judge.claude_judge(prompt, , schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False, cwd='stable')
+### astern.judge.claude_judge(prompt, `*`, schema=None, model='haiku', effort=None, system=None, timeout_s=900, claude_bin='claude', strict_schema=False, cwd='stable')
 
 Run `claude -p` headless on `prompt` and return a [`Judgment`](#astern.judge.Judgment).
 
@@ -162,7 +162,7 @@ The folder a judge call runs in: `cwd` as given, [`DFLT_JUDGE_CWD`](#astern.judg
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.judge.replay_judge(answers, , default=None)
+### astern.judge.replay_judge(answers, `*`, default=None)
 
 A judge that answers from a mapping of prompt → text; for tests and dry runs.
 

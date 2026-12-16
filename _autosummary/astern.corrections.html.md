@@ -82,7 +82,7 @@ Prompts below this length carry no subject.
 
 How many terms describe a cluster’s subject.
 
-### astern.corrections.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3, embedder=None, cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"), first_turns=False, max_quotes=3)
+### astern.corrections.corrections(`*`, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3, embedder=None, cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"), first_turns=False, max_quotes=3)
 
 Themes the user corrected in at least `min_sessions` distinct sessions.
 
@@ -94,7 +94,7 @@ covering the theme, its date, and `recurred_after_rule`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.corrections.is_correction(prompt, , cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"))
+### astern.corrections.is_correction(prompt, `*`, cues=('\\\\balways\\\\b', '\\\\bnever\\\\b', "\\\\bdon'?t\\\\b", '\\\\bdo not\\\\b', '\\\\bstop\\\\b', '\\\\bas (?:always|usual)\\\\b', '\\\\bi (?:already )?(?:told|said|asked)\\\\b', '\\\\bnot what i\\\\b', '\\\\bfleet rule\\\\b', "\\\\bthat'?s not\\\\b"))
 
 A typed prompt that reads as a correction or a restated rule.
 
@@ -110,7 +110,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### astern.corrections.match_rule(theme, idf, rule_lines, , coverage=0.5)
+### astern.corrections.match_rule(theme, idf, rule_lines, `*`, coverage=0.5)
 
 The rule line covering most of a theme’s idf weight, if it covers enough.
 
@@ -123,7 +123,7 @@ The rule line covering most of a theme’s idf weight, if it covers enough.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.corrections.pairwise_similarity(texts, , embedder=None)
+### astern.corrections.pairwise_similarity(texts, `*`, embedder=None)
 
 `sim(i, j)`: cosine of `texts[i]` and `texts[j]`.
 

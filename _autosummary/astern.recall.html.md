@@ -183,7 +183,7 @@ Every episode record of the top-level sessions in the default store — `ir`’s
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### astern.recall.episode_text(evidence, , max_chars=4000, part_chars=None)
+### astern.recall.episode_text(evidence, `*`, max_chars=4000, part_chars=None)
 
 The prose an episode finding becomes: its recap, prompts and closing answer.
 
@@ -203,7 +203,7 @@ Ended with: Both pass.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.recall.index(grain='all', , store=None, embedder='default', refresh=False)
+### astern.recall.index(grain='all', `*`, store=None, embedder='default', refresh=False)
 
 Register the astern corpora with `ir` and build them. Idempotent.
 
@@ -221,7 +221,7 @@ that never saw this call’s arguments.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recall.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, include_subagents=False, dedup=True)
+### astern.recall.recall(query, `*`, grains='all', project=None, since_days=None, k=8, mode=None, store=None, include_subagents=False, dedup=True)
 
 What past sessions already thought about `query` — `ir` federated over the grains.
 
@@ -250,7 +250,7 @@ because the point is to read the few that matter, not to paste prose here.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.recall.records(grain, , store=None, project=None, since_days=None, include_full=False)
+### astern.recall.records(grain, `*`, store=None, project=None, since_days=None, include_full=False)
 
 Yield the JSON-able records of one `grain`, in the shape `ir` indexes.
 
@@ -321,7 +321,7 @@ Decisions:
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.recall.topic_split(sid, turns, , max_distance=0.7, \*\*vector_kw)
+### astern.recall.topic_split(sid, turns, `*`, max_distance=0.7, \*\*vector_kw)
 
 A `split_on` for the episodes lens (`ctx["split_on"]`) that cuts where two prompts
 of a session are further apart than `max_distance`, with [`turn_vectors()`](#astern.recall.turn_vectors).
@@ -336,7 +336,7 @@ Every top-level-session turn record in the default store — `ir`’s fetcher.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### astern.recall.turn_vectors(sid, turns, , kinds=('user_prompt',), records_of=None, carry=True)
+### astern.recall.turn_vectors(sid, turns, `*`, kinds=('user_prompt',), records_of=None, carry=True)
 
 Each turn’s vector, from recall’s `session_turns` corpus: the mean of its surfaces of
 `kinds`, keyed as `astern.lenses.episodes.turn_key()` keys it.

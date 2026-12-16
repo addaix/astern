@@ -1,0 +1,28 @@
+astern.chatgpt
+==============
+
+.. automodule:: astern.chatgpt
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HOME_NAME
+      PROJECT_DIR
+      HREF
+      META_TYPE
+      DFLT_FOLDER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_dest
+      find_exports
+      ingest
+      iter_conversations
+      read_conversations
+      thread
+      to_claude_ai_shape
+   

@@ -11,8 +11,9 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`claude_ai_import`](#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                             |
+| [`chatgpt_import`](#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                 |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`claude_ai_import`](#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                             |
 | [`corrections`](#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.             |
 | [`entire_enable`](#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
 | [`entire_status`](#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
@@ -32,7 +33,21 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`time_ledger`](#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
 | [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
 
-### astern.tools.claude_ai_import(export=None, , folder='~/Downloads')
+### astern.tools.chatgpt_import(export=None, `*`, folder='~/Downloads')
+
+Make a ChatGPT data export searchable as home `chatgpt`.
+
+`export`: the ZIP from ChatGPT’s Settings → Data controls → Export data, a folder
+holding its `conversations.json` (or numbered parts), or that file; without one,
+the newest ChatGPT export ZIP in `folder` (`~/Downloads`). Only the branch each
+conversation ended on is kept, and only what the user and the assistant wrote.
+Idempotent: only conversations whose `update_time` changed are rewritten. Then
+`astern grep ... --home all` and `astern sync` see the chats.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.claude_ai_import(export=None, `*`, folder='~/Downloads')
 
 Make a claude.ai data export searchable as home `claude-ai`.
 
@@ -45,7 +60,7 @@ rewritten. Then `astern grep ... --home all` and `astern sync` see the chats
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.corrections(, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
+### astern.tools.corrections(`*`, store=None, project=None, since_days=None, min_sessions=2, rules=None, threshold=0.3)
 
 Themes the user corrected in two or more sessions: rules that did not stick.
 
@@ -58,7 +73,7 @@ corrections one theme (lower merges more).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.entire_enable(repo='.', , push_sessions=False, telemetry=False, dry_run=False)
+### astern.tools.entire_enable(repo='.', `*`, push_sessions=False, telemetry=False, dry_run=False)
 
 Enable the Entire CLI’s Claude Code hooks in `repo`, safe by default.
 
@@ -81,7 +96,7 @@ See [`astern.entire.entire_status()`](astern.entire.html.md#astern.entire.entire
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.estimate(, store=None, lens='synopsis', model='haiku', home=None)
+### astern.tools.estimate(`*`, store=None, lens='synopsis', model='haiku', home=None)
 
 Fit the cost model on what has been judged, then price what has not.
 
@@ -93,7 +108,7 @@ never synced has no view to measure.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.grep(pattern, , home='all', project=None, since_days=None, roles='user,assistant,title', kinds='session', case_sensitive=False, k=20, context=100, max_snippets=3, sort='recent', offline=False)
+### astern.tools.grep(pattern, `*`, home='all', project=None, since_days=None, roles='user,assistant,title', kinds='session', case_sensitive=False, k=20, context=100, max_snippets=3, sort='recent', offline=False)
 
 Regex search over the raw transcripts of every home – no sync, no index.
 
@@ -113,7 +128,7 @@ carries its home (which machine/account), cwd and path; read it with
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.index(grain='all', , store=None, embedder='default', refresh=False)
+### astern.tools.index(grain='all', `*`, store=None, embedder='default', refresh=False)
 
 Index the synced store into `ir` corpora, so `recall` can search it.
 
@@ -135,14 +150,14 @@ Needs the optional extra: `pip install "astern[recall]"`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.install_skills(, target=None, only=None, force=False, dry_run=False)
+### astern.tools.install_skills(`*`, target=None, only=None, force=False, dry_run=False)
 
 Link the skills astern ships into an agent host (default `~/.claude`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.item_stats(records_file, , by=None, metric='agent_seconds', min_n=5)
+### astern.tools.item_stats(records_file, `*`, by=None, metric='agent_seconds', min_n=5)
 
 n, median and percentiles of `metric` per kind, from `items` output.
 
@@ -152,7 +167,7 @@ A group with fewer than `min_n` joined records prints its count and no percentil
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.items(items_file, , store=None, idle=300, owner_window=5)
+### astern.tools.items(items_file, `*`, store=None, idle=300, owner_window=5)
 
 What each item of work cost in agent work: one record per item, each with its join rule.
 
@@ -165,7 +180,7 @@ Run `sync` first: this reads the store, never the transcripts.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.judge(lens='synopsis', session_id=None, , max_sessions=None, since_days=None, projects=None, homes=None, kinds=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
+### astern.tools.judge(lens='synopsis', session_id=None, `*`, max_sessions=None, since_days=None, projects=None, homes=None, kinds=None, model='haiku', effort=None, max_chars=None, strict_schema=False, workers=1, store=None, dry_run=False, judge_fn=None)
 
 Run an LLM lens over the synced sessions, newest first, under the ledger.
 
@@ -200,7 +215,7 @@ The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.recall(query, , grains='all', project=None, since_days=None, k=8, mode=None, store=None, all_hits=False)
+### astern.tools.recall(query, `*`, grains='all', project=None, since_days=None, k=8, mode=None, store=None, all_hits=False)
 
 What past sessions already thought, tried and decided about `query`.
 
@@ -215,7 +230,7 @@ Needs `astern index` to have run at least once.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.report(lens, , store=None, project=None, since_days=None, top=20, fmt='md')
+### astern.tools.report(lens, `*`, store=None, project=None, since_days=None, top=20, fmt='md')
 
 Cross-session report for one lens, over what has already been synced.
 
@@ -225,14 +240,14 @@ the same underlying aggregate dict there instead.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.sessions(, store=None, project=None, limit=50)
+### astern.tools.sessions(`*`, store=None, project=None, limit=50)
 
 List synced sessions, newest first, with title, project, turns, and lens coverage.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.show(session_id, , store=None, turns=5, from_turn=None)
+### astern.tools.show(session_id, `*`, store=None, turns=5, from_turn=None)
 
 One session: its meta, ledger entry, and `turns` turns (prompt + summary).
 
@@ -242,7 +257,7 @@ that turn index (what a recall hit’s pointer names).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.sync(home='all', , since_days=None, projects=None, max_sessions=None, kinds='session', lenses='H', force=False, offline=False, store=None)
+### astern.tools.sync(home='all', `*`, since_days=None, projects=None, max_sessions=None, kinds='session', lenses='H', force=False, offline=False, store=None)
 
 Read new or changed transcripts into the store and run the heuristic lenses.
 
@@ -267,7 +282,7 @@ impose on every `sync`, so [`why()`](#astern.tools.why) says when it needs it in
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.time_ledger(since, , until=None, home=None, root=None, buckets=None, owner=None, idle=300, windows='2,5,10', with_commits=True)
+### astern.tools.time_ledger(since, `*`, until=None, home=None, root=None, buckets=None, owner=None, idle=300, windows='2,5,10', with_commits=True)
 
 Where the owner’s time and the agents’ time went, per bucket, since `since` (ISO date).
 
@@ -281,7 +296,7 @@ for the owner’s commit identity (default: this machine’s git `user.name` and
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.why(target, , line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
+### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
 
 Why does this line exist? — the commit, the session, and the turn that wrote it.
 

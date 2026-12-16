@@ -32,14 +32,14 @@ True
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`render`](#astern.report.render)(lens_name, findings_by_session, \*, store)    | The markdown report for one lens, built from [`aggregate()`](#astern.report.aggregate)'s data. |
 
-### astern.report.aggregate(lens_name, findings_by_session, , store, top=20)
+### astern.report.aggregate(lens_name, findings_by_session, `*`, store, top=20)
 
 The JSON-able cross-session aggregate for one lens.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.report.render(lens_name, findings_by_session, , store, top=20)
+### astern.report.render(lens_name, findings_by_session, `*`, store, top=20)
 
 The markdown report for one lens, built from [`aggregate()`](#astern.report.aggregate)’s data.
 
