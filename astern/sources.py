@@ -77,7 +77,8 @@ def mirrors_dir() -> Path:
 def imported_homes_dir() -> Path:
     """Where synthetic homes built from other sources live: ``<data_dir>/homes/<name>/``.
 
-    The claude.ai data export (:mod:`astern.claude_ai`) is the first.
+    The claude.ai data export (:mod:`astern.claude_ai`) was the first; the ChatGPT
+    export (:mod:`astern.chatgpt`) is the second.
     """
     from astern.store import data_dir
 

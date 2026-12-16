@@ -1,0 +1,234 @@
+"""ChatGPT chats as a searchable home, from the official data export.
+
+ChatGPT's Settings → Data controls → Export data emails a ZIP holding
+``conversations.json`` (large accounts get numbered parts, ``conversations-000.json``,
+``conversations-001.json``...) beside ``chat.html``. This module turns such an export
+into a home ``chatgpt`` (``<data_dir>/homes/chatgpt/``), the same way
+:mod:`astern.claude_ai` does for claude.ai: each conversation is reduced to the
+branch the user ended on and written as Claude Code-shaped records, so ``grep``,
+``sync``, ``recall`` and :func:`astern.sources.discover_homes` work on it unchanged.
+
+- A ChatGPT conversation is a tree (``mapping``): an edited or regenerated message
+  leaves its other branches in it. Only the branch from ``current_node`` up to the
+  root is kept, oldest first, so a message is never counted twice.
+- Kept: what the user and the assistant wrote as text (``text``, ``multimodal_text``
+  string parts, ``code``). Left out: system and tool messages, messages hidden from
+  the conversation, and attachments (images, files), which the export holds apart.
+- Idempotent like the claude.ai import: a conversation is rewritten only when its
+  ``update_time`` changed. Each session's link is ``https://chatgpt.com/c/<id>``.
+
+Not this: scraping the web app, its cookies or internal endpoints.
+
+>>> import json, tempfile
+>>> conv = {"id": "c1", "title": "Lyon", "create_time": 1764583200.0,
+...         "update_time": 1764583500.0, "current_node": "a1", "mapping": {
+...   "root": {"id": "root", "message": None, "parent": None, "children": ["u1"]},
+...   "u1": {"id": "u1", "parent": "root", "children": ["a0", "a1"], "message": {
+...       "author": {"role": "user"}, "create_time": 1764583200.0,
+...       "content": {"content_type": "text", "parts": ["Where to eat in Lyon?"]}}},
+...   "a0": {"id": "a0", "parent": "u1", "children": [], "message": {
+...       "author": {"role": "assistant"}, "content": {"content_type": "text", "parts": ["(regenerated away)"]}}},
+...   "a1": {"id": "a1", "parent": "u1", "children": [], "message": {
+...       "author": {"role": "assistant"}, "create_time": 1764583260.0,
+...       "content": {"content_type": "text", "parts": ["Try a bouchon."]}}}}}
+>>> [(m["sender"], m["text"]) for m in to_claude_ai_shape(conv)["chat_messages"]]
+[('human', 'Where to eat in Lyon?'), ('assistant', 'Try a bouchon.')]
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import zipfile
+from collections.abc import Iterator
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from astern import claude_ai
+
+#: The home's directory name under ``<data_dir>/homes/``, and so the ``home`` of every hit.
+HOME_NAME = "chatgpt"
+
+#: The one project directory inside the home (ChatGPT chats have no cwd).
+PROJECT_DIR = "chatgpt"
+
+#: The page a conversation lives at.
+HREF = "https://chatgpt.com/c/{uuid}"
+
+#: The record type that marks a session as imported from ChatGPT.
+META_TYPE = "chatgpt-meta"
+
+#: Where exports land unless told otherwise.
+DFLT_FOLDER = "~/Downloads"
+
+#: The file that tells a ChatGPT export from another ZIP holding ``conversations.json``.
+_MARKER = "chat.html"
+_PART_RE = re.compile(r"(^|/)conversations(-\d+)?\.json$")
+_TEXT_TYPES = ("text", "multimodal_text")
+
+
+def default_dest() -> Path:
+    """``<data_dir>/homes/chatgpt``: the synthetic home (follows ``$ASTERN_DATA_DIR``)."""
+    from astern.store import data_dir
+
+    return data_dir() / "homes" / HOME_NAME
+
+
+def _is_export(names: list[str]) -> bool:
+    base = {n.rsplit("/", 1)[-1] for n in names}
+    return _MARKER in base and any(_PART_RE.search(n) for n in names)
+
+
+def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
+    """ChatGPT export archives in ``folder``, newest first: ZIPs that hold ``chat.html``
+    and ``conversations.json`` (or its numbered parts). Only the archive's list of
+    names is read."""
+    found = []
+    for p in Path(folder).expanduser().glob("*.zip"):
+        try:
+            with zipfile.ZipFile(p) as z:
+                if _is_export(z.namelist()):
+                    found.append(p)
+        except (OSError, zipfile.BadZipFile):
+            continue
+    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def _parts_in_order(names: list[str]) -> list[str]:
+    return sorted((n for n in names if _PART_RE.search(n)), key=lambda n: n)
+
+
+def read_conversations(export: str | Path) -> list[dict[str, Any]]:
+    """Every conversation of an export: a ZIP, a folder, or a ``conversations*.json``
+    file. Numbered parts are read in order and joined."""
+    p = Path(export).expanduser()
+    chunks: list[Any] = []
+    if p.suffix == ".zip":
+        with zipfile.ZipFile(p) as z:
+            names = _parts_in_order(z.namelist())
+            if not names:
+                raise ValueError(f"{p} has no conversations.json")
+            for name in names:
+                chunks.append(json.load(io.TextIOWrapper(z.open(name), encoding="utf-8")))
+    else:
+        files = (
+            [p / n for n in _parts_in_order([f.name for f in p.iterdir()])]
+            if p.is_dir()
+            else [p]
+        )
+        if not files:
+            raise ValueError(f"{p} has no conversations.json")
+        chunks = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+    conversations: list[dict[str, Any]] = []
+    for data in chunks:
+        if isinstance(data, dict):  # tolerate {"conversations": [...]}
+            data = data.get("conversations", [])
+        conversations.extend(c for c in data if isinstance(c, dict))
+    return conversations
+
+
+def _iso(epoch: Any) -> str | None:
+    try:
+        return (
+            datetime.fromtimestamp(float(epoch), tz=timezone.utc)
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def thread(conv: dict[str, Any]) -> list[dict[str, Any]]:
+    """The messages of the branch the user ended on, oldest first.
+
+    From ``current_node`` up to the root; a conversation without a usable
+    ``current_node`` falls back to every message, ordered by time.
+    """
+    mapping = conv.get("mapping") or {}
+    current, seen, path = conv.get("current_node"), set(), []
+    if current in mapping:
+        while current in mapping and current not in seen:
+            seen.add(current)
+            node = mapping[current] or {}
+            if node.get("message"):
+                path.append(node["message"])
+            current = node.get("parent")
+        return path[::-1]
+    messages = [
+        n["message"] for n in mapping.values() if isinstance(n, dict) and n.get("message")
+    ]
+    return sorted(messages, key=lambda m: m.get("create_time") or 0)
+
+
+def _text(message: dict[str, Any]) -> str:
+    content = message.get("content") or {}
+    kind = content.get("content_type")
+    if kind == "code":
+        return content.get("text") or ""
+    if kind not in _TEXT_TYPES:
+        return ""
+    parts = content.get("parts") or []
+    return "\n\n".join(p for p in parts if isinstance(p, str) and p.strip())
+
+
+def _messages(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    for m in thread(conv):
+        role = (m.get("author") or {}).get("role")
+        if role not in ("user", "assistant"):
+            continue
+        if (m.get("metadata") or {}).get("is_visually_hidden_from_conversation"):
+            continue
+        if role == "assistant" and m.get("recipient", "all") != "all":
+            continue  # a call to a tool, not words for the user
+        text = _text(m)
+        if not text.strip():
+            continue
+        yield {
+            "uuid": m.get("id") or "",
+            "sender": "human" if role == "user" else "assistant",
+            "text": text,
+            "created_at": _iso(m.get("create_time")),
+        }
+
+
+def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
+    """One ChatGPT conversation in the shape :mod:`astern.claude_ai` writes from."""
+    created = _iso(conv.get("create_time"))
+    return {
+        "uuid": str(conv.get("id") or conv.get("conversation_id") or ""),
+        "name": conv.get("title") or "",
+        "created_at": created,
+        "updated_at": _iso(conv.get("update_time")) or created,
+        "chat_messages": list(_messages(conv)),
+    }
+
+
+def ingest(
+    export: str | Path | None = None,
+    *,
+    folder: str | Path = DFLT_FOLDER,
+    dest: str | Path | None = None,
+) -> dict[str, Any]:
+    """Render a ChatGPT export into the ``chatgpt`` home; rewrite only what changed.
+
+    ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the
+    newest ChatGPT export ZIP in ``folder``. Returns counts and the home's path.
+    """
+    if export is None:
+        found = find_exports(folder)
+        if not found:
+            raise FileNotFoundError(
+                f"no ChatGPT export (a ZIP holding {_MARKER} and conversations.json) in {folder}"
+            )
+        export = found[0]
+    conversations = [to_claude_ai_shape(c) for c in read_conversations(export)]
+    result = claude_ai.ingest(
+        conversations=conversations,
+        dest=dest or default_dest(),
+        href=HREF,
+        meta_type=META_TYPE,
+        project_dir=PROJECT_DIR,
+    )
+    return {**result, "export": str(export)}

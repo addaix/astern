@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from astern import chatgpt as _chatgpt
 from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
 from astern import effect as _effect
@@ -1394,6 +1395,21 @@ def claude_ai_import(
     return _claude_ai.ingest(export, folder=folder)
 
 
+def chatgpt_import(
+    export: str | None = None, *, folder: str = _chatgpt.DFLT_FOLDER
+) -> dict[str, Any]:
+    """Make a ChatGPT data export searchable as home ``chatgpt``.
+
+    ``export``: the ZIP from ChatGPT's Settings → Data controls → Export data, a folder
+    holding its ``conversations.json`` (or numbered parts), or that file; without one,
+    the newest ChatGPT export ZIP in ``folder`` (``~/Downloads``). Only the branch each
+    conversation ended on is kept, and only what the user and the assistant wrote.
+    Idempotent: only conversations whose ``update_time`` changed are rewritten. Then
+    ``astern grep ... --home all`` and ``astern sync`` see the chats.
+    """
+    return _chatgpt.ingest(export, folder=folder)
+
+
 _dispatch_config: dict[str, Any] = {}
 
 _dispatch_funcs = [
@@ -1418,6 +1434,7 @@ _dispatch_funcs = [
     item_stats,
     corrections,
     claude_ai_import,
+    chatgpt_import,
     judge,
     estimate,
     index,

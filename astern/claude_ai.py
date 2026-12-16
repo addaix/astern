@@ -110,13 +110,20 @@ def _message_text(msg: dict[str, Any]) -> str:
     return "\n\n".join(p for p in parts if p.strip())
 
 
-def conversation_records(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """One conversation as Claude Code-shaped transcript records."""
+def conversation_records(
+    conv: dict[str, Any], *, href: str = HREF, meta_type: str = "claude-ai-meta"
+) -> Iterator[dict[str, Any]]:
+    """One conversation as Claude Code-shaped transcript records.
+
+    ``href`` (a format string with ``{uuid}``) and ``meta_type`` name where the
+    conversation lives and which export it came from; another assistant's importer
+    (:mod:`astern.chatgpt`) passes its own and reuses everything else.
+    """
     sid = conv["uuid"]
     yield {
-        "type": "claude-ai-meta",
+        "type": meta_type,
         "sessionId": sid,
-        "href": HREF.format(uuid=sid),
+        "href": href.format(uuid=sid),
         "created_at": conv.get("created_at"),
         "updated_at": conv.get("updated_at"),
     }
@@ -162,12 +169,17 @@ def ingest(
     folder: str | Path = DFLT_FOLDER,
     dest: str | Path | None = None,
     conversations: Iterable[dict[str, Any]] | None = None,
+    href: str = HREF,
+    meta_type: str = "claude-ai-meta",
+    project_dir: str = PROJECT_DIR,
 ) -> dict[str, Any]:
     """Render an export into the ``claude-ai`` home; rewrite only what changed.
 
     ``export``: a ZIP, a folder, or ``conversations.json``; without one, the newest
     ``data-*.zip`` in ``folder``. ``conversations`` bypasses reading (already-parsed
-    list). Returns counts and the home's path.
+    list, in this module's shape). ``href`` and ``meta_type`` are passed to
+    :func:`conversation_records`; ``project_dir`` names the home's one project
+    directory. Returns counts and the home's path.
     """
     if conversations is None:
         if export is None:
@@ -177,7 +189,7 @@ def ingest(
             export = found[0]
         conversations = read_conversations(export)
     home = Path(dest).expanduser() if dest else default_dest()
-    pdir = home / "projects" / PROJECT_DIR
+    pdir = home / "projects" / project_dir
     pdir.mkdir(parents=True, exist_ok=True)
     manifest_path = home / _MANIFEST
     try:
@@ -199,7 +211,8 @@ def ingest(
         path = pdir / f"{conv['uuid']}.jsonl"
         path.write_text(
             "\n".join(
-                json.dumps(r, ensure_ascii=False) for r in conversation_records(conv)
+                json.dumps(r, ensure_ascii=False)
+                for r in conversation_records(conv, href=href, meta_type=meta_type)
             )
             + "\n",
             encoding="utf-8",
