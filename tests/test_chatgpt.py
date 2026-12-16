@@ -173,3 +173,54 @@ def test_the_home_is_discoverable_and_grep_sees_it(tmp_path, monkeypatch):
     s = hit["sessions"][0]
     assert s["home"] == "chatgpt" and s["title"] == "Lyon trip"
     assert "regenerated" not in json.dumps(hit)
+
+
+def test_voice_transcripts_are_kept_and_citation_markers_removed():
+    conv = _conv()
+    conv["mapping"]["u1"]["message"]["content"] = {
+        "content_type": "multimodal_text",
+        "parts": [
+            {
+                "content_type": "audio_transcription",
+                "text": "Where to eat near Croix-Rousse?",
+                "direction": "in",
+            },
+            {"content_type": "audio_asset_pointer", "asset_pointer": "sediment://x"},
+        ],
+    }
+    conv["mapping"]["a1"]["message"]["content"]["parts"] = [
+        "Try a bouchonciteturn0search0."
+    ]
+    said = [m["text"] for m in chatgpt.to_claude_ai_shape(conv)["chat_messages"]]
+    assert said[:2] == ["Where to eat near Croix-Rousse?", "Try a bouchon."]
+
+
+def test_a_conversation_without_times_is_rewritten_when_its_last_message_changes(
+    tmp_path,
+):
+    conv = _conv()
+    conv["create_time"] = conv["update_time"] = None
+    dest = tmp_path / "home"
+    assert (
+        chatgpt.ingest(_zip(tmp_path, {"conversations.json": [conv]}), dest=dest)[
+            "written"
+        ]
+        == 1
+    )
+    conv["mapping"]["code"]["children"] = ["more"]
+    conv["mapping"]["more"] = _node("more", "code", "user", "one more question", t=None)
+    conv["current_node"] = "more"
+    assert (
+        chatgpt.ingest(
+            _zip(tmp_path, {"conversations.json": [conv]}, name="b.zip"), dest=dest
+        )["written"]
+        == 1
+    )
+
+
+def test_an_id_that_is_not_a_plain_name_is_skipped(tmp_path):
+    r = chatgpt.ingest(
+        _zip(tmp_path, {"conversations.json": [_conv("../escape")]}),
+        dest=tmp_path / "home",
+    )
+    assert (r["written"], r["skipped"]) == (0, 1)

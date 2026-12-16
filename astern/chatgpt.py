@@ -11,11 +11,18 @@ branch the user ended on and written as Claude Code-shaped records, so ``grep``,
 - A ChatGPT conversation is a tree (``mapping``): an edited or regenerated message
   leaves its other branches in it. Only the branch from ``current_node`` up to the
   root is kept, oldest first, so a message is never counted twice.
-- Kept: what the user and the assistant wrote as text (``text``, ``multimodal_text``
-  string parts, ``code``). Left out: system and tool messages, messages hidden from
-  the conversation, and attachments (images, files), which the export holds apart.
+- Kept: what the user and the assistant said, as text: ``text``, the string parts of
+  ``multimodal_text``, voice-mode transcriptions (``audio_transcription`` parts), and
+  ``code``. Left out: system messages; tool calls and tool results (web search quotes,
+  browsing, code execution output); reasoning summaries (``thoughts``,
+  ``reasoning_recap``); canvas documents; messages hidden from the conversation;
+  images, audio and files, which the export holds apart. Citation markers that web
+  search leaves in the assistant's text are removed.
+- Read one part at a time, so a large export (split into numbered parts) is never
+  held in memory whole.
 - Idempotent like the claude.ai import: a conversation is rewritten only when its
-  ``update_time`` changed. Each session's link is ``https://chatgpt.com/c/<id>``.
+  ``update_time`` changed (with neither time, when its last message changed). Each
+  session's link is ``https://chatgpt.com/c/<id>``.
 
 Not this: scraping the web app, its cookies or internal endpoints.
 
@@ -67,6 +74,10 @@ DFLT_FOLDER = "~/Downloads"
 _MARKER = "chat.html"
 _PART_RE = re.compile(r"(^|/)conversations(-\d+)?\.json$")
 _TEXT_TYPES = ("text", "multimodal_text")
+_NUMBER_RE = re.compile(r"-(\d+)\.json$")
+#: web search's citation markers (private-use characters) in the assistant's text
+_CITATION_RE = re.compile("\ue200[^\ue201]*\ue201")
+_SAFE_ID_RE = re.compile(r"^[\w-]+$")
 
 
 def default_dest() -> Path:
@@ -97,36 +108,54 @@ def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
 
 
 def _parts_in_order(names: list[str]) -> list[str]:
-    return sorted((n for n in names if _PART_RE.search(n)), key=lambda n: n)
+    """``conversations.json`` and its numbered parts, by number (``-1000`` after ``-999``).
+
+    >>> _parts_in_order(['x/conversations-1000.json', 'x/conversations-999.json', 'chat.html'])
+    ['x/conversations-999.json', 'x/conversations-1000.json']
+    """
+
+    def number(name: str) -> int:
+        found = _NUMBER_RE.search(name)
+        return int(found.group(1)) if found else -1
+
+    return sorted((n for n in names if _PART_RE.search(n)), key=number)
 
 
-def read_conversations(export: str | Path) -> list[dict[str, Any]]:
-    """Every conversation of an export: a ZIP, a folder, or a ``conversations*.json``
-    file. Numbered parts are read in order and joined."""
+def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(data, dict):  # tolerate {"conversations": [...]}
+        data = data.get("conversations", [])
+    yield from (c for c in data if isinstance(c, dict))
+
+
+def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
+    """Every conversation of an export, one part at a time: a ZIP, a folder, or a
+    ``conversations*.json`` file. Numbered parts are read in order."""
     p = Path(export).expanduser()
-    chunks: list[Any] = []
     if p.suffix == ".zip":
         with zipfile.ZipFile(p) as z:
             names = _parts_in_order(z.namelist())
             if not names:
                 raise ValueError(f"{p} has no conversations.json")
             for name in names:
-                chunks.append(json.load(io.TextIOWrapper(z.open(name), encoding="utf-8")))
-    else:
-        files = (
-            [p / n for n in _parts_in_order([f.name for f in p.iterdir()])]
-            if p.is_dir()
-            else [p]
-        )
-        if not files:
-            raise ValueError(f"{p} has no conversations.json")
-        chunks = [json.loads(f.read_text(encoding="utf-8")) for f in files]
-    conversations: list[dict[str, Any]] = []
-    for data in chunks:
-        if isinstance(data, dict):  # tolerate {"conversations": [...]}
-            data = data.get("conversations", [])
-        conversations.extend(c for c in data if isinstance(c, dict))
-    return conversations
+                with z.open(name) as member:
+                    data = json.load(io.TextIOWrapper(member, encoding="utf-8"))
+                yield from _conversations_of(data)
+                del data
+        return
+    files = (
+        [p / n for n in _parts_in_order([f.name for f in p.iterdir()])]
+        if p.is_dir()
+        else [p]
+    )
+    if not files:
+        raise ValueError(f"{p} has no conversations.json")
+    for f in files:
+        yield from _conversations_of(json.loads(f.read_text(encoding="utf-8")))
+
+
+def read_conversations(export: str | Path) -> list[dict[str, Any]]:
+    """Every conversation of an export, as a list (:func:`iter_conversations`)."""
+    return list(iter_conversations(export))
 
 
 def _iso(epoch: Any) -> str | None:
@@ -169,8 +198,13 @@ def _text(message: dict[str, Any]) -> str:
         return content.get("text") or ""
     if kind not in _TEXT_TYPES:
         return ""
-    parts = content.get("parts") or []
-    return "\n\n".join(p for p in parts if isinstance(p, str) and p.strip())
+    texts = []
+    for part in content.get("parts") or []:
+        if isinstance(part, dict) and part.get("content_type") == "audio_transcription":
+            part = part.get("text")  # what was said in voice mode
+        if isinstance(part, str) and part.strip():
+            texts.append(_CITATION_RE.sub("", part))
+    return "\n\n".join(texts)
 
 
 def _messages(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -196,12 +230,18 @@ def _messages(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
 def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
     """One ChatGPT conversation in the shape :mod:`astern.claude_ai` writes from."""
     created = _iso(conv.get("create_time"))
+    messages = list(_messages(conv))
+    updated = _iso(conv.get("update_time")) or created
+    if not updated:  # no time at all: the last message says whether it changed
+        last = messages[-1]["uuid"] if messages else ""
+        updated = f"n{len(messages)}-{last}"
+    uuid = str(conv.get("id") or conv.get("conversation_id") or "")
     return {
-        "uuid": str(conv.get("id") or conv.get("conversation_id") or ""),
+        "uuid": uuid if _SAFE_ID_RE.match(uuid) else "",  # a file name: no path in it
         "name": conv.get("title") or "",
         "created_at": created,
-        "updated_at": _iso(conv.get("update_time")) or created,
-        "chat_messages": list(_messages(conv)),
+        "updated_at": updated,
+        "chat_messages": messages,
     }
 
 
@@ -223,7 +263,7 @@ def ingest(
                 f"no ChatGPT export (a ZIP holding {_MARKER} and conversations.json) in {folder}"
             )
         export = found[0]
-    conversations = [to_claude_ai_shape(c) for c in read_conversations(export)]
+    conversations = (to_claude_ai_shape(c) for c in iter_conversations(export))
     result = claude_ai.ingest(
         conversations=conversations,
         dest=dest or default_dest(),
