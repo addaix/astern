@@ -162,9 +162,8 @@ def _validate(section: Mapping[str, Any]) -> None:
             _check_order(_levels_for(section, scope, name), where=where + " (merged)")
     for pattern, price in (section.get("prices") or {}).items():
         if not isinstance(price, Mapping):
-            raise ValueError(
-                f"spend.prices.{pattern}: expected a mapping of token kind to USD"
-            )  # noqa: TRY004  one ValueError family for settings
+            msg = f"spend.prices.{pattern}: expected a mapping of token kind to USD"
+            raise ValueError(msg)  # noqa: TRY004  one ValueError family for settings
         for k, v in price.items():
             if k not in TOKEN_KEYS:
                 raise ValueError(
