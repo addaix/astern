@@ -23,9 +23,9 @@ title and first prompts.
   subject; judged sessions group by what they were about.
 - **Stable between runs**: a new group can take the id (and the name) of a stored topic
   it keeps at least :data:`MATCH_KEPT` of, so a topic that grows keeps both. Ids are
-  handed out over all such pairs at once, the most shared sessions first (then the
-  larger share, then Jaccard), so a big topic that absorbs a small one keeps its own
-  name. A group that matches none is a new topic, under an id no stored topic has.
+  handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
+  that absorbs a small one keeps its own name and a dropped topic that returns whole
+  gets its id back. A group that matches none is a new topic, under an id no stored topic has.
 - **Renames survive**: :func:`rename` sets a topic's ``name``; regeneration keeps it
   and only refreshes ``auto_name`` (the group's commonest terms).
 - **Rewritten, never appended**, and only when the page would read differently. When
@@ -276,10 +276,11 @@ def _match(
     groups: list[list[str]], stored: Mapping[str, dict[str, Any]]
 ) -> dict[int, str]:
     """Which group (by position) takes which stored topic's id: among the pairs where the
-    group keeps at least :data:`MATCH_KEPT` of the topic, live topics before dropped ones
-    (a dropped topic keeps its old members, and must not take a live topic's place), then
-    the most shared sessions, the larger share, Jaccard; each group and each topic once.
-    At an exact tie the pairing is greedy, not the best overall.
+    group keeps at least :data:`MATCH_KEPT` of the topic, the closest pair first (Jaccard),
+    a live topic before a dropped one at a tie, then the most shared sessions; each group
+    and each topic once. So a big topic that absorbs a small one keeps its own id, a
+    dropped topic that returns whole gets its id back, and a dropped topic's old members
+    do not pull a live topic's id away. The pairing is greedy, not the best overall.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
@@ -298,7 +299,7 @@ def _match(
             if kept >= MATCH_KEPT:
                 dropped = not stored[k].get("active", True)
                 jaccard = shared / len(group | members)
-                candidates.append((dropped, -shared, -kept, -jaccard, n, k))
+                candidates.append((-jaccard, dropped, -shared, n, k))
     out: dict[int, str] = {}
     for *_, n, k in sorted(candidates):
         if n not in out and k not in out.values():

@@ -347,3 +347,23 @@ def test_a_dropped_topic_never_takes_a_live_topic_s_place():
     }
     group = [f"s{i}" for i in range(8)] + ["s10", "s11"]  # 10/20 of old, 8/8 of alpha
     assert topics._match([group], stored) == {0: "alpha"}
+
+
+def test_a_dropped_topic_that_returns_whole_gets_its_id_back():
+    old = [f"s{i}" for i in range(20)]
+    stored = {
+        "old": {"members": old, "active": False, "name": "Old CI"},
+        "f1": {"members": old[:8], "active": True},
+        "f2": {"members": old[8:16], "active": True},
+    }
+    assert topics._match([old], stored) == {0: "old"}
+
+
+def test_a_topic_splitting_out_of_the_one_that_absorbed_it_gets_its_id_back():
+    d = [f"d{i}" for i in range(20)]
+    rest = [f"r{i}" for i in range(20)]
+    stored = {
+        "D": {"members": d, "active": False},
+        "L": {"members": d + rest, "active": True},
+    }
+    assert topics._match([d, rest], stored) == {0: "D", 1: "L"}
