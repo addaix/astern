@@ -38,6 +38,7 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`report`](astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                         |
 | [`skills`](astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.                 |
 | [`sources`](astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                               |
+| [`spend`](astern.spend.html.md#module-astern.spend)             | Spend thresholds: a warning level and a hard level per session or per project.              |
 | [`store`](astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.            |
 | [`timeledger`](astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
 | [`tools`](astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |

@@ -21,4 +21,5 @@ astern.items
       item_records
       join_item
       join_rule_names
+      turn_model
    

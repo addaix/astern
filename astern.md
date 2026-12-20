@@ -1,4 +1,4 @@
-> built 2026-12-16 11:51 UTC from 5ac12e8 (main) · astern 0.0.52. Details: build_info.json
+> built 2026-12-20 15:44 UTC from c1d3bf8 (main) · astern 0.0.53. Details: build_info.json
 
 # index.html.md
 
@@ -107,6 +107,18 @@ Every lens run goes through the **ledger**: one entry per session, keyed on the 
 
 A heuristic lens (`kind='H'`) costs nothing, so paying for `full` on every source change is fine. The ledger earns its keep on the LLM lenses (`kind='L'`): a resumed session must not pay again for turns it already paid for, and `astern sync` never re-reads a transcript whose size and mtime it already has on file.
 
+## Spend thresholds — a runaway session, noticed while it runs
+
+Set a warning and a hard level, in tokens or estimated cost, per session or per project, in the `spend` section of `~/.config/astern/settings.json` (or `$ASTERN_SETTINGS`):
+
+```json
+{"spend": {"session": {"warn": {"tokens": 20000000}, "hard": {"tokens": 60000000}},
+           "project": {"warn": {"cost_usd": 50}},
+           "prices": {"claude-opus-*": {"input_tokens": 15, "output_tokens": 75}}}}
+```
+
+`astern spend` (and `astern refresh`, after its sync and index) compares the running totals of the sessions active in the last `window_hours` (24 by default; a session’s subagents count toward it) and of each project’s turns in that window to those levels. Each crossing writes **one event** under `~/.local/share/astern/events/spend/`, not repeated until the level clears; `astern spend-events` lists them. Delivering an event (a push, a message) is another tool’s job: it reads that folder, or passes `notify=` to `astern.spend.check`. Prices are USD per million tokens, matched to the model by glob; a model without one is named in the event’s `unpriced_models`. `projects` overrides either level per project.
+
 ## Tracing a line back to the session
 
 ```bash
@@ -148,7 +160,7 @@ astern entire-status --repo .              # is it enabled here, and is it safe?
 
 ## Where things live
 
-The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see “Every home” above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
+The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`, `candidates`, `events`, `levels`) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see “Every home” above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
 
 ## The seams
 
@@ -231,6 +243,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`report`](_autosummary/astern.report.html.md#module-astern.report)           | Cross-session reports: one aggregator + markdown renderer per lens.                         |
 | [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)           | The skills astern ships, and the command that makes an agent host see them.                 |
 | [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)         | Where the transcripts are: homes, session files, raw records.                               |
+| [`spend`](_autosummary/astern.spend.html.md#module-astern.spend)             | Spend thresholds: a warning level and a hard level per session or per project.              |
 | [`store`](_autosummary/astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.            |
 | [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
 | [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
@@ -1170,6 +1183,7 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 | [`item_records`](_autosummary/astern.items.html.md#astern.items.item_records)(store, items, \*\*kw)             | [`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) for each item, in order. |
 | [`join_item`](_autosummary/astern.items.html.md#astern.items.join_item)(store, item, \*[, rules])            | `(rule, session_ids)` of the first rule that matches; subagents included.               |
 | `join_rule_names`()                                                                             |                                                                                         |
+| [`turn_model`](_autosummary/astern.items.html.md#astern.items.turn_model)(turn)                               | The model a turn's tokens are filed under: its first model, else `unknown`.             |
 
 ### astern.items.JOIN_RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Store](_autosummary/astern.store.html.md#astern.store.Store), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]], ...]* *= (('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>))*
 
@@ -1228,6 +1242,18 @@ The measured cost of one item: see the module docstring for each field’s rule.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### astern.items.turn_model(turn)
+
+The model a turn’s tokens are filed under: its first model, else `unknown`.
+
+```pycon
+>>> turn_model({'models': ['m1', 'm2']}), turn_model({})
+('m1', 'unknown')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/astern.judge.html.md
@@ -2663,6 +2689,7 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (`astern.tools` re-exports them):
 
 - [`refresh()`](_autosummary/astern.refresh.html.md#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
+  the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend), when thresholds are configured), then
   [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) as the verdict (it raises [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale) when something is too old, so
   > the scheduler’s failure handling sees a non-zero exit).
 - [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) — newest sync, newest index build, and their ages; read-only.
@@ -2686,11 +2713,11 @@ True
 
 ### Functions
 
-| [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                          |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, max_age_hours, store])           | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
-| [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
-| [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.      |
+| [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                                                 |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, spend, settings, ...])           | `sync` every home, rebuild the recall index (incremental), check the spend thresholds; raise if stale after. |
+| [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                                           |
+| [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.                             |
 
 ### Exceptions
 
@@ -2717,11 +2744,17 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.refresh.refresh(`*`, index=True, max_age_hours=26.0, store=None)
+### astern.refresh.refresh(`*`, index=True, spend=True, settings=None, max_age_hours=26.0, store=None)
 
-`sync` every home, then rebuild the recall index (incremental); raise if stale after.
+`sync` every home, rebuild the recall index (incremental), check the spend
+thresholds; raise if stale after.
 
 `index=False` skips the index build (it needs the optional `astern[recall]`).
+`spend` runs the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend)) when the settings
+(`settings`, a JSON file; default `~/.config/astern/settings.json`) configure any
+threshold; its crossings become events, see `astern spend-events`. It runs after
+the sync and the index and cannot stop them: a bad settings file is raised only
+after the status has been checked.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3089,6 +3122,157 @@ waiting, and `timeout` bounds an unreachable host.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/astern.spend.html.md
+
+# astern.spend
+
+Spend thresholds: a warning level and a hard level per session or per project.
+
+`astern` already reads token use per session, but a runaway session used to be
+noticed only in a later report. [`check()`](_autosummary/astern.spend.html.md#astern.spend.check) compares the running totals of live and
+recent sessions, and of each project over a window, to thresholds from the settings,
+and writes **one event per crossing**. An event is not repeated until the level clears:
+`none → warn` emits `warn`, `warn → hard` emits `hard`, `none → hard` emits
+`hard` once; falling back below a level clears it silently, so a later crossing emits
+again.
+
+Delivery is another tool’s job. Events are JSON files under `<store>/events/spend/`
+that any notifier can read, and [`check()`](_autosummary/astern.spend.html.md#astern.spend.check) takes a `notify=` callback called once
+per new event. `astern refresh` runs the check after sync and index when thresholds
+are configured.
+
+Settings (the `spend` section of `$ASTERN_SETTINGS`, else
+`$XDG_CONFIG_HOME/astern/settings.json`, else `~/.config/astern/settings.json`; or
+pass the mapping as `settings=`):
+
+```default
+{"spend": {
+  "window_hours": 24,                 # recent sessions, and the project window
+  "session": {"warn": {"tokens": 2e7}, "hard": {"tokens": 6e7}},
+  "project": {"warn": {"cost_usd": 50}},
+  "projects": {"astern": {"session": {"hard": {"tokens": 1e8}}},   # merged per level;
+               "scratch": {"session": {"warn": null}, "project": null}},  # null = off
+  "prices": {"claude-opus-*": {"input_tokens": 15, "output_tokens": 75,
+                               "cache_creation_input_tokens": 18.75,
+                               "cache_read_input_tokens": 1.5}},   # USD per million
+  "token_keys": ["input_tokens", "output_tokens",
+                 "cache_creation_input_tokens", "cache_read_input_tokens"]
+}}
+```
+
+A level is crossed when any of its metrics (`tokens`, `cost_usd`) reaches its
+limit. A session’s total is the whole session, its subagents and workflows included;
+a project’s is every turn of the project whose timestamp falls in the window. Cost is
+an estimate from `prices` (USD per million tokens of each usage kind it names, matched
+to the model by `fnmatch`); a model with no price adds nothing and is named in the
+event’s `unpriced_models`. A session’s figures also carry Claude Code’s own
+`reported_cost_usd` when its transcript has one. A project with no turn left in the
+window clears its level.
+
+```pycon
+>>> from astern.store import MemoryStore
+>>> s = MemoryStore()
+>>> s.sessions['a'] = {'project': 'p', 'ended_at': '2026-09-01T10:00:00Z'}
+>>> s.turns['a'] = [{'timestamp': '2026-09-01T10:00:00Z', 'models': ['m'],
+...                  'usage': {'input_tokens': 900, 'output_tokens': 200}}]
+>>> cfg = {'session': {'warn': {'tokens': 1000}}}
+>>> out = check(store=s, settings=cfg, now='2026-09-01T12:00:00Z')
+>>> [(e['scope'], e['id'], e['level'], e['figures']['tokens']) for e in out['events']]
+[('session', 'a', 'warn', 1100)]
+>>> check(store=s, settings=cfg, now='2026-09-01T12:00:00Z')['events']  # not repeated
+[]
+```
+
+### Functions
+
+| [`check`](_autosummary/astern.spend.html.md#astern.spend.check)(\*[, store, settings, notify, now, dry_run])   | Compare recent running totals to the thresholds; write one event per crossing.   |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`configured`](_autosummary/astern.spend.html.md#astern.spend.configured)(section)                                  | Whether any threshold is set (prices alone do not make a check worth running).   |
+| [`events`](_autosummary/astern.spend.html.md#astern.spend.events)(\*[, store, since, limit])                    | Spend events written so far, newest first (`since`: an ISO time to keep after).  |
+| [`level_of`](_autosummary/astern.spend.html.md#astern.spend.level_of)(figures, levels)                            | The highest level whose limits `figures` reach, and the metric that reached it.  |
+| [`load_settings`](_autosummary/astern.spend.html.md#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
+| [`settings_path`](_autosummary/astern.spend.html.md#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
+| [`totals`](_autosummary/astern.spend.html.md#astern.spend.totals)(store, \*, since[, token_keys, prices])       | Running figures of recent sessions and of each project's window.                 |
+
+### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
+
+Compare recent running totals to the thresholds; write one event per crossing.
+
+Returns `configured` (`False`, and nothing read, when no threshold is set), the
+`window`, every session and project currently at a level (`at_level`), and the
+`events` written by this call. `notify(event)` is called once per new event,
+after it is written; its failure is reported in `notify_errors` and does not undo
+the event. `dry_run` computes everything and writes nothing.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.spend.configured(section)
+
+Whether any threshold is set (prices alone do not make a check worth running).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.spend.events(`*`, store=None, since=None, limit=50)
+
+Spend events written so far, newest first (`since`: an ISO time to keep after).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.spend.level_of(figures, levels)
+
+The highest level whose limits `figures` reach, and the metric that reached it.
+
+```pycon
+>>> level_of({'tokens': 50, 'cost_usd': 2.0}, {'warn': {'tokens': 40}, 'hard': {'cost_usd': 3}})
+('warn', {'metric': 'tokens', 'value': 50, 'limit': 40})
+>>> level_of({'tokens': 5}, {'warn': {'tokens': 40}})
+(None, {})
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### astern.spend.load_settings(settings=None)
+
+The validated `spend` section; `{}` when nothing is configured.
+
+`settings` is the section itself, a whole settings mapping holding a `spend`
+key, a path to a JSON file, or `None` for [`settings_path()`](_autosummary/astern.spend.html.md#astern.spend.settings_path) (absent → `{}`).
+
+```pycon
+>>> load_settings({'spend': {'session': {'warn': {'tokens': 5}}}})['session']
+{'warn': {'tokens': 5}}
+>>> load_settings({'session': {'warn': {'tokn': 5}}})
+Traceback (most recent call last):
+...
+ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### astern.spend.settings_path()
+
+`$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### astern.spend.totals(store, `*`, since, token_keys=('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'), prices=None)
+
+Running figures of recent sessions and of each project’s window.
+
+`session`: each top-level session that it or any of its subagents was active in
+since `since`, with its *whole* total (subagents included). `project`: per
+project, every turn timestamped at or after `since`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
+
+
 # _autosummary/astern.store.html.md
 
 # astern.store
@@ -3109,6 +3293,8 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 - `ledger`     `<sid>`                   what has been analyzed, by which lens version, through which turn
 - `judgments`  `<lens>/<sid>/<n>`        raw judge calls: prompt size, output, usage — the cost model’s data (the latest call from turn `n`; earlier ones from that turn are `<n>-<k>`)
 - `candidates` `<candidate id>`          cross-session recurring patterns ([`astern.recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)): score, detector spec, status, issue link
+- `events`     `<source>/<event id>`     records another tool delivers ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend) writes `spend/<time>-<scope>-<id>-<level>`)
+- `levels`     `<source>/<scope>/<id>`   the level each watched thing is at, so an event is written once per crossing
 
 ```pycon
 >>> s = MemoryStore()
@@ -3124,21 +3310,21 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 
 ### Classes
 
-| [`MemoryStore`](_autosummary/astern.store.html.md#astern.store.MemoryStore)()   | The same six stores as dicts; what tests and dry runs use.   |
-|------------------------------------------------------------------|--------------------------------------------------------------|
-| [`Store`](_autosummary/astern.store.html.md#astern.store.Store)([root])   | The six stores, lazily opened under one data directory.      |
+| [`MemoryStore`](_autosummary/astern.store.html.md#astern.store.MemoryStore)()   | The same stores as dicts; what tests and dry runs use.         |
+|------------------------------------------------------------------|----------------------------------------------------------------|
+| [`Store`](_autosummary/astern.store.html.md#astern.store.Store)([root])   | The stores of `KINDS`, lazily opened under one data directory. |
 
 ### *class* astern.store.MemoryStore
 
 Bases: [`Store`](_autosummary/astern.store.html.md#astern.store.Store)
 
-The same six stores as dicts; what tests and dry runs use.
+The same stores as dicts; what tests and dry runs use.
 
 ### *class* astern.store.Store(root=data_dir())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-The six stores, lazily opened under one data directory.
+The stores of `KINDS`, lazily opened under one data directory.
 
 ### astern.store.data_dir(root=None)
 
@@ -3373,6 +3559,8 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
 | [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
 | [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).               |
+| [`spend`](_autosummary/astern.tools.html.md#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).         |
+| [`spend_events`](_autosummary/astern.tools.html.md#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                    |
 | [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
 | [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
 | [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
@@ -3597,6 +3785,25 @@ One session: its meta, ledger entry, and `turns` turns (prompt + summary).
 
 The last `turns` turns, or, given `from_turn`, the `turns` turns starting at
 that turn index (what a recall hit’s pointer names).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.spend(`*`, store=None, settings=None, now=None, dry_run=False)
+
+Check recent sessions and projects against the spend thresholds (warn and hard).
+
+Thresholds come from the `spend` section of the settings (`settings`: a JSON
+file; default `$ASTERN_SETTINGS`, else `~/.config/astern/settings.json`; see
+[`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend)). Each crossing writes one event under `<store>/events/spend/`
+for a notifier to deliver, and is not repeated until its level clears.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.spend_events(`*`, store=None, since=None, limit=50)
+
+The spend events written so far, newest first (`since`: an ISO time).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4068,18 +4275,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-16 11:51 UTC** from commit 5ac12e8 on branch main, for **astern 0.0.52** (from pyproject.toml).
+This documentation was built on **2026-12-20 15:44 UTC** from commit c1d3bf8 on branch main, for **astern 0.0.53** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.52) is behind the latest release on PyPI (0.0.53): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.53) is behind the latest release on PyPI (0.0.54): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5ac12e8e9c2312674ab8fddce6702548ecf72920 |
+| Commit              | c1d3bf87eba7ddbc51b8cb8bc8a34f1cbd866d92 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4090,9 +4297,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 49789646762                                                                   |
+| Run          | 50645423115                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5ac12e8e9c2312674ab8fddce6702548ecf72920 (in the history of the built commit) |
+| Event commit | c1d3bf87eba7ddbc51b8cb8bc8a34f1cbd866d92 (in the history of the built commit) |
 
 ## Tools
 
@@ -4117,13 +4324,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.53, newer than the documented version (0.0.52).
+Latest release: 0.0.54, newer than the documented version (0.0.53).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 5ac12e8e9c2312674ab8fddce6702548ecf72920
+git checkout c1d3bf87eba7ddbc51b8cb8bc8a34f1cbd866d92
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

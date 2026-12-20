@@ -51,6 +51,7 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 | [`item_records`](#astern.items.item_records)(store, items, \*\*kw)             | [`item_record()`](#astern.items.item_record) for each item, in order. |
 | [`join_item`](#astern.items.join_item)(store, item, \*[, rules])            | `(rule, session_ids)` of the first rule that matches; subagents included.               |
 | `join_rule_names`()                                                                             |                                                                                         |
+| [`turn_model`](#astern.items.turn_model)(turn)                               | The model a turn's tokens are filed under: its first model, else `unknown`.             |
 
 ### astern.items.JOIN_RULES *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Store](astern.store.html.md#astern.store.Store), [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]], ...]* *= (('trailer', <function \_by_trailer>), ('branch', <function \_by_branch>), ('issue', <function \_by_issue>))*
 
@@ -109,3 +110,15 @@ The measured cost of one item: see the module docstring for each field’s rule.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### astern.items.turn_model(turn)
+
+The model a turn’s tokens are filed under: its first model, else `unknown`.
+
+```pycon
+>>> turn_model({'models': ['m1', 'm2']}), turn_model({})
+('m1', 'unknown')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

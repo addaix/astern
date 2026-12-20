@@ -28,13 +28,14 @@
 - [astern.report](_autosummary/astern.report.html.md): Cross-session reports: one aggregator + markdown renderer per lens.
 - [astern.skills](_autosummary/astern.skills.html.md): The skills astern ships, and the command that makes an agent host see them.
 - [astern.sources](_autosummary/astern.sources.html.md): Where the transcripts are: homes, session files, raw records.
+- [astern.spend](_autosummary/astern.spend.html.md): Spend thresholds: a warning level and a hard level per session or per project.
 - [astern.store](_autosummary/astern.store.html.md): Where records, findings and the ledger live: one directory, several JSON stores.
 - [astern.timeledger](_autosummary/astern.timeledger.html.md): Time ledger: where the owner’s time and the agents’ time went, per bucket, over a window.
 - [astern.tools](_autosummary/astern.tools.html.md): The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-16 11:51 UTC from commit 5ac12e8 on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 15:44 UTC from commit c1d3bf8 on branch main, for astern ...
 
 ## Optional
 

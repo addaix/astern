@@ -25,6 +25,8 @@ astern.tools
       report
       sessions
       show
+      spend
+      spend_events
       sync
       time_ledger
       why

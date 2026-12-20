@@ -9,6 +9,7 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (`astern.tools` re-exports them):
 
 - [`refresh()`](#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
+  the spend-threshold check ([`astern.spend`](astern.spend.html.md#module-astern.spend), when thresholds are configured), then
   [`status()`](#astern.refresh.status) as the verdict (it raises [`Stale`](#astern.refresh.Stale) when something is too old, so
   > the scheduler’s failure handling sees a non-zero exit).
 - [`status()`](#astern.refresh.status) — newest sync, newest index build, and their ages; read-only.
@@ -32,11 +33,11 @@ True
 
 ### Functions
 
-| [`install_schedule`](#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                          |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`refresh`](#astern.refresh.refresh)(\*[, index, max_age_hours, store])           | `sync` every home, then rebuild the recall index (incremental); raise if stale after. |
-| [`stamp`](#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                    |
-| [`status`](#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.      |
+| [`install_schedule`](#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                                                 |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [`refresh`](#astern.refresh.refresh)(\*[, index, spend, settings, ...])           | `sync` every home, rebuild the recall index (incremental), check the spend thresholds; raise if stale after. |
+| [`stamp`](#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                                           |
+| [`status`](#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.                             |
 
 ### Exceptions
 
@@ -63,11 +64,17 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.refresh.refresh(`*`, index=True, max_age_hours=26.0, store=None)
+### astern.refresh.refresh(`*`, index=True, spend=True, settings=None, max_age_hours=26.0, store=None)
 
-`sync` every home, then rebuild the recall index (incremental); raise if stale after.
+`sync` every home, rebuild the recall index (incremental), check the spend
+thresholds; raise if stale after.
 
 `index=False` skips the index build (it needs the optional `astern[recall]`).
+`spend` runs the spend-threshold check ([`astern.spend`](astern.spend.html.md#module-astern.spend)) when the settings
+(`settings`, a JSON file; default `~/.config/astern/settings.json`) configure any
+threshold; its crossings become events, see `astern spend-events`. It runs after
+the sync and the index and cannot stop them: a bad settings file is raised only
+after the status has been checked.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

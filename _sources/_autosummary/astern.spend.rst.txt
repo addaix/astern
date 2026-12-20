@@ -1,0 +1,18 @@
+astern.spend
+============
+
+.. automodule:: astern.spend
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      configured
+      events
+      level_of
+      load_settings
+      settings_path
+      totals
+   

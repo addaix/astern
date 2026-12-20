@@ -135,6 +135,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.report.html">astern.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.skills.html">astern.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.sources.html">astern.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.spend.html">astern.spend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.store.html">astern.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.timeledger.html">astern.timeledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.tools.html">astern.tools</a></li>
@@ -348,6 +349,13 @@
 </li>
       </ul></li>
       <li>
+    astern.spend
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/astern.spend.html#module-astern.spend">module</a>
+</li>
+      </ul></li>
+      <li>
     astern.store
 
       <ul style="list-style-type:none">
@@ -418,6 +426,8 @@
 </li>
       <li><a href="_autosummary/astern.tools.html#astern.tools.chatgpt_import">chatgpt_import() (in module astern.tools)</a>
 </li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.check">check() (in module astern.spend)</a>
+</li>
       <li><a href="_autosummary/astern.tools.html#astern.tools.claude_ai_import">claude_ai_import() (in module astern.tools)</a>
 </li>
       <li><a href="_autosummary/astern.skills.html#astern.skills.claude_home">claude_home() (in module astern.skills)</a>
@@ -433,6 +443,8 @@
       <li><a href="_autosummary/astern.provenance.html#astern.provenance.commit_record">commit_record() (in module astern.provenance)</a>
 </li>
       <li><a href="_autosummary/astern.timeledger.html#astern.timeledger.commits">commits() (in module astern.timeledger)</a>
+</li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.configured">configured() (in module astern.spend)</a>
 </li>
       <li><a href="_autosummary/astern.claude_ai.html#astern.claude_ai.conversation_records">conversation_records() (in module astern.claude_ai)</a>
 </li>
@@ -563,6 +575,8 @@
       <li><a href="_autosummary/astern.recall.html#astern.recall.EPISODE_TEXT_CHARS">EPISODE_TEXT_CHARS (in module astern.recall)</a>
 </li>
       <li><a href="_autosummary/astern.tools.html#astern.tools.estimate">estimate() (in module astern.tools)</a>
+</li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.events">events() (in module astern.spend)</a>
 </li>
   </ul></td>
   </tr>
@@ -747,11 +761,15 @@
         <li><a href="_autosummary/astern.tools.html#astern.tools.lenses">(in module astern.tools)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.level_of">level_of() (in module astern.spend)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.provenance.html#astern.provenance.line_text">line_text() (in module astern.provenance)</a>
 </li>
       <li><a href="_autosummary/astern.sources.html#astern.sources.load_records">load_records() (in module astern.sources)</a>
+</li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.load_settings">load_settings() (in module astern.spend)</a>
 </li>
       <li><a href="_autosummary/astern.provenance.html#astern.provenance.loose">loose() (in module astern.provenance)</a>
 </li>
@@ -851,6 +869,8 @@
         <li><a href="_autosummary/astern.skills.html#module-astern.skills">astern.skills</a>
 </li>
         <li><a href="_autosummary/astern.sources.html#module-astern.sources">astern.sources</a>
+</li>
+        <li><a href="_autosummary/astern.spend.html#module-astern.spend">astern.spend</a>
 </li>
         <li><a href="_autosummary/astern.store.html#module-astern.store">astern.store</a>
 </li>
@@ -1008,6 +1028,8 @@
 </li>
       <li><a href="_autosummary/astern.provenance.html#astern.provenance.sessions_in_repo">sessions_in_repo() (in module astern.provenance)</a>
 </li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.settings_path">settings_path() (in module astern.spend)</a>
+</li>
       <li><a href="_autosummary/astern.tools.html#astern.tools.show">show() (in module astern.tools)</a>
 </li>
       <li><a href="_autosummary/astern.packages.html#astern.packages.SKIP_DIRS">SKIP_DIRS (in module astern.packages)</a>
@@ -1017,6 +1039,10 @@
       <li><a href="_autosummary/astern.recall.html#astern.recall.SNIPPET_CHARS">SNIPPET_CHARS (in module astern.recall)</a>
 </li>
       <li><a href="_autosummary/astern.ledger.html#astern.ledger.source_changed">source_changed() (in module astern.ledger)</a>
+</li>
+      <li><a href="_autosummary/astern.tools.html#astern.tools.spend">spend() (in module astern.tools)</a>
+</li>
+      <li><a href="_autosummary/astern.tools.html#astern.tools.spend_events">spend_events() (in module astern.tools)</a>
 </li>
       <li><a href="_autosummary/astern.refresh.html#astern.refresh.Stale">Stale</a>
 </li>
@@ -1059,13 +1085,17 @@
 </li>
       <li><a href="_autosummary/astern.turns.html#astern.turns.tool_input_text">tool_input_text() (in module astern.turns)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.views.html#astern.views.tool_summary">tool_summary() (in module astern.views)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.recall.html#astern.recall.topic_split">topic_split() (in module astern.recall)</a>
 </li>
       <li><a href="_autosummary/astern.judge.html#astern.judge.total_tokens">total_tokens() (in module astern.judge)</a>
+</li>
+      <li><a href="_autosummary/astern.spend.html#astern.spend.totals">totals() (in module astern.spend)</a>
+</li>
+      <li><a href="_autosummary/astern.items.html#astern.items.turn_model">turn_model() (in module astern.items)</a>
 </li>
       <li><a href="_autosummary/astern.recall.html#astern.recall.turn_records">turn_records() (in module astern.recall)</a>
 </li>
@@ -1140,7 +1170,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=73f2ab08"></script>
+    <script src="_static/documentation_options.js?v=d78a2f11"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -105,6 +105,7 @@
 <li class="toctree-l3"><a class="reference internal" href="astern.report.html">astern.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.skills.html">astern.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.sources.html">astern.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.spend.html">astern.spend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.store.html">astern.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.timeledger.html">astern.timeledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.tools.html">astern.tools</a></li>
@@ -205,6 +206,9 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">join_rule_names</span></code>()</p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.items.turn_model" title="astern.items.turn_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">turn_model</span></code></a>(turn)</p></td>
+<td><p>The model a turn's tokens are filed under: its first model, else <code class="docutils literal notranslate"><span class="pre">unknown</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 <dl class="py data">
@@ -279,6 +283,20 @@ percentile**, because a percentile of three numbers is a story, not a measuremen
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.items.turn_model">
+<span class="sig-prename descclassname"><span class="pre">astern.items.</span></span><span class="sig-name descname"><span class="pre">turn_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">turn</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/items.html#turn_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.items.turn_model" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.items.turn_model'">¶</a></dt>
+<dd><p>The model a turn’s tokens are filed under: its first model, else <code class="docutils literal notranslate"><span class="pre">unknown</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">turn_model</span><span class="p">({</span><span class="s1">'models'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'m1'</span><span class="p">,</span> <span class="s1">'m2'</span><span class="p">]}),</span> <span class="n">turn_model</span><span class="p">({})</span>
+</span><span id="line-2"><span class="go">('m1', 'unknown')</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -290,6 +308,7 @@ percentile**, because a percentile of three numbers is a story, not a measuremen
 <li><a :data-current="activeSection === '#astern.items.item_record'" class="reference internal" href="#astern.items.item_record"><code class="docutils literal notranslate"><span class="pre">item_record()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.items.item_records'" class="reference internal" href="#astern.items.item_records"><code class="docutils literal notranslate"><span class="pre">item_records()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.items.join_item'" class="reference internal" href="#astern.items.join_item"><code class="docutils literal notranslate"><span class="pre">join_item()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.items.turn_model'" class="reference internal" href="#astern.items.turn_model"><code class="docutils literal notranslate"><span class="pre">turn_model()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -303,7 +322,7 @@ percentile**, because a percentile of three numbers is a story, not a measuremen
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=73f2ab08"></script>
+<script src="../_static/documentation_options.js?v=d78a2f11"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

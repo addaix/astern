@@ -29,6 +29,8 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`report`](#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
 | [`sessions`](#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
 | [`show`](#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).               |
+| [`spend`](#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).         |
+| [`spend_events`](#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                    |
 | [`sync`](#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
 | [`time_ledger`](#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
 | [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
@@ -253,6 +255,25 @@ One session: its meta, ledger entry, and `turns` turns (prompt + summary).
 
 The last `turns` turns, or, given `from_turn`, the `turns` turns starting at
 that turn index (what a recall hit’s pointer names).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.spend(`*`, store=None, settings=None, now=None, dry_run=False)
+
+Check recent sessions and projects against the spend thresholds (warn and hard).
+
+Thresholds come from the `spend` section of the settings (`settings`: a JSON
+file; default `$ASTERN_SETTINGS`, else `~/.config/astern/settings.json`; see
+[`astern.spend`](astern.spend.html.md#module-astern.spend)). Each crossing writes one event under `<store>/events/spend/`
+for a notifier to deliver, and is not repeated until its level clears.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.spend_events(`*`, store=None, since=None, limit=50)
+
+The spend events written so far, newest first (`since`: an ISO time).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
