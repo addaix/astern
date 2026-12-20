@@ -1,0 +1,162 @@
+"""Topic pages: stable ids, renames that survive, rewrites only on change."""
+
+import pytest
+
+from astern import refresh as _refresh
+from astern import tools, topics
+from astern.store import MemoryStore, Store
+
+
+def _session(store, sid, title, *, ended="2026-09-01T10:00:00Z", **meta):
+    store.sessions[sid] = {
+        "session_id": sid,
+        "title": title,
+        "kind": "session",
+        "ended_at": ended,
+        **meta,
+    }
+
+
+def _synopsis(store, sid, goal, *, decisions=(), problems=()):
+    store.findings[f"synopsis/{sid}"] = [
+        {
+            "kind": "synopsis",
+            "evidence": {
+                "goal": goal,
+                "notable_decisions": list(decisions),
+                "problems": list(problems),
+            },
+        }
+    ]
+
+
+def _corpus():
+    s = MemoryStore()
+    _session(s, "a1", "lockfile drift breaks CI on windows")
+    _session(s, "a2", "CI red again: lockfile drift")
+    _session(s, "a3", "windows CI lockfile pin")
+    _session(s, "b1", "plan a trip to Lyon bouchon")
+    _session(s, "b2", "Lyon trip: where to eat, bouchon or brasserie")
+    _session(s, "z9", "hello")
+    return s
+
+
+def _pages():
+    out = {}
+    return out, lambda t, md: out.__setitem__(t["id"], md)
+
+
+def test_sessions_group_by_topic_and_a_lone_session_is_no_topic():
+    out = topics.refresh_topics(store=_corpus(), write=lambda t, md: None)
+    groups = sorted(sorted(t["members"]) for t in out["topics"])
+    assert groups == [["a1", "a2", "a3"], ["b1", "b2"]]
+
+
+def test_a_new_session_keeps_the_topic_id_and_rewrites_only_its_page():
+    s = _corpus()
+    pages, write = _pages()
+    first = {
+        tuple(t["members"]): t["id"]
+        for t in topics.refresh_topics(store=s, write=write)["topics"]
+    }
+    ci_id = first[("a1", "a2", "a3")]
+    _session(s, "a4", "lockfile drift on windows CI, again", ended="2026-09-02T10:00:00Z")
+    out = topics.refresh_topics(store=s, write=write)
+    assert out["rewritten"] == [ci_id]
+    assert ci_id in {t["id"] for t in out["topics"]}
+    assert "a4" in s.topics[ci_id]["members"]
+
+
+def test_a_new_synopsis_rewrites_the_page_with_decisions_and_open_questions():
+    s = _corpus()
+    pages, write = _pages()
+    topics.refresh_topics(store=s, write=write)
+    _synopsis(
+        s,
+        "a2",
+        "unred CI",
+        decisions=["pin uv in the lockfile"],
+        problems=[
+            {"problem": "windows path in lockfile", "solution": "unclear"},
+            {"problem": "stale cache", "solution": "cleared it"},
+        ],
+    )
+    out = topics.refresh_topics(store=s, write=write)
+    (tid,) = out["rewritten"]
+    md = pages[tid]
+    assert "- pin uv in the lockfile (`a2`)" in md
+    assert "windows path in lockfile" in md and "stale cache" not in md
+    assert "unred CI" in md  # the goal, in the sources list
+
+
+def test_a_rename_survives_regeneration_and_rewrites_the_page():
+    s = _corpus()
+    pages, write = _pages()
+    tid = topics.refresh_topics(store=s, write=write)["topics"][0]["id"]
+    topics.rename(tid, "CI lockfile", store=s)
+    out = topics.refresh_topics(store=s, write=write)
+    assert out["rewritten"] == [tid] and pages[tid].startswith("# CI lockfile\n")
+    _session(s, "a4", "lockfile drift on windows CI, again")
+    topics.refresh_topics(store=s, write=write)
+    assert s.topics[tid]["name"] == "CI lockfile"
+    with pytest.raises(KeyError):
+        topics.rename("t-nope", "x", store=s)
+
+
+def test_a_topic_that_falls_apart_is_kept_inactive_and_comes_back_with_its_name():
+    s = _corpus()
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    lyon = next(t["id"] for t in out["topics"] if "b1" in t["members"])
+    topics.rename(lyon, "Lyon", store=s)
+    gone = s.sessions["b2"]
+    del s.sessions["b2"]
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert out["dropped"] == [lyon] and s.topics[lyon]["active"] is False
+    s.sessions["b2"] = gone
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert lyon in out["rewritten"] and s.topics[lyon]["name"] == "Lyon"
+
+
+def test_subagents_are_not_sessions_and_since_filters():
+    s = _corpus()
+    _session(s, "agent-x", "lockfile drift CI windows", kind="subagent", parent_id="a1")
+    _session(s, "old", "lockfile drift CI windows", ended="2025-01-01T00:00:00Z")
+    out = topics.refresh_topics(store=s, write=lambda t, md: None, since="2026-01-01")
+    members = {m for t in out["topics"] for m in t["members"]}
+    assert "agent-x" not in members and "old" not in members
+
+
+def test_boilerplate_shared_by_every_session_does_not_make_one_topic():
+    s = MemoryStore()
+    brief = "you are a worker read your rules ledger reply in five lines "
+    for i, theme in enumerate(
+        ["lockfile drift", "lyon bouchon", "tmux prefix", "pdf render"] * 3
+    ):
+        _session(s, f"s{i}", brief + theme)
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert sorted(len(t["members"]) for t in out["topics"]) == [3, 3, 3, 3]
+
+
+def test_the_default_writer_puts_pages_in_the_store_and_tools_list_them(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    listed = tools.topics(store=str(tmp_path))
+    (row,) = listed["topics"]
+    assert row["n_sessions"] == 3
+    assert (tmp_path / "pages" / f"{row['id']}.md").read_text().startswith("# ")
+    page = tools.topic_page(row["id"][:5], store=str(tmp_path))
+    assert "## Sources" in page["markdown"]
+    tools.topic_rename(row["id"], "CI", store=str(tmp_path))
+    assert tools.topics(refresh=False, store=str(tmp_path))["topics"][0]["name"] == "CI"
+
+
+def test_refresh_regenerates_topics(tmp_path, monkeypatch):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2"):
+        _session(st, sid, "lockfile drift breaks windows CI")
+    monkeypatch.setattr(tools, "sync", lambda **kw: {"n_sessions": 0})
+    _refresh.stamp("indexed_at", store=str(tmp_path))
+    _refresh.stamp("synced_at", store=str(tmp_path))
+    out = _refresh.refresh(index=False, spend=False, store=str(tmp_path))
+    assert out["topics"]["n_topics"] == 1 and len(out["topics"]["rewritten"]) == 1

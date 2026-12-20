@@ -16,6 +16,8 @@ Key shapes (all end in ``.json`` on disk; keys are relative paths):
 - ``candidates`` ``<candidate id>``          cross-session recurring patterns (:mod:`astern.recurring`): score, detector spec, status, issue link
 - ``events``     ``<source>/<event id>``     records another tool delivers (:mod:`astern.spend` writes ``spend/<time>-<scope>-<id>-<level>``)
 - ``levels``     ``<source>/<scope>/<id>``   the level each watched thing is at, so an event is written once per crossing
+- ``topics``     ``<topic id>``              a topic's members, names and digest (:mod:`astern.topics`)
+- ``pages``      ``<topic id>``              a topic's living page, markdown (``.md`` on disk, a ``str`` value)
 
 >>> s = MemoryStore()
 >>> s.sessions['abc'] = {'title': 'x'}; s.sessions['abc']['title']
@@ -40,6 +42,8 @@ KINDS = (
     "candidates",
     "events",
     "levels",
+    "topics",
+    "pages",
 )
 
 
@@ -58,6 +62,13 @@ def _json_files(directory: Path) -> MutableMapping[str, Any]:
 
     directory.mkdir(parents=True, exist_ok=True)
     return mk_dirs_if_missing(JsonFiles(str(directory)))
+
+
+def _text_files(directory: Path) -> MutableMapping[str, Any]:
+    from dol import TextFiles, mk_dirs_if_missing
+
+    directory.mkdir(parents=True, exist_ok=True)
+    return mk_dirs_if_missing(TextFiles(str(directory)))
 
 
 class _Suffixed(MutableMapping):
@@ -133,6 +144,16 @@ class Store:
     @cached_property
     def levels(self) -> MutableMapping[str, Any]:
         return self._open("levels")
+
+    @cached_property
+    def topics(self) -> MutableMapping[str, Any]:
+        return self._open("topics")
+
+    @cached_property
+    def pages(self) -> MutableMapping[str, Any]:
+        if type(self)._open is not Store._open:  # a store of dicts stays one
+            return self._open("pages")
+        return _Suffixed(_text_files(self.root / "pages"), suffix=".md")
 
 
 class MemoryStore(Store):

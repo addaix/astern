@@ -1454,12 +1454,63 @@ def chat_import(
     export has no conversations, so its turns are grouped into sessions by time.
     """
     return _importers.chat_import(export, source=source, folder=folder)
+def topics(
+    *,
+    refresh: bool = True,
+    since: str | None = None,
+    threshold: float = 0.3,
+    store: str | None = None,
+) -> dict[str, Any]:
+    """The topics past sessions (imported chats included) fall into, each with a living
+    page: decisions, open questions, sources. Zero tokens: it reads the ``synopsis``
+    lens's judgments where there are some, titles and first prompts elsewhere.
+
+    ``refresh`` regroups first and rewrites the page of every topic that changed (the
+    nightly ``astern refresh`` does this too); ``refresh=False`` lists what is stored.
+    Pages are ``<data_dir>/pages/<topic id>.md``; ``astern topic-page <id>`` prints one.
+    """
+    from astern import topics as _topics
+
+    st = mk_store(store)
+    if refresh:
+        _topics.refresh_topics(store=st, since=since, threshold=threshold)
+    rows = [st.topics[k] for k in st.topics]
+    rows = [
+        {k: t.get(k) for k in ("id", "name", "auto_name", "terms", "updated_at")}
+        | {"n_sessions": len(t.get("members") or [])}
+        for t in rows
+        if t.get("active", True)
+    ]
+    rows.sort(key=lambda r: (-r["n_sessions"], r["id"]))
+    return {"n_topics": len(rows), "topics": rows}
+
+
+def topic_page(topic_id: str, *, store: str | None = None) -> dict[str, Any]:
+    """One topic's living page (markdown), by its id or a prefix of it."""
+    st = mk_store(store)
+    ids = [k for k in st.topics if k.startswith(topic_id)]
+    if len(ids) != 1:
+        raise KeyError(f"{len(ids)} topics match {topic_id!r}")
+    t = st.topics[ids[0]]
+    return {"id": ids[0], "name": t.get("name") or t.get("auto_name"),
+            "markdown": st.pages.get(ids[0], "")}  # fmt: skip
+
+
+def topic_rename(topic_id: str, name: str, *, store: str | None = None) -> dict[str, Any]:
+    """Name a topic; the name survives every regeneration ('' returns to the automatic
+    one). The page follows at the next ``astern topics`` or ``astern refresh``."""
+    from astern import topics as _topics
+
+    return _topics.rename(topic_id, name, store=mk_store(store))
 
 
 _dispatch_config: dict[str, Any] = {}
 
 _dispatch_funcs = [
     sync,
+    topics,
+    topic_page,
+    topic_rename,
     _refresh.refresh,
     _refresh.status,
     _refresh.install_schedule,
