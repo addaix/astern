@@ -55,6 +55,7 @@ window clears its level.
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
@@ -111,12 +112,17 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
                 raise FileNotFoundError(f"astern settings file not found: {p}")
             return {}
         try:
-            settings = json.loads(p.read_text())
+            whole = json.loads(p.read_text())
         except ValueError as e:
             raise ValueError(f"astern settings file {p} is not valid JSON: {e}") from e
-    if not isinstance(settings, Mapping):
+        if not isinstance(whole, Mapping):
+            raise ValueError(f"astern settings file {p}: expected a JSON object")
+        # a file holds the whole app's settings: only its ``spend`` section is ours
+        section = whole.get(SECTION) or {}
+    elif isinstance(settings, Mapping):
+        section = settings[SECTION] if SECTION in settings else settings
+    else:
         raise ValueError(f"spend settings must be a mapping, got {type(settings).__name__}")
-    section = settings[SECTION] if SECTION in settings else settings
     if not isinstance(section, Mapping):
         raise ValueError("spend settings must be a mapping")
     _validate(section)
@@ -129,6 +135,9 @@ def _validate(section: Mapping[str, Any]) -> None:
         raise ValueError(
             f"spend: unknown key(s) {sorted(unknown)} (known: {sorted(_SETTING_KEYS)})"
         )
+    for key, kind in (("projects", Mapping), ("prices", Mapping), ("token_keys", (list, tuple))):
+        if section.get(key) is not None and not isinstance(section[key], kind):
+            raise ValueError(f"spend.{key}: expected a {'mapping' if kind is Mapping else 'list'}")
     for scope in SCOPES:
         where = f"spend.{scope}"
         _validate_levels(section.get(scope) or {}, where=where)
@@ -155,8 +164,8 @@ def _validate(section: Mapping[str, Any]) -> None:
     w = section.get("window_hours", DFLT_WINDOW_HOURS)
     _number(w, where="spend.window_hours")
     try:
-        timedelta(hours=w)
-    except OverflowError:
+        datetime.now(timezone.utc) - timedelta(hours=w)
+    except (OverflowError, ValueError):
         raise ValueError(f"spend.window_hours: {w!r} is too large") from None
     keys = section.get("token_keys")
     if keys is not None and (
@@ -194,7 +203,7 @@ def _check_order(levels: Mapping[str, Any], *, where: str) -> None:
 
 
 def _number(v: Any, *, where: str, allow_zero: bool = False) -> None:
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         raise ValueError(f"{where}: expected a number, got {v!r}")
     if v < 0 or (v == 0 and not allow_zero):
         raise ValueError(f"{where}: expected a {'non-negative' if allow_zero else 'positive'} number, got {v!r}")
@@ -396,7 +405,7 @@ def _iso(d: datetime) -> str:
 
 def _key(ident: str) -> str:
     """A store-safe, reversible form of a session id or project name."""
-    return quote(ident, safe="") or "_"
+    return quote(ident, safe="") if ident else "%00"  # quote never yields %00 for a name
 
 
 def _event_key(at: datetime, scope: str, ident: str, level: str) -> str:
@@ -430,6 +439,12 @@ def _gone_projects(store: Store, present: Iterable[str]) -> dict[str, dict[str, 
     return out
 
 
+def _clear_all(store: Store) -> None:
+    for k in list(store.levels):
+        if k.startswith(SECTION + "/") and (store.levels[k] or {}).get("level"):
+            store.levels[k] = {**store.levels[k], "level": None}
+
+
 def check(
     *,
     store: str | Store | None = None,
@@ -449,6 +464,8 @@ def check(
     section = load_settings(settings)
     store = mk_store(store)
     if not configured(section):
+        if not dry_run:
+            _clear_all(store)  # thresholds removed: a level they set no longer holds
         return {"configured": False, "events": [], "at_level": []}
     at = _when(now) if isinstance(now, str) else (now or datetime.now(timezone.utc))
     if at is None:

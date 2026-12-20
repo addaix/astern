@@ -294,3 +294,46 @@ def test_session_events_say_the_window_only_chose_them(store):
     (e,) = sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)["events"]
     assert "window" not in e and e["recent_within"]["hours"] == 24.0
     assert e["figures"]["counted"].startswith("whole session")
+
+
+# -- review round 2 ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "cfg, msg",
+    [
+        ({"projects": [1]}, "spend.projects: expected a mapping"),
+        ({"prices": [1]}, "spend.prices: expected a mapping"),
+        ({"token_keys": 5}, "spend.token_keys: expected a list"),
+        ({"window_hours": 2e7}, "too large"),
+        ({"prices": {"m": {"input_tokens": float("inf")}}}, "expected a number"),
+    ],
+)
+def test_round2_bad_settings_are_value_errors(cfg, msg):
+    with pytest.raises(ValueError, match=msg):
+        sp.load_settings(cfg)
+
+
+def test_a_settings_file_lends_only_its_spend_section(tmp_path):
+    f = tmp_path / "settings.json"
+    f.write_text(json.dumps({"homes": ["x"]}))
+    assert sp.load_settings(str(f)) == {}
+    f.write_text(json.dumps({"homes": ["x"], "spend": {"session": {"warn": {"tokens": 1}}}}))
+    assert sp.load_settings(str(f)) == {"session": {"warn": {"tokens": 1}}}
+
+
+def test_empty_and_underscore_project_names_keep_their_own_state():
+    s = MemoryStore()
+    _session(s, "s1", [_turn("2026-09-02T10:00:00Z", 10)], project="")
+    _session(s, "s2", [_turn("2026-09-02T10:00:00Z", 1)], project="_")
+    cfg = {"project": {"warn": {"tokens": 5}}}
+    assert [e["id"] for e in sp.check(store=s, settings=cfg, now=NOW)["events"]] == [""]
+    assert sp.check(store=s, settings=cfg, now=NOW)["events"] == []
+
+
+def test_unconfiguring_clears_levels_so_the_next_crossing_is_heard(store):
+    cfg = {"project": {"warn": {"tokens": 1000}}}
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]
+    sp.check(store=store, settings={}, now=NOW)
+    assert store.levels["spend/project/p"]["level"] is None
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]

@@ -138,9 +138,9 @@ def refresh(
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
     ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings
     (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
-    threshold; its crossings become events, see ``astern spend-events``. It runs last and
-    cannot stop the sync or the index: a bad settings file is reported in
-    ``out['spend']['error']`` and raised after the status.
+    threshold; its crossings become events, see ``astern spend-events``. It runs after
+    the sync and the index and cannot stop them: a bad settings file is raised only
+    after the status has been checked.
     """
     from astern import spend as _spend
     from astern import tools
@@ -152,7 +152,7 @@ def refresh(
     if spend:
         try:
             checked = _spend.check(store=store, settings=settings)
-        except (ValueError, OSError) as e:
+        except (ValueError, OSError, OverflowError) as e:
             spend_error = e
             out["spend"] = {"error": f"{type(e).__name__}: {e}"}
         else:
