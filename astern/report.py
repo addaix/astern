@@ -365,6 +365,153 @@ def _tooling_report(
     return agg, "\n".join(lines)
 
 
+#: The key of a subagent transcript in the store: its file stem.
+SUBAGENT_KEY = "agent-{agent_id}"
+#: Usage kinds that are read (input side) and written (output side) by a model call.
+_IN_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+_OUT_KEYS = ("output_tokens",)
+
+
+def _transcript_tokens(store: Store, agent_id: str) -> tuple[int, int] | None:
+    """``(in, out)`` tokens summed over a subagent's own transcript, if it was synced."""
+    if not agent_id:
+        return None
+    for key in (SUBAGENT_KEY.format(agent_id=agent_id), agent_id):
+        turns = store.turns.get(key)
+        if turns is not None:
+            tin = tout = 0
+            for t in turns:
+                u = t.get("usage") or {}
+                tin += sum(int(u.get(k) or 0) for k in _IN_KEYS)
+                tout += sum(int(u.get(k) or 0) for k in _OUT_KEYS)
+            return tin, tout
+    return None
+
+
+def _median(xs: list[float]) -> float | None:
+    return statistics.median(xs) if xs else None
+
+
+def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, Any], str]:
+    """Per skill (sessions, loads by tool and by command, listed but never loaded) and per
+    sub-agent type (spawns, tokens, median duration, median share of the parent's tokens)."""
+    tool_loads: Counter = Counter()
+    command_runs: Counter = Counter()
+    sessions_of: dict[str, set[str]] = {}
+    listed: set[str] = set()
+    listing_sizes: list[int] = []
+    types: dict[str, dict[str, Any]] = {}
+    for sid, findings in fbs.items():
+        for f in _kinds_of(findings, "use"):
+            ev = f.get("evidence") or {}
+            listing = ev.get("skill_listing") or {}
+            listed.update(listing.get("names") or [])
+            if listing.get("count") is not None:
+                listing_sizes.append(int(listing["count"]))
+            for name, n in (ev.get("skills") or {}).items():
+                tool_loads[name] += int(n.get("tool") or 0)
+                command_runs[name] += int(n.get("command") or 0)
+                sessions_of.setdefault(name, set()).add(sid)
+            spawns = ev.get("spawns") or []
+            measured = []
+            for sp in spawns:
+                real = _transcript_tokens(store, sp.get("agent_id") or "")
+                total = sum(real) if real else sp.get("total_tokens")
+                measured.append((sp, real, total))
+            family = int(ev.get("own_tokens") or 0) + sum(t or 0 for _, _, t in measured)
+            for sp, real, total in measured:
+                row = types.setdefault(
+                    sp.get("type") or "",
+                    {"spawns": 0, "finished": 0, "reported_tokens": 0, "with_transcript": 0,
+                     "tokens_in": 0, "tokens_out": 0, "durations": [], "shares": []},
+                )  # fmt: skip
+                row["spawns"] += 1
+                if sp.get("total_tokens") is not None:
+                    row["finished"] += 1
+                    row["reported_tokens"] += int(sp["total_tokens"])
+                if real:
+                    row["with_transcript"] += 1
+                    row["tokens_in"] += real[0]
+                    row["tokens_out"] += real[1]
+                if sp.get("duration_ms") is not None:
+                    row["durations"].append(sp["duration_ms"] / 1000)
+                if total and family:
+                    row["shares"].append(total / family)
+    skill_names = listed | {n for n, k in tool_loads.items() if k}
+    skills = []
+    for name in sorted(sessions_of):
+        if name not in skill_names:
+            continue  # a slash command that is not a skill (/compact, /clear, ...)
+        skills.append({
+            "skill": name, "sessions": len(sessions_of[name]),
+            "by_tool": tool_loads[name], "by_command": command_runs[name],
+        })  # fmt: skip
+    skills.sort(key=lambda r: (-(r["by_tool"] + r["by_command"]), r["skill"]))
+    loaded = {r["skill"] for r in skills}
+    agents = []
+    for typ, row in types.items():
+        agents.append({
+            "type": typ, "spawns": row["spawns"], "finished": row["finished"],
+            "reported_tokens": row["reported_tokens"],
+            "with_transcript": row["with_transcript"],
+            "tokens_in": row["tokens_in"], "tokens_out": row["tokens_out"],
+            "median_duration_s": _median(row["durations"]),
+            "median_share_of_session": _median(row["shares"]),
+        })  # fmt: skip
+    agents.sort(key=lambda r: (-r["spawns"], r["type"]))
+    agg = {
+        "n_sessions": len(fbs),
+        "skills": skills[:top],
+        "listed_never_loaded": sorted(listed - loaded),
+        "listing_size": {
+            "n": len(listing_sizes),
+            "median": _median(listing_sizes),
+            "min": min(listing_sizes, default=None),
+            "max": max(listing_sizes, default=None),
+        },
+        "agents": agents[:top],
+    }
+    lines = [f"# Skill and sub-agent use ({len(fbs)} sessions)", "", "## Skills", ""]
+    lines += ["| skill | sessions | loads by tool | by command |", "|---|---|---|---|"]
+    lines += [
+        f"| {r['skill']} | {r['sessions']} | {r['by_tool']} | {r['by_command']} |"
+        for r in agg["skills"]
+    ] or ["| none | | | |"]
+    ls = agg["listing_size"]
+    if ls["n"]:
+        lines += ["", f"Skills listed at start: median {ls['median']}, {ls['min']}–{ls['max']} over {ls['n']} sessions."]
+    never = agg["listed_never_loaded"]
+    lines += ["", f"## Listed, never loaded ({len(never)})", ""]
+    lines += [", ".join(f"`{n}`" for n in never) or "none"]
+    lines += ["", "## Sub-agent types", ""]
+    lines += [
+        "| type | spawns | finished | reported tokens | in / out (transcripts) | median s | median share |",
+        "|---|---|---|---|---|---|---|",
+    ]
+
+    def fmt(x: float | None, spec: str) -> str:
+        return format(x, spec) if x is not None else "–"
+
+    for r in agg["agents"]:
+        io = (
+            f"{r['tokens_in']:,} / {r['tokens_out']:,} ({r['with_transcript']})"
+            if r["with_transcript"]
+            else "–"
+        )
+        lines.append(
+            f"| {r['type']} | {r['spawns']} | {r['finished']} | {r['reported_tokens']:,} | {io} "
+            f"| {fmt(r['median_duration_s'], '.0f')} | {fmt(r['median_share_of_session'], '.0%')} |"
+        )
+    if not agg["agents"]:
+        lines.append("| none | | | | | | |")
+    lines += [
+        "",
+        "Reported tokens are Claude Code's own figure for each finished spawn; in/out sums "
+        "the spawn's transcript when `astern sync --kinds session,subagent` read it.",
+    ]
+    return agg, "\n".join(lines)
+
+
 def _registered_hooks(settings_paths: list[Any] | None = None) -> dict[str, str]:
     """``{label: event}`` of the hooks registered in Claude settings files (best effort).
 
@@ -593,6 +740,7 @@ _REPORTERS: dict[
     "stats": _stats_report,
     "hooks": _hooks_report,
     "reach": _reach_report,
+    "use": _use_report,
 }
 
 
