@@ -32,6 +32,7 @@
 - [astern.store](astern.store.html.md): Where records, findings and the ledger live: one directory, several JSON stores.
 - [astern.timeledger](astern.timeledger.html.md): Time ledger: where the owner’s time and the agents’ time went, per bucket, over a window.
 - [astern.tools](astern.tools.html.md): The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.
+- [astern.topics](astern.topics.html.md): Living topic pages: sessions grouped by topic, one short page each, kept current.
 - [astern.turns](astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 

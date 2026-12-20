@@ -18,6 +18,8 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 - `candidates` `<candidate id>`          cross-session recurring patterns ([`astern.recurring`](astern.recurring.html.md#module-astern.recurring)): score, detector spec, status, issue link
 - `events`     `<source>/<event id>`     records another tool delivers ([`astern.spend`](astern.spend.html.md#module-astern.spend) writes `spend/<time>-<scope>-<id>-<level>`)
 - `levels`     `<source>/<scope>/<id>`   the level each watched thing is at, so an event is written once per crossing
+- `topics`     `<topic id>`              a topic’s members, names and digest ([`astern.topics`](astern.topics.html.md#module-astern.topics))
+- `pages`      `<topic id>`              a topic’s living page, markdown (`.md` on disk, a `str` value)
 
 ```pycon
 >>> s = MemoryStore()

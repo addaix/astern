@@ -1,4 +1,4 @@
-> built 2026-12-20 16:21 UTC from 31f9861 (main) · astern 0.0.56. Details: build_info.json
+> built 2026-12-20 16:49 UTC from 97f2847 (main) · astern 0.0.57. Details: build_info.json
 
 # index.html.md
 
@@ -98,6 +98,10 @@ A recall searches session history only: the `skills` and `reports` corpora are l
 
 Embedding is local and offline: ir’s `all-MiniLM-L6-v2` by default — **no API key, no per-query cost** — with `--embedder light` (numpy-only hashing) for a build with no model download. Each hit carries a `pointer`, the `astern show` command that fetches the full record: a hit is an address, not an answer. The shipped `astern-recall` skill drives the whole loop, ending in a briefing written to the repo the question was about.
 
+## Topic pages — one living page per theme
+
+`astern topics` groups past sessions (imported chats included) into topics and keeps one short markdown page per topic: its decisions, what may still be open (problems the `synopsis` lens found unsolved that no session of the topic solved), and its sources, newest first, each a link back to a session. Zero tokens: it reads what `synopsis` already judged, and a title and first prompts where nothing was judged. Grouping is average linkage over tf-idf with the terms most sessions share left out (a brief every worker gets is not a topic); a topic can keep its id only while a group holds at least half of its sessions (the closest match wins, so a big topic that absorbs a small one keeps its own, and a dropped topic that comes back whole gets its id back), so a name set with `astern topic-rename <id> "<name>"` stays across regenerations (a merge keeps one of two names). A page is rewritten, never appended to, and only when its sessions or their synopses changed; the nightly `astern refresh` does this after its sync, and skips the grouping when nothing it reads changed. `--since` or `--threshold` give a preview that stores nothing. A session never judged is read by its title and first prompts, so sessions started from one templated brief can group by the brief. Pages live in the store (`<data_dir>/pages/<id>.md`; `astern topic-page <id>` prints one); publishing them anywhere else is another tool’s job: the `write=` seam of `astern.topics.refresh_topics` is handed each page that changed in a run, and a publisher that needs every page reads them from the store.
+
 ## Never spending a token twice
 
 Every lens run goes through the **ledger**: one entry per session, keyed on the transcript file’s fingerprint (size + mtime) and, per lens, its version and the last turn index it has seen. From that, `ledger.plan()` picks one of three actions:
@@ -161,7 +165,7 @@ astern entire-status --repo .              # is it enabled here, and is it safe?
 
 ## Where things live
 
-The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`, `candidates`, `events`, `levels`) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see “Every home” above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
+The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`, `candidates`, `events`, `levels`, `topics`, and `pages` as markdown) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see “Every home” above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
 
 ## The seams
 
@@ -250,6 +254,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`store`](_autosummary/astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.            |
 | [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
 | [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
+| [`topics`](_autosummary/astern.topics.html.md#module-astern.topics)           | Living topic pages: sessions grouped by topic, one short page each, kept current.           |
 | [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.       |
 | [`views`](_autosummary/astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                              |
 
@@ -2996,6 +3001,7 @@ Three verbs, all plain functions (`astern.tools` re-exports them):
 
 - [`refresh()`](_autosummary/astern.refresh.html.md#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
   the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend), when thresholds are configured), then
+  the topic pages ([`astern.topics`](_autosummary/astern.topics.html.md#module-astern.topics), rewriting only the topics that changed), then
   [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) as the verdict (it raises [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale) when something is too old, so
   > the scheduler’s failure handling sees a non-zero exit).
 - [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) — newest sync, newest index build, and their ages; read-only.
@@ -3021,7 +3027,7 @@ True
 
 | [`install_schedule`](_autosummary/astern.refresh.html.md#astern.refresh.install_schedule)(\*[, at, improve_at, delay, ...])   | Register the intents and add the nightly jobs to `whenthen`.                                                 |
 |-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
-| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, spend, settings, ...])           | `sync` every home, rebuild the recall index (incremental), check the spend thresholds; raise if stale after. |
+| [`refresh`](_autosummary/astern.refresh.html.md#astern.refresh.refresh)(\*[, index, spend, topics, settings, ...])   | `sync` every home, rebuild the recall index (incremental), check the spend thresholds; raise if stale after. |
 | [`stamp`](_autosummary/astern.refresh.html.md#astern.refresh.stamp)(key, \*[, store])                              | Record that `key` (`synced_at` or `indexed_at`) happened just now.                                           |
 | [`status`](_autosummary/astern.refresh.html.md#astern.refresh.status)(\*[, max_age_hours, strict, store])           | Newest sync and index build with their ages; `ok` when both are under the limit.                             |
 
@@ -3050,7 +3056,7 @@ and their words. Pass them when the owner asked; whenthen stores them with the j
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.refresh.refresh(`*`, index=True, spend=True, settings=None, max_age_hours=26.0, store=None)
+### astern.refresh.refresh(`*`, index=True, spend=True, topics=True, settings=None, max_age_hours=26.0, store=None)
 
 `sync` every home, rebuild the recall index (incremental), check the spend
 thresholds; raise if stale after.
@@ -3060,7 +3066,8 @@ thresholds; raise if stale after.
 (`settings`, a JSON file; default `~/.config/astern/settings.json`) configure any
 threshold; its crossings become events, see `astern spend-events`. It runs after
 the sync and the index and cannot stop them: a bad settings file is raised only
-after the status has been checked.
+after the status has been checked. `topics` regroups the sessions into topics and
+rewrites the page of each topic whose sessions changed (zero tokens).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3613,6 +3620,8 @@ Key shapes (all end in `.json` on disk; keys are relative paths):
 - `candidates` `<candidate id>`          cross-session recurring patterns ([`astern.recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)): score, detector spec, status, issue link
 - `events`     `<source>/<event id>`     records another tool delivers ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend) writes `spend/<time>-<scope>-<id>-<level>`)
 - `levels`     `<source>/<scope>/<id>`   the level each watched thing is at, so an event is written once per crossing
+- `topics`     `<topic id>`              a topic’s members, names and digest ([`astern.topics`](_autosummary/astern.topics.html.md#module-astern.topics))
+- `pages`      `<topic id>`              a topic’s living page, markdown (`.md` on disk, a `str` value)
 
 ```pycon
 >>> s = MemoryStore()
@@ -3859,30 +3868,33 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder])              | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).   |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| [`chatgpt_import`](_autosummary/astern.tools.html.md#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                       |
-| [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                   |
-| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.                   |
-| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                          |
-| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                          |
-| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                           |
-| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                      |
-| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                           |
-| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                         |
-| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                           |
-| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule.       |
-| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                      |
-| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.          |
-| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                           |
-| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                          |
-| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.             |
-| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).                     |
-| [`spend`](_autosummary/astern.tools.html.md#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).               |
-| [`spend_events`](_autosummary/astern.tools.html.md#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                          |
-| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.                   |
-| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).        |
-| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.               |
+| [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder])              | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`chatgpt_import`](_autosummary/astern.tools.html.md#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                                                                                                                                                           |
+| [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                                                                                                                                                       |
+| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.                                                                                                                                                       |
+| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                                                                                                                                                              |
+| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                                                                                                                                                              |
+| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                                                                                                                                                               |
+| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                                                                                                                                                          |
+| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                                                                                                                                                               |
+| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                                                                                                                                                             |
+| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                                                                                                                                                               |
+| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule.                                                                                                                                           |
+| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                                                                                                                                                          |
+| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.                                                                                                                                              |
+| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                                                                                                                                                               |
+| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                                                                                                                                                              |
+| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.                                                                                                                                                 |
+| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).                                                                                                                                                         |
+| [`spend`](_autosummary/astern.tools.html.md#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).                                                                                                                                                   |
+| [`spend_events`](_autosummary/astern.tools.html.md#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                                                                                                                                                              |
+| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.                                                                                                                                                       |
+| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).                                                                                                                                            |
+| [`topic_page`](_autosummary/astern.tools.html.md#astern.tools.topic_page)(topic_id, \*[, store])                  | One topic's living page (markdown), by its id or a prefix of it.                                                                                                                                                                   |
+| [`topic_rename`](_autosummary/astern.tools.html.md#astern.tools.topic_rename)(topic_id, name, \*[, store])          | Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). |
+| [`topics`](_autosummary/astern.tools.html.md#astern.tools.topics)(\*[, refresh, since, threshold, store])     | The topics past sessions (imported chats included) fall into, each with a living page: decisions, what may be open, sources.                                                                                                       |
+| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.                                                                                                                                                   |
 
 ### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads')
 
@@ -4181,6 +4193,36 @@ for the owner’s commit identity (default: this machine’s git `user.name` and
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### astern.tools.topic_page(topic_id, `*`, store=None)
+
+One topic’s living page (markdown), by its id or a prefix of it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.topic_rename(topic_id, name, `*`, store=None)
+
+Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (’’ returns to the automatic one). The page follows at the next `astern topics` or `astern refresh`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.topics(`*`, refresh=True, since=None, threshold=None, store=None)
+
+The topics past sessions (imported chats included) fall into, each with a living
+page: decisions, what may be open, sources. Zero tokens: it reads the `synopsis`
+lens’s judgments where there are some, titles and first prompts elsewhere.
+
+`refresh` regroups first and rewrites the page of every topic that changed (the
+nightly `astern refresh` does this too); `refresh=False` lists what is stored.
+`since` (an ISO date) or `threshold` (mean tf-idf cosine, default 0.2) make it a
+preview: the grouping they give is returned and nothing is stored, so the stored
+topics keep following the nightly run. Pages are `<data_dir>/pages/<topic id>.md`;
+`astern topic-page <id>` prints one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
 
 Why does this line exist? — the commit, the session, and the turn that wrote it.
@@ -4208,6 +4250,198 @@ either way, because Entire only speaks for work done after it was enabled.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+
+# _autosummary/astern.topics.html.md
+
+# astern.topics
+
+Living topic pages: sessions grouped by topic, one short page each, kept current.
+
+`recall` answers a query; nothing kept a standing page per theme across many
+sessions, so a reader re-queried or reopened transcripts. [`refresh_topics()`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics) groups
+the top-level sessions (imported chats included) into topics and keeps one markdown
+page per topic: its decisions, what may still be open, its sources. Zero tokens: it
+reads what the `synopsis` lens already judged and, for a session never judged, its
+title and first prompts.
+
+- **Grouping**: average linkage over the tf-idf cosine of each session’s text (two
+  groups join while their sessions are, on average, at least `threshold` alike), with
+  the terms in more than [`MAX_DF`](_autosummary/astern.topics.html.md#astern.topics.MAX_DF) of the sessions left out: a brief every worker
+  gets, or a greeting, is not a topic (and a theme in more than that share of the
+  sessions loses its shared words too). Single linkage chains such sessions into one
+  giant group. Pairs are scored through an inverted index, so pairs that share no term
+  cost nothing; pairs under [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR) of `threshold` count as 0. Time and
+  memory still grow with the square of the sessions when every session shares terms
+  with every other. `embedder=` swaps in real
+  embeddings, with a threshold on their scale. A topic needs [`MIN_MEMBERS`](_autosummary/astern.topics.html.md#astern.topics.MIN_MEMBERS)
+  sessions.
+- **Limits**: a session never judged is read by its title and first prompts, so
+  sessions started by one templated brief can group by the brief rather than the
+  subject; judged sessions group by what they were about.
+- **Stable between runs**: a new group can take the id (and the name) of a stored topic
+  it keeps at least [`MATCH_KEPT`](_autosummary/astern.topics.html.md#astern.topics.MATCH_KEPT) of, so a topic that grows keeps both. Ids are
+  handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
+  that absorbs a small one keeps its own name and a dropped topic that returns whole
+  gets its id back. A group that matches none is a new topic, under an id no stored topic has.
+- **Renames survive** while the topic does: [`rename()`](_autosummary/astern.topics.html.md#astern.topics.rename) sets a topic’s `name`;
+  regeneration keeps it with the id (see above) and only refreshes `auto_name` (the
+  group’s commonest terms). When two topics merge, one name stays.
+- **Rewritten, never appended**, and only when the page would read differently. When
+  nothing the grouping reads changed, the grouping is not run at all.
+- **Writing is a seam**: every page is kept in the store’s `pages`
+  (`<data_dir>/pages/<topic id>.md`), and `write(topic, markdown)` is also handed
+  each page that changed in the run (a publisher that needs every page reads
+  `pages`). The markdown is not scrubbed: a writer that sends it off the machine
+  passes it through `openloops.egress.scrub` first.
+
+```pycon
+>>> from astern.store import MemoryStore
+>>> s = MemoryStore()
+>>> for sid, title in [('a', 'fix the lockfile in CI'), ('b', 'CI lockfile broken again'),
+...                    ('c', 'plan a trip to Lyon')]:
+...     s.sessions[sid] = {'session_id': sid, 'title': title, 'kind': 'session', 'ended_at': '2026-09-01'}
+>>> pages = {}
+>>> out = refresh_topics(store=s, write=lambda t, md: pages.__setitem__(t['id'], md))
+>>> [sorted(t['members']) for t in out['topics']]
+[['a', 'b']]
+>>> refresh_topics(store=s, write=lambda t, md: pages.__setitem__(t['id'], md))['rewritten']
+[]
+```
+
+### Module Attributes
+
+| [`MIN_MEMBERS`](_autosummary/astern.topics.html.md#astern.topics.MIN_MEMBERS)    | Fewer sessions than this are not a topic.                                                                                                                            |
+|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_THRESHOLD`](_autosummary/astern.topics.html.md#astern.topics.DFLT_THRESHOLD) | Mean tf-idf cosine at or above which two groups of sessions are one topic.                                                                                           |
+| [`MAX_DF`](_autosummary/astern.topics.html.md#astern.topics.MAX_DF)         | A term in more than this share of the sessions is left out of the grouping (a brief most sessions start from); a theme bigger than this loses its shared words...    |
+| [`MIN_DF_CUT`](_autosummary/astern.topics.html.md#astern.topics.MIN_DF_CUT)     |                                                                                                                                                                      |
+| [`MATCH_KEPT`](_autosummary/astern.topics.html.md#astern.topics.MATCH_KEPT)     | A new group can take a stored topic's id only when it holds at least this share of the topic's sessions (so a topic that grows keeps its id and name); see `_match`. |
+| [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR)     | Pairs this fraction of `threshold` alike or more are kept for the averages (weaker ones count as 0): near-exact average linkage, without every faint pair in memory. |
+| [`PAGE_FORMAT`](_autosummary/astern.topics.html.md#astern.topics.PAGE_FORMAT)    | a new one rewrites every page once.                                                                                                                                  |
+| [`N_PROMPTS`](_autosummary/astern.topics.html.md#astern.topics.N_PROMPTS)      | How many first prompts stand for a session never judged...                                                                                                           |
+| [`PROMPT_CHARS`](_autosummary/astern.topics.html.md#astern.topics.PROMPT_CHARS)   |                                                                                                                                                                      |
+| [`PAGE_ITEMS`](_autosummary/astern.topics.html.md#astern.topics.PAGE_ITEMS)     | How many items of each kind a page lists (newest sessions first).                                                                                                    |
+| [`STATE_KEY`](_autosummary/astern.topics.html.md#astern.topics.STATE_KEY)      | The key, in the `topics` store, of what the last grouping read (not a topic).                                                                                        |
+
+### Functions
+
+| [`page`](_autosummary/astern.topics.html.md#astern.topics.page)(topic, members, \*[, items])              | The markdown page of a topic: what it is about, decisions, what may be open, sources.                                                                                                                                                  |
+|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`refresh_topics`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics)(\*[, store, write, since, ...]) | Group sessions into topics and rewrite the page of every topic that changed.                                                                                                                                                           |
+| [`rename`](_autosummary/astern.topics.html.md#astern.topics.rename)(topic_id, name, \*[, store])            | Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). |
+| [`stored_topics`](_autosummary/astern.topics.html.md#astern.topics.stored_topics)(store)                           | The stored topics by id (the grouping's own state left out).                                                                                                                                                                           |
+
+### astern.topics.DFLT_THRESHOLD *= 0.2*
+
+Mean tf-idf cosine at or above which two groups of sessions are one topic.
+
+### astern.topics.MATCH_KEPT *= 0.5*
+
+A new group can take a stored topic’s id only when it holds at least this share of
+the topic’s sessions (so a topic that grows keeps its id and name); see `_match`.
+
+### astern.topics.MAX_DF *= 0.4*
+
+A term in more than this share of the sessions is left out of the grouping (a brief
+most sessions start from); a theme bigger than this loses its shared words…
+
+### astern.topics.MIN_DF_CUT *= 5*
+
+… once it is in more sessions than this (a small corpus keeps every term).
+
+### astern.topics.MIN_MEMBERS *= 2*
+
+Fewer sessions than this are not a topic.
+
+### astern.topics.N_PROMPTS *= 3*
+
+How many first prompts stand for a session never judged…
+
+### astern.topics.PAGE_FORMAT *= 2*
+
+a new one rewrites every page once.
+
+* **Type:**
+  The page’s format
+
+### astern.topics.PAGE_ITEMS *= 12*
+
+How many items of each kind a page lists (newest sessions first).
+
+### astern.topics.PAIR_FLOOR *= 0.25*
+
+Pairs this fraction of `threshold` alike or more are kept for the averages (weaker
+ones count as 0): near-exact average linkage, without every faint pair in memory.
+
+### astern.topics.PROMPT_CHARS *= 400*
+
+… and how much of each (a long brief should not outweigh the title).
+
+### astern.topics.STATE_KEY *= '_state'*
+
+The key, in the `topics` store, of what the last grouping read (not a topic).
+
+### astern.topics.page(topic, members, `*`, items=12)
+
+The markdown page of a topic: what it is about, decisions, what may be open,
+sources. A problem is listed as possibly open when a session left it unsolved and
+no session of the topic solved it.
+
+```pycon
+>>> print(page({'id': 't-1', 'name': 'CI', 'terms': ['lockfil']},
+...            [{'sid': 'abcdef123', 'title': 'Fix CI', 'home': 'claude', 'ended_at': '2026-09-01T10:00:00Z',
+...              'goals': ['unred CI'], 'decisions': ['pin uv'], 'open_questions': ['flaky'], 'solved': ['flaky']}]))
+# CI
+
+1 session, last 2026-09-01. Terms: lockfil.
+
+## Decisions
+
+- pin uv (`abcdef12`)
+
+## Possibly open
+
+- none recorded
+
+## Sources
+
+- `abcdef12` 2026-09-01 Fix CI (claude): unred CI
+
+`astern show <id>` opens a session.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### astern.topics.refresh_topics(`*`, store=None, write=None, since=None, threshold=0.2, embedder=None, min_members=2, max_df=0.4, dry_run=False)
+
+Group sessions into topics and rewrite the page of every topic that changed.
+
+`since` (an ISO date) keeps sessions that ended after it. Returns the topics, the
+ids whose page was rewritten, and the ids that no longer have enough sessions
+(`dropped`: their record is kept, marked `active: False`, so a rename survives
+their return). `dry_run` groups and returns without storing or writing anything:
+a one-off `since` or `threshold` would otherwise rewrite the stored topics, and
+the next regular run rewrite them back. When nothing the grouping reads changed
+since the last run (`skipped: True`), nothing is regrouped.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.topics.rename(topic_id, name, `*`, store=None)
+
+Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). The page is rewritten at the next [`refresh_topics()`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.topics.stored_topics(store)
+
+The stored topics by id (the grouping’s own state left out).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 
 # _autosummary/astern.turns.html.md
@@ -4639,18 +4873,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 16:21 UTC** from commit 31f9861 on branch main, for **astern 0.0.56** (from pyproject.toml).
+This documentation was built on **2026-12-20 16:49 UTC** from commit 97f2847 on branch main, for **astern 0.0.57** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.56) is behind the latest release on PyPI (0.0.57): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 31f986132af3d19f8b057979d1ad540f4073dd92 |
+| Commit              | 97f2847ed9085d448d15d648e8d84a963303742a |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4661,9 +4893,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50649379262                                                                   |
+| Run          | 50652429898                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 31f986132af3d19f8b057979d1ad540f4073dd92 (in the history of the built commit) |
+| Event commit | 97f2847ed9085d448d15d648e8d84a963303742a (in the history of the built commit) |
 
 ## Tools
 
@@ -4688,13 +4920,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.57, newer than the documented version (0.0.56).
+Latest release: 0.0.57, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 31f986132af3d19f8b057979d1ad540f4073dd92
+git checkout 97f2847ed9085d448d15d648e8d84a963303742a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

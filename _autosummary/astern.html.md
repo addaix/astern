@@ -44,5 +44,6 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`store`](astern.store.html.md#module-astern.store)             | Where records, findings and the ledger live: one directory, several JSON stores.            |
 | [`timeledger`](astern.timeledger.html.md#module-astern.timeledger)   | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
 | [`tools`](astern.tools.html.md#module-astern.tools)             | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
+| [`topics`](astern.topics.html.md#module-astern.topics)           | Living topic pages: sessions grouped by topic, one short page each, kept current.           |
 | [`turns`](astern.turns.html.md#module-astern.turns)             | From raw transcript records to one record per user→assistant turn, plus session meta.       |
 | [`views`](astern.views.html.md#module-astern.views)             | The compressed markdown a judge reads instead of a transcript.                              |

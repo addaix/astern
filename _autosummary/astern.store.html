@@ -111,6 +111,7 @@
 <li class="toctree-l3 current"><a class="current reference internal" href="#">astern.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.timeledger.html">astern.timeledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.tools.html">astern.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.topics.html">astern.topics</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.turns.html">astern.turns</a></li>
 <li class="toctree-l3"><a class="reference internal" href="astern.views.html">astern.views</a></li>
 </ul>
@@ -160,6 +161,8 @@ tests, an S3 store when the corpus outgrows a laptop.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;candidate</span> <span class="pre">id&gt;</span></code>          cross-session recurring patterns (<a class="reference internal" href="astern.recurring.html#module-astern.recurring" title="astern.recurring"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.recurring</span></code></a>): score, detector spec, status, issue link</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">events</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;source&gt;/&lt;event</span> <span class="pre">id&gt;</span></code>     records another tool delivers (<a class="reference internal" href="astern.spend.html#module-astern.spend" title="astern.spend"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.spend</span></code></a> writes <code class="docutils literal notranslate"><span class="pre">spend/&lt;time&gt;-&lt;scope&gt;-&lt;id&gt;-&lt;level&gt;</span></code>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">levels</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;source&gt;/&lt;scope&gt;/&lt;id&gt;</span></code>   the level each watched thing is at, so an event is written once per crossing</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">topics</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;topic</span> <span class="pre">id&gt;</span></code>              a topic’s members, names and digest (<a class="reference internal" href="astern.topics.html#module-astern.topics" title="astern.topics"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.topics</span></code></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pages</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;topic</span> <span class="pre">id&gt;</span></code>              a topic’s living page, markdown (<code class="docutils literal notranslate"><span class="pre">.md</span></code> on disk, a <code class="docutils literal notranslate"><span class="pre">str</span></code> value)</p></li>
 </ul>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">MemoryStore</span><span class="p">()</span>
 </span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="o">.</span><span class="n">sessions</span><span class="p">[</span><span class="s1">'abc'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'title'</span><span class="p">:</span> <span class="s1">'x'</span><span class="p">};</span> <span class="n">s</span><span class="o">.</span><span class="n">sessions</span><span class="p">[</span><span class="s1">'abc'</span><span class="p">][</span><span class="s1">'title'</span><span class="p">]</span>
@@ -245,7 +248,7 @@ tests, an S3 store when the corpus outgrows a laptop.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8f83b1af"></script>
+<script src="../_static/documentation_options.js?v=2bfb35b6"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -34,10 +34,11 @@
 - [astern.store](_autosummary/astern.store.html.md): Where records, findings and the ledger live: one directory, several JSON stores.
 - [astern.timeledger](_autosummary/astern.timeledger.html.md): Time ledger: where the owner’s time and the agents’ time went, per bucket, over a window.
 - [astern.tools](_autosummary/astern.tools.html.md): The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.
+- [astern.topics](_autosummary/astern.topics.html.md): Living topic pages: sessions grouped by topic, one short page each, kept current.
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 16:21 UTC from commit 31f9861 on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 16:49 UTC from commit 97f2847 on branch main, for astern ...
 
 ## Optional
 

@@ -1,0 +1,31 @@
+astern.topics
+=============
+
+.. automodule:: astern.topics
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_MEMBERS
+      DFLT_THRESHOLD
+      MAX_DF
+      MIN_DF_CUT
+      MATCH_KEPT
+      PAIR_FLOOR
+      PAGE_FORMAT
+      N_PROMPTS
+      PROMPT_CHARS
+      PAGE_ITEMS
+      STATE_KEY
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      page
+      refresh_topics
+      rename
+      stored_topics
+   

@@ -30,5 +30,8 @@ astern.tools
       spend_events
       sync
       time_ledger
+      topic_page
+      topic_rename
+      topics
       why
    
