@@ -32,6 +32,7 @@ from astern import provenance as _prov
 from astern import recurring as _recurring
 from astern import refresh as _refresh
 from astern import report as _report
+from astern import spend as _spend
 from astern import timeledger as _timeledger
 from astern import views as _views
 from astern.grep import DFLT_ROLES, grep_sessions
@@ -1410,6 +1411,31 @@ def chatgpt_import(
     return _chatgpt.ingest(export, folder=folder)
 
 
+def spend(
+    *,
+    store: str | Store | None = None,
+    settings: str | None = None,
+    now: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Check recent sessions and projects against the spend thresholds (warn and hard).
+
+    Thresholds come from the ``spend`` section of the settings (``settings``: a JSON
+    file; default ``$ASTERN_SETTINGS``, else ``~/.config/astern/settings.json``; see
+    :mod:`astern.spend`). Each crossing writes one event under ``<store>/events/spend/``
+    for a notifier to deliver, and is not repeated until its level clears.
+    """
+    return _spend.check(store=store, settings=settings, now=now, dry_run=dry_run)
+
+
+def spend_events(
+    *, store: str | Store | None = None, since: str | None = None, limit: int = 50
+) -> dict[str, Any]:
+    """The spend events written so far, newest first (``since``: an ISO time)."""
+    out = _spend.events(store=store, since=since, limit=limit)
+    return {"n": len(out), "events": out}
+
+
 _dispatch_config: dict[str, Any] = {}
 
 _dispatch_funcs = [
@@ -1443,4 +1469,6 @@ _dispatch_funcs = [
     why,
     entire_enable,
     entire_status,
+    spend,
+    spend_events,
 ]

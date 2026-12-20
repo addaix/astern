@@ -6,8 +6,9 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 
 Three verbs, all plain functions (``astern.tools`` re-exports them):
 
-- :func:`refresh` — ``sync`` over every home, then the incremental index build, then
-  :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
+- :func:`refresh` — ``sync`` over every home, the spend-threshold check
+  (:mod:`astern.spend`, when thresholds are configured), then the incremental index
+  build, then :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
   the scheduler's failure handling sees a non-zero exit).
 - :func:`status` — newest sync, newest index build, and their ages; read-only.
 - :func:`install_schedule` — register the shipped ``astern-refresh`` intent with
@@ -126,16 +127,26 @@ def status(
 def refresh(
     *,
     index: bool = True,
+    spend: bool = True,
+    settings: str | None = None,
     max_age_hours: float = DFLT_MAX_AGE_HOURS,
     store: str | Store | None = None,
 ) -> dict[str, Any]:
     """``sync`` every home, then rebuild the recall index (incremental); raise if stale after.
 
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
+    ``spend`` runs the spend-threshold check (:mod:`astern.spend`) after the sync, when
+    the settings (``settings``, a JSON file; default ``~/.config/astern/settings.json``)
+    configure any threshold; its crossings become events, see ``astern spend-events``.
     """
+    from astern import spend as _spend
     from astern import tools
 
     out = {"sync": _summarize(tools.sync(store=store))}
+    if spend:
+        checked = _spend.check(store=store, settings=settings)
+        if checked["configured"]:
+            out["spend"] = checked
     if index:
         out["index"] = tools.index(store=store)
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)

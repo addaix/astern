@@ -103,6 +103,18 @@ Every lens run goes through the **ledger**: one entry per session, keyed on the 
 
 A heuristic lens (`kind='H'`) costs nothing, so paying for `full` on every source change is fine. The ledger earns its keep on the LLM lenses (`kind='L'`): a resumed session must not pay again for turns it already paid for, and `astern sync` never re-reads a transcript whose size and mtime it already has on file.
 
+## Spend thresholds — a runaway session, noticed while it runs
+
+Set a warning and a hard level, in tokens or estimated cost, per session or per project, in the `spend` section of `~/.config/astern/settings.json` (or `$ASTERN_SETTINGS`):
+
+```json
+{"spend": {"session": {"warn": {"tokens": 20000000}, "hard": {"tokens": 60000000}},
+           "project": {"warn": {"cost_usd": 50}},
+           "prices": {"claude-opus-*": {"input_tokens": 15, "output_tokens": 75}}}}
+```
+
+`astern spend` (and `astern refresh`, after each sync) compares the running totals of the sessions active in the last `window_hours` (24 by default; a session's subagents count toward it) and of each project's turns in that window to those levels. Each crossing writes **one event** under `~/.local/share/astern/events/spend/`, not repeated until the level clears; `astern spend-events` lists them. Delivering an event (a push, a message) is another tool's job: it reads that folder, or passes `notify=` to `astern.spend.check`. Prices are USD per million tokens, matched to the model by glob; a model without one is named in the event's `unpriced_models`. `projects` overrides either level per project.
+
 ## Tracing a line back to the session
 
 ```bash
@@ -144,7 +156,7 @@ astern entire-status --repo .              # is it enabled here, and is it safe?
 
 ## Where things live
 
-The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see "Every home" above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
+The store is `dol`-backed JSON files under `~/.local/share/astern/` (`sessions`, `turns`, `findings`, `ledger`, `judgments`, `candidates`, `events`, `levels`) — override with `$ASTERN_DATA_DIR` to keep an experiment out of the real store. `sync` and `grep` read every home by default (see "Every home" above); `$ASTERN_HOME` pins one. Both are seams: any `MutableMapping` serves as a store, and `homes()` takes a single dir, an iterable of dirs, `None` (the one default home) or `'all'`.
 
 ## The seams
 
