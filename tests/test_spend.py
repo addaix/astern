@@ -72,7 +72,9 @@ def test_crossing_once_then_escalate_then_clear_then_cross_again(store):
     # grow to hard: one hard event
     store.turns["a"] = store.turns["a"] + [_turn("2026-09-02T11:30:00Z", 1000)]
     out = sp.check(store=store, settings=cfg, now=NOW)
-    assert [(e["level"], e["previous_level"]) for e in out["events"]] == [("hard", "warn")]
+    assert [(e["level"], e["previous_level"]) for e in out["events"]] == [
+        ("hard", "warn")
+    ]
     # thresholds raised: the level clears without an event
     hi = {"session": {"warn": {"tokens": 10_000}}}
     assert sp.check(store=store, settings=hi, now=NOW)["events"] == []
@@ -181,9 +183,13 @@ def test_on_disk_store_and_refresh_runs_the_check(tmp_path, monkeypatch):
     _session(store, "a", [_turn("2026-09-02T10:00:00Z", 600)])
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"spend": {"session": {"warn": {"tokens": 100}}}}))
-    monkeypatch.setattr(tools, "sync", lambda **kw: r.stamp("synced_at", store=kw["store"]) or {})
+    monkeypatch.setattr(
+        tools, "sync", lambda **kw: r.stamp("synced_at", store=kw["store"]) or {}
+    )
     monkeypatch.setattr(sp, "datetime", _Frozen)
-    monkeypatch.setattr(tools, "index", lambda **kw: r.stamp("indexed_at", store=kw["store"]) or {})
+    monkeypatch.setattr(
+        tools, "index", lambda **kw: r.stamp("indexed_at", store=kw["store"]) or {}
+    )
     out = r.refresh(store=str(tmp_path / "store"), settings=str(settings))
     assert [e["id"] for e in out["spend"]["events"]] == ["a"]
     assert (tmp_path / "store" / "events" / "spend").is_dir()
@@ -202,7 +208,9 @@ class _Frozen(sp.datetime):
 
 def test_a_quiet_project_clears_so_its_next_crossing_is_heard(store):
     cfg = {"project": {"warn": {"tokens": 1000}}}
-    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == [
+        "p"
+    ]
     # two days later nothing ran: the level clears without an event
     assert sp.check(store=store, settings=cfg, now="2026-09-04T12:00:00Z")["events"] == []
     assert store.levels["spend/project/p"]["level"] is None
@@ -218,10 +226,18 @@ def test_bad_settings_cannot_stop_the_refresh(tmp_path, monkeypatch):
 
     calls = []
     monkeypatch.setattr(
-        tools, "sync", lambda **kw: calls.append("sync") or r.stamp("synced_at", store=kw["store"]) or {}
+        tools,
+        "sync",
+        lambda **kw: (
+            calls.append("sync") or r.stamp("synced_at", store=kw["store"]) or {}
+        ),
     )
     monkeypatch.setattr(
-        tools, "index", lambda **kw: calls.append("index") or r.stamp("indexed_at", store=kw["store"]) or {}
+        tools,
+        "index",
+        lambda **kw: (
+            calls.append("index") or r.stamp("indexed_at", store=kw["store"]) or {}
+        ),
     )
     bad = tmp_path / "settings.json"
     bad.write_text(json.dumps({"spend": {"sesion": {}}}))
@@ -233,15 +249,28 @@ def test_bad_settings_cannot_stop_the_refresh(tmp_path, monkeypatch):
 def test_project_override_merges_per_level_and_null_switches_off(store):
     cfg = {
         "session": {"warn": {"tokens": 100}, "hard": {"tokens": 100_000}},
-        "projects": {"p": {"session": {"hard": {"tokens": 1_000_000}}}, "q": {"session": None}},
+        "projects": {
+            "p": {"session": {"hard": {"tokens": 1_000_000}}},
+            "q": {"session": None},
+        },
     }
     out = sp.check(store=store, settings=cfg, now=NOW)
     assert [(e["id"], e["level"]) for e in out["events"]] == [("a", "warn")]  # b is off
     assert out["events"][0]["limits"]["hard"] == {"tokens": 1_000_000}
-    off_warn = {"session": {"warn": {"tokens": 100}}, "projects": {"p": {"session": {"warn": None}}}}
-    assert [e["id"] for e in sp.check(store=MemoryStore(), settings=off_warn)["events"]] == []
+    off_warn = {
+        "session": {"warn": {"tokens": 100}},
+        "projects": {"p": {"session": {"warn": None}}},
+    }
+    assert [
+        e["id"] for e in sp.check(store=MemoryStore(), settings=off_warn)["events"]
+    ] == []
     with pytest.raises(ValueError, match=r"projects\.p\.session \(merged\).*below warn"):
-        sp.load_settings({"session": {"warn": {"tokens": 100}}, "projects": {"p": {"session": {"hard": {"tokens": 50}}}}})
+        sp.load_settings(
+            {
+                "session": {"warn": {"tokens": 100}},
+                "projects": {"p": {"session": {"hard": {"tokens": 50}}}},
+            }
+        )
 
 
 def test_removing_a_scope_clears_its_levels(store):
@@ -249,7 +278,9 @@ def test_removing_a_scope_clears_its_levels(store):
     assert len(sp.check(store=store, settings=cfg, now=NOW)["events"]) == 3
     sp.check(store=store, settings={"project": {"warn": {"tokens": 1}}}, now=NOW)
     assert store.levels["spend/session/a"]["level"] is None
-    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["a"]
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == [
+        "a"
+    ]
 
 
 def test_names_that_look_alike_keep_their_own_state():
@@ -264,7 +295,12 @@ def test_names_that_look_alike_keep_their_own_state():
 def test_cost_prices_every_named_kind_and_unknown_kinds_are_refused(store):
     prices = {"claude-opus-*": {"input_tokens": 10.0, "output_tokens": 50.0}}
     store.turns["b"] = [_turn("2026-09-02T11:00:00Z", 1000, out=1000)]
-    t = sp.totals(store, since=sp._when("2026-09-01T12:00:00Z"), token_keys=["output_tokens"], prices=prices)
+    t = sp.totals(
+        store,
+        since=sp._when("2026-09-01T12:00:00Z"),
+        token_keys=["output_tokens"],
+        prices=prices,
+    )
     assert t["session"]["b"]["tokens"] == 1000
     assert t["session"]["b"]["cost_usd"] == pytest.approx((1000 * 10 + 1000 * 50) / 1e6)
     with pytest.raises(ValueError, match="unknown token kind"):
@@ -276,7 +312,11 @@ def test_cost_prices_every_named_kind_and_unknown_kinds_are_refused(store):
 def test_naive_now_is_utc(store):
     from datetime import datetime
 
-    out = sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=datetime(2026, 9, 2, 12))
+    out = sp.check(
+        store=store,
+        settings={"session": {"warn": {"tokens": 1000}}},
+        now=datetime(2026, 9, 2, 12),
+    )
     assert out["window"]["until"] == NOW
 
 
@@ -286,12 +326,17 @@ def test_orphan_subagent_rolls_up_and_missing_ended_at_falls_back_to_turns():
     _session(s, "noend", [_turn("2026-09-02T10:00:00Z", 700)])
     s.sessions["noend"]["ended_at"] = s.sessions["noend"]["started_at"] = ""
     t = sp.totals(s, since=sp._when("2026-09-01T12:00:00Z"))
-    assert set(t["session"]) == {"absent", "noend"} and t["session"]["absent"]["tokens"] == 500
+    assert (
+        set(t["session"]) == {"absent", "noend"}
+        and t["session"]["absent"]["tokens"] == 500
+    )
     assert t["session"]["absent"]["project"] == "p"
 
 
 def test_session_events_say_the_window_only_chose_them(store):
-    (e,) = sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)["events"]
+    (e,) = sp.check(
+        store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW
+    )["events"]
     assert "window" not in e and e["recent_within"]["hours"] == 24.0
     assert e["figures"]["counted"].startswith("whole session")
 
@@ -318,7 +363,9 @@ def test_a_settings_file_lends_only_its_spend_section(tmp_path):
     f = tmp_path / "settings.json"
     f.write_text(json.dumps({"homes": ["x"]}))
     assert sp.load_settings(str(f)) == {}
-    f.write_text(json.dumps({"homes": ["x"], "spend": {"session": {"warn": {"tokens": 1}}}}))
+    f.write_text(
+        json.dumps({"homes": ["x"], "spend": {"session": {"warn": {"tokens": 1}}}})
+    )
     assert sp.load_settings(str(f)) == {"session": {"warn": {"tokens": 1}}}
 
 
@@ -333,7 +380,11 @@ def test_empty_and_underscore_project_names_keep_their_own_state():
 
 def test_unconfiguring_clears_levels_so_the_next_crossing_is_heard(store):
     cfg = {"project": {"warn": {"tokens": 1000}}}
-    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == [
+        "p"
+    ]
     sp.check(store=store, settings={}, now=NOW)
     assert store.levels["spend/project/p"]["level"] is None
-    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == [
+        "p"
+    ]

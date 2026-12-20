@@ -120,11 +120,13 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
         # a file holds the whole app's settings: only its ``spend`` section is ours
         section = whole.get(SECTION) or {}
     elif isinstance(settings, Mapping):
-        section = settings[SECTION] if SECTION in settings else settings
+        section = settings.get(SECTION, settings)
     else:
-        raise ValueError(f"spend settings must be a mapping, got {type(settings).__name__}")
+        raise ValueError(
+            f"spend settings must be a mapping, got {type(settings).__name__}"
+        )
     if not isinstance(section, Mapping):
-        raise ValueError("spend settings must be a mapping")
+        raise ValueError("spend settings must be a mapping")  # noqa: TRY004  one ValueError family for settings
     _validate(section)
     return dict(section)
 
@@ -135,9 +137,15 @@ def _validate(section: Mapping[str, Any]) -> None:
         raise ValueError(
             f"spend: unknown key(s) {sorted(unknown)} (known: {sorted(_SETTING_KEYS)})"
         )
-    for key, kind in (("projects", Mapping), ("prices", Mapping), ("token_keys", (list, tuple))):
+    for key, kind in (
+        ("projects", Mapping),
+        ("prices", Mapping),
+        ("token_keys", (list, tuple)),
+    ):
         if section.get(key) is not None and not isinstance(section[key], kind):
-            raise ValueError(f"spend.{key}: expected a {'mapping' if kind is Mapping else 'list'}")
+            raise ValueError(
+                f"spend.{key}: expected a {'mapping' if kind is Mapping else 'list'}"
+            )
     for scope in SCOPES:
         where = f"spend.{scope}"
         _validate_levels(section.get(scope) or {}, where=where)
@@ -154,7 +162,9 @@ def _validate(section: Mapping[str, Any]) -> None:
             _check_order(_levels_for(section, scope, name), where=where + " (merged)")
     for pattern, price in (section.get("prices") or {}).items():
         if not isinstance(price, Mapping):
-            raise ValueError(f"spend.prices.{pattern}: expected a mapping of token kind to USD")
+            raise ValueError(
+                f"spend.prices.{pattern}: expected a mapping of token kind to USD"
+            )  # noqa: TRY004  one ValueError family for settings
         for k, v in price.items():
             if k not in TOKEN_KEYS:
                 raise ValueError(
@@ -171,22 +181,28 @@ def _validate(section: Mapping[str, Any]) -> None:
     if keys is not None and (
         isinstance(keys, str) or not all(isinstance(k, str) for k in keys) or not keys
     ):
-        raise ValueError("spend.token_keys: expected a non-empty list of usage field names")
+        raise ValueError(
+            "spend.token_keys: expected a non-empty list of usage field names"
+        )
 
 
 def _validate_levels(
     levels: Mapping[str, Any], *, where: str, allow_off: bool = False
 ) -> None:
     if not isinstance(levels, Mapping):
-        raise ValueError(f"{where}: expected a mapping of {LEVELS} to limits")
+        raise ValueError(f"{where}: expected a mapping of {LEVELS} to limits")  # noqa: TRY004  one ValueError family for settings
     bad = set(levels) - set(LEVELS)
     if bad:
-        raise ValueError(f"{where}: unknown level(s) {sorted(bad)} (known: {', '.join(LEVELS)})")
+        raise ValueError(
+            f"{where}: unknown level(s) {sorted(bad)} (known: {', '.join(LEVELS)})"
+        )
     for level, limits in levels.items():
         if limits is None and allow_off:
             continue  # a project override switching this level off
         if not isinstance(limits, Mapping) or not limits:
-            raise ValueError(f"{where}.{level}: expected a mapping like {{'tokens': 1e7}}")
+            raise ValueError(
+                f"{where}.{level}: expected a mapping like {{'tokens': 1e7}}"
+            )
         for metric, v in limits.items():
             if metric not in METRICS:
                 raise ValueError(
@@ -199,14 +215,18 @@ def _check_order(levels: Mapping[str, Any], *, where: str) -> None:
     warn, hard = levels.get("warn") or {}, levels.get("hard") or {}
     for metric in set(warn) & set(hard):
         if float(hard[metric]) < float(warn[metric]):
-            raise ValueError(f"{where}: hard {metric} ({hard[metric]}) is below warn ({warn[metric]})")
+            raise ValueError(
+                f"{where}: hard {metric} ({hard[metric]}) is below warn ({warn[metric]})"
+            )
 
 
 def _number(v: Any, *, where: str, allow_zero: bool = False) -> None:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         raise ValueError(f"{where}: expected a number, got {v!r}")
     if v < 0 or (v == 0 and not allow_zero):
-        raise ValueError(f"{where}: expected a {'non-negative' if allow_zero else 'positive'} number, got {v!r}")
+        raise ValueError(
+            f"{where}: expected a {'non-negative' if allow_zero else 'positive'} number, got {v!r}"
+        )
 
 
 def configured(section: Mapping[str, Any]) -> bool:
@@ -215,7 +235,9 @@ def configured(section: Mapping[str, Any]) -> bool:
         return True
     overrides = (section.get("projects") or {}).values()
     return any(
-        any(v is not None for v in (o.get(s) or {}).values()) for o in overrides for s in SCOPES
+        any(v is not None for v in (o.get(s) or {}).values())
+        for o in overrides
+        for s in SCOPES
     )
 
 
@@ -344,7 +366,9 @@ def totals(
     for sid, root in roots.items():
         if root not in recent:
             continue
-        project = (metas.get(root) or {}).get("project") or metas[sid].get("project") or ""
+        project = (
+            (metas.get(root) or {}).get("project") or metas[sid].get("project") or ""
+        )
         tally = sessions.setdefault(root, _Tally(token_keys, prices))
         tally.project = tally.project or project
         ptally = projects.setdefault(project, _Tally(token_keys, prices))
@@ -379,7 +403,9 @@ def totals(
 # --- crossings ----------------------------------------------------------------
 
 
-def level_of(figures: Mapping[str, Any], levels: Mapping[str, Any]) -> tuple[str | None, dict]:
+def level_of(
+    figures: Mapping[str, Any], levels: Mapping[str, Any]
+) -> tuple[str | None, dict]:
     """The highest level whose limits ``figures`` reach, and the metric that reached it.
 
     >>> level_of({'tokens': 50, 'cost_usd': 2.0}, {'warn': {'tokens': 40}, 'hard': {'cost_usd': 3}})
@@ -517,8 +543,10 @@ def check(
         for e in events:
             try:
                 notify(e)
-            except Exception as exc:  # delivery is not astern's job; never lose the event
-                errors.append({"event": f"{e['scope']}/{e['id']}/{e['level']}", "error": repr(exc)})
+            except Exception as exc:  # noqa: BLE001  delivery is another tool's: keep the event
+                errors.append(
+                    {"event": f"{e['scope']}/{e['id']}/{e['level']}", "error": repr(exc)}
+                )
     return {
         "configured": True,
         "window": window,
