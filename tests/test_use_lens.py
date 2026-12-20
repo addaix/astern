@@ -98,8 +98,8 @@ def test_lens_counts_skills_and_joins_spawns_to_their_results():
     _, f = _finding()
     ev = f["evidence"]
     assert ev["skills"] == {
-        "compact": {"tool": 0, "command": 1},
-        "ge": {"tool": 1, "command": 1},
+        "compact": {"tool": 0, "command": 1, "turns": [2]},
+        "ge": {"tool": 1, "command": 1, "turns": [0, 0]},
     }
     spawns = {s["tool_use_id"]: s for s in ev["spawns"]}
     assert (
@@ -229,3 +229,69 @@ def test_report_on_sessions_without_use_findings_is_empty_not_broken():
     agg = aggregate("use", {"s": []}, store=MemoryStore())
     assert agg["skills"] == [] and agg["agents"] == [] and agg["listing_size"]["n"] == 0
     assert "none" in render("use", {"s": []}, store=MemoryStore())
+
+
+def test_a_nested_spawn_is_joined_to_its_notification_in_the_top_level_transcript():
+    session, f = _finding()
+    nested_note = (
+        NOTE.replace("bg1", "nest1")
+        .replace("<tool-use-id>t3</tool-use-id>", "<tool-use-id>tn</tool-use-id>")
+        .replace("400", "900")
+    )
+    store = MemoryStore()
+    store.sessions["s"] = {
+        **session,
+        "kind": "session",
+        "agent_results": session["agent_results"]
+        + session_meta([_user("u9", nested_note)])["agent_results"],
+    }
+    store.sessions["agent-fg1"] = {"kind": "subagent", "parent_id": "s"}
+    # the subagent fg1 launched nest1 in the background: its own transcript holds only
+    # the launch
+    sub_recs = [
+        _user("v1", "go"),
+        _asst("b1", "n1", [_tool("tn", "Agent", {"prompt": "dig", "run_in_background": True})]),
+        _result("v2", "tn", {"agentId": "nest1", "status": "async_launched"}),
+        _asst("b2", "n2", [{"type": "text", "text": "launched"}]),
+    ]  # fmt: skip
+    sub_meta = {**session_meta(sub_recs), "session_id": "agent-fg1"}
+    sub = use(sub_meta, list(iter_turns(sub_recs)))[0]
+    (nest,) = sub["evidence"]["spawns"]
+    assert nest["runs"] == 0  # the subagent's own run cannot see the note
+    store.turns["agent-bg1"] = [{"usage": {"input_tokens": 300, "output_tokens": 20}}]
+    store.turns["agent-fg1"] = [{"usage": {"input_tokens": 1000, "output_tokens": 60}}]
+    store.turns["agent-nest1"] = [{"usage": {"input_tokens": 500, "output_tokens": 40}}]
+    agg = aggregate("use", {"s": [f], "agent-fg1": [sub]}, store=store)
+    gp = {r["type"]: r for r in agg["agents"]}["general-purpose"]
+    assert (gp["spawns"], gp["finished"], gp["runs"]) == (2, 2, 2)
+    assert gp["median_duration_s"] == 60
+    # shares are of the whole family: the session, fg1, bg1 and the nested nest1
+    family = 440 + 1060 + 320 + 540
+    shares = sorted([320 / family, 540 / family])
+    assert gp["median_share_of_session"] == pytest.approx(sum(shares) / 2)
+
+
+def test_tags_quoted_in_a_result_are_not_read_and_shell_notes_are_dropped():
+    quoted = (
+        "<task-notification><task-id>bg1</task-id><tool-use-id>t3</tool-use-id>"
+        "<status>completed</status><result>the reviewer quoted <usage><subagent_tokens>"
+        "1</subagent_tokens><tool_uses>1</tool_uses></usage> and "
+        "</task-notification> in its text</result><usage><subagent_tokens>98765"
+        "</subagent_tokens><tool_uses>4000</tool_uses><duration_ms>9</duration_ms>"
+        "</usage></task-notification>"
+    )
+    shell = (
+        "<task-notification><task-id>bsh1</task-id><status>completed</status>"
+        "<summary>Background command finished</summary></task-notification>"
+    )
+    (r,) = session_meta([_user("u1", quoted), _user("u2", shell)])["agent_results"]
+    assert (r["final_context_tokens"], r["tool_uses"], r["duration_ms"]) == (
+        98765,
+        4000,
+        9,
+    )
+
+
+def test_each_skill_points_at_the_turns_that_loaded_it():
+    _, f = _finding()
+    assert f["evidence"]["skills"]["ge"]["turns"] == [0, 0]

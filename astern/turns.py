@@ -556,7 +556,9 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     and a ``<task-notification>`` (a background run's totals, arriving later, as a user
     line or, mid-turn, as a queued-command attachment; the copies are merged; a run
     continued by ``SendMessage`` notifies again under the same ``task-id``, which is the
-    agent id). The token figure is Claude Code's own (``totalTokens`` /
+    agent id). Only notes with a ``<usage>`` block or a tool-use id are kept (a
+    background shell's note has neither), and nothing is read from a ``<result>``,
+    which may quote these very tags. The token figure is Claude Code's own (``totalTokens`` /
     ``subagent_tokens``): the size of the run's *last* API call, its final context, not
     what the run spent, which only the subagent's own transcript can say.
 
@@ -591,19 +593,26 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         text = _notification_text(m)
         if "<task-notification>" not in text:
             continue
+        # a subagent's result may quote these tags: read none of them from it
+        text = re.sub(r"<result>.*?</result>", " ", text, flags=re.DOTALL)
         for note in re.findall(
             r"<task-notification>.*?</task-notification>", text, re.DOTALL
         ):
+            usage = re.findall(r"<usage>.*?</usage>", note, re.DOTALL)
+            tool_use_id = _tag(note, "tool-use-id")
+            if not usage and not tool_use_id:
+                continue  # a background shell or monitor, not a subagent run
+            figures = usage[-1] if usage else ""
             r = {
-                "tool_use_id": _tag(note, "tool-use-id"),
+                "tool_use_id": tool_use_id,
                 "agent_id": _tag(note, "task-id"),
                 "agent_type": "",
                 "status": _tag(note, "status"),
                 "final_context_tokens": _int(
-                    _tag(note, "subagent_tokens", "total_tokens")
+                    _tag(figures, "subagent_tokens", "total_tokens")
                 ),
-                "tool_uses": _int(_tag(note, "tool_uses")),
-                "duration_ms": _int(_tag(note, "duration_ms")),
+                "tool_uses": _int(_tag(figures, "tool_uses")),
+                "duration_ms": _int(_tag(figures, "duration_ms")),
                 "model": "",
                 "source": "notification",
             }

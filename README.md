@@ -44,7 +44,7 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 | `episodes` | Which runs of consecutive turns share one topic (the grain `astern recall` indexes)? | H |
 | `hooks` | Which hooks fired, which blocked, and did the session act on the blocks? | H |
 | `reach` | Which packages did each session work on, read, run or load a skill from? | H |
-| `use` | Which skills were loaded (by the model or by a slash command), which listed skills never were, and per sub-agent type: spawns, runs, median duration, and what it spent and its share of the session when its transcript was synced (`astern report use`) | H |
+| `use` | Which skills were loaded (by the model or by a slash command), which listed skills never were, and per sub-agent type: spawns, runs, median duration, and what it spent and its share of the session's whole family when its transcript was synced (`astern report use`) | H |
 
 **Planned** (designed in the plan, not yet in the registry; `astern lenses` will not list them):
 

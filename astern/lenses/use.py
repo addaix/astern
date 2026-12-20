@@ -57,7 +57,7 @@ AGENT_TOOLS = ("Agent", "Task")
 DFLT_AGENT_TYPE = "general-purpose"
 
 
-def _merge_result(spawn: dict[str, Any], result: dict[str, Any]) -> None:
+def merge_result(spawn: dict[str, Any], result: dict[str, Any]) -> None:
     """Fold one result into its spawn. A launch gives the agent id; each run's result
     (the foreground result, or a notification, one more per ``SendMessage``
     continuation) adds its tool uses and duration; the final context and the status
@@ -83,7 +83,9 @@ def use(
     session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
 ) -> list[dict[str, Any]]:
     """Skills loaded and sub-agents spawned, with what Claude Code reported of each run."""
-    skills: dict[str, dict[str, int]] = defaultdict(lambda: {"tool": 0, "command": 0})
+    skills: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"tool": 0, "command": 0, "turns": []}
+    )
     spawns: dict[str, dict[str, Any]] = {}
     own = 0
     for t in turns:
@@ -91,9 +93,11 @@ def use(
         own += sum(int(usage.get(k) or 0) for k in TOKEN_KEYS)
         for name in t.get("commands") or []:
             skills[name]["command"] += 1
+            skills[name]["turns"].append(t.get("index"))
         for tc in t.get("tools") or []:
             if tc.get("name") == "Skill" and tc.get("digest"):
                 skills[tc["digest"]]["tool"] += 1
+                skills[tc["digest"]]["turns"].append(t.get("index"))
             elif tc.get("name") in AGENT_TOOLS:
                 typ = tc.get("subagent_type") or ""
                 spawns[tc.get("id") or f"anon{len(spawns)}"] = {
@@ -117,7 +121,7 @@ def use(
         )
         if spawn is None:
             continue  # a SendMessage to an agent this transcript did not spawn
-        _merge_result(spawn, r)
+        merge_result(spawn, r)
         if spawn.get("agent_id"):
             by_agent[spawn["agent_id"]] = spawn
     for s in spawns.values():
