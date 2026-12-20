@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Spend thresholds (#92): `astern spend` checks the sessions active in a window, and each project's turns in it, against a `warn` and a `hard` level in tokens or estimated cost from the `spend` section of `~/.config/astern/settings.json`; each crossing writes one event under `<store>/events/spend/`, not repeated until the level clears, for another tool to deliver (`notify=` callback or the folder). `astern refresh` runs the check after its sync and index (a bad settings file cannot stop either); `astern spend-events` lists the events.
+
 ### Changed
 
 - `astern recall` no longer searches the `skills` and `reports` corpora, and its `companions` keyword is gone (#75). Fused at weight 0.5 their best score always sat under the selector's cutoff (none appeared in real recalls), and a search of their own would always return their top hit, since `ir` has no relevance floor for a single corpus. The docs said recall "reaches" them; it did not.

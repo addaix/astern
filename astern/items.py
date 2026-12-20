@@ -62,6 +62,15 @@ DFLT_OWNER_WINDOW_MIN = 5
 _NUMBER_RE = re.compile(r"\d+")
 
 
+def turn_model(turn: Mapping[str, Any]) -> str:
+    """The model a turn's tokens are filed under: its first model, else ``unknown``.
+
+    >>> turn_model({'models': ['m1', 'm2']}), turn_model({})
+    ('m1', 'unknown')
+    """
+    return (turn.get("models") or ["unknown"])[0] or "unknown"
+
+
 def _iso(ts: str) -> datetime | None:
     try:
         return datetime.fromisoformat((ts or "").replace("Z", "+00:00"))
@@ -189,7 +198,7 @@ def item_record(
                 continue
             stamps.append(when)
             usage = turn.get("usage") or {}
-            model = (turn.get("models") or ["unknown"])[0]
+            model = turn_model(turn)
             for k in TOKEN_KEYS:
                 tokens[model][k] += int(usage.get(k) or 0)
             tokens[model]["api_calls"] += int(usage.get("api_calls") or 0)

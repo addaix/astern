@@ -1,0 +1,576 @@
+"""Spend thresholds: a warning level and a hard level per session or per project.
+
+``astern`` already reads token use per session, but a runaway session used to be
+noticed only in a later report. :func:`check` compares the running totals of live and
+recent sessions, and of each project over a window, to thresholds from the settings,
+and writes **one event per crossing**. An event is not repeated until the level clears:
+``none → warn`` emits ``warn``, ``warn → hard`` emits ``hard``, ``none → hard`` emits
+``hard`` once; falling back below a level clears it silently, so a later crossing emits
+again.
+
+Delivery is another tool's job. Events are JSON files under ``<store>/events/spend/``
+that any notifier can read, and :func:`check` takes a ``notify=`` callback called once
+per new event. ``astern refresh`` runs the check after sync and index when thresholds
+are configured.
+
+Settings (the ``spend`` section of ``$ASTERN_SETTINGS``, else
+``$XDG_CONFIG_HOME/astern/settings.json``, else ``~/.config/astern/settings.json``; or
+pass the mapping as ``settings=``)::
+
+    {"spend": {
+      "window_hours": 24,                 # recent sessions, and the project window
+      "session": {"warn": {"tokens": 2e7}, "hard": {"tokens": 6e7}},
+      "project": {"warn": {"cost_usd": 50}},
+      "projects": {"astern": {"session": {"hard": {"tokens": 1e8}}},   # merged per level;
+                   "scratch": {"session": {"warn": null}, "project": null}},  # null = off
+      "prices": {"claude-opus-*": {"input_tokens": 15, "output_tokens": 75,
+                                   "cache_creation_input_tokens": 18.75,
+                                   "cache_read_input_tokens": 1.5}},   # USD per million
+      "token_keys": ["input_tokens", "output_tokens",
+                     "cache_creation_input_tokens", "cache_read_input_tokens"]
+    }}
+
+A level is crossed when any of its metrics (``tokens``, ``cost_usd``) reaches its
+limit. A session's total is the whole session, its subagents and workflows included;
+a project's is every turn of the project whose timestamp falls in the window. Cost is
+an estimate from ``prices`` (USD per million tokens of each usage kind it names, matched
+to the model by ``fnmatch``); a model with no price adds nothing and is named in the
+event's ``unpriced_models``. A session's figures also carry Claude Code's own
+``reported_cost_usd`` when its transcript has one. A project with no turn left in the
+window clears its level.
+
+>>> from astern.store import MemoryStore
+>>> s = MemoryStore()
+>>> s.sessions['a'] = {'project': 'p', 'ended_at': '2026-09-01T10:00:00Z'}
+>>> s.turns['a'] = [{'timestamp': '2026-09-01T10:00:00Z', 'models': ['m'],
+...                  'usage': {'input_tokens': 900, 'output_tokens': 200}}]
+>>> cfg = {'session': {'warn': {'tokens': 1000}}}
+>>> out = check(store=s, settings=cfg, now='2026-09-01T12:00:00Z')
+>>> [(e['scope'], e['id'], e['level'], e['figures']['tokens']) for e in out['events']]
+[('session', 'a', 'warn', 1100)]
+>>> check(store=s, settings=cfg, now='2026-09-01T12:00:00Z')['events']  # not repeated
+[]
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timedelta, timezone
+from fnmatch import fnmatchcase
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, unquote
+
+from astern.items import TOKEN_KEYS, turn_model
+from astern.store import Store, mk_store
+
+SECTION = "spend"
+LEVELS = ("warn", "hard")  # in rising order
+METRICS = ("tokens", "cost_usd")
+SCOPES = ("session", "project")
+DFLT_WINDOW_HOURS = 24.0
+PRICE_UNIT = 1_000_000  # prices are USD per this many tokens
+EVENT_KIND = "spend_threshold"
+_SETTING_KEYS = {"window_hours", "token_keys", "prices", "projects", *SCOPES}
+
+Notify = Callable[[dict[str, Any]], Any]
+
+
+# --- settings -----------------------------------------------------------------
+
+
+def settings_path() -> Path:
+    """``$ASTERN_SETTINGS`` → ``$XDG_CONFIG_HOME/astern/settings.json`` → ``~/.config/...``."""
+    env = os.environ.get("ASTERN_SETTINGS")
+    if env:
+        return Path(env).expanduser()
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base).expanduser() / "astern" / "settings.json"
+
+
+def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dict:
+    """The validated ``spend`` section; ``{}`` when nothing is configured.
+
+    ``settings`` is the section itself, a whole settings mapping holding a ``spend``
+    key, a path to a JSON file, or ``None`` for :func:`settings_path` (absent → ``{}``).
+
+    >>> load_settings({'spend': {'session': {'warn': {'tokens': 5}}}})['session']
+    {'warn': {'tokens': 5}}
+    >>> load_settings({'session': {'warn': {'tokn': 5}}})
+    Traceback (most recent call last):
+    ...
+    ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
+    """
+    if settings is None or isinstance(settings, (str, Path)):
+        p = Path(settings).expanduser() if settings is not None else settings_path()
+        if not p.exists():
+            if settings is not None:
+                raise FileNotFoundError(f"astern settings file not found: {p}")
+            return {}
+        try:
+            whole = json.loads(p.read_text())
+        except ValueError as e:
+            raise ValueError(f"astern settings file {p} is not valid JSON: {e}") from e
+        if not isinstance(whole, Mapping):
+            raise ValueError(f"astern settings file {p}: expected a JSON object")
+        # a file holds the whole app's settings: only its ``spend`` section is ours
+        section = whole.get(SECTION) or {}
+    elif isinstance(settings, Mapping):
+        section = settings.get(SECTION, settings)
+    else:
+        raise ValueError(
+            f"spend settings must be a mapping, got {type(settings).__name__}"
+        )
+    if not isinstance(section, Mapping):
+        raise ValueError("spend settings must be a mapping")  # noqa: TRY004  one ValueError family for settings
+    _validate(section)
+    return dict(section)
+
+
+def _validate(section: Mapping[str, Any]) -> None:
+    unknown = set(section) - _SETTING_KEYS
+    if unknown:
+        raise ValueError(
+            f"spend: unknown key(s) {sorted(unknown)} (known: {sorted(_SETTING_KEYS)})"
+        )
+    for key, kind in (
+        ("projects", Mapping),
+        ("prices", Mapping),
+        ("token_keys", (list, tuple)),
+    ):
+        if section.get(key) is not None and not isinstance(section[key], kind):
+            raise ValueError(
+                f"spend.{key}: expected a {'mapping' if kind is Mapping else 'list'}"
+            )
+    for scope in SCOPES:
+        where = f"spend.{scope}"
+        _validate_levels(section.get(scope) or {}, where=where)
+        _check_order(section.get(scope) or {}, where=where)
+    for name, over in (section.get("projects") or {}).items():
+        if not isinstance(over, Mapping) or set(over) - set(SCOPES):
+            raise ValueError(
+                f"spend.projects.{name}: expected a mapping of {SCOPES} to levels"
+            )
+        for scope in SCOPES:
+            where = f"spend.projects.{name}.{scope}"
+            if over.get(scope) is not None:
+                _validate_levels(over[scope], where=where, allow_off=True)
+            _check_order(_levels_for(section, scope, name), where=where + " (merged)")
+    for pattern, price in (section.get("prices") or {}).items():
+        if not isinstance(price, Mapping):
+            msg = f"spend.prices.{pattern}: expected a mapping of token kind to USD"
+            raise ValueError(msg)  # noqa: TRY004  one ValueError family for settings
+        for k, v in price.items():
+            if k not in TOKEN_KEYS:
+                raise ValueError(
+                    f"spend.prices.{pattern}: unknown token kind {k!r} (known: {', '.join(TOKEN_KEYS)})"
+                )
+            _number(v, where=f"spend.prices.{pattern}.{k}", allow_zero=True)
+    w = section.get("window_hours", DFLT_WINDOW_HOURS)
+    _number(w, where="spend.window_hours")
+    try:
+        datetime.now(timezone.utc) - timedelta(hours=w)
+    except (OverflowError, ValueError):
+        raise ValueError(f"spend.window_hours: {w!r} is too large") from None
+    keys = section.get("token_keys")
+    if keys is not None and (
+        isinstance(keys, str) or not all(isinstance(k, str) for k in keys) or not keys
+    ):
+        raise ValueError(
+            "spend.token_keys: expected a non-empty list of usage field names"
+        )
+
+
+def _validate_levels(
+    levels: Mapping[str, Any], *, where: str, allow_off: bool = False
+) -> None:
+    if not isinstance(levels, Mapping):
+        raise ValueError(f"{where}: expected a mapping of {LEVELS} to limits")  # noqa: TRY004  one ValueError family for settings
+    bad = set(levels) - set(LEVELS)
+    if bad:
+        raise ValueError(
+            f"{where}: unknown level(s) {sorted(bad)} (known: {', '.join(LEVELS)})"
+        )
+    for level, limits in levels.items():
+        if limits is None and allow_off:
+            continue  # a project override switching this level off
+        if not isinstance(limits, Mapping) or not limits:
+            raise ValueError(
+                f"{where}.{level}: expected a mapping like {{'tokens': 1e7}}"
+            )
+        for metric, v in limits.items():
+            if metric not in METRICS:
+                raise ValueError(
+                    f"{where}.{level}: unknown metric {metric!r} (known: {', '.join(METRICS)})"
+                )
+            _number(v, where=f"{where}.{level}.{metric}")
+
+
+def _check_order(levels: Mapping[str, Any], *, where: str) -> None:
+    warn, hard = levels.get("warn") or {}, levels.get("hard") or {}
+    for metric in set(warn) & set(hard):
+        if float(hard[metric]) < float(warn[metric]):
+            raise ValueError(
+                f"{where}: hard {metric} ({hard[metric]}) is below warn ({warn[metric]})"
+            )
+
+
+def _number(v: Any, *, where: str, allow_zero: bool = False) -> None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise ValueError(f"{where}: expected a number, got {v!r}")
+    if v < 0 or (v == 0 and not allow_zero):
+        raise ValueError(
+            f"{where}: expected a {'non-negative' if allow_zero else 'positive'} number, got {v!r}"
+        )
+
+
+def configured(section: Mapping[str, Any]) -> bool:
+    """Whether any threshold is set (prices alone do not make a check worth running)."""
+    if any(section.get(s) for s in SCOPES):
+        return True
+    overrides = (section.get("projects") or {}).values()
+    return any(
+        any(v is not None for v in (o.get(s) or {}).values())
+        for o in overrides
+        for s in SCOPES
+    )
+
+
+def _levels_for(section: Mapping[str, Any], scope: str, project: str) -> dict[str, Any]:
+    """The scope's levels for ``project``: the global ones, merged per level with the
+    project's override. ``null`` switches a level off (``{"warn": null}``), or the whole
+    scope (``"session": null``).
+
+    >>> cfg = {'session': {'warn': {'tokens': 1}, 'hard': {'tokens': 9}},
+    ...        'projects': {'a': {'session': {'hard': {'tokens': 99}}}, 'b': {'session': None}}}
+    >>> _levels_for(cfg, 'session', 'a'), _levels_for(cfg, 'session', 'b')
+    ({'warn': {'tokens': 1}, 'hard': {'tokens': 99}}, {})
+    """
+    levels = dict(section.get(scope) or {})
+    over = (section.get("projects") or {}).get(project) or {}
+    if scope in over:
+        if over[scope] is None:
+            return {}
+        for level, limits in over[scope].items():
+            if limits is None:
+                levels.pop(level, None)
+            else:
+                levels[level] = limits
+    return levels
+
+
+# --- totals -------------------------------------------------------------------
+
+
+def _when(ts: str | None) -> datetime | None:
+    if not ts:
+        return None
+    try:
+        d = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _price(model: str, prices: Mapping[str, Mapping[str, float]]) -> Mapping | None:
+    if model in prices:
+        return prices[model]
+    for pattern, p in prices.items():
+        if fnmatchcase(model, pattern):
+            return p
+    return None
+
+
+class _Tally:
+    """Running tokens and estimated cost of a set of turns."""
+
+    def __init__(self, token_keys: Iterable[str], prices: Mapping[str, Any]):
+        self.keys, self.prices = tuple(token_keys), prices
+        self.tokens = 0
+        self.cost = 0.0
+        self.by_model: dict[str, int] = defaultdict(int)
+        self.unpriced: set[str] = set()
+        self.project = ""
+
+    def add(self, turn: Mapping[str, Any]) -> None:
+        usage = turn.get("usage") or {}
+        model = turn_model(turn)
+        n = sum(int(usage.get(k) or 0) for k in self.keys)
+        if n:
+            self.tokens += n
+            self.by_model[model] += n
+        price = _price(model, self.prices)
+        if price is None:
+            if n:
+                self.unpriced.add(model)
+            return
+        # cost prices every kind the price names, whatever ``token_keys`` counts
+        self.cost += sum(int(usage.get(k) or 0) * float(v) for k, v in price.items())
+
+    def figures(self) -> dict[str, Any]:
+        return {
+            "tokens": self.tokens,
+            "cost_usd": round(self.cost / PRICE_UNIT, 4),
+            "tokens_by_model": dict(sorted(self.by_model.items())),
+            "unpriced_models": sorted(self.unpriced),
+        }
+
+
+def _root(sid: str, parents: Mapping[str, str | None]) -> str:
+    """The top of ``sid``'s parent chain; a parent not (yet) in the store is still the
+    root, so a subagent synced before its session is never checked as a session."""
+    seen = {sid}
+    while parents.get(sid) and parents[sid] not in seen:
+        sid = parents[sid]
+        seen.add(sid)
+    return sid
+
+
+def _last_active(store: Store, sid: str, meta: Mapping[str, Any]) -> datetime | None:
+    when = _when(meta.get("ended_at")) or _when(meta.get("started_at"))
+    if when is not None:
+        return when
+    stamps = [_when(t.get("timestamp")) for t in store.turns.get(sid, ()) or ()]
+    return max((w for w in stamps if w is not None), default=None)
+
+
+def totals(
+    store: Store,
+    *,
+    since: datetime,
+    token_keys: Iterable[str] = TOKEN_KEYS,
+    prices: Mapping[str, Any] | None = None,
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Running figures of recent sessions and of each project's window.
+
+    ``session``: each top-level session that it or any of its subagents was active in
+    since ``since``, with its *whole* total (subagents included). ``project``: per
+    project, every turn timestamped at or after ``since``.
+    """
+    prices = prices or {}
+    metas = {sid: store.sessions[sid] for sid in store.sessions}
+    parents = {sid: m.get("parent_id") for sid, m in metas.items()}
+    roots = {sid: _root(sid, parents) for sid in metas}
+    recent = set()
+    for sid, m in metas.items():
+        when = _last_active(store, sid, m)
+        if when is not None and when >= since:
+            recent.add(roots[sid])
+    sessions: dict[str, _Tally] = {}
+    projects: dict[str, _Tally] = {}
+    for sid, root in roots.items():
+        if root not in recent:
+            continue
+        project = (
+            (metas.get(root) or {}).get("project") or metas[sid].get("project") or ""
+        )
+        tally = sessions.setdefault(root, _Tally(token_keys, prices))
+        tally.project = tally.project or project
+        ptally = projects.setdefault(project, _Tally(token_keys, prices))
+        for turn in store.turns.get(sid, ()) or ():
+            tally.add(turn)
+            when = _when(turn.get("timestamp"))
+            if when is not None and when >= since:
+                ptally.add(turn)
+
+    def session_figures(sid: str, t: _Tally) -> dict[str, Any]:
+        meta = metas.get(sid) or {}
+        reported = (meta.get("cost_state") or {}).get("totalCostUSD")
+        return {
+            **t.figures(),
+            "project": t.project,
+            "started_at": meta.get("started_at") or "",
+            "ended_at": meta.get("ended_at") or "",
+            # Claude Code's own figure for the top-level session, when it wrote one
+            "reported_cost_usd": reported if isinstance(reported, (int, float)) else None,
+            "counted": "whole session, subagents included",
+        }
+
+    return {
+        "session": {sid: session_figures(sid, t) for sid, t in sessions.items()},
+        "project": {
+            p: {**t.figures(), "project": p, "counted": "turns in the window"}
+            for p, t in projects.items()
+        },
+    }
+
+
+# --- crossings ----------------------------------------------------------------
+
+
+def level_of(
+    figures: Mapping[str, Any], levels: Mapping[str, Any]
+) -> tuple[str | None, dict]:
+    """The highest level whose limits ``figures`` reach, and the metric that reached it.
+
+    >>> level_of({'tokens': 50, 'cost_usd': 2.0}, {'warn': {'tokens': 40}, 'hard': {'cost_usd': 3}})
+    ('warn', {'metric': 'tokens', 'value': 50, 'limit': 40})
+    >>> level_of({'tokens': 5}, {'warn': {'tokens': 40}})
+    (None, {})
+    """
+    for level in reversed(LEVELS):
+        for metric, limit in (levels.get(level) or {}).items():
+            value = figures.get(metric) or 0
+            if value >= limit:
+                return level, {"metric": metric, "value": value, "limit": limit}
+    return None, {}
+
+
+def _rank(level: str | None) -> int:
+    return LEVELS.index(level) + 1 if level in LEVELS else 0
+
+
+def _iso(d: datetime) -> str:
+    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _key(ident: str) -> str:
+    """A store-safe, reversible form of a session id or project name."""
+    return quote(ident, safe="") if ident else "%00"  # quote never yields %00 for a name
+
+
+def _event_key(at: datetime, scope: str, ident: str, level: str) -> str:
+    stamp = at.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{SECTION}/{stamp}-{scope}-{_key(ident)}-{level}"
+
+
+def _write_event(store: Store, event: dict[str, Any], at: datetime) -> None:
+    key = base = _event_key(at, event["scope"], event["id"], event["level"])
+    n = 1
+    while key in store.events:  # two crossings in one second keep both
+        n += 1
+        key = f"{base}-{n}"
+    store.events[key] = event
+
+
+def _gone_projects(store: Store, present: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Projects at a level that have no turn in the window now: their figures are zero,
+    so they clear (a quiet project must not stay at ``warn`` and swallow its next
+    crossing). Sessions are not revisited: one that went quiet has not shrunk."""
+    prefix = f"{SECTION}/project/"
+    present = set(present)
+    out = {}
+    for k in list(store.levels):
+        if not k.startswith(prefix):
+            continue
+        state = store.levels[k] or {}
+        ident = state.get("id", unquote(k[len(prefix) :]))
+        if state.get("level") and ident not in present:
+            out[ident] = {"tokens": 0, "cost_usd": 0.0, "project": ident}
+    return out
+
+
+def _clear_all(store: Store) -> None:
+    for k in list(store.levels):
+        if k.startswith(SECTION + "/") and (store.levels[k] or {}).get("level"):
+            store.levels[k] = {**store.levels[k], "level": None}
+
+
+def check(
+    *,
+    store: str | Store | None = None,
+    settings: Mapping[str, Any] | str | Path | None = None,
+    notify: Notify | None = None,
+    now: str | datetime | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Compare recent running totals to the thresholds; write one event per crossing.
+
+    Returns ``configured`` (``False``, and nothing read, when no threshold is set), the
+    ``window``, every session and project currently at a level (``at_level``), and the
+    ``events`` written by this call. ``notify(event)`` is called once per new event,
+    after it is written; its failure is reported in ``notify_errors`` and does not undo
+    the event. ``dry_run`` computes everything and writes nothing.
+    """
+    section = load_settings(settings)
+    store = mk_store(store)
+    if not configured(section):
+        if not dry_run:
+            _clear_all(store)  # thresholds removed: a level they set no longer holds
+        return {"configured": False, "events": [], "at_level": []}
+    at = _when(now) if isinstance(now, str) else (now or datetime.now(timezone.utc))
+    if at is None:
+        raise ValueError(f"now: not an ISO time: {now!r}")
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    hours = float(section.get("window_hours", DFLT_WINDOW_HOURS))
+    since = at - timedelta(hours=hours)
+    window = {"since": _iso(since), "until": _iso(at), "hours": hours}
+    figures = totals(
+        store,
+        since=since,
+        token_keys=section.get("token_keys") or TOKEN_KEYS,
+        prices=section.get("prices") or {},
+    )
+    figures["project"].update(_gone_projects(store, figures["project"]))
+    events, at_level, errors = [], [], []
+    for scope in SCOPES:
+        for ident, fig in figures[scope].items():
+            levels = _levels_for(section, scope, fig.get("project") or "")
+            level, why = level_of(fig, levels) if levels else (None, {})
+            state_key = f"{SECTION}/{scope}/{_key(ident)}"
+            prior = (store.levels.get(state_key) or {}).get("level")
+            if level:
+                at_level.append({"scope": scope, "id": ident, "level": level, **why})
+            if _rank(level) == _rank(prior):
+                continue
+            if _rank(level) > _rank(prior):
+                event = {
+                    "kind": EVENT_KIND,
+                    "scope": scope,
+                    "id": ident,
+                    "project": fig.get("project") or "",
+                    "level": level,
+                    "previous_level": prior,
+                    **why,
+                    "limits": levels,
+                    "figures": {k: v for k, v in fig.items() if k != "project"},
+                    # a session's figures are its whole total: the window only chose it
+                    ("window" if scope == "project" else "recent_within"): window,
+                    "at": _iso(at),
+                }
+                events.append(event)
+                if not dry_run:
+                    _write_event(store, event, at)
+            if not dry_run:
+                store.levels[state_key] = {"id": ident, "level": level, "since": _iso(at)}
+    if notify is not None and not dry_run:
+        for e in events:
+            try:
+                notify(e)
+            except Exception as exc:  # noqa: BLE001  delivery is another tool's: keep the event
+                errors.append(
+                    {"event": f"{e['scope']}/{e['id']}/{e['level']}", "error": repr(exc)}
+                )
+    return {
+        "configured": True,
+        "window": window,
+        "n_sessions": len(figures["session"]),
+        "n_projects": len(figures["project"]),
+        "at_level": at_level,
+        "events": events,
+        "notify_errors": errors,
+        "dry_run": dry_run,
+    }
+
+
+def events(
+    *, store: str | Store | None = None, since: str | None = None, limit: int = 50
+) -> list[dict[str, Any]]:
+    """Spend events written so far, newest first (``since``: an ISO time to keep after)."""
+    store = mk_store(store)
+    keys = sorted((k for k in store.events if k.startswith(SECTION + "/")), reverse=True)
+    out = []
+    cut = _when(since) if since else None
+    for k in keys:
+        e = store.events[k]
+        if cut is not None and (_when(e.get("at")) or cut) < cut:
+            break
+        out.append(e)
+        if len(out) >= int(limit):
+            break
+    return out

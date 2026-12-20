@@ -7,6 +7,7 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (``astern.tools`` re-exports them):
 
 - :func:`refresh` — ``sync`` over every home, then the incremental index build, then
+  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured), then
   :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
   the scheduler's failure handling sees a non-zero exit).
 - :func:`status` — newest sync, newest index build, and their ages; read-only.
@@ -126,19 +127,40 @@ def status(
 def refresh(
     *,
     index: bool = True,
+    spend: bool = True,
+    settings: str | None = None,
     max_age_hours: float = DFLT_MAX_AGE_HOURS,
     store: str | Store | None = None,
 ) -> dict[str, Any]:
-    """``sync`` every home, then rebuild the recall index (incremental); raise if stale after.
+    """``sync`` every home, rebuild the recall index (incremental), check the spend
+    thresholds; raise if stale after.
 
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
+    ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings
+    (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
+    threshold; its crossings become events, see ``astern spend-events``. It runs after
+    the sync and the index and cannot stop them: a bad settings file is raised only
+    after the status has been checked.
     """
+    from astern import spend as _spend
     from astern import tools
 
     out = {"sync": _summarize(tools.sync(store=store))}
     if index:
         out["index"] = tools.index(store=store)
+    spend_error = None
+    if spend:
+        try:
+            checked = _spend.check(store=store, settings=settings)
+        except (ValueError, OSError, OverflowError) as e:
+            spend_error = e
+            out["spend"] = {"error": f"{type(e).__name__}: {e}"}
+        else:
+            if checked["configured"]:
+                out["spend"] = checked
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
+    if spend_error is not None:
+        raise spend_error
     return out
 
 

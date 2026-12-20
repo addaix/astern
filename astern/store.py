@@ -14,6 +14,8 @@ Key shapes (all end in ``.json`` on disk; keys are relative paths):
 - ``ledger``     ``<sid>``                   what has been analyzed, by which lens version, through which turn
 - ``judgments``  ``<lens>/<sid>/<n>``        raw judge calls: prompt size, output, usage — the cost model's data (the latest call from turn ``n``; earlier ones from that turn are ``<n>-<k>``)
 - ``candidates`` ``<candidate id>``          cross-session recurring patterns (:mod:`astern.recurring`): score, detector spec, status, issue link
+- ``events``     ``<source>/<event id>``     records another tool delivers (:mod:`astern.spend` writes ``spend/<time>-<scope>-<id>-<level>``)
+- ``levels``     ``<source>/<scope>/<id>``   the level each watched thing is at, so an event is written once per crossing
 
 >>> s = MemoryStore()
 >>> s.sessions['abc'] = {'title': 'x'}; s.sessions['abc']['title']
@@ -29,7 +31,16 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-KINDS = ("sessions", "turns", "findings", "ledger", "judgments", "candidates")
+KINDS = (
+    "sessions",
+    "turns",
+    "findings",
+    "ledger",
+    "judgments",
+    "candidates",
+    "events",
+    "levels",
+)
 
 
 def data_dir(root: str | Path | None = None) -> Path:
@@ -81,7 +92,7 @@ class _Suffixed(MutableMapping):
 
 @dataclass
 class Store:
-    """The six stores, lazily opened under one data directory."""
+    """The stores of :data:`KINDS`, lazily opened under one data directory."""
 
     root: Path = field(default_factory=data_dir)
 
@@ -115,9 +126,17 @@ class Store:
     def candidates(self) -> MutableMapping[str, Any]:
         return self._open("candidates")
 
+    @cached_property
+    def events(self) -> MutableMapping[str, Any]:
+        return self._open("events")
+
+    @cached_property
+    def levels(self) -> MutableMapping[str, Any]:
+        return self._open("levels")
+
 
 class MemoryStore(Store):
-    """The same six stores as dicts; what tests and dry runs use."""
+    """The same stores as dicts; what tests and dry runs use."""
 
     def __init__(self) -> None:
         self.root = Path("<memory>")
