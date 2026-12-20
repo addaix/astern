@@ -1458,40 +1458,53 @@ def topics(
     *,
     refresh: bool = True,
     since: str | None = None,
-    threshold: float = 0.3,
+    threshold: float | None = None,
     store: str | None = None,
 ) -> dict[str, Any]:
     """The topics past sessions (imported chats included) fall into, each with a living
-    page: decisions, open questions, sources. Zero tokens: it reads the ``synopsis``
+    page: decisions, what may be open, sources. Zero tokens: it reads the ``synopsis``
     lens's judgments where there are some, titles and first prompts elsewhere.
 
     ``refresh`` regroups first and rewrites the page of every topic that changed (the
     nightly ``astern refresh`` does this too); ``refresh=False`` lists what is stored.
-    Pages are ``<data_dir>/pages/<topic id>.md``; ``astern topic-page <id>`` prints one.
+    ``since`` (an ISO date) or ``threshold`` (mean tf-idf cosine, default 0.2) make it a
+    preview: the grouping they give is returned and nothing is stored, so the stored
+    topics keep following the nightly run. Pages are ``<data_dir>/pages/<topic id>.md``;
+    ``astern topic-page <id>`` prints one.
     """
     from astern import topics as _topics
 
     st = mk_store(store)
-    if refresh:
-        _topics.refresh_topics(store=st, since=since, threshold=threshold)
-    rows = [st.topics[k] for k in st.topics]
+    preview = since is not None or threshold is not None
+    found = None
+    if refresh or preview:
+        found = _topics.refresh_topics(
+            store=st,
+            since=since,
+            threshold=_topics.DFLT_THRESHOLD if threshold is None else threshold,
+            dry_run=preview,
+        )
+    listed = found["topics"] if preview else list(_topics.stored_topics(st).values())
     rows = [
         {k: t.get(k) for k in ("id", "name", "auto_name", "terms", "updated_at")}
         | {"n_sessions": len(t.get("members") or [])}
-        for t in rows
+        for t in listed
         if t.get("active", True)
     ]
     rows.sort(key=lambda r: (-r["n_sessions"], r["id"]))
-    return {"n_topics": len(rows), "topics": rows}
+    return {"n_topics": len(rows), "topics": rows, "preview": preview}
 
 
 def topic_page(topic_id: str, *, store: str | None = None) -> dict[str, Any]:
     """One topic's living page (markdown), by its id or a prefix of it."""
+    from astern import topics as _topics
+
     st = mk_store(store)
-    ids = [k for k in st.topics if k.startswith(topic_id)]
+    known = _topics.stored_topics(st)
+    ids = [k for k in known if k.startswith(topic_id)]
     if len(ids) != 1:
         raise KeyError(f"{len(ids)} topics match {topic_id!r}")
-    t = st.topics[ids[0]]
+    t = known[ids[0]]
     return {"id": ids[0], "name": t.get("name") or t.get("auto_name"),
             "markdown": st.pages.get(ids[0], "")}  # fmt: skip
 

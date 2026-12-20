@@ -161,15 +161,23 @@ def refresh(
         else:
             if checked["configured"]:
                 out["spend"] = checked
-    if topics:
+    topics_error = None
+    if topics:  # like the spend check: it cannot stop the status from being read
         from astern import topics as _topics
 
-        t = _topics.refresh_topics(store=store)
-        out["topics"] = {"n_topics": len(t["topics"]), "rewritten": t["rewritten"],
-                         "dropped": t["dropped"]}  # fmt: skip
+        try:
+            t = _topics.refresh_topics(store=store)
+        except Exception as e:  # noqa: BLE001 - reported, then raised after the status
+            topics_error = e
+            out["topics"] = {"error": f"{type(e).__name__}: {e}"}
+        else:
+            out["topics"] = {"n_topics": len(t["topics"]), "rewritten": t["rewritten"],
+                             "dropped": t["dropped"], "skipped": t["skipped"]}  # fmt: skip
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
     if spend_error is not None:
         raise spend_error
+    if topics_error is not None:
+        raise topics_error
     return out
 
 

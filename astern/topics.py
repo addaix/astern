@@ -3,26 +3,34 @@
 ``recall`` answers a query; nothing kept a standing page per theme across many
 sessions, so a reader re-queried or reopened transcripts. :func:`refresh_topics` groups
 the top-level sessions (imported chats included) into topics and keeps one markdown
-page per topic: its decisions, its open questions, its sources. Zero tokens: it reads
-what the ``synopsis`` lens already judged and, for a session never judged, its title
-and first prompts.
+page per topic: its decisions, what may still be open, its sources. Zero tokens: it
+reads what the ``synopsis`` lens already judged and, for a session never judged, its
+title and first prompts.
 
 - **Grouping**: average linkage over the tf-idf cosine of each session's text (two
   groups join while their sessions are, on average, at least ``threshold`` alike), with
   the terms in more than :data:`MAX_DF` of the sessions left out: a brief every worker
   gets, or a greeting, is not a topic. Single linkage chains such sessions into one
-  giant group. ``embedder=`` swaps in real embeddings, with a threshold on their scale.
-  A topic needs :data:`MIN_MEMBERS` sessions.
+  giant group. Only pairs at least ``threshold`` alike are kept (scored through an
+  inverted index, so pairs that share no term cost nothing); a weaker pair counts as 0
+  in an average, which can only make a merge harder. ``embedder=`` swaps in real
+  embeddings, with a threshold on their scale. A topic needs :data:`MIN_MEMBERS`
+  sessions.
+- **Limits**: a session never judged is read by its title and first prompts, so
+  sessions started by one templated brief can group by the brief rather than the
+  subject; judged sessions group by what they were about.
 - **Stable between runs**: a new group takes the id (and the name) of the stored topic
   whose members it shares most, when that overlap (Jaccard) reaches
-  :data:`MATCH_JACCARD`; a group that matches none is a new topic.
+  :data:`MATCH_JACCARD`; a group that matches none is a new topic, under an id no
+  stored topic has.
 - **Renames survive**: :func:`rename` sets a topic's ``name``; regeneration keeps it
   and only refreshes ``auto_name`` (the group's commonest terms).
-- **Rewritten, never appended**, and only when the topic changed: a digest of its
-  members, their end times and their synopses decides.
+- **Rewritten, never appended**, and only when the page would read differently. When
+  nothing the grouping reads changed, the grouping is not run at all.
 - **Writing is a seam**: ``write(topic, markdown)``; the default puts the page in the
   store's ``pages`` (``<data_dir>/pages/<topic id>.md``). Publishing a page anywhere
-  else is another tool's job.
+  else is another tool's job, and the markdown it is handed is not scrubbed: a writer
+  that sends it off the machine passes it through ``openloops.egress.scrub`` first.
 
 >>> from astern.store import MemoryStore
 >>> s = MemoryStore()
@@ -60,12 +68,17 @@ MAX_DF = 0.2
 MIN_DF_CUT = 5
 #: A new group keeps a stored topic's id when their members overlap this much.
 MATCH_JACCARD = 0.5
-#: How many first prompts stand for a session never judged.
+#: How many first prompts stand for a session never judged...
 N_PROMPTS = 3
+#: ... and how much of each (a long brief should not outweigh the title).
+PROMPT_CHARS = 400
 #: How many items of each kind a page lists (newest sessions first).
 PAGE_ITEMS = 12
-#: Answers that mean a problem was not solved: the problem is an open question.
+#: Answers that mean a problem was not solved (the judge writes "unclear" for what it
+#: could not tell): the problem may still be open.
 _UNSOLVED = frozenset({"", "unclear", "none", "unknown", "n/a", "unsolved", "open"})
+#: The key, in the ``topics`` store, of what the last grouping read (not a topic).
+STATE_KEY = "_state"
 
 Write = Callable[[dict[str, Any], str], Any]
 
@@ -74,53 +87,78 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _text(x: Any) -> str:
+    return x if isinstance(x, str) else ""
+
+
+def _texts(x: Any) -> list[str]:
+    """The non-empty strings of a list; anything else is no list (a hand edit, an old
+    finding written before coercion)."""
+    return (
+        [s for s in x if isinstance(s, str) and s.strip()] if isinstance(x, list) else []
+    )
+
+
 def _synopses(store: Store, sid: str) -> list[dict[str, Any]]:
     """Every synopsis the session has (an incremental run adds one per new scope)."""
     found = store.findings.get(f"synopsis/{sid}") or []
-    return [f["evidence"] for f in found if f.get("kind") == "synopsis" and isinstance(f.get("evidence"), dict)]  # fmt: skip
+    if not isinstance(found, list):
+        return []
+    return [f["evidence"] for f in found if isinstance(f, dict) and f.get("kind") == "synopsis" and isinstance(f.get("evidence"), dict)]  # fmt: skip
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.casefold().split())
 
 
 def _doc(store: Store, sid: str, meta: Mapping[str, Any]) -> dict[str, Any]:
     """What a session says about its topic: its synopses' goals, decisions and problems,
     else its title and first prompts."""
     syn = _synopses(store, sid)
-    decisions = [d for s in syn for d in s.get("notable_decisions") or [] if d]
-    problems = [p for s in syn for p in s.get("problems") or [] if isinstance(p, dict)]
-    open_qs = [
-        p.get("problem") or ""
-        for p in problems
-        if str(p.get("solution") or "").strip().lower() in _UNSOLVED and p.get("problem")
-    ]
+    goals = [g for g in (_text(s.get("goal")) for s in syn) if g.strip()]
+    decisions = [d for s in syn for d in _texts(s.get("notable_decisions"))]
+    problems = [p for s in syn for p in (s.get("problems") if isinstance(s.get("problems"), list) else []) if isinstance(p, dict)]  # fmt: skip
+    open_qs, solved = [], []
+    for p in problems:
+        problem = _text(p.get("problem")).strip()
+        if not problem:
+            continue
+        if _text(p.get("solution")).strip().lower() in _UNSOLVED:
+            open_qs.append(problem)
+        else:
+            solved.append(_norm(problem))
+    title = _text(meta.get("title"))
     if syn:
         text = " ".join(
-            [meta.get("title") or "", *(s.get("goal") or "" for s in syn), *decisions,
-             *(p.get("problem") or "" for p in problems)]
-        )  # fmt: skip
+            [title, *goals, *decisions, *(_text(p.get("problem")) for p in problems)]
+        )
     else:
-        prompts = [
-            t.get("user_prompt") or "" for t in (store.turns.get(sid) or [])[:N_PROMPTS]
-        ]
-        text = " ".join([meta.get("title") or "", *prompts])
+        turns = store.turns.get(sid) or []
+        prompts = [_text(t.get("user_prompt"))[:PROMPT_CHARS] for t in turns[:N_PROMPTS] if isinstance(t, dict)]  # fmt: skip
+        text = " ".join([title, *prompts])
     return {
         "sid": sid,
         "text": text,
-        "title": meta.get("title") or sid[:8],
-        "home": meta.get("home") or "",
-        "ended_at": meta.get("ended_at") or "",
-        "goals": [s.get("goal") for s in syn if s.get("goal")],
+        "title": title or sid[:8],
+        "home": _text(meta.get("home")),
+        "ended_at": _text(meta.get("ended_at")),
+        "goals": goals,
         "decisions": decisions,
         "open_questions": open_qs,
+        "solved": solved,
         "judged": bool(syn),
     }
 
 
 def _docs(store: Store, *, since: str | None) -> list[dict[str, Any]]:
     out = []
-    for sid in store.sessions:
+    for sid in sorted(store.sessions):  # a fixed order: it breaks ties in the grouping
         meta = store.sessions[sid]
+        if not isinstance(meta, dict):
+            continue
         if meta.get("kind", "session") != "session" or meta.get("parent_id"):
             continue  # a subagent's work belongs to its session
-        if since and (meta.get("ended_at") or "") < since:
+        if since and _text(meta.get("ended_at")) < since:
             continue
         doc = _doc(store, sid, meta)
         if _c._terms(doc["text"]):
@@ -136,27 +174,55 @@ def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]
     return [[w for w in t if df[w] <= cut] for t in terms]
 
 
-def _average_linkage(
+def _close_pairs(
+    vecs: list[dict[str, float]], *, threshold: float
+) -> Iterable[tuple[int, int, float]]:
+    """``(i, j, cosine)`` for the pairs at least ``threshold`` alike, scoring only pairs
+    that share a term (an inverted index), as sparse dot products."""
+    postings: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    for i, v in enumerate(vecs):
+        for w, x in v.items():
+            postings[w].append((i, x))
+    for i, v in enumerate(vecs):
+        dots: dict[int, float] = defaultdict(float)
+        for w, x in v.items():
+            for j, y in postings[w]:
+                if j > i:
+                    dots[j] += x * y
+        for j, d in dots.items():
+            if d >= threshold:
+                yield i, j, d
+
+
+def _all_pairs(
     n: int, sim: Callable[[int, int], float], *, threshold: float
+) -> Iterable[tuple[int, int, float]]:
+    for i in range(n):
+        for j in range(i + 1, n):
+            x = sim(i, j)
+            if x >= threshold:
+                yield i, j, x
+
+
+def _average_linkage(
+    n: int, pairs: Iterable[tuple[int, int, float]], *, threshold: float
 ) -> list[list[int]]:
     """Groups of ``range(n)``: merge the two groups most alike on average, while that
-    average is at least ``threshold``.
+    average is at least ``threshold``. ``pairs`` are ``(i, j, similarity)``; a pair not
+    given counts as 0.
 
-    >>> s = {(0, 1): 0.9, (1, 2): 0.5, (0, 2): 0.0, (2, 3): 0.1}
-    >>> groups = _average_linkage(4, lambda i, j: s.get((i, j), 0.0), threshold=0.3)
-    >>> sorted(map(sorted, groups))
+    >>> pairs = [(0, 1, 0.9), (1, 2, 0.5), (2, 3, 0.1)]
+    >>> sorted(map(sorted, _average_linkage(4, pairs, threshold=0.3)))
     [[0, 1], [2], [3]]
     """
     members = {i: [i] for i in range(n)}
     link: dict[int, dict[int, float]] = defaultdict(dict)
     heap = []
-    for i in range(n):
-        for j in range(i + 1, n):
-            x = sim(i, j)
-            if x > 0:
-                link[i][j] = link[j][i] = x
-                if x >= threshold:
-                    heap.append((-x, i, j))
+    for i, j, x in pairs:
+        if x > 0:
+            link[i][j] = link[j][i] = x
+            if x >= threshold:
+                heap.append((-x, i, j))
     heapq.heapify(heap)
 
     def avg(a: int, b: int) -> float:
@@ -184,12 +250,10 @@ def _theme(members: list[list[str]], idf: dict[str, float], *, n: int) -> list[s
     return sorted(df, key=lambda w: (-df[w], -idf.get(w, 0.0), w))[:n]
 
 
-def _digest(members: list[dict[str, Any]]) -> str:
-    h = hashlib.sha256()
-    for d in sorted(members, key=lambda d: d["sid"]):
-        h.update(json.dumps([d["sid"], d["ended_at"], d["goals"], d["decisions"],
-                             d["open_questions"]], sort_keys=True).encode())  # fmt: skip
-    return h.hexdigest()[:16]
+def _hash(obj: Any) -> str:
+    return hashlib.sha256(
+        json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()[:16]
 
 
 def _jaccard(a: Iterable[str], b: Iterable[str]) -> float:
@@ -197,18 +261,27 @@ def _jaccard(a: Iterable[str], b: Iterable[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
-def _new_id(members: list[str]) -> str:
-    return "t-" + hashlib.sha256("|".join(sorted(members)).encode()).hexdigest()[:10]
+def _new_id(members: list[str], taken: Iterable[str]) -> str:
+    """An id from the members, salted until no stored or chosen topic has it."""
+    taken = set(taken)
+    seed, n = "|".join(sorted(members)), 0
+    while True:
+        tid = "t-" + hashlib.sha256(f"{seed}#{n}".encode()).hexdigest()[:10]
+        if tid not in taken:
+            return tid
+        n += 1
 
 
 def page(
     topic: Mapping[str, Any], members: list[dict[str, Any]], *, items: int = PAGE_ITEMS
 ) -> str:
-    """The markdown page of a topic: what it is about, decisions, open questions, sources.
+    """The markdown page of a topic: what it is about, decisions, what may be open,
+    sources. A problem is listed as possibly open when a session left it unsolved and
+    no session of the topic solved it.
 
     >>> print(page({'id': 't-1', 'name': 'CI', 'terms': ['lockfil']},
     ...            [{'sid': 'abcdef123', 'title': 'Fix CI', 'home': 'claude', 'ended_at': '2026-09-01T10:00:00Z',
-    ...              'goals': ['unred CI'], 'decisions': ['pin uv'], 'open_questions': []}]))
+    ...              'goals': ['unred CI'], 'decisions': ['pin uv'], 'open_questions': ['flaky'], 'solved': ['flaky']}]))
     # CI
     <BLANKLINE>
     1 session, last 2026-09-01. Terms: lockfil.
@@ -217,41 +290,35 @@ def page(
     <BLANKLINE>
     - pin uv (`abcdef12`)
     <BLANKLINE>
-    ## Open questions
+    ## Possibly open
     <BLANKLINE>
     - none recorded
     <BLANKLINE>
     ## Sources
     <BLANKLINE>
     - `abcdef12` 2026-09-01 Fix CI (claude): unred CI
+    <BLANKLINE>
+    `astern show <id>` opens a session.
     """
-    newest = sorted(members, key=lambda d: d["ended_at"], reverse=True)
+    newest = sorted(members, key=lambda d: (d["ended_at"], d["sid"]), reverse=True)
+    solved = {s for d in members for s in d.get("solved") or []}
 
-    def listed(field: str) -> list[str]:
+    def listed(field: str, *, skip: set[str] = frozenset()) -> list[str]:
         out, seen = [], set()
         for d in newest:
             for x in d[field]:
-                if x not in seen:
+                if x not in seen and _norm(x) not in skip:
                     seen.add(x)
                     out.append(f"- {x} (`{d['sid'][:8]}`)")
         return out[:items] or ["- none recorded"]
 
     n = len(members)
     last = newest[0]["ended_at"][:10] if newest else ""
+    terms = ", ".join(topic.get("terms") or [])
     lines = [f"# {topic.get('name') or topic.get('auto_name') or topic['id']}", ""]
-    lines += [
-        f"{n} session{'s' if n != 1 else ''}, last {last}. Terms: {', '.join(topic.get('terms') or [])}.",
-        "",
-    ]
-    lines += [
-        "## Decisions",
-        "",
-        *listed("decisions"),
-        "",
-        "## Open questions",
-        "",
-        *listed("open_questions"),
-    ]
+    lines += [f"{n} session{'s' if n != 1 else ''}, last {last}. Terms: {terms}.", ""]
+    lines += ["## Decisions", "", *listed("decisions"), ""]
+    lines += ["## Possibly open", "", *listed("open_questions", skip=solved)]
     lines += ["", "## Sources", ""]
     for d in newest[:items]:
         goal = f": {d['goals'][0]}" if d["goals"] else ""
@@ -259,6 +326,7 @@ def page(
         lines.append(f"- `{d['sid'][:8]}` {d['ended_at'][:10]} {d['title']}{home}{goal}")
     if n > items:
         lines.append(f"- … and {n - items} more")
+    lines += ["", "`astern show <id>` opens a session."]
     return "\n".join(lines)
 
 
@@ -267,6 +335,11 @@ def _default_write(store: Store) -> Write:
         store.pages[topic["id"]] = markdown + "\n"
 
     return write
+
+
+def stored_topics(store: Store) -> dict[str, dict[str, Any]]:
+    """The stored topics by id (the grouping's own state left out)."""
+    return {k: store.topics[k] for k in store.topics if not k.startswith("_")}
 
 
 def refresh_topics(
@@ -278,26 +351,37 @@ def refresh_topics(
     embedder: Callable[[list[str]], list[list[float]]] | None = None,
     min_members: int = MIN_MEMBERS,
     max_df: float = MAX_DF,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Group sessions into topics and rewrite the page of every topic that changed.
 
     ``since`` (an ISO date) keeps sessions that ended after it. Returns the topics, the
     ids whose page was rewritten, and the ids that no longer have enough sessions
     (``dropped``: their record is kept, marked ``active: False``, so a rename survives
-    their return).
+    their return). ``dry_run`` groups and returns without storing or writing anything:
+    a one-off ``since`` or ``threshold`` would otherwise rewrite the stored topics, and
+    the next regular run rewrite them back. When nothing the grouping reads changed
+    since the last run (``skipped: True``), nothing is regrouped.
     """
     store = mk_store(store)
     write = write or _default_write(store)
     docs = _docs(store, since=since)
+    params = [since, float(threshold), int(min_members), float(max_df), embedder is None]
+    names = {k: t["name"] for k, t in stored_topics(store).items() if t.get("name")}
+    inputs = _hash([params, names, [[d[k] for k in sorted(d)] for d in docs]])
+    state = store.topics.get(STATE_KEY) or {}
+    if not dry_run and state.get("inputs") == inputs:
+        kept = [t for t in stored_topics(store).values() if t.get("active", True)]
+        return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
     vocab = _vocabulary(docs, max_df=float(max_df))
     vecs, idf = _c._tfidf(vocab)
-    sim = (
-        _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
-        if embedder is not None
-        else (lambda i, j: _c._cos(vecs[i], vecs[j]))
-    )
-    groups = _average_linkage(len(docs), sim, threshold=float(threshold))
-    stored = {k: store.topics[k] for k in store.topics}
+    if embedder is None:
+        pairs = _close_pairs(vecs, threshold=float(threshold))
+    else:
+        sim = _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
+        pairs = _all_pairs(len(docs), sim, threshold=float(threshold))
+    groups = _average_linkage(len(docs), pairs, threshold=float(threshold))
+    stored = stored_topics(store)
     taken: set[str] = set()
     topics, rewritten = [], []
     for idx in sorted(groups, key=lambda g: (-len(g), min(docs[i]["sid"] for i in g))):
@@ -306,45 +390,46 @@ def refresh_topics(
             continue
         sids = [d["sid"] for d in members]
         best = max(
-            (
-                (k, _jaccard(sids, t.get("members") or []))
-                for k, t in stored.items()
-                if k not in taken
-            ),
+            ((k, _jaccard(sids, t.get("members") or [])) for k, t in sorted(stored.items()) if k not in taken),
             key=lambda kv: kv[1],
             default=(None, 0.0),
-        )
-        tid = best[0] if best[1] >= MATCH_JACCARD else _new_id(sids)
+        )  # fmt: skip
+        tid = best[0] if best[1] >= MATCH_JACCARD else _new_id(sids, [*stored, *taken])
         taken.add(tid)
         prior = stored.get(tid) or {}
-        digest = _digest(members)
         topic = {
             "id": tid,
             "name": prior.get("name") or "",
             "auto_name": " ".join(_theme([vocab[i] for i in idx], idf, n=3)),
             "terms": _theme([vocab[i] for i in idx], idf, n=_c.N_THEME_TERMS),
             "members": sorted(sids),
-            "digest": digest,
             "active": True,
             "created_at": prior.get("created_at") or _now(),
             "updated_at": prior.get("updated_at") or _now(),
         }
-        if digest != prior.get("digest") or not prior.get("active", True):
+        markdown = page(topic, members)
+        topic["digest"] = _hash(
+            markdown
+        )  # rewritten when the page would read differently
+        if topic["digest"] != prior.get("digest") or not prior.get("active", True):
             topic["updated_at"] = _now()
-            write(topic, page(topic, members))
+            if not dry_run:
+                write(topic, markdown)
             rewritten.append(tid)
-        store.topics[tid] = topic
+        if not dry_run:
+            store.topics[tid] = topic
         topics.append(topic)
-    dropped = []
-    for k, t in stored.items():
-        if k not in taken and t.get("active", True):
-            store.topics[k] = {**t, "active": False}
-            dropped.append(k)
+    dropped = [k for k, t in stored.items() if k not in taken and t.get("active", True)]
+    if not dry_run:
+        for k in dropped:
+            store.topics[k] = {**stored[k], "active": False}
+        store.topics[STATE_KEY] = {"inputs": inputs, "at": _now()}
     return {
         "n_sessions": len(docs),
         "topics": topics,
         "rewritten": rewritten,
         "dropped": dropped,
+        "skipped": False,
     }
 
 
@@ -354,9 +439,9 @@ def rename(
     """Name a topic; the name survives every regeneration (``''`` goes back to the
     automatic one). The page is rewritten at the next :func:`refresh_topics`."""
     store = mk_store(store)
-    if topic_id not in store.topics:
-        known = sorted(store.topics)
-        raise KeyError(f"no topic {topic_id!r}; known: {known[:20]}")
-    t = {**store.topics[topic_id], "name": str(name), "digest": ""}
+    known = stored_topics(store)
+    if topic_id not in known:
+        raise KeyError(f"no topic {topic_id!r}; known: {sorted(known)[:20]}")
+    t = {**known[topic_id], "name": str(name), "digest": ""}
     store.topics[topic_id] = t
     return t

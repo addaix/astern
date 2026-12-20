@@ -160,3 +160,86 @@ def test_refresh_regenerates_topics(tmp_path, monkeypatch):
     _refresh.stamp("synced_at", store=str(tmp_path))
     out = _refresh.refresh(index=False, spend=False, store=str(tmp_path))
     assert out["topics"]["n_topics"] == 1 and len(out["topics"]["rewritten"]) == 1
+
+
+# --- review round 1
+
+
+def test_a_new_group_never_takes_an_id_a_stored_topic_has():
+    s = MemoryStore()
+    for sid in "ab":
+        _session(s, sid, "lockfile drift windows CI pin")
+    first = topics.refresh_topics(store=s, write=lambda t, md: None)["topics"][0]["id"]
+    # the topic grows from {a, b} to {a..f}; then {a, b} splits off on their own
+    for sid in "cdef":
+        _session(s, sid, "lockfile drift windows CI pin")
+    topics.refresh_topics(store=s, write=lambda t, md: None)
+    for sid in "cdefg":
+        _session(s, sid, "tmux prefix detach client session")
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    ids = [t["id"] for t in out["topics"]]
+    assert len(ids) == len(set(ids)) == 2 and first in ids
+
+
+def test_a_preview_stores_nothing_and_the_regular_run_rewrites_nothing(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    tools.topics(store=str(tmp_path))
+    before = {k: st.topics[k] for k in st.topics}
+    preview = tools.topics(threshold=0.9, store=str(tmp_path))
+    assert preview["preview"] and {k: st.topics[k] for k in st.topics} == before
+    again = topics.refresh_topics(store=st)
+    assert again["skipped"] and again["rewritten"] == []
+
+
+def test_nothing_changed_skips_the_grouping_and_a_rename_does_not():
+    s = _corpus()
+    topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert topics.refresh_topics(store=s, write=lambda t, md: None)["skipped"]
+    tid = topics.stored_topics(s) and next(iter(topics.stored_topics(s)))
+    topics.rename(tid, "named", store=s)
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert not out["skipped"] and out["rewritten"] == [tid]
+
+
+def test_odd_synopses_are_read_and_a_solved_problem_is_not_open():
+    s = _corpus()
+    s.findings["synopsis/a1"] = [
+        {"kind": "synopsis", "evidence": {"goal": {"x": 1}, "notable_decisions": "pin",
+                                           "problems": [{"problem": "flaky lockfile", "solution": "unclear"}]}},
+        "junk",
+    ]  # fmt: skip
+    _synopsis(
+        s, "a2", "CI", problems=[{"problem": "Flaky  lockfile", "solution": "pinned uv"}]
+    )
+    pages, write = _pages()
+    out = topics.refresh_topics(store=s, write=write)
+    md = next(pages[t["id"]] for t in out["topics"] if "a1" in t["members"])
+    assert "## Possibly open\n\n- none recorded" in md
+
+
+def test_refresh_reports_a_topics_failure_after_the_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "sync", lambda **kw: {"n_sessions": 0})
+    monkeypatch.setattr(topics, "refresh_topics", lambda **kw: 1 / 0)
+    _refresh.stamp("indexed_at", store=str(tmp_path))
+    _refresh.stamp("synced_at", store=str(tmp_path))
+    with pytest.raises(ZeroDivisionError):
+        _refresh.refresh(index=False, spend=False, store=str(tmp_path))
+
+
+def test_a_few_thousand_sessions_group_in_seconds():
+    import random
+    import time
+
+    rng = random.Random(0)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    words = ["".join(letters[(i // 26**k) % 26] for k in range(3)) + "x" for i in range(3000)]
+    s = MemoryStore()
+    for i in range(2000):
+        theme = rng.randrange(100)
+        text = " ".join(words[theme * 30 + rng.randrange(30)] for _ in range(12))
+        _session(s, f"s{i:04d}", text)
+    t = time.time()
+    out = topics.refresh_topics(store=s, write=lambda tp, md: None)
+    assert time.time() - t < 20 and len(out["topics"]) >= 50
