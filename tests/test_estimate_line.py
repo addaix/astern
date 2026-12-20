@@ -1,0 +1,60 @@
+"""When ``estimate.fit`` trusts a line (the slope's significance), and the ratio fallback."""
+
+import pytest
+
+from astern.estimate import MIN_SLOPE_T, _line, _ratio, fit, predict
+
+
+def _call(x, tokens):
+    return {
+        "features": {"view_chars": x, "n_turns": 2},
+        "num_turns": 1,
+        "usage": {"input_tokens": tokens, "output_tokens": 800},
+    }
+
+
+def test_views_bunched_near_the_ceiling_still_fit_a_sure_line():
+    # 30 views uniform in [20000, 24000] chars, true cost 3000 + 0.25 x, a little noise
+    xs = [20000 + i * 4000 / 29 for i in range(30)]
+    calls = [
+        _call(x, round(3000 + 0.25 * x + ((i * 7) % 5 - 2) * 20))
+        for i, x in enumerate(xs)
+    ]
+    model = fit(calls)
+    assert model["method"] == "ols" and model["slope_t"] >= MIN_SLOPE_T
+    assert "input_single_pass" in model
+    for x, want in ((500, 3125), (4000, 4000)):
+        assert predict(model, {"view_chars": x})["input_tokens"] == pytest.approx(
+            want, rel=0.1
+        )
+
+
+def test_a_slope_levered_by_one_far_view_is_not_trusted():
+    calls = [_call(4000, 2200)] * 11 + [_call(6000, 2210)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    # 24000 chars cost far more than 2300 tokens (the weak line's answer)
+    assert predict(model, {"view_chars": 24000})["input_tokens"] > 5000
+
+
+def test_a_near_perfect_but_weak_line_with_three_sizes_is_not_trusted_either():
+    calls = [_call(4000, 2200)] * 10 + [_call(4001, 2200), _call(6000, 2210)]
+    assert fit(calls)["method"] == "ratio"
+
+
+def test_noise_at_nearly_one_size_is_not_a_slope():
+    ys = [2200, 2900, 2100, 3100, 2000, 2800, 2300, 2950]
+    xs = [4000 + 10 * i for i in range(8)]
+    assert _line([float(x) for x in xs], [float(y) for y in ys]) is None
+
+
+def test_the_ratio_fallback_anchors_its_intercept_in_the_data():
+    b0, b1 = _ratio([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2210.0])
+    assert b0 == pytest.approx(2200 - 0.27 * 4000)
+    assert b1 > 0.25  # a view char still costs about a quarter token
+    # costs far above the prior intercept move the intercept up with them
+    b0, _ = _ratio([20000.0, 21000.0], [9000.0, 9300.0])
+    assert b0 == pytest.approx(9000 - 0.27 * 20000)
+    # a cost below what the prior slope says the view adds clamps at zero, slope stays positive
+    b0, b1 = _ratio([10000.0, 20000.0], [1000.0, 2000.0])
+    assert b0 == 0.0 and b1 == pytest.approx(0.1)
