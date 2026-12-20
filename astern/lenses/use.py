@@ -39,7 +39,7 @@ Code's own figure is the size of the run's last call, not a sum.
 >>> from astern.turns import session_meta
 >>> f = use({**session_meta(recs), "session_id": "s"}, list(iter_turns(recs)))[0]
 >>> f["evidence"]["skills"], f["evidence"]["own_tokens"]
-({'ge': {'tool': 1, 'command': 1}}, 10)
+({'ge': {'tool': 1, 'command': 1, 'turns': [0, 0]}}, 10)
 >>> [(s["type"], s["final_context_tokens"], s["duration_ms"]) for s in f["evidence"]["spawns"]]
 [('Explore', 90, 5000)]
 """
