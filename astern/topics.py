@@ -10,18 +10,20 @@ title and first prompts.
 - **Grouping**: average linkage over the tf-idf cosine of each session's text (two
   groups join while their sessions are, on average, at least ``threshold`` alike), with
   the terms in more than :data:`MAX_DF` of the sessions left out: a brief every worker
-  gets, or a greeting, is not a topic. Single linkage chains such sessions into one
-  giant group. Only pairs at least ``threshold`` alike are kept (scored through an
-  inverted index, so pairs that share no term cost nothing); a weaker pair counts as 0
-  in an average, which can only make a merge harder. ``embedder=`` swaps in real
+  gets, or a greeting, is not a topic (and a theme in more than that share of the
+  sessions loses its shared words too). Single linkage chains such sessions into one
+  giant group. Pairs are scored through an inverted index, so pairs that share no term
+  cost nothing; pairs under :data:`PAIR_FLOOR` of ``threshold`` count as 0. Time and
+  memory still grow with the square of the sessions when every session shares terms
+  with every other. ``embedder=`` swaps in real
   embeddings, with a threshold on their scale. A topic needs :data:`MIN_MEMBERS`
   sessions.
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
 - **Stable between runs**: a new group takes the id (and the name) of the stored topic
-  whose members it shares most, when that overlap (Jaccard) reaches
-  :data:`MATCH_JACCARD`; a group that matches none is a new topic, under an id no
+  it keeps at least :data:`MATCH_KEPT` of (so a topic that grows keeps both; ties go to
+  the higher Jaccard overlap); a group that matches none is a new topic, under an id no
   stored topic has.
 - **Renames survive**: :func:`rename` sets a topic's ``name``; regeneration keeps it
   and only refreshes ``auto_name`` (the group's commonest terms).
@@ -62,12 +64,19 @@ from astern.store import Store, mk_store
 MIN_MEMBERS = 2
 #: Mean tf-idf cosine at or above which two groups of sessions are one topic.
 DFLT_THRESHOLD = 0.2
-#: A term in more than this share of the sessions is left out of the grouping...
-MAX_DF = 0.2
+#: A term in more than this share of the sessions is left out of the grouping (a brief
+#: most sessions start from); a theme bigger than this loses its shared words...
+MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
-#: A new group keeps a stored topic's id when their members overlap this much.
-MATCH_JACCARD = 0.5
+#: A new group keeps a stored topic's id when it holds at least this share of the
+#: topic's sessions (a topic that grows keeps its id and name; ties go to the closer one).
+MATCH_KEPT = 0.5
+#: Pairs this fraction of ``threshold`` alike or more are kept for the averages (weaker
+#: ones count as 0): near-exact average linkage, without every faint pair in memory.
+PAIR_FLOOR = 0.25
+#: The page's format: a new one rewrites every page once.
+PAGE_FORMAT = 2
 #: How many first prompts stand for a session never judged...
 N_PROMPTS = 3
 #: ... and how much of each (a long brief should not outweigh the title).
@@ -261,6 +270,12 @@ def _jaccard(a: Iterable[str], b: Iterable[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
+def _kept(group: Iterable[str], stored: Iterable[str]) -> float:
+    """The share of a stored topic's sessions a new group holds."""
+    stored = set(stored)
+    return len(set(group) & stored) / len(stored) if stored else 0.0
+
+
 def _new_id(members: list[str], taken: Iterable[str]) -> str:
     """An id from the members, salted until no stored or chosen topic has it."""
     taken = set(taken)
@@ -364,22 +379,27 @@ def refresh_topics(
     since the last run (``skipped: True``), nothing is regrouped.
     """
     store = mk_store(store)
-    write = write or _default_write(store)
+    custom_writer = write is not None
     docs = _docs(store, since=since)
-    params = [since, float(threshold), int(min_members), float(max_df), embedder is None]
+    params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS]  # fmt: skip
     names = {k: t["name"] for k, t in stored_topics(store).items() if t.get("name")}
     inputs = _hash([params, names, [[d[k] for k in sorted(d)] for d in docs]])
     state = store.topics.get(STATE_KEY) or {}
-    if not dry_run and state.get("inputs") == inputs:
-        kept = [t for t in stored_topics(store).values() if t.get("active", True)]
+    active = [t for t in stored_topics(store).values() if t.get("active", True)]
+    # a page someone removed (or a run whose writer kept none here) is written again
+    pages_here = custom_writer or all(t["id"] in store.pages for t in active)
+    write = write or _default_write(store)
+    if not dry_run and state.get("inputs") == inputs and pages_here:
+        kept = active
         return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
     vocab = _vocabulary(docs, max_df=float(max_df))
     vecs, idf = _c._tfidf(vocab)
+    floor = float(threshold) * PAIR_FLOOR
     if embedder is None:
-        pairs = _close_pairs(vecs, threshold=float(threshold))
+        pairs = _close_pairs(vecs, threshold=floor)
     else:
         sim = _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
-        pairs = _all_pairs(len(docs), sim, threshold=float(threshold))
+        pairs = _all_pairs(len(docs), sim, threshold=floor)
     groups = _average_linkage(len(docs), pairs, threshold=float(threshold))
     stored = stored_topics(store)
     taken: set[str] = set()
@@ -390,11 +410,12 @@ def refresh_topics(
             continue
         sids = [d["sid"] for d in members]
         best = max(
-            ((k, _jaccard(sids, t.get("members") or [])) for k, t in sorted(stored.items()) if k not in taken),
-            key=lambda kv: kv[1],
-            default=(None, 0.0),
+            ((k, _kept(sids, t.get("members") or []), _jaccard(sids, t.get("members") or []))
+             for k, t in sorted(stored.items()) if k not in taken),
+            key=lambda kv: (kv[1], kv[2]),
+            default=(None, 0.0, 0.0),
         )  # fmt: skip
-        tid = best[0] if best[1] >= MATCH_JACCARD else _new_id(sids, [*stored, *taken])
+        tid = best[0] if best[1] >= MATCH_KEPT else _new_id(sids, [*stored, *taken])
         taken.add(tid)
         prior = stored.get(tid) or {}
         topic = {
@@ -411,7 +432,12 @@ def refresh_topics(
         topic["digest"] = _hash(
             markdown
         )  # rewritten when the page would read differently
-        if topic["digest"] != prior.get("digest") or not prior.get("active", True):
+        missing = not custom_writer and tid not in store.pages
+        if (
+            topic["digest"] != prior.get("digest")
+            or not prior.get("active", True)
+            or missing
+        ):
             topic["updated_at"] = _now()
             if not dry_run:
                 write(topic, markdown)

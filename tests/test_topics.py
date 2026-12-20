@@ -234,7 +234,9 @@ def test_a_few_thousand_sessions_group_in_seconds():
 
     rng = random.Random(0)
     letters = "abcdefghijklmnopqrstuvwxyz"
-    words = ["".join(letters[(i // 26**k) % 26] for k in range(3)) + "x" for i in range(3000)]
+    words = [
+        "".join(letters[(i // 26**k) % 26] for k in range(3)) + "x" for i in range(3000)
+    ]
     s = MemoryStore()
     for i in range(2000):
         theme = rng.randrange(100)
@@ -243,3 +245,50 @@ def test_a_few_thousand_sessions_group_in_seconds():
     t = time.time()
     out = topics.refresh_topics(store=s, write=lambda tp, md: None)
     assert time.time() - t < 20 and len(out["topics"]) >= 50
+
+
+# --- review round 2
+
+
+def _quiet(store, **kw):
+    return topics.refresh_topics(store=store, write=lambda t, md: None, **kw)
+
+
+def test_a_renamed_topic_keeps_its_id_and_name_as_it_grows():
+    s = MemoryStore()
+    for sid in "ab":
+        _session(s, sid, "lockfile drift windows CI pin")
+    for i in range(12):  # the theme stays under MAX_DF of the corpus
+        _session(s, f"x{i}", f"tmux{i % 4} prefix{i % 4} detach{i % 4} client{i % 4}")
+    tid = next(t["id"] for t in _quiet(s)["topics"] if "a" in t["members"])
+    topics.rename(tid, "CI pins", store=s)
+    for sid in "cdef":
+        _session(s, sid, "lockfile drift windows CI pin")
+    grown = next(t for t in _quiet(s)["topics"] if "a" in t["members"])
+    assert (
+        grown["id"] == tid and grown["name"] == "CI pins" and len(grown["members"]) == 6
+    )
+
+
+def test_a_theme_in_a_third_of_the_sessions_stays_one_topic():
+    import random
+
+    rng = random.Random(1)
+    s = MemoryStore()
+    big = ["lockfile", "drift", "windows", "pin", "resolver", "wheel"]
+    for i in range(30):
+        _session(s, f"b{i:02d}", " ".join(rng.sample(big, 4)))
+    for i in range(60):
+        _session(s, f"o{i:02d}", f"other{i % 15} thing{i % 15} misc{i}")
+    sizes = sorted((len(t["members"]) for t in _quiet(s)["topics"]), reverse=True)
+    assert sizes[0] >= 27
+
+
+def test_a_removed_page_is_written_again(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    tid = topics.refresh_topics(store=st)["topics"][0]["id"]
+    del st.pages[tid]
+    out = topics.refresh_topics(store=st)
+    assert not out["skipped"] and tid in out["rewritten"] and tid in st.pages
