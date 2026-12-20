@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `estimate.fit` trusts a line when the data pin its slope down (#86), no longer by the spread of view sizes: the slope's t-statistic must reach 3 (or Student's 95% point at 1–3 degrees of freedom), the slope must be at least 1/6 token per view char, and no one view size may decide it (the size whose re-runs together have leverage above 0.5 is set aside, the rest must fit a line of their own, and the whole slope must agree with theirs). In practice four views are the fewest that fit a line. Views bunched near the view ceiling now fit the line they follow; a line levered by one far view is refused. The ratio fallback takes its intercept from the data (the most that is under every point's cost less what the prior slope says its view adds) instead of the prior's 1100. `fit` reports `slope_t` beside an `ols` line (`None` for an exact fit).
+
 ### Added
 
 - Spend thresholds (#92): `astern spend` checks the sessions active in a window, and each project's turns in it, against a `warn` and a `hard` level in tokens or estimated cost from the `spend` section of `~/.config/astern/settings.json`; each crossing writes one event under `<store>/events/spend/`, not repeated until the level clears, for another tool to deliver (`notify=` callback or the folder). `astern refresh` runs the check after its sync and index (a bad settings file cannot stop either); `astern spend-events` lists the events.

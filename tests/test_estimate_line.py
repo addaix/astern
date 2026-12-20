@@ -1,0 +1,114 @@
+"""When ``estimate.fit`` trusts a line (the slope's significance), and the ratio fallback."""
+
+import pytest
+
+from astern.estimate import MIN_SLOPE_T, _line, _ratio, fit, predict
+
+
+def _call(x, tokens):
+    return {
+        "features": {"view_chars": x, "n_turns": 2},
+        "num_turns": 1,
+        "usage": {"input_tokens": tokens, "output_tokens": 800},
+    }
+
+
+def test_views_bunched_near_the_ceiling_still_fit_a_sure_line():
+    # 30 views uniform in [20000, 24000] chars, true cost 3000 + 0.25 x, a little noise
+    xs = [20000 + i * 4000 / 29 for i in range(30)]
+    calls = [
+        _call(x, round(3000 + 0.25 * x + ((i * 7) % 5 - 2) * 20))
+        for i, x in enumerate(xs)
+    ]
+    model = fit(calls)
+    assert model["method"] == "ols" and model["slope_t"] >= MIN_SLOPE_T
+    assert "input_single_pass" in model
+    for x, want in ((500, 3125), (4000, 4000)):
+        assert predict(model, {"view_chars": x})["input_tokens"] == pytest.approx(
+            want, rel=0.1
+        )
+
+
+def test_a_slope_levered_by_one_far_view_is_not_trusted():
+    calls = [_call(4000, 2200)] * 11 + [_call(6000, 2210)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    # 24000 chars cost far more than 2300 tokens (the weak line's answer)
+    assert predict(model, {"view_chars": 24000})["input_tokens"] > 5000
+
+
+def test_a_near_perfect_but_weak_line_with_three_sizes_is_not_trusted_either():
+    calls = [_call(4000, 2200)] * 10 + [_call(4001, 2200), _call(6000, 2210)]
+    assert fit(calls)["method"] == "ratio"
+
+
+def test_noise_at_nearly_one_size_is_not_a_slope():
+    ys = [2200, 2900, 2100, 3100, 2000, 2800, 2300, 2950]
+    xs = [4000 + 10 * i for i in range(8)]
+    assert _line([float(x) for x in xs], [float(y) for y in ys]) is None
+
+
+def test_the_ratio_fallback_anchors_its_intercept_in_the_data():
+    # the most that is under every point's cost less what the prior says its view adds
+    b0, b1 = _ratio([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2210.0])
+    assert b0 == pytest.approx(2210 - 0.27 * 6000)
+    assert b1 >= 0.27  # an intercept above zero keeps the slope at least the prior's
+    # costs far above the prior intercept move the intercept up with them
+    b0, b1 = _ratio([20000.0, 21000.0], [9000.0, 9300.0])
+    assert b0 == pytest.approx(9000 - 0.27 * 20000) and b1 >= 0.27
+    # a cost below what the prior slope says the view adds clamps at zero, slope stays positive
+    b0, b1 = _ratio([10000.0, 20000.0], [1000.0, 2000.0])
+    assert b0 == 0.0 and b1 == pytest.approx(0.1)
+
+
+def test_a_line_one_far_view_decides_is_refused_even_when_plausible():
+    # exact fit (no standard error) and a slope of 0.1 tok/char: only the lever test catches it
+    calls = [_call(4000, 2200)] * 11 + [_call(6000, 2400)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    assert predict(model, {"view_chars": 24000})["input_tokens"] > 5000
+
+
+def test_an_exact_fit_reports_no_t_and_stays_json():
+    import json
+
+    xs = [1000, 2000, 3000, 4000]
+    model = fit([_call(x, 1000 + x // 4) for x in xs])
+    assert model["method"] == "ols" and model["slope_t"] is None
+    json.dumps(model, allow_nan=False)
+
+
+def test_three_points_are_never_a_line():
+    # one of three always has the leverage to be set aside, and two make no line
+    xs = [1000.0, 5000.0, 9000.0]
+    assert _line(xs, [1100 + 0.27 * x for x in xs]) is None
+
+
+def test_four_points_whose_rest_has_one_degree_of_freedom_need_its_t():
+    # set aside the far view: three left, 1 df, so the rest's t must reach 12.71
+    xs = [1000.0, 1500.0, 2000.0, 9000.0]
+    assert _line(xs, [1370.0, 1535.0, 1640.0, 3530.0]) is None  # rest t ≈ 7.8 < 12.71
+    assert _line(xs, [1370.0, 1510.0, 1640.0, 3530.0]) is not None  # rest t ≈ 47
+
+
+def test_a_jittered_cluster_plus_one_far_view_is_refused():
+    xs = [4000.0 + d for d in (-300, -240, -180, -120, -60, 0, 60, 120, 180, 240, 300)]
+    ys = [1100 + 0.27 * x + (30 if i % 2 else -30) for i, x in enumerate(xs)]
+    assert _line(xs + [6000.0], ys + [2400.0]) is None
+
+
+def test_a_far_view_that_pulls_a_clean_line_is_refused():
+    xs = [1000.0 + 400 * i for i in range(11)]
+    ys = [1100 + 0.27 * x for x in xs]
+    assert _line(xs, ys) is not None
+    assert _line(xs + [20000.0], ys + [(1100 + 0.27 * 20000) / 2]) is None
+
+
+def test_two_far_reruns_lever_together():
+    calls = [_call(4000, 2200)] * 10 + [_call(6000, 2400)] * 2
+    assert fit(calls)["method"] == "ratio"
+
+
+def test_a_far_view_on_the_line_is_kept():
+    xs = [1000.0 + 400 * i for i in range(11)] + [20000.0]
+    assert _line(xs, [1100 + 0.27 * x for x in xs]) is not None

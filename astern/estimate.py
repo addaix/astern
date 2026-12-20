@@ -65,31 +65,110 @@ PRIOR_OUTPUT_TOKENS = 900.0
 #: Below this many observations a slope is noise; :func:`fit` reports a ratio model
 #: instead and says so in ``method``.
 MIN_POINTS_FOR_OLS = 3
-#: ... and below this spread of view sizes ((max - min) / mean) there is no slope to fit
-#: either: re-runs of one session, or one whose last turn grew a little, sit at one size,
-#: and a line through them can point anywhere.
-MIN_VIEW_SPREAD = 0.25
+#: ... and a slope is trusted only when the data pin it down: its t-statistic (slope over
+#: its standard error) must reach this, or the two-sided 95% point of Student's t at the
+#: fit's degrees of freedom when that is higher (:data:`T_CRIT_95`). Re-runs of one
+#: session, or one whose last turn grew a little, sit at nearly one size, and a line
+#: through them can point anywhere; a tight cluster is fine when the line through it is sure.
+MIN_SLOPE_T = 3.0
+#: Two-sided 95% points of Student's t for 1, 2, 3 degrees of freedom; from 4 on they are
+#: under :data:`MIN_SLOPE_T`.
+T_CRIT_95 = (12.71, 4.30, 3.18)
+#: ... and no fewer view tokens per char than this. Every view char is sent to the judge
+#: (cache reads included in the input count); prose and code run about 3.5 to 4 chars
+#: per token, and no tokenizer averages six, so a weaker slope is not what a char costs
+#: but a line levered by a few far views.
+MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
+#: ... and no one view size may decide the slope. The size whose views have the most
+#: leverage together (``1/n + (x - mean)² / sxx`` summed over its re-runs) is set aside
+#: when that is above this, and the rest must fit a line of their own that the whole
+#: line agrees with: eleven re-runs at one size plus one far view fit any line through
+#: the far one exactly.
+MAX_LEVERAGE = 0.5
+#: How far the whole slope may sit from the rest's when the rest fit exactly (no
+#: standard error to judge by), as a fraction of the rest's slope.
+EXACT_SLOPE_TOLERANCE = 0.1
+
+
+def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line if its slope is positive, significant and plausible and its
+    intercept is not negative; else ``None``. ``slope_t`` is ``None`` for an exact fit."""
+    if len(xs) < MIN_POINTS_FOR_OLS:
+        return None
+    xbar = mean(xs)
+    sxx = sum((x - xbar) ** 2 for x in xs)
+    if sxx <= 0:
+        return None
+    fitted = _ols([[1.0, x] for x in xs], ys)
+    if not fitted:
+        return None
+    b0, b1 = fitted["coef"]
+    if b1 < MIN_TOKENS_PER_VIEW_CHAR or b0 < 0:
+        return None
+    se = fitted["resid_std"] / sxx**0.5
+    t = b1 / se if se > 0 else None  # None: an exact fit, as sure as data get
+    df = len(xs) - 2
+    need = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
+    if t is not None and t < need:
+        return None
+    return {**fitted, "slope_t": t, "sxx": sxx, "xbar": xbar}
 
 
 def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     """The least-squares line of ``ys`` on ``xs``, or ``None`` when it would not mean
-    anything: fewer than :data:`MIN_POINTS_FOR_OLS` points, view sizes spread less than
-    :data:`MIN_VIEW_SPREAD`, a slope that is not positive (a bigger view never costs
-    fewer tokens), or a negative intercept (a small view never costs nothing).
+    anything: fewer than :data:`MIN_POINTS_FOR_OLS` points, one view size, a slope that
+    is not significant (:data:`MIN_SLOPE_T`, :data:`T_CRIT_95`), weaker than
+    :data:`MIN_TOKENS_PER_VIEW_CHAR`, or decided by one view size (:data:`MAX_LEVERAGE`),
+    or a negative intercept (a small view never costs nothing). The result carries
+    ``slope_t``. In practice four points are the fewest: of three, one always has the
+    leverage to be set aside, and two make no line.
 
-    >>> _line([4000.0] * 11 + [4050.0], [2200.0] * 11 + [1990.0]) is None
+    >>> _line([4000.0] * 11 + [4050.0], [2200.0] * 11 + [1990.0]) is None  # not positive
     True
-    >>> round(_line([1000.0, 2000.0, 4000.0], [1300.0, 1600.0, 2200.0])['coef'][1], 3)
+    >>> _line([4000.0] * 10 + [6000.0] * 2, [2200.0] * 10 + [2800.0] * 2) is None  # a lever
+    True
+    >>> xs = [1000.0, 2000.0, 3000.0, 4000.0]
+    >>> round(_line(xs, [1000 + 0.3 * x for x in xs])['coef'][1], 3)
     0.3
     """
-    if len(xs) < MIN_POINTS_FOR_OLS or not mean(xs):
+    fitted = _slope_check(xs, ys)
+    if fitted is None:
         return None
-    if (max(xs) - min(xs)) / mean(xs) < MIN_VIEW_SPREAD:
-        return None
-    fitted = _ols([[1.0, x] for x in xs], ys)
-    if not fitted or fitted["coef"][1] <= 0 or fitted["coef"][0] < 0:
-        return None
+    n, xbar, sxx = len(xs), fitted.pop("xbar"), fitted.pop("sxx")
+    leverage: dict[float, float] = {}
+    for x in xs:  # re-runs at one size lever together
+        leverage[x] = leverage.get(x, 0.0) + 1 / n + (x - xbar) ** 2 / sxx
+    lever = max(leverage, key=leverage.__getitem__)
+    if leverage[lever] > MAX_LEVERAGE:
+        rest = [(x, y) for x, y in zip(xs, ys) if x != lever]
+        alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
+        if alone is None:
+            return None
+        b_rest, b_all = alone["coef"][1], fitted["coef"][1]
+        se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
+        df = len(rest) - 2
+        crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
+        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * b_rest
+        if abs(b_all - b_rest) > allowed:
+            return None
     return fitted
+
+
+def _ratio(xs: list[float], ys: list[float]) -> tuple[float, float]:
+    """The fallback line: an intercept anchored in the data, the most that is not above
+    any point's cost less what the prior slope says its view adds, then the slope as a
+    ratio of sums through it, so one tiny view does not set the slope for all of them.
+    When that intercept is above zero the slope is at least the prior's. Retries resend
+    the whole view, so on calls that retried the intercept takes up some of what is
+    really per-char cost: the fallback then under-prices big views.
+
+    >>> b0, b1 = _ratio([4000.0], [2200.0])
+    >>> b0, round(b1, 2)
+    (1120.0, 0.27)
+    """
+    b0 = max(0.0, min(y - PRIOR_INPUT_PER_CHAR * x for x, y in zip(xs, ys)))
+    b1 = max(0.0, (sum(ys) - b0 * len(ys)) / sum(xs)) if sum(xs) else 0.0
+    return b0, b1
 
 
 def features(
@@ -227,9 +306,10 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Fit input tokens on view size; summarise output tokens, totals and cost.
 
     ``judgments`` are the records :mod:`astern.lenses.synopsis` stores (each with
-    ``features`` and ``usage``). When no line can be fitted (:func:`_line`: too few points,
-    sizes too close together, a slope or intercept that cannot be) the slope is a ratio
-    of sums through the prior intercept, and ``method`` says so.
+    ``features`` and ``usage``). When no line can be trusted (:func:`_line`: too few
+    points, a slope the data do not pin down, implausibly weak or decided by one view, a
+    negative intercept) the line is :func:`_ratio`'s, anchored in the data, and
+    ``method`` says so.
 
     >>> fit([])['method']
     'prior'
@@ -264,15 +344,14 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         r2 = None
     elif (simple := _line(xs, ins)) is None:  # too few points, or no slope to fit
         model["method"] = "ratio"
-        b0 = PRIOR_INPUT_INTERCEPT
-        # a ratio of sums, so one tiny view does not set the slope for all of them
-        b1 = max(0.0, (sum(ins) - b0 * n) / sum(xs)) if sum(xs) else 0.0
+        b0, b1 = _ratio(xs, ins)
         resid = pstdev(ins) if n > 1 else 0.25 * mean(ins)
         r2 = None
     else:
         model["method"] = "ols"
         b0, b1 = simple["coef"]
         resid, r2 = simple["resid_std"], simple["r2"]
+        model["slope_t"] = simple["slope_t"]
         multi = _ols([[1.0, x, float(f["n_turns"])] for (f, _), x in zip(pts, xs)], ins)
         if multi:
             model["input_multi"] = {
