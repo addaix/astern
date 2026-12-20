@@ -71,8 +71,8 @@ DFLT_THRESHOLD = 0.2
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
-#: A new group keeps a stored topic's id when it holds at least this share of the
-#: topic's sessions (a topic that grows keeps its id and name; ties go to the closer one).
+#: A new group can take a stored topic's id only when it holds at least this share of
+#: the topic's sessions (so a topic that grows keeps its id and name); see ``_match``.
 MATCH_KEPT = 0.5
 #: Pairs this fraction of ``threshold`` alike or more are kept for the averages (weaker
 #: ones count as 0): near-exact average linkage, without every faint pair in memory.
@@ -276,8 +276,10 @@ def _match(
     groups: list[list[str]], stored: Mapping[str, dict[str, Any]]
 ) -> dict[int, str]:
     """Which group (by position) takes which stored topic's id: among the pairs where the
-    group keeps at least :data:`MATCH_KEPT` of the topic, the most shared sessions first,
-    then the larger share, then Jaccard; each group and each topic once.
+    group keeps at least :data:`MATCH_KEPT` of the topic, live topics before dropped ones
+    (a dropped topic keeps its old members, and must not take a live topic's place), then
+    the most shared sessions, the larger share, Jaccard; each group and each topic once.
+    At an exact tie the pairing is greedy, not the best overall.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
@@ -288,12 +290,15 @@ def _match(
             holders[sid].append(k)
     candidates = []
     for n, sids in enumerate(groups):
-        for k in sorted({k for sid in sids for k in holders.get(sid, ())}):
-            members = stored[k].get("members") or []
-            kept = _kept(sids, members)
+        group = set(sids)
+        for k in sorted({k for sid in group for k in holders.get(sid, ())}):
+            members = set(stored[k].get("members") or [])
+            shared = len(group & members)
+            kept = shared / len(members)
             if kept >= MATCH_KEPT:
-                shared = len(set(sids) & set(members))
-                candidates.append((-shared, -kept, -_jaccard(sids, members), n, k))
+                dropped = not stored[k].get("active", True)
+                jaccard = shared / len(group | members)
+                candidates.append((dropped, -shared, -kept, -jaccard, n, k))
     out: dict[int, str] = {}
     for *_, n, k in sorted(candidates):
         if n not in out and k not in out.values():

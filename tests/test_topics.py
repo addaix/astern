@@ -330,3 +330,20 @@ def test_a_custom_writer_gets_the_changed_pages_and_the_store_keeps_them_all(tmp
         "skipped"
     ]
     assert sent == []
+
+
+def test_a_dropped_topic_never_takes_a_live_topic_s_place():
+    stored = {
+        "old": {
+            "members": [f"s{i}" for i in range(20)],
+            "active": False,
+            "name": "Old CI",
+        },
+        "alpha": {
+            "members": [f"s{i}" for i in range(8)],
+            "active": True,
+            "name": "Alpha work",
+        },
+    }
+    group = [f"s{i}" for i in range(8)] + ["s10", "s11"]  # 10/20 of old, 8/8 of alpha
+    assert topics._match([group], stored) == {0: "alpha"}
