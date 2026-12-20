@@ -556,9 +556,10 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     and a ``<task-notification>`` (a background run's totals, arriving later, as a user
     line or, mid-turn, as a queued-command attachment; the copies are merged; a run
     continued by ``SendMessage`` notifies again under the same ``task-id``, which is the
-    agent id). Only notes with a ``<usage>`` block or a tool-use id are kept (a
-    background shell's note has neither), and nothing is read from a ``<result>``,
-    which may quote these very tags. The token figure is Claude Code's own (``totalTokens`` /
+    agent id). Only notes with a ``<usage>`` block or a tool-use id are kept (a note
+    with neither, such as a killed continuation's, is dropped; a background shell's
+    note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
+    read from a ``<result>``, which may quote these very tags. The token figure is Claude Code's own (``totalTokens`` /
     ``subagent_tokens``): the size of the run's *last* API call, its final context, not
     what the run spent, which only the subagent's own transcript can say.
 
