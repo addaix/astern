@@ -373,18 +373,20 @@ _OUT_KEYS = ("output_tokens",)
 
 
 def _transcript_tokens(store: Store, agent_id: str) -> tuple[int, int] | None:
-    """``(in, out)`` tokens summed over a subagent's own transcript, if it was synced."""
+    """``(in, out)`` tokens a subagent spent, summed over its own transcript; ``None``
+    when it was not synced or records no usage."""
     if not agent_id:
         return None
     for key in (SUBAGENT_KEY.format(agent_id=agent_id), agent_id):
         turns = store.turns.get(key)
-        if turns is not None:
-            tin = tout = 0
-            for t in turns:
-                u = t.get("usage") or {}
-                tin += sum(int(u.get(k) or 0) for k in _IN_KEYS)
-                tout += sum(int(u.get(k) or 0) for k in _OUT_KEYS)
-            return tin, tout
+        if turns is None:
+            continue
+        tin = tout = 0
+        for t in turns:
+            u = t.get("usage") or {}
+            tin += sum(int(u.get(k) or 0) for k in _IN_KEYS)
+            tout += sum(int(u.get(k) or 0) for k in _OUT_KEYS)
+        return (tin, tout) if tin or tout else None
     return None
 
 
@@ -392,51 +394,68 @@ def _median(xs: list[float]) -> float | None:
     return statistics.median(xs) if xs else None
 
 
-def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, Any], str]:
+def _top_level(store: Store, sid: str) -> tuple[bool, str]:
+    """Whether ``sid`` is a top-level session, and the top-level session it belongs to."""
+    meta = store.sessions.get(sid) or {}
+    parent = meta.get("parent_id")
+    return (meta.get("kind", "session") == "session" and not parent), (parent or sid)
+
+
+def _use_report(
+    fbs: dict[str, Any], store: Store, top: int
+) -> tuple[dict[str, Any], str]:
     """Per skill (sessions, loads by tool and by command, listed but never loaded) and per
-    sub-agent type (spawns, tokens, median duration, median share of the parent's tokens)."""
+    sub-agent type (spawns, runs, final context, spent tokens and share of the session
+    from the spawn's transcript, median duration)."""
     tool_loads: Counter = Counter()
     command_runs: Counter = Counter()
     sessions_of: dict[str, set[str]] = {}
     listed: set[str] = set()
     listing_sizes: list[int] = []
+    tops: set[str] = set()
     types: dict[str, dict[str, Any]] = {}
     for sid, findings in fbs.items():
+        is_top, root = _top_level(store, sid)
         for f in _kinds_of(findings, "use"):
             ev = f.get("evidence") or {}
-            listing = ev.get("skill_listing") or {}
-            listed.update(listing.get("names") or [])
-            if listing.get("count") is not None:
-                listing_sizes.append(int(listing["count"]))
+            if is_top:  # a subagent's listing is not the session's
+                tops.add(sid)
+                listing = (store.sessions.get(sid) or {}).get("skill_listing") or {}
+                listed.update(listing.get("names") or [])
+                if ev.get("skills_listed") is not None:
+                    listing_sizes.append(int(ev["skills_listed"]))
             for name, n in (ev.get("skills") or {}).items():
                 tool_loads[name] += int(n.get("tool") or 0)
                 command_runs[name] += int(n.get("command") or 0)
-                sessions_of.setdefault(name, set()).add(sid)
+                sessions_of.setdefault(name, set()).add(root)
             spawns = ev.get("spawns") or []
-            measured = []
-            for sp in spawns:
-                real = _transcript_tokens(store, sp.get("agent_id") or "")
-                total = sum(real) if real else sp.get("total_tokens")
-                measured.append((sp, real, total))
-            family = int(ev.get("own_tokens") or 0) + sum(t or 0 for _, _, t in measured)
-            for sp, real, total in measured:
+            spent = [_transcript_tokens(store, sp.get("agent_id") or "") for sp in spawns]
+            # a share means something only when every spawn's spend is known
+            family = (
+                int(ev.get("own_tokens") or 0) + sum(sum(x) for x in spent)
+                if spawns and all(spent)
+                else 0
+            )
+            for sp, real in zip(spawns, spent):
                 row = types.setdefault(
                     sp.get("type") or "",
-                    {"spawns": 0, "finished": 0, "reported_tokens": 0, "with_transcript": 0,
-                     "tokens_in": 0, "tokens_out": 0, "durations": [], "shares": []},
+                    {"spawns": 0, "finished": 0, "runs": 0, "final_context": [],
+                     "with_transcript": 0, "tokens_in": 0, "tokens_out": 0,
+                     "durations": [], "shares": []},
                 )  # fmt: skip
                 row["spawns"] += 1
-                if sp.get("total_tokens") is not None:
+                row["runs"] += int(sp.get("runs") or 0)
+                if sp.get("final_context_tokens") is not None:
                     row["finished"] += 1
-                    row["reported_tokens"] += int(sp["total_tokens"])
+                    row["final_context"].append(int(sp["final_context_tokens"]))
                 if real:
                     row["with_transcript"] += 1
                     row["tokens_in"] += real[0]
                     row["tokens_out"] += real[1]
+                    if family:
+                        row["shares"].append(sum(real) / family)
                 if sp.get("duration_ms") is not None:
                     row["durations"].append(sp["duration_ms"] / 1000)
-                if total and family:
-                    row["shares"].append(total / family)
     skill_names = listed | {n for n, k in tool_loads.items() if k}
     skills = []
     for name in sorted(sessions_of):
@@ -452,7 +471,8 @@ def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, 
     for typ, row in types.items():
         agents.append({
             "type": typ, "spawns": row["spawns"], "finished": row["finished"],
-            "reported_tokens": row["reported_tokens"],
+            "runs": row["runs"],
+            "median_final_context_tokens": _median(row["final_context"]),
             "with_transcript": row["with_transcript"],
             "tokens_in": row["tokens_in"], "tokens_out": row["tokens_out"],
             "median_duration_s": _median(row["durations"]),
@@ -460,7 +480,7 @@ def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, 
         })  # fmt: skip
     agents.sort(key=lambda r: (-r["spawns"], r["type"]))
     agg = {
-        "n_sessions": len(fbs),
+        "n_sessions": len(tops),
         "skills": skills[:top],
         "listed_never_loaded": sorted(listed - loaded),
         "listing_size": {
@@ -471,7 +491,7 @@ def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, 
         },
         "agents": agents[:top],
     }
-    lines = [f"# Skill and sub-agent use ({len(fbs)} sessions)", "", "## Skills", ""]
+    lines = [f"# Skill and sub-agent use ({len(tops)} sessions)", "", "## Skills", ""]
     lines += ["| skill | sessions | loads by tool | by command |", "|---|---|---|---|"]
     lines += [
         f"| {r['skill']} | {r['sessions']} | {r['by_tool']} | {r['by_command']} |"
@@ -479,13 +499,16 @@ def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, 
     ] or ["| none | | | |"]
     ls = agg["listing_size"]
     if ls["n"]:
-        lines += ["", f"Skills listed at start: median {ls['median']}, {ls['min']}–{ls['max']} over {ls['n']} sessions."]
+        lines += [
+            "",
+            f"Skills listed at start: median {ls['median']}, {ls['min']}–{ls['max']} over {ls['n']} sessions.",
+        ]
     never = agg["listed_never_loaded"]
     lines += ["", f"## Listed, never loaded ({len(never)})", ""]
     lines += [", ".join(f"`{n}`" for n in never) or "none"]
     lines += ["", "## Sub-agent types", ""]
     lines += [
-        "| type | spawns | finished | reported tokens | in / out (transcripts) | median s | median share |",
+        "| type | spawns | finished | median final context | spent in / out (transcripts) | median s | median share |",
         "|---|---|---|---|---|---|---|",
     ]
 
@@ -499,15 +522,20 @@ def _use_report(fbs: dict[str, Any], store: Store, top: int) -> tuple[dict[str, 
             else "–"
         )
         lines.append(
-            f"| {r['type']} | {r['spawns']} | {r['finished']} | {r['reported_tokens']:,} | {io} "
+            f"| {r['type']} | {r['spawns']} | {r['finished']} "
+            f"| {fmt(r['median_final_context_tokens'], ',.0f')} | {io} "
             f"| {fmt(r['median_duration_s'], '.0f')} | {fmt(r['median_share_of_session'], '.0%')} |"
         )
     if not agg["agents"]:
         lines.append("| none | | | | | | |")
     lines += [
         "",
-        "Reported tokens are Claude Code's own figure for each finished spawn; in/out sums "
-        "the spawn's transcript when `astern sync --kinds session,subagent` read it.",
+        (
+            "Final context is Claude Code's own figure for a run: the size of its last API "
+            "call, not what it spent. Spent tokens and the share of the session come from the "
+            "spawn's own transcript, read by `astern sync --kinds session,subagent`; a "
+            "session's shares are shown only when every one of its spawns has one."
+        ),
     ]
     return agg, "\n".join(lines)
 

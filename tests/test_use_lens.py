@@ -1,5 +1,7 @@
 """The ``use`` lens and its report: skills loaded, sub-agents spawned, their cost."""
 
+import pytest
+
 from astern.lenses import load_builtin_lenses
 from astern.lenses.use import use
 from astern.report import aggregate, render
@@ -42,7 +44,7 @@ def _records():
         {"type": "attachment", "uuid": "x0", "sessionId": "s",
          "attachment": {"type": "skill_listing", "isInitial": True, "skillCount": 3,
                         "names": ["ge", "deslop", "never-used"], "content": "long text"}},
-        _user("u1", "<command-name>/ge</command-name> <command-args>42</command-args>"),
+        _user("u1", "<command-name>/ge</command-name> <command-args>ARGS-SENTINEL</command-args>"),
         _asst("a1", "m1", [
             _tool("t1", "Skill", {"skill": "ge"}),
             _tool("t2", "Agent", {"subagent_type": "Explore", "prompt": "find it"}),
@@ -86,51 +88,141 @@ def test_a_notification_arriving_mid_turn_is_read_once_from_its_copies():
         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": NOTE}},
         {"type": "api-request-blob", "message": {"content": NOTE.replace("400", "999")}},
     ]
-    notes = [r for r in session_meta(recs)["agent_results"] if r["source"] == "notification"]
-    assert [(r["tool_use_id"], r["total_tokens"]) for r in notes] == [("t3", 400)]
+    notes = [
+        r for r in session_meta(recs)["agent_results"] if r["source"] == "notification"
+    ]
+    assert [(r["tool_use_id"], r["final_context_tokens"]) for r in notes] == [("t3", 400)]
 
 
 def test_lens_counts_skills_and_joins_spawns_to_their_results():
     _, f = _finding()
     ev = f["evidence"]
-    assert ev["skills"] == {"compact": {"tool": 0, "command": 1}, "ge": {"tool": 1, "command": 1}}
+    assert ev["skills"] == {
+        "compact": {"tool": 0, "command": 1},
+        "ge": {"tool": 1, "command": 1},
+    }
     spawns = {s["tool_use_id"]: s for s in ev["spawns"]}
-    assert spawns["t2"]["type"] == "Explore" and spawns["t2"]["total_tokens"] == 300
+    assert (
+        spawns["t2"]["type"] == "Explore" and spawns["t2"]["final_context_tokens"] == 300
+    )
     assert spawns["t2"]["duration_ms"] == 20000 and spawns["t2"]["turn_index"] == 0
     # a background spawn: agent id from the launch, figures from the later notification
     bg = spawns["t3"]
     assert bg["type"] == "general-purpose" and bg["agent_id"] == "bg1"
-    assert (bg["total_tokens"], bg["tool_uses"], bg["status"]) == (400, 7, "completed")
+    assert (bg["final_context_tokens"], bg["tool_uses"], bg["status"]) == (
+        400,
+        7,
+        "completed",
+    )
+    assert bg["runs"] == 1
     assert ev["own_tokens"] == 4 * 110
 
 
 def test_finding_holds_metadata_only():
     _, f = _finding()
     text = repr(f)
-    for leaked in ("secret", "find it", "review", "long text", "42"):
+    for leaked in ("secret", "find it", "review", "long text", "ARGS-SENTINEL"):
         assert leaked not in text, leaked
 
 
 def test_report_per_skill_per_type_and_never_loaded():
     session, f = _finding()
     store = MemoryStore()
-    store.sessions["s"] = session
-    # the background spawn's own transcript was synced: in/out come from it
-    store.turns["agent-bg1"] = [{"usage": {"input_tokens": 50, "cache_read_input_tokens": 250, "output_tokens": 20}}]
+    store.sessions["s"] = {**session, "kind": "session"}
+    # the background spawn's own transcript was synced: what it spent comes from it
+    store.turns["agent-bg1"] = [
+        {
+            "usage": {
+                "input_tokens": 50,
+                "cache_read_input_tokens": 250,
+                "output_tokens": 20,
+            }
+        }
+    ]
     agg = aggregate("use", {"s": [f]}, store=store)
-    assert agg["skills"] == [{"skill": "ge", "sessions": 1, "by_tool": 1, "by_command": 1}]
+    assert agg["n_sessions"] == 1
+    assert agg["skills"] == [
+        {"skill": "ge", "sessions": 1, "by_tool": 1, "by_command": 1}
+    ]
     assert agg["listed_never_loaded"] == ["deslop", "never-used"]
     assert agg["listing_size"]["median"] == 3
     rows = {r["type"]: r for r in agg["agents"]}
-    assert rows["Explore"]["reported_tokens"] == 300 and rows["Explore"]["with_transcript"] == 0
+    assert rows["Explore"]["median_final_context_tokens"] == 300
+    assert rows["Explore"]["with_transcript"] == 0
     gp = rows["general-purpose"]
     assert (gp["tokens_in"], gp["tokens_out"], gp["with_transcript"]) == (300, 20, 1)
     assert gp["median_duration_s"] == 60
-    # share: the spawn's tokens over the session's own plus every spawn's
-    family = 440 + 300 + 320
-    assert abs(gp["median_share_of_session"] - 320 / family) < 1e-9
+    # Explore has no transcript, so no share is computed for this session at all
+    assert gp["median_share_of_session"] is None
+    store.turns["agent-fg1"] = [{"usage": {"input_tokens": 1000, "output_tokens": 60}}]
+    gp = {r["type"]: r for r in aggregate("use", {"s": [f]}, store=store)["agents"]}[
+        "general-purpose"
+    ]
+    assert gp["median_share_of_session"] == pytest.approx(320 / (440 + 320 + 1060))
     text = render("use", {"s": [f]}, store=store)
-    assert "| ge | 1 | 1 | 1 |" in text and "`never-used`" in text and "compact" not in text
+    assert (
+        "| ge | 1 | 1 | 1 |" in text and "`never-used`" in text and "compact" not in text
+    )
+
+
+def test_a_sendmessage_continuation_is_joined_by_agent_id_and_adds_up():
+    recs = _records()
+    more = NOTE.replace(
+        "<tool-use-id>t3</tool-use-id>", "<tool-use-id>t-send</tool-use-id>"
+    )
+    more = (
+        more.replace("400", "650")
+        .replace("<tool_uses>7", "<tool_uses>2")
+        .replace("60000", "5000")
+    )
+    bare = more.replace("<tool-use-id>t-send</tool-use-id>", "").replace("650", "700")
+    recs += [_user("u6", more, origin={"kind": "task-notification"}), _asst("a5", "m5", []),
+             _user("u7", bare, origin={"kind": "task-notification"}), _asst("a6", "m6", [])]  # fmt: skip
+    meta = {**session_meta(recs), "session_id": "s"}
+    bg = {
+        s["tool_use_id"]: s
+        for s in use(meta, list(iter_turns(recs)))[0]["evidence"]["spawns"]
+    }["t3"]
+    assert bg["runs"] == 3 and bg["final_context_tokens"] == 700
+    assert (bg["tool_uses"], bg["duration_ms"]) == (7 + 2 + 2, 60000 + 5000 + 5000)
+
+
+def test_subagent_sessions_are_not_sessions_and_empty_transcripts_are_not_spend():
+    session, f = _finding()
+    store = MemoryStore()
+    store.sessions["s"] = {**session, "kind": "session"}
+    store.sessions["agent-bg1"] = {
+        "kind": "subagent",
+        "parent_id": "s",
+        "skill_listing": {"count": 99, "names": ["x"]},
+    }
+    store.turns["agent-bg1"] = [{"usage": {}}]
+    sub = {**f, "evidence": {**f["evidence"], "skills_listed": 99, "spawns": [],
+                             "skills": {"ge": {"tool": 1, "command": 0}}}}  # fmt: skip
+    agg = aggregate("use", {"s": [f], "agent-bg1": [sub]}, store=store)
+    assert agg["n_sessions"] == 1 and agg["listing_size"]["median"] == 3
+    assert "x" not in agg["listed_never_loaded"]
+    assert agg["skills"][0] == {
+        "skill": "ge",
+        "sessions": 1,
+        "by_tool": 2,
+        "by_command": 1,
+    }
+    gp = {r["type"]: r for r in agg["agents"]}["general-purpose"]
+    assert gp["with_transcript"] == 0
+
+
+def test_later_listings_add_their_names_and_the_count_stays_the_start_ups():
+    recs = _records()
+    recs.insert(5, {"type": "attachment", "attachment": {"type": "skill_listing", "isInitial": False,
+                                                         "skillCount": 4, "names": ["ge", "late-skill"]}})  # fmt: skip
+    listing = session_meta(recs)["skill_listing"]
+    assert listing["count"] == 3 and listing["names"] == [
+        "ge",
+        "deslop",
+        "never-used",
+        "late-skill",
+    ]
 
 
 def test_report_on_sessions_without_use_findings_is_empty_not_broken():

@@ -554,15 +554,18 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Two sources, keyed by the spawning ``tool_use_id``: an Agent tool result's
     ``toolUseResult`` (a foreground run's totals, or a background launch's agent id),
     and a ``<task-notification>`` (a background run's totals, arriving later, as a user
-    line or, mid-turn, as a queued-command attachment; the copies are merged). The token
-    figure is Claude Code's own (``totalTokens`` / ``subagent_tokens``).
+    line or, mid-turn, as a queued-command attachment; the copies are merged; a run
+    continued by ``SendMessage`` notifies again under the same ``task-id``, which is the
+    agent id). The token figure is Claude Code's own (``totalTokens`` /
+    ``subagent_tokens``): the size of the run's *last* API call, its final context, not
+    what the run spent, which only the subagent's own transcript can say.
 
     >>> note = ("<task-notification><task-id>a1</task-id><tool-use-id>t9</tool-use-id>"
     ...   "<status>completed</status><usage><subagent_tokens>120</subagent_tokens>"
     ...   "<tool_uses>3</tool_uses><duration_ms>4000</duration_ms></usage></task-notification>")
     >>> recs = [{"type": "queue-operation", "operation": "enqueue", "content": note},
     ...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}}]
-    >>> [(r["tool_use_id"], r["total_tokens"]) for r in agent_results(recs)]
+    >>> [(r["tool_use_id"], r["final_context_tokens"]) for r in agent_results(recs)]
     [('t9', 120)]
     """
     out: list[dict[str, Any]] = []
@@ -577,7 +580,7 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "agent_id": str(res.get("agentId") or ""),
                     "agent_type": str(res.get("agentType") or ""),
                     "status": str(res.get("status") or ""),
-                    "total_tokens": _int(res.get("totalTokens")),
+                    "final_context_tokens": _int(res.get("totalTokens")),
                     "tool_uses": _int(res.get("totalToolUseCount")),
                     "duration_ms": _int(res.get("totalDurationMs")),
                     "model": str(res.get("resolvedModel") or ""),
@@ -588,20 +591,24 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         text = _notification_text(m)
         if "<task-notification>" not in text:
             continue
-        for note in re.findall(r"<task-notification>.*?</task-notification>", text, re.S):
+        for note in re.findall(
+            r"<task-notification>.*?</task-notification>", text, re.DOTALL
+        ):
             r = {
                 "tool_use_id": _tag(note, "tool-use-id"),
                 "agent_id": _tag(note, "task-id"),
                 "agent_type": "",
                 "status": _tag(note, "status"),
-                "total_tokens": _int(_tag(note, "subagent_tokens", "total_tokens")),
+                "final_context_tokens": _int(
+                    _tag(note, "subagent_tokens", "total_tokens")
+                ),
                 "tool_uses": _int(_tag(note, "tool_uses")),
                 "duration_ms": _int(_tag(note, "duration_ms")),
                 "model": "",
                 "source": "notification",
             }
             key = tuple(r.values())
-            if r["tool_use_id"] and key not in seen:
+            if (r["tool_use_id"] or r["agent_id"]) and key not in seen:
                 seen.add(key)
                 out.append(r)
     return out
@@ -677,8 +684,8 @@ def session_meta(records: list[dict[str, Any]]) -> dict[str, Any]:
         "permission_mode": "",
         "n_records": len(records),
         "record_types": {},
-        # the skills listed to the model at start (the first ``skill_listing``
-        # attachment): how many, and their names -- metadata, never their text
+        # the skills listed to the model: how many at start (the first ``skill_listing``
+        # attachment), and every name any listing gave -- metadata, never their text
         "skill_listing": None,
         # what Claude Code reported for each subagent spawned (see :func:`agent_results`)
         "agent_results": agent_results(records),
@@ -717,14 +724,18 @@ def session_meta(records: list[dict[str, Any]]) -> dict[str, Any]:
             meta["permission_mode"] = m["permissionMode"]
         elif t == "bridge-session" and m.get("bridgeSessionId"):
             meta["bridge_session_id"] = str(m["bridgeSessionId"])
-        elif t == "attachment" and meta["skill_listing"] is None:
+        elif t == "attachment":
             att = m.get("attachment") or {}
             if isinstance(att, dict) and att.get("type") == "skill_listing":
                 names = [str(n) for n in att.get("names") or [] if n]
-                count = _int(att.get("skillCount"))
-                meta["skill_listing"] = {
-                    "count": count if count is not None else len(names),
-                    "names": names,
-                }
+                if meta["skill_listing"] is None:  # the count is the start-up listing's
+                    count = _int(att.get("skillCount"))
+                    meta["skill_listing"] = {
+                        "count": count if count is not None else len(names),
+                        "names": names,
+                    }
+                else:  # a later listing (skills added mid-session) adds its names
+                    have = set(meta["skill_listing"]["names"])
+                    meta["skill_listing"]["names"] += [n for n in names if n not in have]
     meta["title"] = (meta["custom_title"] or meta["ai_title"]).strip()
     return meta
