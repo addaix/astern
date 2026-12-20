@@ -24,6 +24,7 @@ from astern import corrections as _corrections
 from astern import effect as _effect
 from astern import entire as _entire
 from astern import estimate as _estimate
+from astern import importers as _importers
 from astern import improve as _improve
 from astern import items as _items
 from astern import ledger as _ledger
@@ -1436,6 +1437,25 @@ def spend_events(
     return {"n": len(out), "events": out}
 
 
+def chat_import(
+    export: str | None = None,
+    *,
+    source: str | None = None,
+    folder: str = _claude_ai.DFLT_FOLDER,
+) -> dict[str, Any]:
+    """Make an assistant's chat export searchable as its home (``claude-ai``,
+    ``chatgpt`` or ``gemini``).
+
+    ``source`` names the assistant; without it, the export says which (claude.ai's
+    ZIP, ChatGPT's with ``chat.html``, Google Takeout's with Gemini's
+    ``MyActivity.json``); without ``export`` either, the newest export any of them
+    finds in ``folder`` (``~/Downloads``). Idempotent: only what changed is rewritten.
+    Then ``astern grep ... --home all`` and ``astern sync`` see the chats. Gemini's
+    export has no conversations, so its turns are grouped into sessions by time.
+    """
+    return _importers.chat_import(export, source=source, folder=folder)
+
+
 _dispatch_config: dict[str, Any] = {}
 
 _dispatch_funcs = [
@@ -1459,6 +1479,7 @@ _dispatch_funcs = [
     items,
     item_stats,
     corrections,
+    chat_import,
     claude_ai_import,
     chatgpt_import,
     judge,
