@@ -26,8 +26,9 @@ title and first prompts.
   handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
   that absorbs a small one keeps its own name and a dropped topic that returns whole
   gets its id back. A group that matches none is a new topic, under an id no stored topic has.
-- **Renames survive**: :func:`rename` sets a topic's ``name``; regeneration keeps it
-  and only refreshes ``auto_name`` (the group's commonest terms).
+- **Renames survive** while the topic does: :func:`rename` sets a topic's ``name``;
+  regeneration keeps it with the id (see above) and only refreshes ``auto_name`` (the
+  group's commonest terms). When two topics merge, one name stays.
 - **Rewritten, never appended**, and only when the page would read differently. When
   nothing the grouping reads changed, the grouping is not run at all.
 - **Writing is a seam**: every page is kept in the store's ``pages``
@@ -497,8 +498,7 @@ def refresh_topics(
 def rename(
     topic_id: str, name: str, *, store: str | Store | None = None
 ) -> dict[str, Any]:
-    """Name a topic; the name survives every regeneration (``''`` goes back to the
-    automatic one). The page is rewritten at the next :func:`refresh_topics`."""
+    """Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (``''`` goes back to the automatic one). The page is rewritten at the next :func:`refresh_topics`."""
     store = mk_store(store)
     known = stored_topics(store)
     if topic_id not in known:

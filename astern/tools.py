@@ -1512,8 +1512,7 @@ def topic_page(topic_id: str, *, store: str | None = None) -> dict[str, Any]:
 
 
 def topic_rename(topic_id: str, name: str, *, store: str | None = None) -> dict[str, Any]:
-    """Name a topic; the name survives every regeneration ('' returns to the automatic
-    one). The page follows at the next ``astern topics`` or ``astern refresh``."""
+    """Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). The page follows at the next ``astern topics`` or ``astern refresh``."""
     from astern import topics as _topics
 
     return _topics.rename(topic_id, name, store=mk_store(store))
