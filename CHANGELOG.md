@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Spend thresholds (#92): `astern spend` checks the sessions active in a window, and each project's turns in it, against a `warn` and a `hard` level in tokens or estimated cost from the `spend` section of `~/.config/astern/settings.json`; each crossing writes one event under `<store>/events/spend/`, not repeated until the level clears, for another tool to deliver (`notify=` callback or the folder). `astern refresh` runs the check after its sync; `astern spend-events` lists the events.
+- Spend thresholds (#92): `astern spend` checks the sessions active in a window, and each project's turns in it, against a `warn` and a `hard` level in tokens or estimated cost from the `spend` section of `~/.config/astern/settings.json`; each crossing writes one event under `<store>/events/spend/`, not repeated until the level clears, for another tool to deliver (`notify=` callback or the folder). `astern refresh` runs the check after its sync and index (a bad settings file cannot stop either); `astern spend-events` lists the events.
 
 ### Changed
 

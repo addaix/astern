@@ -65,7 +65,7 @@ def test_crossing_once_then_escalate_then_clear_then_cross_again(store):
     e = out["events"][0]
     assert e["kind"] == sp.EVENT_KIND and e["metric"] == "tokens"
     assert e["value"] == 1100 and e["limit"] == 1000
-    assert e["window"]["hours"] == 24.0 and e["figures"]["tokens"] == 1100
+    assert e["recent_within"]["hours"] == 24.0 and e["figures"]["tokens"] == 1100
     assert len([k for k in store.events if k.startswith("spend/")]) == 1
     # same level: nothing new
     assert sp.check(store=store, settings=cfg, now=NOW)["events"] == []
@@ -195,3 +195,102 @@ class _Frozen(sp.datetime):
     @classmethod
     def now(cls, tz=None):
         return sp.datetime(2026, 9, 2, 12, tzinfo=tz)
+
+
+# -- the review's cases ------------------------------------------------------------
+
+
+def test_a_quiet_project_clears_so_its_next_crossing_is_heard(store):
+    cfg = {"project": {"warn": {"tokens": 1000}}}
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["p"]
+    # two days later nothing ran: the level clears without an event
+    assert sp.check(store=store, settings=cfg, now="2026-09-04T12:00:00Z")["events"] == []
+    assert store.levels["spend/project/p"]["level"] is None
+    # four days later p crosses again: heard
+    _session(store, "c", [_turn("2026-09-06T10:00:00Z", 2000)])
+    out = sp.check(store=store, settings=cfg, now="2026-09-06T12:00:00Z")
+    assert [(e["id"], e["previous_level"]) for e in out["events"]] == [("p", None)]
+
+
+def test_bad_settings_cannot_stop_the_refresh(tmp_path, monkeypatch):
+    from astern import refresh as r
+    from astern import tools
+
+    calls = []
+    monkeypatch.setattr(
+        tools, "sync", lambda **kw: calls.append("sync") or r.stamp("synced_at", store=kw["store"]) or {}
+    )
+    monkeypatch.setattr(
+        tools, "index", lambda **kw: calls.append("index") or r.stamp("indexed_at", store=kw["store"]) or {}
+    )
+    bad = tmp_path / "settings.json"
+    bad.write_text(json.dumps({"spend": {"sesion": {}}}))
+    with pytest.raises(ValueError, match="unknown key"):
+        r.refresh(store=str(tmp_path / "s"), settings=str(bad))
+    assert calls == ["sync", "index"] and r.status(store=str(tmp_path / "s"))["ok"]
+
+
+def test_project_override_merges_per_level_and_null_switches_off(store):
+    cfg = {
+        "session": {"warn": {"tokens": 100}, "hard": {"tokens": 100_000}},
+        "projects": {"p": {"session": {"hard": {"tokens": 1_000_000}}}, "q": {"session": None}},
+    }
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert [(e["id"], e["level"]) for e in out["events"]] == [("a", "warn")]  # b is off
+    assert out["events"][0]["limits"]["hard"] == {"tokens": 1_000_000}
+    off_warn = {"session": {"warn": {"tokens": 100}}, "projects": {"p": {"session": {"warn": None}}}}
+    assert [e["id"] for e in sp.check(store=MemoryStore(), settings=off_warn)["events"]] == []
+    with pytest.raises(ValueError, match=r"projects\.p\.session \(merged\).*below warn"):
+        sp.load_settings({"session": {"warn": {"tokens": 100}}, "projects": {"p": {"session": {"hard": {"tokens": 50}}}}})
+
+
+def test_removing_a_scope_clears_its_levels(store):
+    cfg = {"session": {"warn": {"tokens": 1000}}, "project": {"warn": {"tokens": 1}}}
+    assert len(sp.check(store=store, settings=cfg, now=NOW)["events"]) == 3
+    sp.check(store=store, settings={"project": {"warn": {"tokens": 1}}}, now=NOW)
+    assert store.levels["spend/session/a"]["level"] is None
+    assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == ["a"]
+
+
+def test_names_that_look_alike_keep_their_own_state():
+    s = MemoryStore()
+    _session(s, "s1", [_turn("2026-09-02T10:00:00Z", 10)], project="x y")
+    _session(s, "s2", [_turn("2026-09-02T10:00:00Z", 10)], project="x_y")
+    cfg = {"project": {"warn": {"tokens": 5}}}
+    assert len(sp.check(store=s, settings=cfg, now=NOW)["events"]) == 2
+    assert sp.check(store=s, settings=cfg, now=NOW)["events"] == []
+
+
+def test_cost_prices_every_named_kind_and_unknown_kinds_are_refused(store):
+    prices = {"claude-opus-*": {"input_tokens": 10.0, "output_tokens": 50.0}}
+    store.turns["b"] = [_turn("2026-09-02T11:00:00Z", 1000, out=1000)]
+    t = sp.totals(store, since=sp._when("2026-09-01T12:00:00Z"), token_keys=["output_tokens"], prices=prices)
+    assert t["session"]["b"]["tokens"] == 1000
+    assert t["session"]["b"]["cost_usd"] == pytest.approx((1000 * 10 + 1000 * 50) / 1e6)
+    with pytest.raises(ValueError, match="unknown token kind"):
+        sp.load_settings({"prices": {"m": {"input_tokns": 15}}})
+    with pytest.raises(ValueError, match="too large"):
+        sp.load_settings({"window_hours": 1e12})
+
+
+def test_naive_now_is_utc(store):
+    from datetime import datetime
+
+    out = sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=datetime(2026, 9, 2, 12))
+    assert out["window"]["until"] == NOW
+
+
+def test_orphan_subagent_rolls_up_and_missing_ended_at_falls_back_to_turns():
+    s = MemoryStore()
+    _session(s, "sub", [_turn("2026-09-02T10:00:00Z", 500)], parent="absent")
+    _session(s, "noend", [_turn("2026-09-02T10:00:00Z", 700)])
+    s.sessions["noend"]["ended_at"] = s.sessions["noend"]["started_at"] = ""
+    t = sp.totals(s, since=sp._when("2026-09-01T12:00:00Z"))
+    assert set(t["session"]) == {"absent", "noend"} and t["session"]["absent"]["tokens"] == 500
+    assert t["session"]["absent"]["project"] == "p"
+
+
+def test_session_events_say_the_window_only_chose_them(store):
+    (e,) = sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)["events"]
+    assert "window" not in e and e["recent_within"]["hours"] == 24.0
+    assert e["figures"]["counted"].startswith("whole session")

@@ -113,7 +113,7 @@ Set a warning and a hard level, in tokens or estimated cost, per session or per 
            "prices": {"claude-opus-*": {"input_tokens": 15, "output_tokens": 75}}}}
 ```
 
-`astern spend` (and `astern refresh`, after each sync) compares the running totals of the sessions active in the last `window_hours` (24 by default; a session's subagents count toward it) and of each project's turns in that window to those levels. Each crossing writes **one event** under `~/.local/share/astern/events/spend/`, not repeated until the level clears; `astern spend-events` lists them. Delivering an event (a push, a message) is another tool's job: it reads that folder, or passes `notify=` to `astern.spend.check`. Prices are USD per million tokens, matched to the model by glob; a model without one is named in the event's `unpriced_models`. `projects` overrides either level per project.
+`astern spend` (and `astern refresh`, after its sync and index) compares the running totals of the sessions active in the last `window_hours` (24 by default; a session's subagents count toward it) and of each project's turns in that window to those levels. Each crossing writes **one event** under `~/.local/share/astern/events/spend/`, not repeated until the level clears; `astern spend-events` lists them. Delivering an event (a push, a message) is another tool's job: it reads that folder, or passes `notify=` to `astern.spend.check`. Prices are USD per million tokens, matched to the model by glob; a model without one is named in the event's `unpriced_models`. `projects` overrides either level per project.
 
 ## Tracing a line back to the session
 
