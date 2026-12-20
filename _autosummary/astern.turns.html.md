@@ -49,8 +49,9 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 
 ### Functions
 
-| [`clean_prompt`](#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
+| [`agent_results`](#astern.turns.agent_results)(records)                 | What a transcript says about finished or launched subagents: metadata only.                                                   |
 |-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`clean_prompt`](#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
 | [`is_human_prompt`](#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message?                                          |
 | `is_tool_result`(msg)                                                                   |                                                                                                                               |
 | [`is_user_prompt`](#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.                                                    |
@@ -89,7 +90,7 @@ blob can’t blow up the store.
 
 Session-level records that are worth keeping as metadata, keyed by their type.
 
-### astern.turns.TURNS_VERSION *= 2*
+### astern.turns.TURNS_VERSION *= 3*
 
 The shape of the turns [`iter_turns()`](#astern.turns.iter_turns) extracts. Raise it when a field is added that
 lenses read (2: `injected`): `astern sync` then re-reads every transcript once, even
@@ -108,6 +109,35 @@ the person comes back, hours later, so they never say when the turn ended.
 XML-ish wrapper tags the CLI logs around non-prose user lines — slash-command
 echoes, local-command stdout, injected reminders. Stripped from the *user prompt*
 so it carries the human’s words, not tooling noise.
+
+### astern.turns.agent_results(records)
+
+What a transcript says about finished or launched subagents: metadata only.
+
+Two sources, keyed by the spawning `tool_use_id`: an Agent tool result’s
+`toolUseResult` (a foreground run’s totals, or a background launch’s agent id),
+and a `<task-notification>` (a background run’s totals, arriving later, as a user
+line or, mid-turn, as a queued-command attachment; the copies are merged; a run
+continued by `SendMessage` notifies again under the same `task-id`, which is the
+agent id). Only notes with a `<usage>` block or a tool-use id are kept (a note
+with neither, such as a killed continuation’s, is dropped; a background shell’s
+note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
+read from a `<result>`, which may quote these very tags. The token figure is Claude Code’s own (`totalTokens` /
+`subagent_tokens`): the size of the run’s *last* API call, its final context, not
+what the run spent, which only the subagent’s own transcript can say.
+
+```pycon
+>>> note = ("<task-notification><task-id>a1</task-id><tool-use-id>t9</tool-use-id>"
+...   "<status>completed</status><usage><subagent_tokens>120</subagent_tokens>"
+...   "<tool_uses>3</tool_uses><duration_ms>4000</duration_ms></usage></task-notification>")
+>>> recs = [{"type": "queue-operation", "operation": "enqueue", "content": note},
+...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}}]
+>>> [(r["tool_use_id"], r["final_context_tokens"]) for r in agent_results(recs)]
+[('t9', 120)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.turns.clean_prompt(text)
 

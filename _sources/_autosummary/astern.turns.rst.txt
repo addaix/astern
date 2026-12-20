@@ -22,6 +22,7 @@ astern.turns
 
    .. autosummary::
    
+      agent_results
       clean_prompt
       is_human_prompt
       is_tool_result

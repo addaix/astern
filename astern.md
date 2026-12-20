@@ -1,4 +1,4 @@
-> built 2026-12-20 15:57 UTC from 80c484b (main) · astern 0.0.54. Details: build_info.json
+> built 2026-12-20 16:06 UTC from 422a82d (main) · astern 0.0.55. Details: build_info.json
 
 # index.html.md
 
@@ -34,20 +34,21 @@ Each **lens** asks one question of a session and returns typed, evidence-backed 
 
 **Registered today** (`astern lenses` lists them):
 
-| Lens       | Question                                                                                                          | Method   |
-|------------|-------------------------------------------------------------------------------------------------------------------|----------|
-| `stats`    | The shape of a session in numbers — the cost model’s own features                                                 | H        |
-| `rewrites` | What one-off code keeps being rewritten?                                                                          | H→L      |
-| `friction` | Where do agents get stuck, and what would remove the obstacle?                                                    | H→L      |
-| `cost`     | Where do the tokens and hours go, by project / task / model?                                                      | H        |
-| `timeline` | What did I work on this week, and what landed?                                                                    | H→L      |
-| `tooling`  | Which skills/subagents/MCP tools are used, unused, or missing?                                                    | H        |
-| `routing`  | When the owner asked a question of kind K, did the purpose-built command answer it, or did the session improvise? | H        |
-| `hygiene`  | Do agents read before they edit, and does that change over time?                                                  | H        |
-| `synopsis` | What was this session for, what went wrong, and what does it suggest building?                                    | L        |
-| `episodes` | Which runs of consecutive turns share one topic (the grain `astern recall` indexes)?                              | H        |
-| `hooks`    | Which hooks fired, which blocked, and did the session act on the blocks?                                          | H        |
-| `reach`    | Which packages did each session work on, read, run or load a skill from?                                          | H        |
+| Lens       | Question                                                                                                                                                                                                                                                                 | Method   |
+|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
+| `stats`    | The shape of a session in numbers — the cost model’s own features                                                                                                                                                                                                        | H        |
+| `rewrites` | What one-off code keeps being rewritten?                                                                                                                                                                                                                                 | H→L      |
+| `friction` | Where do agents get stuck, and what would remove the obstacle?                                                                                                                                                                                                           | H→L      |
+| `cost`     | Where do the tokens and hours go, by project / task / model?                                                                                                                                                                                                             | H        |
+| `timeline` | What did I work on this week, and what landed?                                                                                                                                                                                                                           | H→L      |
+| `tooling`  | Which skills/subagents/MCP tools are used, unused, or missing?                                                                                                                                                                                                           | H        |
+| `routing`  | When the owner asked a question of kind K, did the purpose-built command answer it, or did the session improvise?                                                                                                                                                        | H        |
+| `hygiene`  | Do agents read before they edit, and does that change over time?                                                                                                                                                                                                         | H        |
+| `synopsis` | What was this session for, what went wrong, and what does it suggest building?                                                                                                                                                                                           | L        |
+| `episodes` | Which runs of consecutive turns share one topic (the grain `astern recall` indexes)?                                                                                                                                                                                     | H        |
+| `hooks`    | Which hooks fired, which blocked, and did the session act on the blocks?                                                                                                                                                                                                 | H        |
+| `reach`    | Which packages did each session work on, read, run or load a skill from?                                                                                                                                                                                                 | H        |
+| `use`      | Which skills were loaded (by the model or by a slash command), which listed skills never were, and per sub-agent type: spawns, runs, median duration, and what it spent and its share of the session’s whole family when its transcript was synced (`astern report use`) | H        |
 
 **Planned** (designed in the plan, not yet in the registry; `astern lenses` will not list them):
 
@@ -2842,11 +2843,23 @@ True
 3
 ```
 
+### Module Attributes
+
+| [`SUBAGENT_KEY`](_autosummary/astern.report.html.md#astern.report.SUBAGENT_KEY)   | its file stem.   |
+|-----------------------------------------------------------------|------------------|
+
 ### Functions
 
 | [`aggregate`](_autosummary/astern.report.html.md#astern.report.aggregate)(lens_name, findings_by_session, \*, ...)   | The JSON-able cross-session aggregate for one lens.                                                               |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`render`](_autosummary/astern.report.html.md#astern.report.render)(lens_name, findings_by_session, \*, store)    | The markdown report for one lens, built from [`aggregate()`](_autosummary/astern.report.html.md#astern.report.aggregate)'s data. |
+
+### astern.report.SUBAGENT_KEY *= 'agent-{agent_id}'*
+
+its file stem.
+
+* **Type:**
+  The key of a subagent transcript in the store
 
 ### astern.report.aggregate(lens_name, findings_by_session, `*`, store, top=20)
 
@@ -3964,8 +3977,9 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 
 ### Functions
 
-| [`clean_prompt`](_autosummary/astern.turns.html.md#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
+| [`agent_results`](_autosummary/astern.turns.html.md#astern.turns.agent_results)(records)                 | What a transcript says about finished or launched subagents: metadata only.                                                   |
 |-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| [`clean_prompt`](_autosummary/astern.turns.html.md#astern.turns.clean_prompt)(text)                     | Strip CLI wrapper tags (and their content) from a user line → prose only.                                                     |
 | [`is_human_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_human_prompt)(prompt, \*[, markers]) | Did a person write this prompt, as opposed to a dispatch brief or a relayed message?                                          |
 | `is_tool_result`(msg)                                                                   |                                                                                                                               |
 | [`is_user_prompt`](_autosummary/astern.turns.html.md#astern.turns.is_user_prompt)(msg)                    | A real human prompt: a `user` line that is neither meta nor a tool result.                                                    |
@@ -4004,7 +4018,7 @@ blob can’t blow up the store.
 
 Session-level records that are worth keeping as metadata, keyed by their type.
 
-### astern.turns.TURNS_VERSION *= 2*
+### astern.turns.TURNS_VERSION *= 3*
 
 The shape of the turns [`iter_turns()`](_autosummary/astern.turns.html.md#astern.turns.iter_turns) extracts. Raise it when a field is added that
 lenses read (2: `injected`): `astern sync` then re-reads every transcript once, even
@@ -4023,6 +4037,35 @@ the person comes back, hours later, so they never say when the turn ended.
 XML-ish wrapper tags the CLI logs around non-prose user lines — slash-command
 echoes, local-command stdout, injected reminders. Stripped from the *user prompt*
 so it carries the human’s words, not tooling noise.
+
+### astern.turns.agent_results(records)
+
+What a transcript says about finished or launched subagents: metadata only.
+
+Two sources, keyed by the spawning `tool_use_id`: an Agent tool result’s
+`toolUseResult` (a foreground run’s totals, or a background launch’s agent id),
+and a `<task-notification>` (a background run’s totals, arriving later, as a user
+line or, mid-turn, as a queued-command attachment; the copies are merged; a run
+continued by `SendMessage` notifies again under the same `task-id`, which is the
+agent id). Only notes with a `<usage>` block or a tool-use id are kept (a note
+with neither, such as a killed continuation’s, is dropped; a background shell’s
+note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
+read from a `<result>`, which may quote these very tags. The token figure is Claude Code’s own (`totalTokens` /
+`subagent_tokens`): the size of the run’s *last* API call, its final context, not
+what the run spent, which only the subagent’s own transcript can say.
+
+```pycon
+>>> note = ("<task-notification><task-id>a1</task-id><tool-use-id>t9</tool-use-id>"
+...   "<status>completed</status><usage><subagent_tokens>120</subagent_tokens>"
+...   "<tool_uses>3</tool_uses><duration_ms>4000</duration_ms></usage></task-notification>")
+>>> recs = [{"type": "queue-operation", "operation": "enqueue", "content": note},
+...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}}]
+>>> [(r["tool_use_id"], r["final_context_tokens"]) for r in agent_results(recs)]
+[('t9', 120)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.turns.clean_prompt(text)
 
@@ -4310,18 +4353,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 15:57 UTC** from commit 80c484b on branch main, for **astern 0.0.54** (from pyproject.toml).
+This documentation was built on **2026-12-20 16:06 UTC** from commit 422a82d on branch main, for **astern 0.0.55** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.54) is behind the latest release on PyPI (0.0.55): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 80c484b89d10da22d4997b35e66ec375f9dbbe93 |
+| Commit              | 422a82d38719c7406c9b90236eb97aec69666087 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4332,9 +4373,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50646821124                                                                   |
+| Run          | 50647828341                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 80c484b89d10da22d4997b35e66ec375f9dbbe93 (in the history of the built commit) |
+| Event commit | 422a82d38719c7406c9b90236eb97aec69666087 (in the history of the built commit) |
 
 ## Tools
 
@@ -4359,13 +4400,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.55, newer than the documented version (0.0.54).
+Latest release: 0.0.55, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 80c484b89d10da22d4997b35e66ec375f9dbbe93
+git checkout 422a82d38719c7406c9b90236eb97aec69666087
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

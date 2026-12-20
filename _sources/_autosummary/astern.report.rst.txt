@@ -4,6 +4,12 @@ astern.report
 .. automodule:: astern.report
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SUBAGENT_KEY
+   
    .. rubric:: Functions
 
    .. autosummary::

@@ -26,11 +26,23 @@ True
 3
 ```
 
+### Module Attributes
+
+| [`SUBAGENT_KEY`](#astern.report.SUBAGENT_KEY)   | its file stem.   |
+|-----------------------------------------------------------------|------------------|
+
 ### Functions
 
 | [`aggregate`](#astern.report.aggregate)(lens_name, findings_by_session, \*, ...)   | The JSON-able cross-session aggregate for one lens.                                                               |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`render`](#astern.report.render)(lens_name, findings_by_session, \*, store)    | The markdown report for one lens, built from [`aggregate()`](#astern.report.aggregate)'s data. |
+
+### astern.report.SUBAGENT_KEY *= 'agent-{agent_id}'*
+
+its file stem.
+
+* **Type:**
+  The key of a subagent transcript in the store
 
 ### astern.report.aggregate(lens_name, findings_by_session, `*`, store, top=20)
 
