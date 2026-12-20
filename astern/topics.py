@@ -21,18 +21,20 @@ title and first prompts.
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
-- **Stable between runs**: a new group takes the id (and the name) of the stored topic
-  it keeps at least :data:`MATCH_KEPT` of (so a topic that grows keeps both; ties go to
-  the higher Jaccard overlap); a group that matches none is a new topic, under an id no
-  stored topic has.
+- **Stable between runs**: a new group can take the id (and the name) of a stored topic
+  it keeps at least :data:`MATCH_KEPT` of, so a topic that grows keeps both. Ids are
+  handed out over all such pairs at once, the most shared sessions first (then the
+  larger share, then Jaccard), so a big topic that absorbs a small one keeps its own
+  name. A group that matches none is a new topic, under an id no stored topic has.
 - **Renames survive**: :func:`rename` sets a topic's ``name``; regeneration keeps it
   and only refreshes ``auto_name`` (the group's commonest terms).
 - **Rewritten, never appended**, and only when the page would read differently. When
   nothing the grouping reads changed, the grouping is not run at all.
-- **Writing is a seam**: ``write(topic, markdown)``; the default puts the page in the
-  store's ``pages`` (``<data_dir>/pages/<topic id>.md``). Publishing a page anywhere
-  else is another tool's job, and the markdown it is handed is not scrubbed: a writer
-  that sends it off the machine passes it through ``openloops.egress.scrub`` first.
+- **Writing is a seam**: every page is kept in the store's ``pages``
+  (``<data_dir>/pages/<topic id>.md``), and ``write(topic, markdown)`` is also handed
+  each page that changed in the run (a publisher that needs every page reads
+  ``pages``). The markdown is not scrubbed: a writer that sends it off the machine
+  passes it through ``openloops.egress.scrub`` first.
 
 >>> from astern.store import MemoryStore
 >>> s = MemoryStore()
@@ -270,6 +272,35 @@ def _jaccard(a: Iterable[str], b: Iterable[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
+def _match(
+    groups: list[list[str]], stored: Mapping[str, dict[str, Any]]
+) -> dict[int, str]:
+    """Which group (by position) takes which stored topic's id: among the pairs where the
+    group keeps at least :data:`MATCH_KEPT` of the topic, the most shared sessions first,
+    then the larger share, then Jaccard; each group and each topic once.
+
+    >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
+    {0: 't1'}
+    """
+    holders: dict[str, list[str]] = defaultdict(list)
+    for k, t in stored.items():
+        for sid in t.get("members") or []:
+            holders[sid].append(k)
+    candidates = []
+    for n, sids in enumerate(groups):
+        for k in sorted({k for sid in sids for k in holders.get(sid, ())}):
+            members = stored[k].get("members") or []
+            kept = _kept(sids, members)
+            if kept >= MATCH_KEPT:
+                shared = len(set(sids) & set(members))
+                candidates.append((-shared, -kept, -_jaccard(sids, members), n, k))
+    out: dict[int, str] = {}
+    for *_, n, k in sorted(candidates):
+        if n not in out and k not in out.values():
+            out[n] = k
+    return out
+
+
 def _kept(group: Iterable[str], stored: Iterable[str]) -> float:
     """The share of a stored topic's sessions a new group holds."""
     stored = set(stored)
@@ -379,16 +410,19 @@ def refresh_topics(
     since the last run (``skipped: True``), nothing is regrouped.
     """
     store = mk_store(store)
-    custom_writer = write is not None
+    sinks = [_default_write(store), *([write] if write is not None else [])]
+
+    def write_page(topic: dict[str, Any], markdown: str) -> None:
+        for sink in sinks:
+            sink(topic, markdown)
+
     docs = _docs(store, since=since)
     params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS]  # fmt: skip
     names = {k: t["name"] for k, t in stored_topics(store).items() if t.get("name")}
     inputs = _hash([params, names, [[d[k] for k in sorted(d)] for d in docs]])
     state = store.topics.get(STATE_KEY) or {}
     active = [t for t in stored_topics(store).values() if t.get("active", True)]
-    # a page someone removed (or a run whose writer kept none here) is written again
-    pages_here = custom_writer or all(t["id"] in store.pages for t in active)
-    write = write or _default_write(store)
+    pages_here = all(t["id"] in store.pages for t in active)  # else a removed one returns
     if not dry_run and state.get("inputs") == inputs and pages_here:
         kept = active
         return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
@@ -402,20 +436,15 @@ def refresh_topics(
         pairs = _all_pairs(len(docs), sim, threshold=floor)
     groups = _average_linkage(len(docs), pairs, threshold=float(threshold))
     stored = stored_topics(store)
-    taken: set[str] = set()
+    ordered = sorted(groups, key=lambda g: (-len(g), min(docs[i]["sid"] for i in g)))
+    ordered = [g for g in ordered if len(g) >= int(min_members)]
+    matched = _match([[docs[i]["sid"] for i in g] for g in ordered], stored)
+    taken: set[str] = set(matched.values())
     topics, rewritten = [], []
-    for idx in sorted(groups, key=lambda g: (-len(g), min(docs[i]["sid"] for i in g))):
+    for n, idx in enumerate(ordered):
         members = [docs[i] for i in idx]
-        if len(members) < int(min_members):
-            continue
         sids = [d["sid"] for d in members]
-        best = max(
-            ((k, _kept(sids, t.get("members") or []), _jaccard(sids, t.get("members") or []))
-             for k, t in sorted(stored.items()) if k not in taken),
-            key=lambda kv: (kv[1], kv[2]),
-            default=(None, 0.0, 0.0),
-        )  # fmt: skip
-        tid = best[0] if best[1] >= MATCH_KEPT else _new_id(sids, [*stored, *taken])
+        tid = matched.get(n) or _new_id(sids, [*stored, *taken])
         taken.add(tid)
         prior = stored.get(tid) or {}
         topic = {
@@ -432,7 +461,7 @@ def refresh_topics(
         topic["digest"] = _hash(
             markdown
         )  # rewritten when the page would read differently
-        missing = not custom_writer and tid not in store.pages
+        missing = tid not in store.pages
         if (
             topic["digest"] != prior.get("digest")
             or not prior.get("active", True)
@@ -440,7 +469,7 @@ def refresh_topics(
         ):
             topic["updated_at"] = _now()
             if not dry_run:
-                write(topic, markdown)
+                write_page(topic, markdown)
             rewritten.append(tid)
         if not dry_run:
             store.topics[tid] = topic

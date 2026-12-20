@@ -292,3 +292,41 @@ def test_a_removed_page_is_written_again(tmp_path):
     del st.pages[tid]
     out = topics.refresh_topics(store=st)
     assert not out["skipped"] and tid in out["rewritten"] and tid in st.pages
+
+
+# --- review round 3
+
+
+def test_a_big_topic_that_absorbs_a_small_one_keeps_its_own_name():
+    s = MemoryStore()
+    ci = "lockfile drift windows CI pin resolver"
+    for i in range(10):
+        _session(s, f"c{i}", ci)
+    for sid in ("l1", "l2"):
+        _session(s, sid, "lyon trip train hotel museum")
+    for i in range(20):
+        _session(s, f"x{i}", f"tmux{i % 5} prefix{i % 5} detach{i % 5} client{i % 5}")
+    out = _quiet(s)
+    ci_id = next(t["id"] for t in out["topics"] if "c0" in t["members"])
+    lyon_id = next(t["id"] for t in out["topics"] if "l1" in t["members"])
+    topics.rename(ci_id, "CI work", store=s)
+    topics.rename(lyon_id, "Lyon trip", store=s)
+    del s.sessions["c9"]
+    for sid in ("l1", "l2"):
+        _session(s, sid, ci)
+    merged = next(t for t in _quiet(s)["topics"] if "l1" in t["members"])
+    assert (merged["id"], merged["name"]) == (ci_id, "CI work")
+
+
+def test_a_custom_writer_gets_the_changed_pages_and_the_store_keeps_them_all(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    sent = []
+    out = topics.refresh_topics(store=st, write=lambda t, md: sent.append(t["id"]))
+    assert sent == out["rewritten"] and all(t["id"] in st.pages for t in out["topics"])
+    sent.clear()
+    assert topics.refresh_topics(store=st, write=lambda t, md: sent.append(t["id"]))[
+        "skipped"
+    ]
+    assert sent == []
