@@ -1,0 +1,369 @@
+"""Topic pages: stable ids, renames that survive, rewrites only on change."""
+
+import pytest
+
+from astern import refresh as _refresh
+from astern import tools, topics
+from astern.store import MemoryStore, Store
+
+
+def _session(store, sid, title, *, ended="2026-09-01T10:00:00Z", **meta):
+    store.sessions[sid] = {
+        "session_id": sid,
+        "title": title,
+        "kind": "session",
+        "ended_at": ended,
+        **meta,
+    }
+
+
+def _synopsis(store, sid, goal, *, decisions=(), problems=()):
+    store.findings[f"synopsis/{sid}"] = [
+        {
+            "kind": "synopsis",
+            "evidence": {
+                "goal": goal,
+                "notable_decisions": list(decisions),
+                "problems": list(problems),
+            },
+        }
+    ]
+
+
+def _corpus():
+    s = MemoryStore()
+    _session(s, "a1", "lockfile drift breaks CI on windows")
+    _session(s, "a2", "CI red again: lockfile drift")
+    _session(s, "a3", "windows CI lockfile pin")
+    _session(s, "b1", "plan a trip to Lyon bouchon")
+    _session(s, "b2", "Lyon trip: where to eat, bouchon or brasserie")
+    _session(s, "z9", "hello")
+    return s
+
+
+def _pages():
+    out = {}
+    return out, lambda t, md: out.__setitem__(t["id"], md)
+
+
+def test_sessions_group_by_topic_and_a_lone_session_is_no_topic():
+    out = topics.refresh_topics(store=_corpus(), write=lambda t, md: None)
+    groups = sorted(sorted(t["members"]) for t in out["topics"])
+    assert groups == [["a1", "a2", "a3"], ["b1", "b2"]]
+
+
+def test_a_new_session_keeps_the_topic_id_and_rewrites_only_its_page():
+    s = _corpus()
+    pages, write = _pages()
+    first = {
+        tuple(t["members"]): t["id"]
+        for t in topics.refresh_topics(store=s, write=write)["topics"]
+    }
+    ci_id = first[("a1", "a2", "a3")]
+    _session(s, "a4", "lockfile drift on windows CI, again", ended="2026-09-02T10:00:00Z")
+    out = topics.refresh_topics(store=s, write=write)
+    assert out["rewritten"] == [ci_id]
+    assert ci_id in {t["id"] for t in out["topics"]}
+    assert "a4" in s.topics[ci_id]["members"]
+
+
+def test_a_new_synopsis_rewrites_the_page_with_decisions_and_open_questions():
+    s = _corpus()
+    pages, write = _pages()
+    topics.refresh_topics(store=s, write=write)
+    _synopsis(
+        s,
+        "a2",
+        "unred CI",
+        decisions=["pin uv in the lockfile"],
+        problems=[
+            {"problem": "windows path in lockfile", "solution": "unclear"},
+            {"problem": "stale cache", "solution": "cleared it"},
+        ],
+    )
+    out = topics.refresh_topics(store=s, write=write)
+    (tid,) = out["rewritten"]
+    md = pages[tid]
+    assert "- pin uv in the lockfile (`a2`)" in md
+    assert "windows path in lockfile" in md and "stale cache" not in md
+    assert "unred CI" in md  # the goal, in the sources list
+
+
+def test_a_rename_survives_regeneration_and_rewrites_the_page():
+    s = _corpus()
+    pages, write = _pages()
+    tid = topics.refresh_topics(store=s, write=write)["topics"][0]["id"]
+    topics.rename(tid, "CI lockfile", store=s)
+    out = topics.refresh_topics(store=s, write=write)
+    assert out["rewritten"] == [tid] and pages[tid].startswith("# CI lockfile\n")
+    _session(s, "a4", "lockfile drift on windows CI, again")
+    topics.refresh_topics(store=s, write=write)
+    assert s.topics[tid]["name"] == "CI lockfile"
+    with pytest.raises(KeyError):
+        topics.rename("t-nope", "x", store=s)
+
+
+def test_a_topic_that_falls_apart_is_kept_inactive_and_comes_back_with_its_name():
+    s = _corpus()
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    lyon = next(t["id"] for t in out["topics"] if "b1" in t["members"])
+    topics.rename(lyon, "Lyon", store=s)
+    gone = s.sessions["b2"]
+    del s.sessions["b2"]
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert out["dropped"] == [lyon] and s.topics[lyon]["active"] is False
+    s.sessions["b2"] = gone
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert lyon in out["rewritten"] and s.topics[lyon]["name"] == "Lyon"
+
+
+def test_subagents_are_not_sessions_and_since_filters():
+    s = _corpus()
+    _session(s, "agent-x", "lockfile drift CI windows", kind="subagent", parent_id="a1")
+    _session(s, "old", "lockfile drift CI windows", ended="2025-01-01T00:00:00Z")
+    out = topics.refresh_topics(store=s, write=lambda t, md: None, since="2026-01-01")
+    members = {m for t in out["topics"] for m in t["members"]}
+    assert "agent-x" not in members and "old" not in members
+
+
+def test_boilerplate_shared_by_every_session_does_not_make_one_topic():
+    s = MemoryStore()
+    brief = "you are a worker read your rules ledger reply in five lines "
+    for i, theme in enumerate(
+        ["lockfile drift", "lyon bouchon", "tmux prefix", "pdf render"] * 3
+    ):
+        _session(s, f"s{i}", brief + theme)
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert sorted(len(t["members"]) for t in out["topics"]) == [3, 3, 3, 3]
+
+
+def test_the_default_writer_puts_pages_in_the_store_and_tools_list_them(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    listed = tools.topics(store=str(tmp_path))
+    (row,) = listed["topics"]
+    assert row["n_sessions"] == 3
+    assert (tmp_path / "pages" / f"{row['id']}.md").read_text().startswith("# ")
+    page = tools.topic_page(row["id"][:5], store=str(tmp_path))
+    assert "## Sources" in page["markdown"]
+    tools.topic_rename(row["id"], "CI", store=str(tmp_path))
+    assert tools.topics(refresh=False, store=str(tmp_path))["topics"][0]["name"] == "CI"
+
+
+def test_refresh_regenerates_topics(tmp_path, monkeypatch):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2"):
+        _session(st, sid, "lockfile drift breaks windows CI")
+    monkeypatch.setattr(tools, "sync", lambda **kw: {"n_sessions": 0})
+    _refresh.stamp("indexed_at", store=str(tmp_path))
+    _refresh.stamp("synced_at", store=str(tmp_path))
+    out = _refresh.refresh(index=False, spend=False, store=str(tmp_path))
+    assert out["topics"]["n_topics"] == 1 and len(out["topics"]["rewritten"]) == 1
+
+
+# --- review round 1
+
+
+def test_a_new_group_never_takes_an_id_a_stored_topic_has():
+    s = MemoryStore()
+    for sid in "ab":
+        _session(s, sid, "lockfile drift windows CI pin")
+    first = topics.refresh_topics(store=s, write=lambda t, md: None)["topics"][0]["id"]
+    # the topic grows from {a, b} to {a..f}; then {a, b} splits off on their own
+    for sid in "cdef":
+        _session(s, sid, "lockfile drift windows CI pin")
+    topics.refresh_topics(store=s, write=lambda t, md: None)
+    for sid in "cdefg":
+        _session(s, sid, "tmux prefix detach client session")
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    ids = [t["id"] for t in out["topics"]]
+    assert len(ids) == len(set(ids)) == 2 and first in ids
+
+
+def test_a_preview_stores_nothing_and_the_regular_run_rewrites_nothing(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    tools.topics(store=str(tmp_path))
+    before = {k: st.topics[k] for k in st.topics}
+    preview = tools.topics(threshold=0.9, store=str(tmp_path))
+    assert preview["preview"] and {k: st.topics[k] for k in st.topics} == before
+    again = topics.refresh_topics(store=st)
+    assert again["skipped"] and again["rewritten"] == []
+
+
+def test_nothing_changed_skips_the_grouping_and_a_rename_does_not():
+    s = _corpus()
+    topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert topics.refresh_topics(store=s, write=lambda t, md: None)["skipped"]
+    tid = topics.stored_topics(s) and next(iter(topics.stored_topics(s)))
+    topics.rename(tid, "named", store=s)
+    out = topics.refresh_topics(store=s, write=lambda t, md: None)
+    assert not out["skipped"] and out["rewritten"] == [tid]
+
+
+def test_odd_synopses_are_read_and_a_solved_problem_is_not_open():
+    s = _corpus()
+    s.findings["synopsis/a1"] = [
+        {"kind": "synopsis", "evidence": {"goal": {"x": 1}, "notable_decisions": "pin",
+                                           "problems": [{"problem": "flaky lockfile", "solution": "unclear"}]}},
+        "junk",
+    ]  # fmt: skip
+    _synopsis(
+        s, "a2", "CI", problems=[{"problem": "Flaky  lockfile", "solution": "pinned uv"}]
+    )
+    pages, write = _pages()
+    out = topics.refresh_topics(store=s, write=write)
+    md = next(pages[t["id"]] for t in out["topics"] if "a1" in t["members"])
+    assert "## Possibly open\n\n- none recorded" in md
+
+
+def test_refresh_reports_a_topics_failure_after_the_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "sync", lambda **kw: {"n_sessions": 0})
+    monkeypatch.setattr(topics, "refresh_topics", lambda **kw: 1 / 0)
+    _refresh.stamp("indexed_at", store=str(tmp_path))
+    _refresh.stamp("synced_at", store=str(tmp_path))
+    with pytest.raises(ZeroDivisionError):
+        _refresh.refresh(index=False, spend=False, store=str(tmp_path))
+
+
+def test_a_few_thousand_sessions_group_in_seconds():
+    import random
+    import time
+
+    rng = random.Random(0)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    words = [
+        "".join(letters[(i // 26**k) % 26] for k in range(3)) + "x" for i in range(3000)
+    ]
+    s = MemoryStore()
+    for i in range(2000):
+        theme = rng.randrange(100)
+        text = " ".join(words[theme * 30 + rng.randrange(30)] for _ in range(12))
+        _session(s, f"s{i:04d}", text)
+    t = time.time()
+    out = topics.refresh_topics(store=s, write=lambda tp, md: None)
+    assert time.time() - t < 20 and len(out["topics"]) >= 50
+
+
+# --- review round 2
+
+
+def _quiet(store, **kw):
+    return topics.refresh_topics(store=store, write=lambda t, md: None, **kw)
+
+
+def test_a_renamed_topic_keeps_its_id_and_name_as_it_grows():
+    s = MemoryStore()
+    for sid in "ab":
+        _session(s, sid, "lockfile drift windows CI pin")
+    for i in range(12):  # the theme stays under MAX_DF of the corpus
+        _session(s, f"x{i}", f"tmux{i % 4} prefix{i % 4} detach{i % 4} client{i % 4}")
+    tid = next(t["id"] for t in _quiet(s)["topics"] if "a" in t["members"])
+    topics.rename(tid, "CI pins", store=s)
+    for sid in "cdef":
+        _session(s, sid, "lockfile drift windows CI pin")
+    grown = next(t for t in _quiet(s)["topics"] if "a" in t["members"])
+    assert (
+        grown["id"] == tid and grown["name"] == "CI pins" and len(grown["members"]) == 6
+    )
+
+
+def test_a_theme_in_a_third_of_the_sessions_stays_one_topic():
+    import random
+
+    rng = random.Random(1)
+    s = MemoryStore()
+    big = ["lockfile", "drift", "windows", "pin", "resolver", "wheel"]
+    for i in range(30):
+        _session(s, f"b{i:02d}", " ".join(rng.sample(big, 4)))
+    for i in range(60):
+        _session(s, f"o{i:02d}", f"other{i % 15} thing{i % 15} misc{i}")
+    sizes = sorted((len(t["members"]) for t in _quiet(s)["topics"]), reverse=True)
+    assert sizes[0] >= 27
+
+
+def test_a_removed_page_is_written_again(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    tid = topics.refresh_topics(store=st)["topics"][0]["id"]
+    del st.pages[tid]
+    out = topics.refresh_topics(store=st)
+    assert not out["skipped"] and tid in out["rewritten"] and tid in st.pages
+
+
+# --- review round 3
+
+
+def test_a_big_topic_that_absorbs_a_small_one_keeps_its_own_name():
+    s = MemoryStore()
+    ci = "lockfile drift windows CI pin resolver"
+    for i in range(10):
+        _session(s, f"c{i}", ci)
+    for sid in ("l1", "l2"):
+        _session(s, sid, "lyon trip train hotel museum")
+    for i in range(20):
+        _session(s, f"x{i}", f"tmux{i % 5} prefix{i % 5} detach{i % 5} client{i % 5}")
+    out = _quiet(s)
+    ci_id = next(t["id"] for t in out["topics"] if "c0" in t["members"])
+    lyon_id = next(t["id"] for t in out["topics"] if "l1" in t["members"])
+    topics.rename(ci_id, "CI work", store=s)
+    topics.rename(lyon_id, "Lyon trip", store=s)
+    del s.sessions["c9"]
+    for sid in ("l1", "l2"):
+        _session(s, sid, ci)
+    merged = next(t for t in _quiet(s)["topics"] if "l1" in t["members"])
+    assert (merged["id"], merged["name"]) == (ci_id, "CI work")
+
+
+def test_a_custom_writer_gets_the_changed_pages_and_the_store_keeps_them_all(tmp_path):
+    st = Store(root=tmp_path)
+    for sid in ("a1", "a2", "a3"):
+        _session(st, sid, f"lockfile drift breaks windows CI {sid}")
+    sent = []
+    out = topics.refresh_topics(store=st, write=lambda t, md: sent.append(t["id"]))
+    assert sent == out["rewritten"] and all(t["id"] in st.pages for t in out["topics"])
+    sent.clear()
+    assert topics.refresh_topics(store=st, write=lambda t, md: sent.append(t["id"]))[
+        "skipped"
+    ]
+    assert sent == []
+
+
+def test_a_dropped_topic_never_takes_a_live_topic_s_place():
+    stored = {
+        "old": {
+            "members": [f"s{i}" for i in range(20)],
+            "active": False,
+            "name": "Old CI",
+        },
+        "alpha": {
+            "members": [f"s{i}" for i in range(8)],
+            "active": True,
+            "name": "Alpha work",
+        },
+    }
+    group = [f"s{i}" for i in range(8)] + ["s10", "s11"]  # 10/20 of old, 8/8 of alpha
+    assert topics._match([group], stored) == {0: "alpha"}
+
+
+def test_a_dropped_topic_that_returns_whole_gets_its_id_back():
+    old = [f"s{i}" for i in range(20)]
+    stored = {
+        "old": {"members": old, "active": False, "name": "Old CI"},
+        "f1": {"members": old[:8], "active": True},
+        "f2": {"members": old[8:16], "active": True},
+    }
+    assert topics._match([old], stored) == {0: "old"}
+
+
+def test_a_topic_splitting_out_of_the_one_that_absorbed_it_gets_its_id_back():
+    d = [f"d{i}" for i in range(20)]
+    rest = [f"r{i}" for i in range(20)]
+    stored = {
+        "D": {"members": d, "active": False},
+        "L": {"members": d + rest, "active": True},
+    }
+    assert topics._match([d, rest], stored) == {0: "D", 1: "L"}

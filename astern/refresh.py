@@ -8,6 +8,7 @@ Three verbs, all plain functions (``astern.tools`` re-exports them):
 
 - :func:`refresh` — ``sync`` over every home, then the incremental index build, then
   the spend-threshold check (:mod:`astern.spend`, when thresholds are configured), then
+  the topic pages (:mod:`astern.topics`, rewriting only the topics that changed), then
   :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
   the scheduler's failure handling sees a non-zero exit).
 - :func:`status` — newest sync, newest index build, and their ages; read-only.
@@ -128,6 +129,7 @@ def refresh(
     *,
     index: bool = True,
     spend: bool = True,
+    topics: bool = True,
     settings: str | None = None,
     max_age_hours: float = DFLT_MAX_AGE_HOURS,
     store: str | Store | None = None,
@@ -140,7 +142,8 @@ def refresh(
     (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
     threshold; its crossings become events, see ``astern spend-events``. It runs after
     the sync and the index and cannot stop them: a bad settings file is raised only
-    after the status has been checked.
+    after the status has been checked. ``topics`` regroups the sessions into topics and
+    rewrites the page of each topic whose sessions changed (zero tokens).
     """
     from astern import spend as _spend
     from astern import tools
@@ -158,9 +161,23 @@ def refresh(
         else:
             if checked["configured"]:
                 out["spend"] = checked
+    topics_error = None
+    if topics:  # like the spend check: it cannot stop the status from being read
+        from astern import topics as _topics
+
+        try:
+            t = _topics.refresh_topics(store=store)
+        except Exception as e:  # noqa: BLE001 - reported, then raised after the status
+            topics_error = e
+            out["topics"] = {"error": f"{type(e).__name__}: {e}"}
+        else:
+            out["topics"] = {"n_topics": len(t["topics"]), "rewritten": t["rewritten"],
+                             "dropped": t["dropped"], "skipped": t["skipped"]}  # fmt: skip
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
     if spend_error is not None:
         raise spend_error
+    if topics_error is not None:
+        raise topics_error
     return out
 
 
