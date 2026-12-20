@@ -1,0 +1,337 @@
+"""A Gemini Takeout export becomes a home; the importer registry tells exports apart."""
+
+import json
+import os
+import zipfile
+
+import pytest
+
+from astern import gemini, importers, tools
+from astern.sources import discover_homes
+
+
+def _entry(t, title, html=None, product="Gemini Apps"):
+    e = {"header": product, "title": title, "time": t, "products": [product]}
+    if html is not None:
+        e["safeHtmlItem"] = [{"html": html}]
+    return e
+
+
+ENTRIES = [  # Takeout lists newest first
+    _entry("2026-11-02T09:00:00.000Z", "Prompted Next day: museums?", "<p>Musée des Confluences.</p>"),
+    _entry("2026-11-01T10:20:00.000Z", "Gave feedback: Good response"),
+    _entry("2026-11-01T10:10:00.000Z", "Prompted And for dessert?", "<p>A <i>praline</i> tart.</p>"),
+    _entry("2026-11-01T10:00:00.000Z", "Prompted Where to eat in Lyon?", "<p>Try a bouchon.</p><ul><li>Daniel et Denise</li></ul>"),
+    _entry("2026-11-01T10:05:00.000Z", "Eingegebener Prompt: Wo parken?", "<p>Parking Saint-Jean.</p>"),
+    _entry("2026-11-01T10:06:00.000Z", "Searched for lyon", product="Search"),
+]  # fmt: skip
+
+
+def _takeout(tmp_path, entries=ENTRIES, name="takeout-20261216T100000Z-001.zip"):
+    z = tmp_path / name
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("Takeout/My Activity/Gemini Apps/MyActivity.json", json.dumps(entries))
+        f.writestr("Takeout/archive_browser.html", "<html></html>")
+    return z
+
+
+def test_turns_group_into_sessions_by_time_and_only_words_are_kept():
+    first, second = gemini.sessions(ENTRIES)
+    assert [m["text"] for m in first["chat_messages"]] == [
+        "Where to eat in Lyon?",
+        "Try a bouchon.\nDaniel et Denise",
+        "Wo parken?",
+        "Parking Saint-Jean.",
+        "And for dessert?",
+        "A praline tart.",
+    ]
+    assert first["name"] == "Where to eat in Lyon?"
+    assert first["updated_at"] == "2026-11-01T10:10:00Z"
+    assert [m["sender"] for m in second["chat_messages"]] == ["human", "assistant"]
+    assert "feedback" not in json.dumps([first, second]) and "Searched" not in json.dumps(
+        first
+    )
+    # a shorter gap splits the first morning too
+    assert len(gemini.sessions(ENTRIES, gap_minutes=4)) == 4
+
+
+def test_an_unknown_prefix_with_an_answer_is_kept_whole_and_prefixes_are_a_seam():
+    e = [_entry("2026-11-01T10:00:00Z", "Requête : salut", "<p>Bonjour.</p>")]
+    (s,) = gemini.sessions(e)
+    assert s["chat_messages"][0]["text"] == "Requête : salut"
+    (s,) = gemini.sessions(e, prompt_prefixes=("Requête : ",))
+    assert s["chat_messages"][0]["text"] == "salut"
+
+
+def test_ingest_is_idempotent_and_a_new_turn_rewrites_only_its_session(tmp_path):
+    home = tmp_path / "home"
+    r = gemini.ingest(_takeout(tmp_path), dest=home)
+    assert (r["written"], r["unchanged"]) == (2, 0)
+    assert gemini.ingest(_takeout(tmp_path), dest=home)["written"] == 0
+    later = [
+        _entry("2026-11-02T09:15:00.000Z", "Prompted Opening hours?", "<p>10–18.</p>"),
+        *ENTRIES,
+    ]
+    r = gemini.ingest(_takeout(tmp_path, later, name="takeout-2.zip"), dest=home)
+    assert (r["written"], r["unchanged"]) == (1, 1)
+    files = sorted(os.listdir(home / "projects" / "gemini"))
+    assert len(files) == 2 and all(f.startswith("gemini-") for f in files)
+
+
+def test_the_registry_tells_the_three_exports_apart(tmp_path):
+    claude = tmp_path / "data-2026-12-01.zip"
+    with zipfile.ZipFile(claude, "w") as f:
+        f.writestr("conversations.json", "[]")
+    chatgpt = tmp_path / "abc-2026-12-01.zip"
+    with zipfile.ZipFile(chatgpt, "w") as f:
+        f.writestr("conversations.json", "[]")
+        f.writestr("chat.html", "")
+    loose_chatgpt = tmp_path / "loose"
+    loose_chatgpt.mkdir()
+    (loose_chatgpt / "conversations.json").write_text(
+        json.dumps([{"id": "c", "mapping": {}}])
+    )
+    loose_claude = tmp_path / "loose2"
+    loose_claude.mkdir()
+    (loose_claude / "conversations.json").write_text(
+        json.dumps([{"uuid": "c", "chat_messages": []}])
+    )
+    cases = {
+        claude: "claude-ai",
+        chatgpt: "chatgpt",
+        _takeout(tmp_path): "gemini",
+        loose_chatgpt: "chatgpt",
+        loose_claude: "claude-ai",
+        loose_chatgpt / "conversations.json": "chatgpt",
+    }
+    for path, name in cases.items():
+        assert importers.detect(path).name == name, path
+    nothing = tmp_path / "x.zip"
+    with zipfile.ZipFile(nothing, "w") as f:
+        f.writestr("readme.txt", "")
+    with pytest.raises(ValueError, match="Google Takeout"):
+        importers.detect(nothing)
+    with pytest.raises(KeyError):
+        importers.importer_for("bard")
+
+
+def test_chat_import_takes_the_newest_export_and_its_home_is_searchable(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    downloads = tmp_path / "dl"
+    downloads.mkdir()
+    old = downloads / "data-2026-01-01.zip"
+    with zipfile.ZipFile(old, "w") as f:
+        f.writestr("conversations.json", "[]")
+    os.utime(old, (1, 1))
+    _takeout(downloads)
+    r = tools.chat_import(folder=str(downloads))
+    assert r["source"] == "gemini" and r["written"] == 2
+    names = [
+        h.name
+        for h in discover_homes(root=tmp_path / "empty", mirrors=tmp_path / "nomirrors",
+                                imported=tmp_path / "data" / "homes")
+    ]  # fmt: skip
+    assert names == ["gemini"]
+    hit = tools.grep(
+        "praline", home=str(tmp_path / "data" / "homes" / "gemini"), offline=True
+    )
+    assert hit["sessions"][0]["home"] == "gemini"
+    assert tools.chat_import(str(_takeout(tmp_path)), source="gemini")["unchanged"] == 2
+
+
+def test_no_export_anywhere_says_what_is_known(tmp_path):
+    with pytest.raises(FileNotFoundError, match="claude.ai"):
+        importers.chat_import(folder=tmp_path)
+
+
+# --- review round 1
+
+
+def _ingest(tmp_path, entries, home, name):
+    return gemini.ingest(_takeout(tmp_path, entries, name=name), dest=home)
+
+
+def _files(home):
+    return sorted(os.listdir(home / "projects" / "gemini"))
+
+
+def test_a_turn_that_joins_two_sessions_retires_both_old_files(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted c", "<p>C</p>")
+    b = _entry("2026-11-01T10:20:00Z", "Prompted b", "<p>B</p>")
+    assert _ingest(tmp_path, [a, c], home, "t1.zip")["written"] == 2
+    r = _ingest(tmp_path, [a, b, c], home, "t2.zip")
+    assert (r["written"], r["retired"]) == (1, 1)  # T1040 is gone, T1000 rewritten
+    assert len(_files(home)) == 1
+    assert (home / "retired").is_dir()
+
+
+def test_a_first_turn_aged_out_and_a_new_gap_leave_no_duplicates(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    b = _entry("2026-11-01T10:10:00Z", "Prompted b", "<p>B</p>")
+    c = _entry("2026-11-01T10:15:00Z", "Prompted c", "<p>C</p>")
+    _ingest(tmp_path, [a, b], home, "t1.zip")
+    r = _ingest(tmp_path, [b, c], home, "t2.zip")
+    assert r["retired"] == 1 and len(_files(home)) == 1
+    r = gemini.ingest(_takeout(tmp_path, [b, c], name="t3.zip"), dest=home, gap_minutes=1)
+    assert r["retired"] == 0 and len(_files(home)) == 2  # T1010 rewritten, T1015 new
+    r = gemini.ingest(_takeout(tmp_path, [b, c], name="t4.zip"), dest=home)
+    assert r["retired"] == 1 and len(_files(home)) == 1  # back together: T1015 retired
+
+
+def test_an_older_export_leaves_newer_sessions_alone(tmp_path):
+    home = tmp_path / "home"
+    old = _entry("2026-10-01T10:00:00Z", "Prompted old", "<p>O</p>")
+    new = _entry("2026-11-01T10:00:00Z", "Prompted new", "<p>N</p>")
+    _ingest(tmp_path, [old, new], home, "t1.zip")
+    r = _ingest(tmp_path, [old], home, "t0.zip")
+    assert r["retired"] == 0 and len(_files(home)) == 2
+
+
+def test_a_deleted_middle_turn_rewrites_its_session(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    b = _entry("2026-11-01T10:05:00Z", "Prompted secret b", "<p>B</p>")
+    c = _entry("2026-11-01T10:10:00Z", "Prompted c", "<p>C</p>")
+    _ingest(tmp_path, [a, b, c], home, "t1.zip")
+    assert _ingest(tmp_path, [a, c], home, "t2.zip")["written"] == 1
+    (f,) = _files(home)
+    assert "secret b" not in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_times_without_a_zone_or_in_another_zone_are_one_clock():
+    entries = [
+        _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>"),
+        _entry("2026-11-01T10:05:00", "Prompted b", "<p>B</p>"),
+        _entry("2026-11-01T11:10:00+01:00", "Prompted c", "<p>C</p>"),
+        _entry("2026-11-01T10:15:00.12345Z", "Prompted d", "<p>D</p>"),
+    ]
+    (s,) = gemini.sessions(entries)
+    assert [m["text"] for m in s["chat_messages"] if m["sender"] == "human"] == list(
+        "abcd"
+    )
+    (again,) = gemini.sessions([_entry("2026-11-01T11:00:00+01:00", "Prompted a", "x")])
+    assert again["uuid"] == gemini.sessions(entries[:1])[0]["uuid"]
+
+
+def test_odd_answer_shapes_are_tolerated():
+    for item in ({"html": {"x": 1}}, "<p>raw</p>", 7, None):
+        e = _entry("2026-11-01T10:00:00Z", "Prompted q")
+        e["safeHtmlItem"] = item
+        gemini.sessions([e])
+    e = _entry("2026-11-01T10:00:00Z", "Prompted q")
+    e["safeHtmlItem"] = {"html": "<p>one dict</p>"}
+    (s,) = gemini.sessions([e])
+    assert s["chat_messages"][-1]["text"] == "one dict"
+
+
+def test_an_empty_prompt_keeps_its_answer():
+    (s,) = gemini.sessions(
+        [_entry("2026-11-01T10:00:00Z", "Prompted ", "<p>still here</p>")]
+    )
+    assert s["chat_messages"][-1]["text"] == "still here" and s["name"] == "Gemini"
+
+
+def test_html_keeps_code_and_cells_and_drops_scripts():
+    html = "<style>.x{}</style><pre>if x:\n    y()</pre><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table><script>evil()</script>"
+    assert gemini.html_text(html) == "if x:\n    y()\na | b\n1 | 2"
+
+
+def test_a_newer_unrelated_data_zip_does_not_shadow_a_takeout(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    dl = tmp_path / "dl"
+    dl.mkdir()
+    take = _takeout(dl)
+    os.utime(take, (1, 1))
+    with zipfile.ZipFile(dl / "data-backup.zip", "w") as f:
+        f.writestr("photos/x.jpg", "")
+    assert tools.chat_import(folder=str(dl))["source"] == "gemini"
+
+
+def test_a_folder_of_other_activity_is_not_gemini_and_html_gets_a_hint(tmp_path):
+    yt = tmp_path / "Takeout" / "My Activity" / "YouTube"
+    yt.mkdir(parents=True)
+    (yt / "MyActivity.json").write_text("[]")
+    with pytest.raises(ValueError, match="not an export"):
+        importers.detect(tmp_path)
+    gem = tmp_path / "Takeout" / "My Activity" / "Gemini Apps"
+    gem.mkdir(parents=True)
+    (gem / "MyActivity.html").write_text("<html></html>")
+    with pytest.raises(ValueError, match="choosing JSON"):
+        importers.detect(tmp_path)
+    z = tmp_path / "takeout-html.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("Takeout/My Activity/Gemini Apps/MyActivity.html", "")
+    with pytest.raises(ValueError, match="choosing JSON"):
+        importers.detect(z)
+
+
+def test_a_loose_activity_file_is_gemini_without_being_parsed_as_chatgpt(
+    tmp_path, monkeypatch
+):
+    f = tmp_path / "MyActivity.json"
+    f.write_text(json.dumps(ENTRIES))
+    monkeypatch.setattr(importers, "_looks_like_chatgpt", lambda p: pytest.fail("read"))
+    assert importers.detect(f).name == "gemini"
+
+
+# --- review round 2
+
+
+def test_an_older_export_never_downgrades_a_session_a_newer_one_wrote(tmp_path):
+    home = tmp_path / "home"
+    x1 = _entry("2026-11-01T10:00:00Z", "Prompted x1", "<p>1</p>")
+    x2 = _entry("2026-11-01T10:05:00Z", "Prompted x2", "<p>2</p>")
+    late = _entry("2026-11-01T10:20:00Z", "Prompted late", "<p>3</p>")
+    _ingest(tmp_path, [x1, x2, late], home, "new.zip")
+    r = _ingest(tmp_path, [x1, x2], home, "old.zip")
+    assert (r["written"], r["retired"], r["kept_newer"]) == (0, 0, 1)
+    (f,) = _files(home)
+    assert "late" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_a_retired_copy_is_never_overwritten(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    b = _entry("2026-11-01T10:40:00Z", "Prompted b", "<p>B</p>")
+    mid = _entry("2026-11-01T10:20:00Z", "Prompted mid", "<p>M</p>")
+    _ingest(tmp_path, [a, b], home, "t1.zip")
+    _ingest(tmp_path, [a, mid, b], home, "t2.zip")  # T1040 retired
+    _ingest(tmp_path, [a, b], home, "t3.zip")  # T1040 back
+    _ingest(tmp_path, [a, mid, b], home, "t4.zip")  # retired again
+    assert len(os.listdir(home / "retired")) == 2
+
+
+def test_odd_products_and_a_negative_gap():
+    e = _entry("2026-11-01T10:00:00Z", "Prompted q", "<p>x</p>")
+    e["products"], e["header"] = 5, "Gemini Apps"
+    assert len(list(gemini._entries_of([e]))) == 1
+    e["products"], e["header"] = "Gemini Apps", None
+    assert len(list(gemini._entries_of([e]))) == 1
+    with pytest.raises(ValueError, match="minutes"):
+        gemini.sessions([], gap_minutes=-1)
+
+
+def test_split_chatgpt_zips_and_the_gemini_folder_itself_are_detected(tmp_path):
+    z = tmp_path / "split.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("chat.html", "")
+        f.writestr("conversations-000.json", "[]")
+    assert importers.detect(z).name == "chatgpt"
+    gem = tmp_path / "Takeout" / "My Activity" / "Gemini Apps"
+    gem.mkdir(parents=True)
+    (gem / "MyActivity.json").write_text(json.dumps(ENTRIES))
+    assert importers.detect(gem).name == "gemini"
+
+
+def test_imported_homes_are_discovered_by_default(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    gemini.ingest(_takeout(tmp_path))
+    names = [h.name for h in discover_homes(mirrors=tmp_path / "nomirrors")]
+    assert "gemini" in names

@@ -39,7 +39,7 @@ import io
 import json
 import os
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -156,6 +156,15 @@ def conversation_records(
             }
 
 
+def read_manifest(home: str | Path) -> dict[str, str]:
+    """``{conversation id: stamp}`` of what was last written into ``home`` (empty if none)."""
+    try:
+        data = json.loads((Path(home).expanduser() / _MANIFEST).read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _epoch(iso: str | None) -> float | None:
     try:
         return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
@@ -172,6 +181,8 @@ def ingest(
     href: str = HREF,
     meta_type: str = "claude-ai-meta",
     project_dir: str = PROJECT_DIR,
+    stamp: Callable[[dict[str, Any]], str] | None = None,
+    retire: Callable[[str, str], bool] | None = None,
 ) -> dict[str, Any]:
     """Render an export into the ``claude-ai`` home; rewrite only what changed.
 
@@ -179,7 +190,11 @@ def ingest(
     ``data-*.zip`` in ``folder``. ``conversations`` bypasses reading (already-parsed
     list, in this module's shape). ``href`` and ``meta_type`` are passed to
     :func:`conversation_records`; ``project_dir`` names the home's one project
-    directory. Returns counts and the home's path.
+    directory. ``stamp(conv)`` is what says a conversation changed (default its
+    ``updated_at``). ``retire(uuid, old_stamp)`` is asked about each conversation of an
+    earlier import that this one did not produce; a ``True`` moves its file out of the
+    home's projects, to ``<home>/retired/`` (an importer whose session ids can change
+    between imports passes one). Returns counts and the home's path.
     """
     if conversations is None:
         if export is None:
@@ -192,18 +207,17 @@ def ingest(
     pdir = home / "projects" / project_dir
     pdir.mkdir(parents=True, exist_ok=True)
     manifest_path = home / _MANIFEST
-    try:
-        manifest = json.loads(manifest_path.read_text())
-    except (OSError, ValueError):
-        manifest = {}
-    written = unchanged = skipped = 0
+    manifest = read_manifest(home)
+    written = unchanged = skipped = retired = 0
+    seen: set[str] = set()
     for conv in conversations:
         if not conv.get("uuid"):
             skipped += 1
             continue
-        stamp = conv.get("updated_at") or ""
+        seen.add(conv["uuid"])
+        new = stamp(conv) if stamp else conv.get("updated_at") or ""
         if (
-            manifest.get(conv["uuid"]) == stamp
+            manifest.get(conv["uuid"]) == new
             and (pdir / f"{conv['uuid']}.jsonl").exists()
         ):
             unchanged += 1
@@ -217,11 +231,23 @@ def ingest(
             + "\n",
             encoding="utf-8",
         )
-        ts = _epoch(stamp)
+        ts = _epoch(conv.get("updated_at"))
         if ts is not None:
             os.utime(path, (ts, ts))
-        manifest[conv["uuid"]] = stamp
+        manifest[conv["uuid"]] = new
         written += 1
+    for uuid in [u for u in manifest if u not in seen]:
+        if retire is None or not retire(uuid, manifest[uuid]):
+            continue
+        old = pdir / f"{uuid}.jsonl"
+        if old.exists():
+            (home / "retired").mkdir(exist_ok=True)
+            target, n = home / "retired" / old.name, 1
+            while target.exists():  # an earlier retired copy is kept
+                target, n = home / "retired" / f"{uuid}.{n}.jsonl", n + 1
+            old.replace(target)
+        del manifest[uuid]
+        retired += 1
     manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
     return {
         "home": str(home),
@@ -229,6 +255,7 @@ def ingest(
         "written": written,
         "unchanged": unchanged,
         "skipped": skipped,
+        "retired": retired,
         "n_conversations": written + unchanged,
     }
 

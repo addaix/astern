@@ -110,12 +110,13 @@ def discover_homes(
     """
     import re
 
+    given_root = root is not None
     root = Path(root).expanduser() if root else Path.home()
     mdir = Path(mirrors).expanduser() if mirrors else mirrors_dir()
     idir = (
         Path(imported).expanduser()
         if imported
-        else (None if root else imported_homes_dir())
+        else (None if given_root else imported_homes_dir())
     )
     account = re.compile(r"\.claude(-[A-Za-z0-9_]+)?")  # not .claude.bak, .claude.json
     local = sorted(
