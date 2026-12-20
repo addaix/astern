@@ -133,6 +133,7 @@ BUILTIN_MODULES = (
     "hooks",
     "reach",
     "episodes",
+    "use",
 )
 
 

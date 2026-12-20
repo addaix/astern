@@ -359,7 +359,7 @@ INJECTED_BEFORE_CHARS = 1200
 #: unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (``sync``
 #: runs only H lenses). A transcript last read by an older turn split may come back with
 #: more turns, shifting indexes that an L lens's ``through_index`` points at.
-TURNS_VERSION = 2
+TURNS_VERSION = 3  # 3: ``commands`` (and a re-read fills session meta's new fields)
 
 
 def _injected(
@@ -505,6 +505,125 @@ def _models(turn: list[dict[str, Any]]) -> list[str]:
     return seen
 
 
+_COMMAND_NAME_RE = re.compile(r"<command-name>\s*/?([^<\s]+)\s*</command-name>")
+
+
+def _commands(user_msg: Mapping[str, Any]) -> list[str]:
+    """The slash commands the prompt ran (``<command-name>/x</command-name>`` → ``x``).
+
+    >>> _commands({"message": {"content": "<command-name>/review</command-name> go"}})
+    ['review']
+    """
+    return _COMMAND_NAME_RE.findall(" ".join(_text_blocks(_content(user_msg))))
+
+
+def _tag(text: str, *tags: str) -> str:
+    for tag in tags:
+        m = re.search(rf"<{tag}>\s*([^<]*?)\s*</{tag}>", text)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _int(x: Any) -> int | None:
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _notification_text(m: Mapping[str, Any]) -> str:
+    """The text of a record that may carry a ``<task-notification>``: a user line, the
+    ``queued_command`` attachment a notification becomes when it arrives mid-turn, or a
+    queue ``enqueue`` operation (raw API copies are not read)."""
+    t = m.get("type")
+    if t == "user":
+        return " ".join(_text_blocks(_content(m)))
+    if t == "attachment":
+        att = m.get("attachment") or {}
+        return str(att.get("prompt") or "") if isinstance(att, dict) else ""
+    if t == "queue-operation" and m.get("operation") == "enqueue":
+        c = m.get("content")
+        return c if isinstance(c, str) else ""
+    return ""
+
+
+def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What a transcript says about finished or launched subagents: metadata only.
+
+    Two sources, keyed by the spawning ``tool_use_id``: an Agent tool result's
+    ``toolUseResult`` (a foreground run's totals, or a background launch's agent id),
+    and a ``<task-notification>`` (a background run's totals, arriving later, as a user
+    line or, mid-turn, as a queued-command attachment; the copies are merged; a run
+    continued by ``SendMessage`` notifies again under the same ``task-id``, which is the
+    agent id). Only notes with a ``<usage>`` block or a tool-use id are kept (a note
+    with neither, such as a killed continuation's, is dropped; a background shell's
+    note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
+    read from a ``<result>``, which may quote these very tags. The token figure is Claude Code's own (``totalTokens`` /
+    ``subagent_tokens``): the size of the run's *last* API call, its final context, not
+    what the run spent, which only the subagent's own transcript can say.
+
+    >>> note = ("<task-notification><task-id>a1</task-id><tool-use-id>t9</tool-use-id>"
+    ...   "<status>completed</status><usage><subagent_tokens>120</subagent_tokens>"
+    ...   "<tool_uses>3</tool_uses><duration_ms>4000</duration_ms></usage></task-notification>")
+    >>> recs = [{"type": "queue-operation", "operation": "enqueue", "content": note},
+    ...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}}]
+    >>> [(r["tool_use_id"], r["final_context_tokens"]) for r in agent_results(recs)]
+    [('t9', 120)]
+    """
+    out: list[dict[str, Any]] = []
+    seen: set[tuple] = set()
+    for m in records:
+        res = m.get("toolUseResult") if m.get("type") == "user" else None
+        if isinstance(res, dict) and res.get("agentId"):
+            ids = [b.get("tool_use_id") for b in _blocks(m, "tool_result")]
+            out.append(
+                {
+                    "tool_use_id": next((i for i in ids if i), ""),
+                    "agent_id": str(res.get("agentId") or ""),
+                    "agent_type": str(res.get("agentType") or ""),
+                    "status": str(res.get("status") or ""),
+                    "final_context_tokens": _int(res.get("totalTokens")),
+                    "tool_uses": _int(res.get("totalToolUseCount")),
+                    "duration_ms": _int(res.get("totalDurationMs")),
+                    "model": str(res.get("resolvedModel") or ""),
+                    "source": "result",
+                }
+            )
+            continue
+        text = _notification_text(m)
+        if "<task-notification>" not in text:
+            continue
+        # a subagent's result may quote these tags: read none of them from it
+        text = re.sub(r"<result>.*?</result>", " ", text, flags=re.DOTALL)
+        for note in re.findall(
+            r"<task-notification>.*?</task-notification>", text, re.DOTALL
+        ):
+            usage = re.findall(r"<usage>.*?</usage>", note, re.DOTALL)
+            tool_use_id = _tag(note, "tool-use-id")
+            if not usage and not tool_use_id:
+                continue  # a background shell or monitor, not a subagent run
+            figures = usage[-1] if usage else ""
+            r = {
+                "tool_use_id": tool_use_id,
+                "agent_id": _tag(note, "task-id"),
+                "agent_type": "",
+                "status": _tag(note, "status"),
+                "final_context_tokens": _int(
+                    _tag(figures, "subagent_tokens", "total_tokens")
+                ),
+                "tool_uses": _int(_tag(figures, "tool_uses")),
+                "duration_ms": _int(_tag(figures, "duration_ms")),
+                "model": "",
+                "source": "notification",
+            }
+            key = tuple(r.values())
+            if (r["tool_use_id"] or r["agent_id"]) and key not in seen:
+                seen.add(key)
+                out.append(r)
+    return out
+
+
 def iter_turns(records: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
     """Yield one JSON-able record per turn. See the module docstring for the shape."""
     for index, (user_msg, turn) in enumerate(iter_turn_pairs(records)):
@@ -540,6 +659,7 @@ def iter_turns(records: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
             "is_sidechain": bool(user_msg.get("isSidechain")),
             "is_compact_summary": bool(user_msg.get("isCompactSummary")),
             "git_branch": user_msg.get("gitBranch") or "",
+            "commands": _commands(user_msg),
         }
 
 
@@ -574,6 +694,11 @@ def session_meta(records: list[dict[str, Any]]) -> dict[str, Any]:
         "permission_mode": "",
         "n_records": len(records),
         "record_types": {},
+        # the skills listed to the model: how many at start (the first ``skill_listing``
+        # attachment), and every name any listing gave -- metadata, never their text
+        "skill_listing": None,
+        # what Claude Code reported for each subagent spawned (see :func:`agent_results`)
+        "agent_results": agent_results(records),
     }
     for m in records:
         t = m.get("type")
@@ -609,5 +734,18 @@ def session_meta(records: list[dict[str, Any]]) -> dict[str, Any]:
             meta["permission_mode"] = m["permissionMode"]
         elif t == "bridge-session" and m.get("bridgeSessionId"):
             meta["bridge_session_id"] = str(m["bridgeSessionId"])
+        elif t == "attachment":
+            att = m.get("attachment") or {}
+            if isinstance(att, dict) and att.get("type") == "skill_listing":
+                names = [str(n) for n in att.get("names") or [] if n]
+                if meta["skill_listing"] is None:  # the count is the start-up listing's
+                    count = _int(att.get("skillCount"))
+                    meta["skill_listing"] = {
+                        "count": count if count is not None else len(names),
+                        "names": names,
+                    }
+                else:  # a later listing (skills added mid-session) adds its names
+                    have = set(meta["skill_listing"]["names"])
+                    meta["skill_listing"]["names"] += [n for n in names if n not in have]
     meta["title"] = (meta["custom_title"] or meta["ai_title"]).strip()
     return meta
