@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `estimate.fit` trusts a line by its slope's t-statistic (at least `MIN_SLOPE_T` = 3) and a plausibility floor (at least `MIN_SLOPE_OF_PRIOR` = 0.25 of the prior's tokens per char), no longer by the spread of view sizes (#86): views bunched near the view ceiling now fit the line they follow, and a slope levered by one far view is refused. The ratio fallback takes its intercept from the data (the smallest cost less what the prior slope says the smallest view adds) instead of the prior's 1100. `fit` reports `slope_t` beside an `ols` line.
+- `estimate.fit` trusts a line when the data pin its slope down (#86), no longer by the spread of view sizes: the slope's t-statistic must reach 3 (or Student's 95% point at 1–3 degrees of freedom), the slope must be at least 1/16 token per view char, and no single view may decide it (a point of leverage above 0.5 is set aside and the rest must still support a line). Views bunched near the view ceiling now fit the line they follow; a line levered by one far view is refused. The ratio fallback takes its intercept from the data (the most that is under every point's cost less what the prior slope says its view adds) instead of the prior's 1100. `fit` reports `slope_t` beside an `ols` line (`None` for an exact fit).
 
 ### Added
 

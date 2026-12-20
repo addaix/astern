@@ -49,12 +49,36 @@ def test_noise_at_nearly_one_size_is_not_a_slope():
 
 
 def test_the_ratio_fallback_anchors_its_intercept_in_the_data():
+    # the most that is under every point's cost less what the prior says its view adds
     b0, b1 = _ratio([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2210.0])
-    assert b0 == pytest.approx(2200 - 0.27 * 4000)
-    assert b1 > 0.25  # a view char still costs about a quarter token
+    assert b0 == pytest.approx(2210 - 0.27 * 6000)
+    assert b1 >= 0.27  # an intercept above zero keeps the slope at least the prior's
     # costs far above the prior intercept move the intercept up with them
-    b0, _ = _ratio([20000.0, 21000.0], [9000.0, 9300.0])
-    assert b0 == pytest.approx(9000 - 0.27 * 20000)
+    b0, b1 = _ratio([20000.0, 21000.0], [9000.0, 9300.0])
+    assert b0 == pytest.approx(9000 - 0.27 * 20000) and b1 >= 0.27
     # a cost below what the prior slope says the view adds clamps at zero, slope stays positive
     b0, b1 = _ratio([10000.0, 20000.0], [1000.0, 2000.0])
     assert b0 == 0.0 and b1 == pytest.approx(0.1)
+
+
+def test_a_line_one_far_view_decides_is_refused_even_when_plausible():
+    # exact fit (no standard error) and a slope of 0.1 tok/char: only the lever test catches it
+    calls = [_call(4000, 2200)] * 11 + [_call(6000, 2400)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    assert predict(model, {"view_chars": 24000})["input_tokens"] > 5000
+
+
+def test_an_exact_fit_reports_no_t_and_stays_json():
+    import json
+
+    xs = [1000, 2000, 3000, 4000]
+    model = fit([_call(x, 1000 + x // 4) for x in xs])
+    assert model["method"] == "ols" and model["slope_t"] is None
+    json.dumps(model, allow_nan=False)
+
+
+def test_three_points_need_a_t_for_one_degree_of_freedom():
+    # n=3, t well above 3 but below 12.7 (1 degree of freedom): not significant
+    xs, ys = [1000.0, 5000.0, 9000.0], [1400.0, 2800.0, 3600.0]
+    assert _line(xs, ys) is None
