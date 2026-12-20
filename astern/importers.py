@@ -15,7 +15,6 @@ newest export any of them finds.
 
 from __future__ import annotations
 
-import json
 import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -59,44 +58,61 @@ def _names(p: Path) -> list[str]:
     return [p.name]
 
 
-def _first_conversation(p: Path) -> dict[str, Any]:
-    """The first conversation of a loose ``conversations*.json`` (to tell its maker)."""
-    try:
-        if p.suffix == ".zip":
-            return {}
-        f = p if p.is_file() else next(iter(sorted(p.glob("conversations*.json"))), None)
-        if f is None:
-            return {}
-        data = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if isinstance(data, dict):
-        data = data.get("conversations", [])
-    return (
-        next((c for c in data if isinstance(c, dict)), {})
-        if isinstance(data, list)
-        else {}
-    )
+#: How much of a loose ``conversations.json`` is read to tell its maker.
+HEAD_BYTES = 64 * 1024
 
 
-def _is_chatgpt(p: Path) -> bool:
-    names = _names(p)
-    if "chat.html" in _base(names) and any("conversations" in n for n in names):
-        return True
-    return p.suffix != ".zip" and "mapping" in _first_conversation(p)
+def _conversations_file(p: Path) -> Path | None:
+    if p.is_file():
+        return p if p.name.startswith("conversations") and p.suffix == ".json" else None
+    if p.is_dir():
+        return next(iter(sorted(p.glob("conversations*.json"))), None)
+    return None
 
 
-def _is_claude_ai(p: Path) -> bool:
-    names = _names(p)
-    if "conversations.json" not in _base(names) or "chat.html" in _base(names):
+def _looks_like_chatgpt(p: Path) -> bool:
+    """A loose ChatGPT ``conversations.json`` holds ``mapping`` trees; only the file's
+    head is read (claude.ai's holds ``chat_messages``)."""
+    f = _conversations_file(p)
+    if f is None:
         return False
-    return p.suffix == ".zip" or "mapping" not in _first_conversation(p)
+    try:
+        with open(f, "rb") as fh:
+            head = fh.read(HEAD_BYTES)
+    except OSError:
+        return False
+    return b'"mapping"' in head and b'"chat_messages"' not in head
+
+
+def _is_gemini_path(n: str) -> bool:
+    return n.rsplit("/", 1)[-1] == "MyActivity.json" and bool(
+        gemini._PRODUCT_RE.search(n)
+    )
 
 
 def _is_gemini(p: Path) -> bool:
     if p.is_dir():
-        return any(True for _ in p.rglob("MyActivity.json"))
-    return gemini._is_export(_names(p)) or p.name == "MyActivity.json"
+        return any(
+            _is_gemini_path(f.relative_to(p).as_posix())
+            for f in p.rglob("MyActivity.json")
+        )
+    if p.suffix == ".zip":
+        return gemini._is_export(_zip_names(p))
+    return p.name == "MyActivity.json"
+
+
+def _is_chatgpt(p: Path) -> bool:
+    if p.suffix == ".zip":
+        names = _base(_zip_names(p))
+        return "chat.html" in names and "conversations.json" in names
+    return _conversations_file(p) is not None and _looks_like_chatgpt(p)
+
+
+def _is_claude_ai(p: Path) -> bool:
+    if p.suffix == ".zip":
+        names = _base(_zip_names(p))
+        return "conversations.json" in names and "chat.html" not in names
+    return _conversations_file(p) is not None and not _looks_like_chatgpt(p)
 
 
 IMPORTERS: Sequence[Importer] = (
@@ -123,6 +139,13 @@ def detect(export: str | Path, *, importers: Sequence[Importer] = IMPORTERS) -> 
     for i in importers:
         if i.is_export(p):
             return i
+    names = (
+        [f.relative_to(p).as_posix() for f in p.rglob("MyActivity.html")]
+        if p.is_dir()
+        else _names(p)
+    )
+    if gemini.html_only(names):
+        raise ValueError(f"{p}: {gemini.HTML_HINT}")
     raise ValueError(
         f"{p} is not an export astern can read; known: "
         + "; ".join(i.doc or i.name for i in importers)
@@ -148,7 +171,8 @@ def chat_import(
     if export is not None:
         imp = detect(export, importers=importers)
         return {**imp.ingest(export, folder=folder), "source": imp.name}
-    found = [(p, i) for i in importers for p in i.find_exports(folder)]
+    # a finder may match by name only (claude.ai's data-*.zip): keep what is an export
+    found = [(p, i) for i in importers for p in i.find_exports(folder) if i.is_export(p)]
     if not found:
         raise FileNotFoundError(
             f"no chat export in {folder}; known: "

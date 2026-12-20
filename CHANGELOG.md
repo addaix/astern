@@ -8,9 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Gemini chats from Google Takeout as home `gemini` (#90): `astern.gemini` reads `MyActivity.json` (Takeout's single turns: the prompt after a localized title prefix, the answer's HTML as text), groups turns less than `gap_minutes` (30) apart into sessions, and writes them like the ChatGPT and claude.ai imports, rewriting only what changed. An importer registry (`astern.importers.IMPORTERS`: name, home, export test, finder, ingest) backs one verb, `astern chat-import`, which tells the export's assistant apart or takes `--source`.
-
-### Added
+- Gemini chats from Google Takeout as home `gemini` (#90): `astern.gemini` reads `MyActivity.json` (Takeout's single turns: the prompt after a localized title prefix, the answer's HTML as text), groups turns less than `gap_minutes` (30) apart into sessions, and writes them like the ChatGPT and claude.ai imports, rewriting only what changed. A re-import that regroups turns (a turn joining two sessions, an aged-out first turn, a new gap) moves the sessions it replaced to `<home>/retired/`, and a session is rewritten when any of its turns changes. An importer registry (`astern.importers.IMPORTERS`: name, home, export test, finder, ingest) backs one verb, `astern chat-import`, which tells the export's assistant apart or takes `--source`.
 
 - Spend thresholds (#92): `astern spend` checks the sessions active in a window, and each project's turns in it, against a `warn` and a `hard` level in tokens or estimated cost from the `spend` section of `~/.config/astern/settings.json`; each crossing writes one event under `<store>/events/spend/`, not repeated until the level clears, for another tool to deliver (`notify=` callback or the folder). `astern refresh` runs the check after its sync and index (a bad settings file cannot stop either); `astern spend-events` lists the events.
 

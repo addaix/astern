@@ -35,12 +35,13 @@ Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
 import zipfile
 from collections.abc import Iterable, Iterator
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -73,44 +74,76 @@ PROMPT_PREFIXES = (
     "Eingegebener Prompt: ",
 )
 
+#: A session's id: this prefix and its first turn's UTC time.
+SID_PREFIX = "gemini-"
+_SID_TIME = "%Y%m%dT%H%M%S%f"
+
 #: How much of the first prompt names its session.
 TITLE_CHARS = 80
 
 _ACTIVITY_FILE = "MyActivity.json"
 _PRODUCT_RE = re.compile(r"gemini|bard", re.IGNORECASE)
 _BLOCK_TAGS = frozenset(
-    {"p", "br", "li", "div", "pre", "tr", "h1", "h2", "h3", "h4", "h5", "h6"}
+    {"p", "br", "li", "div", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table"}
 )
+_SKIP_TAGS = frozenset({"script", "style"})
+_CELL_TAGS = frozenset({"td", "th"})
+_PRE_SPACE, _PRE_TAB = "\x01", "\x02"
 
 
 class _Text(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        self._pre = self._skip = self._cells = 0
 
     def handle_starttag(self, tag: str, attrs: Any) -> None:
-        if tag in _BLOCK_TAGS:
+        if tag in _SKIP_TAGS:
+            self._skip += 1
+        elif tag == "pre":
+            self._pre += 1
             self.parts.append("\n")
+        elif tag in _CELL_TAGS:
+            if self._cells:
+                self.parts.append(" | ")
+            self._cells += 1
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+            self._cells = 0 if tag == "tr" else self._cells
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in _BLOCK_TAGS:
+        if tag in _SKIP_TAGS:
+            self._skip = max(0, self._skip - 1)
+        elif tag == "pre":
+            self._pre = max(0, self._pre - 1)
+            self.parts.append("\n")
+        elif tag in _BLOCK_TAGS:
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        if self._skip:
+            return
+        if self._pre:  # code keeps its indentation
+            self.parts.append(data.replace(" ", _PRE_SPACE).replace("\t", _PRE_TAB))
+        else:
+            self.parts.append(re.sub(r"\s+", " ", data))
 
 
-def html_text(html: str) -> str:
-    """The text of an answer's HTML: tags dropped, blocks on their own lines.
+def html_text(html: Any) -> str:
+    """The text of an answer's HTML: tags dropped, blocks on their own lines, code in
+    ``<pre>`` as written, table cells separated, scripts and styles left out.
 
     >>> html_text("<p>One &amp; two</p><ul><li>a</li><li>b</li></ul>")
     'One & two\\na\\nb'
+    >>> html_text("<pre>def f():\\n    return 1</pre><table><tr><td>x</td><td>y</td></tr></table>")
+    'def f():\\n    return 1\\nx | y'
     """
     parser = _Text()
-    parser.feed(html or "")
+    parser.feed(str(html or ""))
     parser.close()
-    lines = (" ".join(line.split()) for line in "".join(parser.parts).split("\n"))
-    return "\n".join(line for line in lines if line)
+    lines = (line.strip(" \t") for line in "".join(parser.parts).split("\n"))
+    text = "\n".join(line for line in lines if line)
+    return text.replace(_PRE_SPACE, " ").replace(_PRE_TAB, "\t")
 
 
 def default_dest() -> Path:
@@ -133,6 +166,20 @@ def _is_export(names: list[str]) -> bool:
     return any(
         n.rsplit("/", 1)[-1] == _ACTIVITY_FILE and _PRODUCT_RE.search(n) for n in names
     )
+
+
+def html_only(names: list[str]) -> bool:
+    """Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which
+    this importer cannot read: the export has to be redone choosing JSON."""
+    gem = [n for n in names if _PRODUCT_RE.search(n)]
+    return any(n.endswith("MyActivity.html") for n in gem) and not _is_export(names)
+
+
+#: What to tell someone whose Takeout holds HTML.
+HTML_HINT = (
+    "this Takeout holds Gemini activity as HTML; export again choosing JSON under "
+    "My Activity → Multiple formats"
+)
 
 
 def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
@@ -187,19 +234,31 @@ def iter_entries(export: str | Path) -> Iterator[dict[str, Any]]:
 
 
 def _when(entry: dict[str, Any]) -> datetime | None:
+    """The entry's time in UTC (a time without a zone is read as UTC).
+
+    >>> _when({"time": "2026-11-01T11:00:00.5+01:00"}) == _when({"time": "2026-11-01T10:00:00.500Z"})
+    True
+    """
+    raw = str(entry.get("time") or "").strip().replace("Z", "+00:00")
+    raw = re.sub(r"\.(\d+)", lambda m: "." + (m.group(1) + "000000")[:6], raw)
     try:
-        return datetime.fromisoformat(str(entry.get("time") or "").replace("Z", "+00:00"))
+        when = datetime.fromisoformat(raw)
     except ValueError:
         return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone.utc)
 
 
 def _answer(entry: dict[str, Any]) -> str:
     items = entry.get("safeHtmlItem") or []
-    return "\n\n".join(
-        t
-        for t in (html_text(i.get("html") or "") for i in items if isinstance(i, dict))
-        if t
-    )
+    if isinstance(items, (dict, str)):
+        items = [items]
+    if not isinstance(items, list):
+        return ""
+    html = [i.get("html") if isinstance(i, dict) else i for i in items]
+    texts = (html_text(h) for h in html if isinstance(h, (str, int, float)))
+    return "\n\n".join(t for t in texts if t)
 
 
 def _prompt(entry: dict[str, Any], prefixes: Iterable[str]) -> str | None:
@@ -208,7 +267,7 @@ def _prompt(entry: dict[str, Any], prefixes: Iterable[str]) -> str | None:
     carries an answer."""
     title = str(entry.get("title") or "")
     for pre in prefixes:
-        if title.startswith(pre):
+        if title.startswith(pre) or title == pre.strip():
             return title[len(pre) :].strip()
     return title.strip() if _answer(entry) else None
 
@@ -219,7 +278,7 @@ def _iso(d: datetime) -> str:
 
 def _session(turns: list[tuple[datetime, str, str]]) -> dict[str, Any]:
     first, last = turns[0][0], turns[-1][0]
-    sid = "gemini-" + first.strftime("%Y%m%dT%H%M%S%f")
+    sid = SID_PREFIX + first.strftime(_SID_TIME)
     messages = []
     for i, (when, prompt, answer) in enumerate(turns):
         stamp = _iso(when)
@@ -240,7 +299,7 @@ def _session(turns: list[tuple[datetime, str, str]]) -> dict[str, Any]:
                     "created_at": stamp,
                 }
             )
-    name = turns[0][1]
+    name = next((t[1] for t in turns if t[1]), "Gemini")
     return {
         "uuid": sid,
         "name": name if len(name) <= TITLE_CHARS else name[: TITLE_CHARS - 1] + "…",
@@ -262,9 +321,11 @@ def sessions(
     turns = []
     for e in entries:
         when, prompt = _when(e), _prompt(e, prefixes)
-        if when is None or not prompt:
+        if when is None or prompt is None:
             continue
-        turns.append((when, prompt, _answer(e)))
+        answer = _answer(e)
+        if prompt or answer:  # a turn whose prompt is lost keeps its answer
+            turns.append((when, prompt, answer))
     turns.sort(key=lambda t: t[0])
     gap = timedelta(minutes=float(gap_minutes))
     out: list[dict[str, Any]] = []
@@ -277,6 +338,46 @@ def sessions(
     if group:
         out.append(_session(group))
     return out
+
+
+def _stamp(conv: dict[str, Any]) -> str:
+    """``<last turn time>#<digest of the messages>``: a turn deleted, changed or added
+    anywhere in the session changes it."""
+    body = json.dumps(conv["chat_messages"], sort_keys=True, ensure_ascii=False)
+    return f"{conv['updated_at']}#{hashlib.sha256(body.encode()).hexdigest()[:16]}"
+
+
+def _replaced_within(grouped: list[dict[str, Any]]):
+    """``retire(uuid, old_stamp)``: an earlier session this export no longer produces
+    is retired when its time span overlaps the export's (the export covers that time,
+    so its turns now live in other sessions, or were deleted). Sessions outside the
+    export's span, older or newer, are left alone.
+
+    >>> retire = _replaced_within([{"created_at": "2026-11-01T10:00:00Z",
+    ...                             "updated_at": "2026-11-01T12:00:00Z"}])
+    >>> retire("gemini-20261101T110000000000", "2026-11-01T11:30:00Z#x")
+    True
+    >>> retire("gemini-20251101T110000000000", "2025-11-01T11:30:00Z#x")
+    False
+    """
+    if not grouped:
+        return lambda uuid, old: False
+    lo = _when({"time": grouped[0]["created_at"]})
+    hi = _when({"time": grouped[-1]["updated_at"]})
+
+    def retire(uuid: str, old: str) -> bool:
+        if not uuid.startswith(SID_PREFIX) or lo is None or hi is None:
+            return False
+        try:
+            first = datetime.strptime(uuid[len(SID_PREFIX) :], _SID_TIME)
+        except ValueError:
+            return False
+        last = _when({"time": old.split("#", 1)[0]})
+        return (
+            last is not None and first.replace(tzinfo=timezone.utc) <= hi and last >= lo
+        )
+
+    return retire
 
 
 def ingest(
@@ -308,5 +409,7 @@ def ingest(
         href=HREF,
         meta_type=META_TYPE,
         project_dir=PROJECT_DIR,
+        stamp=_stamp,
+        retire=_replaced_within(grouped),
     )
     return {**result, "export": str(export)}
