@@ -78,7 +78,37 @@ def test_an_exact_fit_reports_no_t_and_stays_json():
     json.dumps(model, allow_nan=False)
 
 
-def test_three_points_need_a_t_for_one_degree_of_freedom():
-    # n=3, t well above 3 but below 12.7 (1 degree of freedom): not significant
-    xs, ys = [1000.0, 5000.0, 9000.0], [1400.0, 2800.0, 3600.0]
-    assert _line(xs, ys) is None
+def test_three_points_are_never_a_line():
+    # one of three always has the leverage to be set aside, and two make no line
+    xs = [1000.0, 5000.0, 9000.0]
+    assert _line(xs, [1100 + 0.27 * x for x in xs]) is None
+
+
+def test_four_points_whose_rest_has_one_degree_of_freedom_need_its_t():
+    # set aside the far view: three left, 1 df, so the rest's t must reach 12.71
+    xs = [1000.0, 1500.0, 2000.0, 9000.0]
+    assert _line(xs, [1370.0, 1535.0, 1640.0, 3530.0]) is None  # rest t ≈ 7.8 < 12.71
+    assert _line(xs, [1370.0, 1510.0, 1640.0, 3530.0]) is not None  # rest t ≈ 47
+
+
+def test_a_jittered_cluster_plus_one_far_view_is_refused():
+    xs = [4000.0 + d for d in (-300, -240, -180, -120, -60, 0, 60, 120, 180, 240, 300)]
+    ys = [1100 + 0.27 * x + (30 if i % 2 else -30) for i, x in enumerate(xs)]
+    assert _line(xs + [6000.0], ys + [2400.0]) is None
+
+
+def test_a_far_view_that_pulls_a_clean_line_is_refused():
+    xs = [1000.0 + 400 * i for i in range(11)]
+    ys = [1100 + 0.27 * x for x in xs]
+    assert _line(xs, ys) is not None
+    assert _line(xs + [20000.0], ys + [(1100 + 0.27 * 20000) / 2]) is None
+
+
+def test_two_far_reruns_lever_together():
+    calls = [_call(4000, 2200)] * 10 + [_call(6000, 2400)] * 2
+    assert fit(calls)["method"] == "ratio"
+
+
+def test_a_far_view_on_the_line_is_kept():
+    xs = [1000.0 + 400 * i for i in range(11)] + [20000.0]
+    assert _line(xs, [1100 + 0.27 * x for x in xs]) is not None

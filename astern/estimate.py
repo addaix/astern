@@ -75,14 +75,19 @@ MIN_SLOPE_T = 3.0
 #: under :data:`MIN_SLOPE_T`.
 T_CRIT_95 = (12.71, 4.30, 3.18)
 #: ... and no fewer view tokens per char than this. Every view char is sent to the judge
-#: (cache reads included in the input count), and no tokenizer packs ~16 chars into one
-#: token, so a weaker slope is not what a char costs.
-MIN_TOKENS_PER_VIEW_CHAR = 1 / 16
-#: ... and no single view may decide the slope. A point whose leverage
-#: (``1/n + (x - mean)² / sxx``) is above this is set aside, and the rest must still
-#: support a line on their own: eleven re-runs at one size plus one far view fit any
-#: line through the far one exactly.
+#: (cache reads included in the input count); prose and code run about 3.5 to 4 chars
+#: per token, and no tokenizer averages six, so a weaker slope is not what a char costs
+#: but a line levered by a few far views.
+MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
+#: ... and no one view size may decide the slope. The size whose views have the most
+#: leverage together (``1/n + (x - mean)² / sxx`` summed over its re-runs) is set aside
+#: when that is above this, and the rest must fit a line of their own that the whole
+#: line agrees with: eleven re-runs at one size plus one far view fit any line through
+#: the far one exactly.
 MAX_LEVERAGE = 0.5
+#: How far the whole slope may sit from the rest's when the rest fit exactly (no
+#: standard error to judge by), as a fraction of the rest's slope.
+EXACT_SLOPE_TOLERANCE = 0.1
 
 
 def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -113,12 +118,14 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     """The least-squares line of ``ys`` on ``xs``, or ``None`` when it would not mean
     anything: fewer than :data:`MIN_POINTS_FOR_OLS` points, one view size, a slope that
     is not significant (:data:`MIN_SLOPE_T`, :data:`T_CRIT_95`), weaker than
-    :data:`MIN_TOKENS_PER_VIEW_CHAR` or decided by one view (:data:`MAX_LEVERAGE`), or a
-    negative intercept (a small view never costs nothing). The result carries ``slope_t``.
+    :data:`MIN_TOKENS_PER_VIEW_CHAR`, or decided by one view size (:data:`MAX_LEVERAGE`),
+    or a negative intercept (a small view never costs nothing). The result carries
+    ``slope_t``. In practice four points are the fewest: of three, one always has the
+    leverage to be set aside, and two make no line.
 
     >>> _line([4000.0] * 11 + [4050.0], [2200.0] * 11 + [1990.0]) is None  # not positive
     True
-    >>> _line([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2400.0]) is None  # one lever
+    >>> _line([4000.0] * 10 + [6000.0] * 2, [2200.0] * 10 + [2800.0] * 2) is None  # a lever
     True
     >>> xs = [1000.0, 2000.0, 3000.0, 4000.0]
     >>> round(_line(xs, [1000 + 0.3 * x for x in xs])['coef'][1], 3)
@@ -128,10 +135,21 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     if fitted is None:
         return None
     n, xbar, sxx = len(xs), fitted.pop("xbar"), fitted.pop("sxx")
-    lever = max(range(n), key=lambda i: (xs[i] - xbar) ** 2)
-    if 1 / n + (xs[lever] - xbar) ** 2 / sxx > MAX_LEVERAGE:
-        rest = [i for i in range(n) if i != lever]
-        if _slope_check([xs[i] for i in rest], [ys[i] for i in rest]) is None:
+    leverage: dict[float, float] = {}
+    for x in xs:  # re-runs at one size lever together
+        leverage[x] = leverage.get(x, 0.0) + 1 / n + (x - xbar) ** 2 / sxx
+    lever = max(leverage, key=leverage.__getitem__)
+    if leverage[lever] > MAX_LEVERAGE:
+        rest = [(x, y) for x, y in zip(xs, ys) if x != lever]
+        alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
+        if alone is None:
+            return None
+        b_rest, b_all = alone["coef"][1], fitted["coef"][1]
+        se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
+        df = len(rest) - 2
+        crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
+        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * b_rest
+        if abs(b_all - b_rest) > allowed:
             return None
     return fitted
 
