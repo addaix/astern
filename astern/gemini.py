@@ -17,8 +17,16 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   images, and anything not in the export.
 - Prompt prefixes are a seam (``prompt_prefixes=``, default :data:`PROMPT_PREFIXES`);
   an entry with an answer whose title has no known prefix is kept with its title whole.
-- Idempotent like the other imports: a session is rewritten only when its last turn's
-  time changed.
+- Idempotent like the other imports: a session is rewritten only when one of its
+  turns changed. A re-import that groups turns differently (a turn joining two
+  sessions, a first turn aged out, another ``gap_minutes``) moves the sessions it
+  replaced to ``<home>/retired/``; only sessions inside the export's time span are
+  touched, and a session a newer export wrote is never downgraded by an older one.
+- **One Google account per home.** Takeout says nothing of the account, so a second
+  account's export would read as replacing the first's sessions: import it into its
+  own home (``dest=``). Sessions that only an older export holds stay in the home
+  (auto-deleted activity is not removed), and so do the stored records and the recall
+  index of a retired session until they are rebuilt.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
@@ -200,9 +208,10 @@ def _entries_of(data: Any) -> Iterator[dict[str, Any]]:
     for e in data if isinstance(data, list) else []:
         if not isinstance(e, dict):
             continue
-        products = " ".join(
-            [str(e.get("header") or ""), *map(str, e.get("products") or [])]
-        )
+        products = e.get("products")
+        if not isinstance(products, list):
+            products = [products] if isinstance(products, str) else []
+        products = " ".join([str(e.get("header") or ""), *map(str, products)])
         if _PRODUCT_RE.search(products):
             yield e
 
@@ -317,6 +326,10 @@ def sessions(
 ) -> list[dict[str, Any]]:
     """Group single-turn entries into sessions (a pause over ``gap_minutes`` splits),
     oldest first, each in the shape :mod:`astern.claude_ai` writes from."""
+    if not float(gap_minutes) >= 0:
+        raise ValueError(
+            f"gap_minutes is a number of minutes, 0 or more, not {gap_minutes!r}"
+        )
     prefixes = tuple(prompt_prefixes)
     turns = []
     for e in entries:
@@ -347,6 +360,34 @@ def _stamp(conv: dict[str, Any]) -> str:
     return f"{conv['updated_at']}#{hashlib.sha256(body.encode()).hexdigest()[:16]}"
 
 
+def _span(grouped: list[dict[str, Any]]) -> tuple[datetime | None, datetime | None]:
+    if not grouped:
+        return None, None
+    return _when({"time": grouped[0]["created_at"]}), _when(
+        {"time": grouped[-1]["updated_at"]}
+    )
+
+
+def _last_of(stamp: str) -> datetime | None:
+    return _when({"time": str(stamp).split("#", 1)[0]})
+
+
+def _not_newer(
+    grouped: list[dict[str, Any]], manifest: dict[str, str]
+) -> list[dict[str, Any]]:
+    """The sessions to write: one a newer export already wrote with turns after this
+    export's end is left as it is (an older export never downgrades a session)."""
+    _, hi = _span(grouped)
+    if hi is None:
+        return grouped
+    keep = []
+    for conv in grouped:
+        last = _last_of(manifest.get(conv["uuid"], ""))
+        if last is None or last <= hi:
+            keep.append(conv)
+    return keep
+
+
 def _replaced_within(grouped: list[dict[str, Any]]):
     """``retire(uuid, old_stamp)``: an earlier session this export no longer produces
     is retired when its time span overlaps the export's (the export covers that time,
@@ -362,8 +403,7 @@ def _replaced_within(grouped: list[dict[str, Any]]):
     """
     if not grouped:
         return lambda uuid, old: False
-    lo = _when({"time": grouped[0]["created_at"]})
-    hi = _when({"time": grouped[-1]["updated_at"]})
+    lo, hi = _span(grouped)
 
     def retire(uuid: str, old: str) -> bool:
         if not uuid.startswith(SID_PREFIX) or lo is None or hi is None:
@@ -372,9 +412,13 @@ def _replaced_within(grouped: list[dict[str, Any]]):
             first = datetime.strptime(uuid[len(SID_PREFIX) :], _SID_TIME)
         except ValueError:
             return False
-        last = _when({"time": old.split("#", 1)[0]})
+        last = _last_of(old)
+        # covered by the export: it began before its end and ended within it (one that
+        # ends later holds turns this older export never had)
         return (
-            last is not None and first.replace(tzinfo=timezone.utc) <= hi and last >= lo
+            last is not None
+            and first.replace(tzinfo=timezone.utc) <= hi
+            and lo <= last <= hi
         )
 
     return retire
@@ -403,13 +447,16 @@ def ingest(
     grouped = sessions(
         iter_entries(export), gap_minutes=gap_minutes, prompt_prefixes=prompt_prefixes
     )
+    home = Path(dest).expanduser() if dest else default_dest()
+    fresh = _not_newer(grouped, claude_ai.read_manifest(home))
     result = claude_ai.ingest(
-        conversations=grouped,
-        dest=dest or default_dest(),
+        conversations=fresh,
+        dest=home,
         href=HREF,
         meta_type=META_TYPE,
         project_dir=PROJECT_DIR,
         stamp=_stamp,
         retire=_replaced_within(grouped),
     )
+    result["kept_newer"] = len(grouped) - len(fresh)
     return {**result, "export": str(export)}

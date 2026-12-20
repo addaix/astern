@@ -156,6 +156,15 @@ def conversation_records(
             }
 
 
+def read_manifest(home: str | Path) -> dict[str, str]:
+    """``{conversation id: stamp}`` of what was last written into ``home`` (empty if none)."""
+    try:
+        data = json.loads((Path(home).expanduser() / _MANIFEST).read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _epoch(iso: str | None) -> float | None:
     try:
         return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
@@ -198,10 +207,7 @@ def ingest(
     pdir = home / "projects" / project_dir
     pdir.mkdir(parents=True, exist_ok=True)
     manifest_path = home / _MANIFEST
-    try:
-        manifest = json.loads(manifest_path.read_text())
-    except (OSError, ValueError):
-        manifest = {}
+    manifest = read_manifest(home)
     written = unchanged = skipped = retired = 0
     seen: set[str] = set()
     for conv in conversations:
@@ -236,7 +242,10 @@ def ingest(
         old = pdir / f"{uuid}.jsonl"
         if old.exists():
             (home / "retired").mkdir(exist_ok=True)
-            old.replace(home / "retired" / old.name)
+            target, n = home / "retired" / old.name, 1
+            while target.exists():  # an earlier retired copy is kept
+                target, n = home / "retired" / f"{uuid}.{n}.jsonl", n + 1
+            old.replace(target)
         del manifest[uuid]
         retired += 1
     manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))

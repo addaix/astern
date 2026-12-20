@@ -278,3 +278,60 @@ def test_a_loose_activity_file_is_gemini_without_being_parsed_as_chatgpt(
     f.write_text(json.dumps(ENTRIES))
     monkeypatch.setattr(importers, "_looks_like_chatgpt", lambda p: pytest.fail("read"))
     assert importers.detect(f).name == "gemini"
+
+
+# --- review round 2
+
+
+def test_an_older_export_never_downgrades_a_session_a_newer_one_wrote(tmp_path):
+    home = tmp_path / "home"
+    x1 = _entry("2026-11-01T10:00:00Z", "Prompted x1", "<p>1</p>")
+    x2 = _entry("2026-11-01T10:05:00Z", "Prompted x2", "<p>2</p>")
+    late = _entry("2026-11-01T10:20:00Z", "Prompted late", "<p>3</p>")
+    _ingest(tmp_path, [x1, x2, late], home, "new.zip")
+    r = _ingest(tmp_path, [x1, x2], home, "old.zip")
+    assert (r["written"], r["retired"], r["kept_newer"]) == (0, 0, 1)
+    (f,) = _files(home)
+    assert "late" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_a_retired_copy_is_never_overwritten(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    b = _entry("2026-11-01T10:40:00Z", "Prompted b", "<p>B</p>")
+    mid = _entry("2026-11-01T10:20:00Z", "Prompted mid", "<p>M</p>")
+    _ingest(tmp_path, [a, b], home, "t1.zip")
+    _ingest(tmp_path, [a, mid, b], home, "t2.zip")  # T1040 retired
+    _ingest(tmp_path, [a, b], home, "t3.zip")  # T1040 back
+    _ingest(tmp_path, [a, mid, b], home, "t4.zip")  # retired again
+    assert len(os.listdir(home / "retired")) == 2
+
+
+def test_odd_products_and_a_negative_gap():
+    e = _entry("2026-11-01T10:00:00Z", "Prompted q", "<p>x</p>")
+    e["products"], e["header"] = 5, "Gemini Apps"
+    assert len(list(gemini._entries_of([e]))) == 1
+    e["products"], e["header"] = "Gemini Apps", None
+    assert len(list(gemini._entries_of([e]))) == 1
+    with pytest.raises(ValueError, match="minutes"):
+        gemini.sessions([], gap_minutes=-1)
+
+
+def test_split_chatgpt_zips_and_the_gemini_folder_itself_are_detected(tmp_path):
+    z = tmp_path / "split.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("chat.html", "")
+        f.writestr("conversations-000.json", "[]")
+    assert importers.detect(z).name == "chatgpt"
+    gem = tmp_path / "Takeout" / "My Activity" / "Gemini Apps"
+    gem.mkdir(parents=True)
+    (gem / "MyActivity.json").write_text(json.dumps(ENTRIES))
+    assert importers.detect(gem).name == "gemini"
+
+
+def test_imported_homes_are_discovered_by_default(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    gemini.ingest(_takeout(tmp_path))
+    names = [h.name for h in discover_homes(mirrors=tmp_path / "nomirrors")]
+    assert "gemini" in names

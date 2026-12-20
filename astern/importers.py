@@ -93,8 +93,7 @@ def _is_gemini_path(n: str) -> bool:
 def _is_gemini(p: Path) -> bool:
     if p.is_dir():
         return any(
-            _is_gemini_path(f.relative_to(p).as_posix())
-            for f in p.rglob("MyActivity.json")
+            _is_gemini_path(f.resolve().as_posix()) for f in p.rglob("MyActivity.json")
         )
     if p.suffix == ".zip":
         return gemini._is_export(_zip_names(p))
@@ -103,15 +102,14 @@ def _is_gemini(p: Path) -> bool:
 
 def _is_chatgpt(p: Path) -> bool:
     if p.suffix == ".zip":
-        names = _base(_zip_names(p))
-        return "chat.html" in names and "conversations.json" in names
+        return chatgpt._is_export(_zip_names(p))
     return _conversations_file(p) is not None and _looks_like_chatgpt(p)
 
 
 def _is_claude_ai(p: Path) -> bool:
     if p.suffix == ".zip":
-        names = _base(_zip_names(p))
-        return "conversations.json" in names and "chat.html" not in names
+        names = _zip_names(p)
+        return "conversations.json" in _base(names) and not chatgpt._is_export(names)
     return _conversations_file(p) is not None and not _looks_like_chatgpt(p)
 
 
@@ -140,7 +138,7 @@ def detect(export: str | Path, *, importers: Sequence[Importer] = IMPORTERS) -> 
         if i.is_export(p):
             return i
     names = (
-        [f.relative_to(p).as_posix() for f in p.rglob("MyActivity.html")]
+        [f.resolve().as_posix() for f in p.rglob("MyActivity.html")]
         if p.is_dir()
         else _names(p)
     )
