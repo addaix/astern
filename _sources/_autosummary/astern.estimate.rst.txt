@@ -10,7 +10,11 @@ astern.estimate
    
       PRIOR_INPUT_INTERCEPT
       MIN_POINTS_FOR_OLS
-      MIN_VIEW_SPREAD
+      MIN_SLOPE_T
+      T_CRIT_95
+      MIN_TOKENS_PER_VIEW_CHAR
+      MAX_LEVERAGE
+      EXACT_SLOPE_TOLERANCE
       FIXED_CACHE_TOKENS
    
    .. rubric:: Functions

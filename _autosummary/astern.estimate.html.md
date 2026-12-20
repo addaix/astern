@@ -51,11 +51,15 @@ Three decisions:
 
 ### Module Attributes
 
-| [`PRIOR_INPUT_INTERCEPT`](#astern.estimate.PRIOR_INPUT_INTERCEPT)   | What one tool-less `claude -p` call costs before the view is added, and roughly how many input tokens a char of view buys (measured 2026-09-07 on haiku).    |
-|--------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`MIN_POINTS_FOR_OLS`](#astern.estimate.MIN_POINTS_FOR_OLS)      | Below this many observations a slope is noise; [`fit()`](#astern.estimate.fit) reports a ratio model instead and says so in `method`. |
-| [`MIN_VIEW_SPREAD`](#astern.estimate.MIN_VIEW_SPREAD)         |                                                                                                                                                              |
-| [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)      | A *non-zero* cache read does not mean a retry.                                                                                                               |
+| [`PRIOR_INPUT_INTERCEPT`](#astern.estimate.PRIOR_INPUT_INTERCEPT)    | What one tool-less `claude -p` call costs before the view is added, and roughly how many input tokens a char of view buys (measured 2026-09-07 on haiku).                                                                    |
+|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MIN_POINTS_FOR_OLS`](#astern.estimate.MIN_POINTS_FOR_OLS)       | Below this many observations a slope is noise; [`fit()`](#astern.estimate.fit) reports a ratio model instead and says so in `method`.                                                                 |
+| [`MIN_SLOPE_T`](#astern.estimate.MIN_SLOPE_T)              | its t-statistic (slope over its standard error) must reach this, or the two-sided 95% point of Student's t at the fit's degrees of freedom when that is higher ([`T_CRIT_95`](#astern.estimate.T_CRIT_95)). |
+| [`T_CRIT_95`](#astern.estimate.T_CRIT_95)                | Two-sided 95% points of Student's t for 1, 2, 3 degrees of freedom; from 4 on they are under [`MIN_SLOPE_T`](#astern.estimate.MIN_SLOPE_T).                                                                   |
+| [`MIN_TOKENS_PER_VIEW_CHAR`](#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR) |                                                                                                                                                                                                                              |
+| [`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
+| [`EXACT_SLOPE_TOLERANCE`](#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
+| [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
 
@@ -65,6 +69,11 @@ Three decisions:
 | [`predict`](#astern.estimate.predict)(model, features)              | Predicted tokens (and cost) of judging one session, with a ±1σ band.             |
 | [`round_trips`](#astern.estimate.round_trips)(judgment)                 | How many API calls one judge call took — recorded, else inferred from the cache. |
 
+### astern.estimate.EXACT_SLOPE_TOLERANCE *= 0.1*
+
+How far the whole slope may sit from the rest’s when the rest fit exactly (no
+standard error to judge by), as a fraction of the rest’s slope.
+
 ### astern.estimate.FIXED_CACHE_TOKENS *= 2000*
 
 A *non-zero* cache read does not mean a retry. Two consecutive judge calls that each
@@ -72,22 +81,47 @@ took exactly one round trip still read ~1.3k cached tokens: the system prompt an
 schema are identical between invocations and the CLI’s cache window outlives one call.
 Only a read comfortably above that block means the *conversation* was re-sent.
 
+### astern.estimate.MAX_LEVERAGE *= 0.5*
+
+… and no one view size may decide the slope. The size whose views have the most
+leverage together (`1/n + (x - mean)² / sxx` summed over its re-runs) is set aside
+when that is above this, and the rest must fit a line of their own that the whole
+line agrees with: eleven re-runs at one size plus one far view fit any line through
+the far one exactly.
+
 ### astern.estimate.MIN_POINTS_FOR_OLS *= 3*
 
 Below this many observations a slope is noise; [`fit()`](#astern.estimate.fit) reports a ratio model
 instead and says so in `method`.
 
-### astern.estimate.MIN_VIEW_SPREAD *= 0.25*
+### astern.estimate.MIN_SLOPE_T *= 3.0*
 
-… and below this spread of view sizes ((max - min) / mean) there is no slope to fit
-either: re-runs of one session, or one whose last turn grew a little, sit at one size,
-and a line through them can point anywhere.
+its t-statistic (slope over
+its standard error) must reach this, or the two-sided 95% point of Student’s t at the
+fit’s degrees of freedom when that is higher ([`T_CRIT_95`](#astern.estimate.T_CRIT_95)). Re-runs of one
+session, or one whose last turn grew a little, sit at nearly one size, and a line
+through them can point anywhere; a tight cluster is fine when the line through it is sure.
+
+* **Type:**
+  … and a slope is trusted only when the data pin it down
+
+### astern.estimate.MIN_TOKENS_PER_VIEW_CHAR *= 0.16666666666666666*
+
+… and no fewer view tokens per char than this. Every view char is sent to the judge
+(cache reads included in the input count); prose and code run about 3.5 to 4 chars
+per token, and no tokenizer averages six, so a weaker slope is not what a char costs
+but a line levered by a few far views.
 
 ### astern.estimate.PRIOR_INPUT_INTERCEPT *= 1100.0*
 
 What one tool-less `claude -p` call costs before the view is added, and roughly
 how many input tokens a char of view buys (measured 2026-09-07 on haiku). Used
 only when nothing has been judged yet — a prior, replaced by the first real fit.
+
+### astern.estimate.T_CRIT_95 *= (12.71, 4.3, 3.18)*
+
+Two-sided 95% points of Student’s t for 1, 2, 3 degrees of freedom; from 4 on they are
+under [`MIN_SLOPE_T`](#astern.estimate.MIN_SLOPE_T).
 
 ### astern.estimate.features(session, turns, view_text)
 
@@ -111,9 +145,10 @@ so the features describe the same thing the usage will.
 Fit input tokens on view size; summarise output tokens, totals and cost.
 
 `judgments` are the records `astern.lenses.synopsis` stores (each with
-`features` and `usage`). When no line can be fitted (`_line()`: too few points,
-sizes too close together, a slope or intercept that cannot be) the slope is a ratio
-of sums through the prior intercept, and `method` says so.
+`features` and `usage`). When no line can be trusted (`_line()`: too few
+points, a slope the data do not pin down, implausibly weak or decided by one view, a
+negative intercept) the line is `_ratio()`’s, anchored in the data, and
+`method` says so.
 
 ```pycon
 >>> fit([])['method']
