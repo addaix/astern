@@ -16,7 +16,9 @@
    effect
    entire
    estimate
+   gemini
    grep
+   importers
    improve
    items
    judge

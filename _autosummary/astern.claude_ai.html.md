@@ -53,6 +53,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`home`](#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested. |
 | [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
 | [`read_conversations`](#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
+| [`read_manifest`](#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                     |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -102,7 +103,7 @@ The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an expor
 * **Return type:**
   [`Home`](astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai')
+### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None)
 
 Render an export into the `claude-ai` home; rewrite only what changed.
 
@@ -110,7 +111,11 @@ Render an export into the `claude-ai` home; rewrite only what changed.
 `data-*.zip` in `folder`. `conversations` bypasses reading (already-parsed
 list, in this module’s shape). `href` and `meta_type` are passed to
 [`conversation_records()`](#astern.claude_ai.conversation_records); `project_dir` names the home’s one project
-directory. Returns counts and the home’s path.
+directory. `stamp(conv)` is what says a conversation changed (default its
+`updated_at`). `retire(uuid, old_stamp)` is asked about each conversation of an
+earlier import that this one did not produce; a `True` moves its file out of the
+home’s projects, to `<home>/retired/` (an importer whose session ids can change
+between imports passes one). Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -121,3 +126,10 @@ The conversation list of an export: a ZIP, a folder, or `conversations.json` its
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.claude_ai.read_manifest(home)
+
+`{conversation id: stamp}` of what was last written into `home` (empty if none).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

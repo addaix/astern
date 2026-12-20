@@ -1,4 +1,4 @@
-> built 2026-12-20 16:06 UTC from 422a82d (main) · astern 0.0.55. Details: build_info.json
+> built 2026-12-20 16:21 UTC from 31f9861 (main) · astern 0.0.56. Details: build_info.json
 
 # index.html.md
 
@@ -73,7 +73,7 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 ## Every home: both accounts and the other machines
 
-`sync` and `grep` read **every home this machine can see** by default (`home='all'`): each local `~/.claude*` account home (`~/.claude`, `~/.claude-iq`) and each mirror of another machine’s home under xa’s cache (`~/.cache/xa/remotes/<host>/`, one per SSH host in `~/.config/xa/config.toml`). Before reading, they refresh those mirrors with `xa sync` (skip with `--offline`; a no-op without `xa`). Every result names its `home`, so you know which machine and account a session came from. `$ASTERN_HOME` pins the homes, `$ASTERN_MIRRORS` moves the mirror directory, and `--home <dir>` reads one home only. Chats from the assistants’ apps join as imported homes from their official data exports: `astern claude-ai-import` (home `claude-ai`) and `astern chatgpt-import` (home `chatgpt`, the branch each conversation ended on, the user’s and the assistant’s words only); both rewrite only what changed since the last import.
+`sync` and `grep` read **every home this machine can see** by default (`home='all'`): each local `~/.claude*` account home (`~/.claude`, `~/.claude-iq`) and each mirror of another machine’s home under xa’s cache (`~/.cache/xa/remotes/<host>/`, one per SSH host in `~/.config/xa/config.toml`). Before reading, they refresh those mirrors with `xa sync` (skip with `--offline`; a no-op without `xa`). Every result names its `home`, so you know which machine and account a session came from. `$ASTERN_HOME` pins the homes, `$ASTERN_MIRRORS` moves the mirror directory, and `--home <dir>` reads one home only. Chats from the assistants’ apps join as imported homes from their official data exports: `astern chat-import [<export>]` tells claude.ai’s export (home `claude-ai`), ChatGPT’s (home `chatgpt`, the branch each conversation ended on, the user’s and the assistant’s words only) and Google Takeout’s Gemini activity (home `gemini`; Takeout keeps single turns, so turns less than 30 minutes apart make one session) apart, or takes `--source`; without an export it imports the newest one in `~/Downloads`. Each rewrites only what changed since the last import. `astern claude-ai-import` and `astern chatgpt-import` still work. A new assistant is one entry in `astern.importers.IMPORTERS`.
 
 ## Grep — exact things, no index
 
@@ -229,7 +229,9 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
 | [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
 | [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.                |
+| [`gemini`](_autosummary/astern.gemini.html.md#module-astern.gemini)           | Gemini chats as a searchable home, from Google Takeout.                                     |
 | [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.            |
+| [`importers`](_autosummary/astern.importers.html.md#module-astern.importers)     | The chat importers: one registry, so a new assistant's export is one entry.                 |
 | [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                               |
 | [`items`](_autosummary/astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                        |
 | [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.           |
@@ -457,6 +459,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) if an export was ingested. |
 | [`ingest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
 | [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
+| [`read_manifest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                     |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -506,7 +509,7 @@ The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home
 * **Return type:**
   [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai')
+### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None)
 
 Render an export into the `claude-ai` home; rewrite only what changed.
 
@@ -514,7 +517,11 @@ Render an export into the `claude-ai` home; rewrite only what changed.
 `data-*.zip` in `folder`. `conversations` bypasses reading (already-parsed
 list, in this module’s shape). `href` and `meta_type` are passed to
 [`conversation_records()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.conversation_records); `project_dir` names the home’s one project
-directory. Returns counts and the home’s path.
+directory. `stamp(conv)` is what says a conversation changed (default its
+`updated_at`). `retire(uuid, old_stamp)` is asked about each conversation of an
+earlier import that this one did not produce; a `True` moves its file out of the
+home’s projects, to `<home>/retired/` (an importer whose session ids can change
+between imports passes one). Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -525,6 +532,13 @@ The conversation list of an export: a ZIP, a folder, or `conversations.json` its
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.claude_ai.read_manifest(home)
+
+`{conversation id: stamp}` of what was last written into `home` (empty if none).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/astern.corrections.html.md
@@ -1036,6 +1050,189 @@ it is compared against is [`FIXED_CACHE_TOKENS`](_autosummary/astern.estimate.ht
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 
+# _autosummary/astern.gemini.html.md
+
+# astern.gemini
+
+Gemini chats as a searchable home, from Google Takeout.
+
+Google Takeout’s *My Activity → Gemini Apps* gives `MyActivity.json`: one flat list
+of activity entries, newest first, each a **single turn**. The prompt is the entry’s
+`title` after a prefix in the account’s language (“Prompted “, “Eingegebener
+Prompt: “…), the answer is HTML in `safeHtmlItem[].html`. This module turns such
+an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
+[`astern.chatgpt`](_autosummary/astern.chatgpt.html.md#module-astern.chatgpt) and [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) do, so `grep`, `sync` and
+`recall` work on it unchanged.
+
+- The export has no conversation ids, so turns are grouped into sessions by time:
+  a gap longer than `gap_minutes` (default [`DFLT_GAP_MINUTES`](_autosummary/astern.gemini.html.md#astern.gemini.DFLT_GAP_MINUTES)) starts a new
+  one. A session’s id is its first turn’s time, so a re-import that adds turns to the
+  last session rewrites that session in place.
+- Kept: the prompt and the answer as text (tags stripped, paragraphs kept). Left out:
+  every other activity (feedback, Gems, extensions used, settings), attached files,
+  images, and anything not in the export.
+- Prompt prefixes are a seam (`prompt_prefixes=`, default [`PROMPT_PREFIXES`](_autosummary/astern.gemini.html.md#astern.gemini.PROMPT_PREFIXES));
+  an entry with an answer whose title has no known prefix is kept with its title whole.
+- Idempotent like the other imports: a session is rewritten only when one of its
+  turns changed. A re-import that groups turns differently (a turn joining two
+  sessions, a first turn aged out, another `gap_minutes`) moves the sessions it
+  replaced to `<home>/retired/`; only sessions inside the export’s time span are
+  touched, and a session a newer export wrote is never downgraded by an older one.
+- **One Google account per home.** Takeout says nothing of the account, so a second
+  account’s export would read as replacing the first’s sessions: import it into its
+  own home (`dest=`). Sessions that only an older export holds stay in the home
+  (auto-deleted activity is not removed), and so do the stored records and the recall
+  index of a retired session until they are rebuilt.
+
+Not this: scraping gemini.google.com, its cookies or internal endpoints.
+
+```pycon
+>>> entries = [
+...   {"header": "Gemini Apps", "title": "Prompted Where to eat in Lyon?",
+...    "time": "2026-11-01T10:00:00.000Z", "products": ["Gemini Apps"],
+...    "safeHtmlItem": [{"html": "<p>Try a <b>bouchon</b>.</p>"}]},
+...   {"header": "Gemini Apps", "title": "Gave feedback: Good response",
+...    "time": "2026-11-01T10:01:00.000Z", "products": ["Gemini Apps"]}]
+>>> (s,) = sessions(entries)
+>>> [(m["sender"], m["text"]) for m in s["chat_messages"]]
+[('human', 'Where to eat in Lyon?'), ('assistant', 'Try a bouchon.')]
+```
+
+### Module Attributes
+
+| [`HOME_NAME`](_autosummary/astern.gemini.html.md#astern.gemini.HOME_NAME)        | The home's directory name under `<data_dir>/homes/`, and so the `home` of every hit.                            |
+|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`PROJECT_DIR`](_autosummary/astern.gemini.html.md#astern.gemini.PROJECT_DIR)      | The one project directory inside the home (Gemini chats have no cwd).                                           |
+| [`HREF`](_autosummary/astern.gemini.html.md#astern.gemini.HREF)             | Takeout gives no link to a chat; this is where its activity is listed.                                          |
+| [`META_TYPE`](_autosummary/astern.gemini.html.md#astern.gemini.META_TYPE)        | The record type that marks a session as imported from Gemini.                                                   |
+| [`DFLT_FOLDER`](_autosummary/astern.gemini.html.md#astern.gemini.DFLT_FOLDER)      | Where exports land unless told otherwise.                                                                       |
+| [`DFLT_GAP_MINUTES`](_autosummary/astern.gemini.html.md#astern.gemini.DFLT_GAP_MINUTES) | A pause longer than this between two turns starts a new session.                                                |
+| [`PROMPT_PREFIXES`](_autosummary/astern.gemini.html.md#astern.gemini.PROMPT_PREFIXES)  | The title prefixes Takeout puts before a prompt, by account language (English and German seen in real exports). |
+| [`SID_PREFIX`](_autosummary/astern.gemini.html.md#astern.gemini.SID_PREFIX)       | this prefix and its first turn's UTC time.                                                                      |
+| [`TITLE_CHARS`](_autosummary/astern.gemini.html.md#astern.gemini.TITLE_CHARS)      | How much of the first prompt names its session.                                                                 |
+| [`HTML_HINT`](_autosummary/astern.gemini.html.md#astern.gemini.HTML_HINT)        | What to tell someone whose Takeout holds HTML.                                                                  |
+
+### Functions
+
+| [`default_dest`](_autosummary/astern.gemini.html.md#astern.gemini.default_dest)()                                   | `<data_dir>/homes/gemini`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                                         |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_exports`](_autosummary/astern.gemini.html.md#astern.gemini.find_exports)([folder])                           | Takeout archives in `folder` holding Gemini activity, newest first.                                                                                                                                                 |
+| [`html_only`](_autosummary/astern.gemini.html.md#astern.gemini.html_only)(names)                                 | Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which this importer cannot read: the export has to be redone choosing JSON.                                                               |
+| [`html_text`](_autosummary/astern.gemini.html.md#astern.gemini.html_text)(html)                                  | The text of an answer's HTML: tags dropped, blocks on their own lines, code in `<pre>` as written, table cells separated, scripts and styles left out.                                                              |
+| [`ingest`](_autosummary/astern.gemini.html.md#astern.gemini.ingest)([export, folder, dest, gap_minutes, ...]) | Render a Gemini Takeout export into the `gemini` home; rewrite only what changed.                                                                                                                                   |
+| [`iter_entries`](_autosummary/astern.gemini.html.md#astern.gemini.iter_entries)(export)                             | Every Gemini activity entry of an export: a Takeout ZIP, a folder holding `MyActivity.json` (searched below it), or that file.                                                                                      |
+| [`sessions`](_autosummary/astern.gemini.html.md#astern.gemini.sessions)(entries, \*[, gap_minutes, ...])        | Group single-turn entries into sessions (a pause over `gap_minutes` splits), oldest first, each in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
+
+### astern.gemini.DFLT_FOLDER *= '~/Downloads'*
+
+Where exports land unless told otherwise.
+
+### astern.gemini.DFLT_GAP_MINUTES *= 30.0*
+
+A pause longer than this between two turns starts a new session.
+
+### astern.gemini.HOME_NAME *= 'gemini'*
+
+The home’s directory name under `<data_dir>/homes/`, and so the `home` of every hit.
+
+### astern.gemini.HREF *= 'https://myactivity.google.com/product/gemini'*
+
+Takeout gives no link to a chat; this is where its activity is listed.
+
+### astern.gemini.HTML_HINT *= 'this Takeout holds Gemini activity as HTML; export again choosing JSON under My Activity → Multiple formats'*
+
+What to tell someone whose Takeout holds HTML.
+
+### astern.gemini.META_TYPE *= 'gemini-meta'*
+
+The record type that marks a session as imported from Gemini.
+
+### astern.gemini.PROJECT_DIR *= 'gemini'*
+
+The one project directory inside the home (Gemini chats have no cwd).
+
+### astern.gemini.PROMPT_PREFIXES *= ('Prompted ', 'Eingegebener Prompt: ')*
+
+The title prefixes Takeout puts before a prompt, by account language (English and
+German seen in real exports). Extend through `prompt_prefixes=` for another one;
+without it, a turn that has an answer is still kept, its title whole.
+
+### astern.gemini.SID_PREFIX *= 'gemini-'*
+
+this prefix and its first turn’s UTC time.
+
+* **Type:**
+  A session’s id
+
+### astern.gemini.TITLE_CHARS *= 80*
+
+How much of the first prompt names its session.
+
+### astern.gemini.default_dest()
+
+`<data_dir>/homes/gemini`: the synthetic home (follows `$ASTERN_DATA_DIR`).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### astern.gemini.find_exports(folder='~/Downloads')
+
+Takeout archives in `folder` holding Gemini activity, newest first. Only the
+archive’s list of names is read.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
+
+### astern.gemini.html_only(names)
+
+Whether a Takeout holds Gemini activity as HTML only (Takeout’s default), which
+this importer cannot read: the export has to be redone choosing JSON.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.gemini.html_text(html)
+
+The text of an answer’s HTML: tags dropped, blocks on their own lines, code in
+`<pre>` as written, table cells separated, scripts and styles left out.
+
+```pycon
+>>> html_text("<p>One &amp; two</p><ul><li>a</li><li>b</li></ul>")
+'One & two\na\nb'
+>>> html_text("<pre>def f():\n    return 1</pre><table><tr><td>x</td><td>y</td></tr></table>")
+'def f():\n    return 1\nx | y'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### astern.gemini.ingest(export=None, `*`, folder='~/Downloads', dest=None, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '))
+
+Render a Gemini Takeout export into the `gemini` home; rewrite only what changed.
+
+`export`: a Takeout ZIP, a folder, or `MyActivity.json`; without one, the newest
+Takeout ZIP holding Gemini activity in `folder`. Returns counts and the home’s path.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.gemini.iter_entries(export)
+
+Every Gemini activity entry of an export: a Takeout ZIP, a folder holding
+`MyActivity.json` (searched below it), or that file.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '))
+
+Group single-turn entries into sessions (a pause over `gap_minutes` splits),
+oldest first, each in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+
 # _autosummary/astern.grep.html.md
 
 # astern.grep
@@ -1126,6 +1323,79 @@ decoding every line.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/astern.importers.html.md
+
+# astern.importers
+
+The chat importers: one registry, so a new assistant’s export is one entry.
+
+Each importer turns an assistant’s official data export into a searchable home
+([`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai), [`astern.chatgpt`](_autosummary/astern.chatgpt.html.md#module-astern.chatgpt), [`astern.gemini`](_autosummary/astern.gemini.html.md#module-astern.gemini)). An
+[`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer) names its home, says whether a path is one of its exports, finds its
+exports in a folder, and ingests one. [`chat_import()`](_autosummary/astern.importers.html.md#astern.importers.chat_import) loops over `IMPORTERS`:
+it takes the importer asked for, else the one that recognises the path, else the
+newest export any of them finds.
+
+```pycon
+>>> [i.name for i in IMPORTERS]
+['claude-ai', 'chatgpt', 'gemini']
+>>> importer_for('gemini').home
+'gemini'
+```
+
+### Module Attributes
+
+| [`HEAD_BYTES`](_autosummary/astern.importers.html.md#astern.importers.HEAD_BYTES)   | How much of a loose `conversations.json` is read to tell its maker.   |
+|---------------------------------------------------------------|-----------------------------------------------------------------------|
+
+### Functions
+
+| [`chat_import`](_autosummary/astern.importers.html.md#astern.importers.chat_import)([export, source, folder, importers])   | Make an assistant's chat export searchable as its home.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| [`detect`](_autosummary/astern.importers.html.md#astern.importers.detect)(export, \*[, importers])                    | The importer whose export `export` is.                    |
+| [`importer_for`](_autosummary/astern.importers.html.md#astern.importers.importer_for)(source, \*[, importers])              | The importer named `source` (its name or its home).       |
+
+### Classes
+
+| [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)(name, home, is_export, ...[, doc])   | One assistant's export: its home, how to recognise and find it, how to read it.   |
+|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### astern.importers.HEAD_BYTES *= 65536*
+
+How much of a loose `conversations.json` is read to tell its maker.
+
+### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One assistant’s export: its home, how to recognise and find it, how to read it.
+
+### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+
+Make an assistant’s chat export searchable as its home.
+
+`source` names the importer (`claude-ai`, `chatgpt`, `gemini`); without it,
+the importer that recognises `export`; without `export` either, the newest
+export any importer finds in `folder`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+
+The importer whose export `export` is.
+
+* **Return type:**
+  [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)
+
+### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+
+The importer named `source` (its name or its home).
+
+* **Return type:**
+  [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)
 
 
 # _autosummary/astern.improve.html.md
@@ -3589,29 +3859,45 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`chatgpt_import`](_autosummary/astern.tools.html.md#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                 |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                             |
-| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.             |
-| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                    |
-| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                    |
-| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                     |
-| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                |
-| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                     |
-| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                   |
-| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                     |
-| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule. |
-| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                |
-| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.    |
-| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                     |
-| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                    |
-| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.       |
-| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).               |
-| [`spend`](_autosummary/astern.tools.html.md#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).         |
-| [`spend_events`](_autosummary/astern.tools.html.md#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                    |
-| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.             |
-| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).  |
-| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.         |
+| [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder])              | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).   |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`chatgpt_import`](_autosummary/astern.tools.html.md#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                       |
+| [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                   |
+| [`corrections`](_autosummary/astern.tools.html.md#astern.tools.corrections)(\*[, store, project, since_days, ...]) | Themes the user corrected in two or more sessions: rules that did not stick.                   |
+| [`entire_enable`](_autosummary/astern.tools.html.md#astern.tools.entire_enable)([repo, push_sessions, ...])          | Enable the Entire CLI's Claude Code hooks in `repo`, safe by default.                          |
+| [`entire_status`](_autosummary/astern.tools.html.md#astern.tools.entire_status)([repo])                              | Is Entire installed and enabled in `repo`, and is it safe? Read-only.                          |
+| [`estimate`](_autosummary/astern.tools.html.md#astern.tools.estimate)(\*[, store, lens, model, home])           | Fit the cost model on what has been judged, then price what has not.                           |
+| [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                      |
+| [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                           |
+| [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                         |
+| [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                           |
+| [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule.       |
+| [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                      |
+| [`lenses`](_autosummary/astern.tools.html.md#astern.tools.lenses)()                                           | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.          |
+| [`recall`](_autosummary/astern.tools.html.md#astern.tools.recall)(query, \*[, grains, project, ...])          | What past sessions already thought, tried and decided about `query`.                           |
+| [`report`](_autosummary/astern.tools.html.md#astern.tools.report)(lens, \*[, store, project, ...])            | Cross-session report for one lens, over what has already been synced.                          |
+| [`sessions`](_autosummary/astern.tools.html.md#astern.tools.sessions)(\*[, store, project, limit])              | List synced sessions, newest first, with title, project, turns, and lens coverage.             |
+| [`show`](_autosummary/astern.tools.html.md#astern.tools.show)(session_id, \*[, store, turns, from_turn])    | One session: its meta, ledger entry, and `turns` turns (prompt + summary).                     |
+| [`spend`](_autosummary/astern.tools.html.md#astern.tools.spend)(\*[, store, settings, now, dry_run])         | Check recent sessions and projects against the spend thresholds (warn and hard).               |
+| [`spend_events`](_autosummary/astern.tools.html.md#astern.tools.spend_events)(\*[, store, since, limit])            | The spend events written so far, newest first (`since`: an ISO time).                          |
+| [`sync`](_autosummary/astern.tools.html.md#astern.tools.sync)([home, since_days, projects, ...])            | Read new or changed transcripts into the store and run the heuristic lenses.                   |
+| [`time_ledger`](_autosummary/astern.tools.html.md#astern.tools.time_ledger)(since, \*[, until, home, root, ...])   | Where the owner's time and the agents' time went, per bucket, since `since` (ISO date).        |
+| [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.               |
+
+### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads')
+
+Make an assistant’s chat export searchable as its home (`claude-ai`,
+`chatgpt` or `gemini`).
+
+`source` names the assistant; without it, the export says which (claude.ai’s
+ZIP, ChatGPT’s with `chat.html`, Google Takeout’s with Gemini’s
+`MyActivity.json`); without `export` either, the newest export any of them
+finds in `folder` (`~/Downloads`). Idempotent: only what changed is rewritten.
+Then `astern grep ... --home all` and `astern sync` see the chats. Gemini’s
+export has no conversations, so its turns are grouped into sessions by time.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### astern.tools.chatgpt_import(export=None, `*`, folder='~/Downloads')
 
@@ -4353,16 +4639,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 16:06 UTC** from commit 422a82d on branch main, for **astern 0.0.55** (from pyproject.toml).
+This documentation was built on **2026-12-20 16:21 UTC** from commit 31f9861 on branch main, for **astern 0.0.56** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.56) is behind the latest release on PyPI (0.0.57): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 422a82d38719c7406c9b90236eb97aec69666087 |
+| Commit              | 31f986132af3d19f8b057979d1ad540f4073dd92 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4373,9 +4661,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50647828341                                                                   |
+| Run          | 50649379262                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 422a82d38719c7406c9b90236eb97aec69666087 (in the history of the built commit) |
+| Event commit | 31f986132af3d19f8b057979d1ad540f4073dd92 (in the history of the built commit) |
 
 ## Tools
 
@@ -4400,13 +4688,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.55, the same as the documented version.
+Latest release: 0.0.57, newer than the documented version (0.0.56).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 422a82d38719c7406c9b90236eb97aec69666087
+git checkout 31f986132af3d19f8b057979d1ad540f4073dd92
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

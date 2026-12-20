@@ -1,0 +1,26 @@
+astern.importers
+================
+
+.. automodule:: astern.importers
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HEAD_BYTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      chat_import
+      detect
+      importer_for
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Importer
+   

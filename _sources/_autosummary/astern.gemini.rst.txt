@@ -1,0 +1,33 @@
+astern.gemini
+=============
+
+.. automodule:: astern.gemini
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HOME_NAME
+      PROJECT_DIR
+      HREF
+      META_TYPE
+      DFLT_FOLDER
+      DFLT_GAP_MINUTES
+      PROMPT_PREFIXES
+      SID_PREFIX
+      TITLE_CHARS
+      HTML_HINT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_dest
+      find_exports
+      html_only
+      html_text
+      ingest
+      iter_entries
+      sessions
+   

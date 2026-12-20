@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-20 16:06 UTC** from commit <a href="https://github.com/addaix/astern/commit/422a82d38719c7406c9b90236eb97aec69666087"><code>422a82d</code></a> on branch <code>main</code>, for **astern 0.0.55** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-20 16:21 UTC** from commit <a href="https://github.com/addaix/astern/commit/31f986132af3d19f8b057979d1ad540f4073dd92"><code>31f9861</code></a> on branch <code>main</code>, for **astern 0.0.56** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.56) is behind the latest release on PyPI (0.0.57): `pip install astern` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/astern/commit/422a82d38719c7406c9b90236eb97aec69666087"><code>422a82d38719c7406c9b90236eb97aec69666087</code></a> |
+| Commit | <a href="https://github.com/addaix/astern/commit/31f986132af3d19f8b057979d1ad540f4073dd92"><code>31f986132af3d19f8b057979d1ad540f4073dd92</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/astern</code> |
-| Run | <a href="https://github.com/addaix/astern/actions/runs/50647828341">50647828341</a> |
+| Run | <a href="https://github.com/addaix/astern/actions/runs/50649379262">50649379262</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>422a82d38719c7406c9b90236eb97aec69666087</code> (in the history of the built commit) |
+| Event commit | <code>31f986132af3d19f8b057979d1ad540f4073dd92</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.55/">0.0.55</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.57/">0.0.57</a>, newer than the documented version (0.0.56).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 422a82d38719c7406c9b90236eb97aec69666087
+git checkout 31f986132af3d19f8b057979d1ad540f4073dd92
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

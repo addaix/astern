@@ -23,7 +23,9 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`effect`](astern.effect.html.md#module-astern.effect)           | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
 | [`entire`](astern.entire.html.md#module-astern.entire)           | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
 | [`estimate`](astern.estimate.html.md#module-astern.estimate)       | What will judging this batch cost? — features, a fitted model, a prediction.                |
+| [`gemini`](astern.gemini.html.md#module-astern.gemini)           | Gemini chats as a searchable home, from Google Takeout.                                     |
 | [`grep`](astern.grep.html.md#module-astern.grep)               | Regex search over raw transcripts, across every home, with no index to maintain.            |
+| [`importers`](astern.importers.html.md#module-astern.importers)     | The chat importers: one registry, so a new assistant's export is one entry.                 |
 | [`improve`](astern.improve.html.md#module-astern.improve)         | `improve`: one pass of the improvement loop, after a refresh.                               |
 | [`items`](astern.items.html.md#module-astern.items)             | What one item of work (an issue, a pull request) cost in agent work.                        |
 | [`judge`](astern.judge.html.md#module-astern.judge)             | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.           |

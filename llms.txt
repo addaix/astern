@@ -13,7 +13,9 @@
 - [astern.effect](_autosummary/astern.effect.html.md): effect: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](_autosummary/astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](_autosummary/astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
+- [astern.gemini](_autosummary/astern.gemini.html.md): Gemini chats as a searchable home, from Google Takeout.
 - [astern.grep](_autosummary/astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
+- [astern.importers](_autosummary/astern.importers.html.md): The chat importers: one registry, so a new assistant’s export is one entry.
 - [astern.improve](_autosummary/astern.improve.html.md): improve: one pass of the improvement loop, after a refresh.
 - [astern.items](_autosummary/astern.items.html.md): What one item of work (an issue, a pull request) cost in agent work.
 - [astern.judge](_autosummary/astern.judge.html.md): The judge= seam: an LLM call that returns text or JSON and says what it cost.
@@ -35,7 +37,7 @@
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 16:06 UTC from commit 422a82d on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 16:21 UTC from commit 31f9861 on branch main, for astern ...
 
 ## Optional
 
