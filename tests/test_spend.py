@@ -138,10 +138,63 @@ def test_dry_run_writes_nothing(store):
     assert len(out["events"]) == 1 and not list(store.events) and not list(store.levels)
 
 
-def test_unconfigured_reads_nothing(store, monkeypatch, tmp_path):
+def test_unconfigured_reports_so_and_clears_only_what_settings_removed(
+    store, monkeypatch, tmp_path
+):
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    assert sp.check(store=store, settings=cfg, now=NOW)["events"]
+    # a run that cannot see the settings (no default file) leaves the levels alone
     monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "absent.json"))
     assert sp.check(store=store)["configured"] is False
+    assert store.levels["spend/session/a"]["level"] == "warn"
+    f = tmp_path / "other.json"
+    f.write_text(json.dumps({"other_app": {"x": 1}}))  # a file with no spend section
+    assert sp.check(store=store, settings=f)["configured"] is False
+    assert store.levels["spend/session/a"]["level"] == "warn"
+    # a spend section that sets no threshold: the thresholds were removed
     assert sp.check(store=store, settings={"prices": {"m": {}}})["configured"] is False
+    assert store.levels["spend/session/a"]["level"] is None
+    assert sp.check(store=store, settings=cfg, now=NOW)["events"]  # crosses again
+
+
+@pytest.mark.parametrize("value", [[], 0, None, ""])
+def test_a_spend_section_that_is_not_a_mapping_is_refused(tmp_path, value):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"spend": value}))
+    with pytest.raises(ValueError, match="must be a mapping"):
+        sp.load_settings(f)
+    with pytest.raises(ValueError, match="must be a mapping"):
+        sp.load_settings({"spend": value})
+
+
+def test_unreadable_store_entries_are_reported_not_fatal(store):
+    store.levels["spend/session/a"] = ["not", "an", "object"]
+    store.levels["spend/project/gone"] = "nor this"
+    store.sessions["b"] = {**store.sessions["b"], "cost_state": "broken"}
+    store.sessions["junk"] = [1, 2]
+    cfg = {"session": {"warn": {"tokens": 1000}}, "project": {"warn": {"tokens": 10**6}}}
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert out["unreadable"] == [
+        "levels/spend/project/gone", "levels/spend/session/a", "sessions/junk"
+    ]  # fmt: skip
+    assert [(e["id"], e["level"]) for e in out["events"]] == [("a", "warn")]
+    assert store.levels["spend/session/a"]["level"] == "warn"  # rewritten
+    assert store.levels["spend/project/gone"]["level"] is None
+    assert sp.check(store=store, settings=cfg, now=NOW)["unreadable"] == ["sessions/junk"]
+    assert sp.check(store=store, settings={"prices": {}})["configured"] is False
+
+
+def test_token_keys_must_be_names_and_events_since_must_parse(store):
+    with pytest.raises(ValueError, match="token_keys"):
+        sp.load_settings({"token_keys": [""]})
+    with pytest.raises(ValueError, match="not an ISO time"):
+        sp.events(store=store, since="yesterday")
+
+
+def test_a_back_dated_check_does_not_count_later_turns(store):
+    store.turns["b"] = store.turns["b"] + [_turn("2026-09-03T09:00:00Z", 10**6)]
+    t = sp.totals(store, since=sp._when("2026-09-01T12:00:00Z"), until=sp._when(NOW))
+    assert t["project"]["q"]["tokens"] == 50
 
 
 @pytest.mark.parametrize(
@@ -388,3 +441,8 @@ def test_unconfiguring_clears_levels_so_the_next_crossing_is_heard(store):
     assert [e["id"] for e in sp.check(store=store, settings=cfg, now=NOW)["events"]] == [
         "p"
     ]
+
+
+def test_a_whole_settings_mapping_without_spend_is_told_where_thresholds_go():
+    with pytest.raises(ValueError, match="under 'spend'"):
+        sp.load_settings({"other_app": {"x": 1}})
