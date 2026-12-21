@@ -268,8 +268,8 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
     stored path gone stale (a moved data dir) or relative keeps its session. It is gone
     when no home holds it: the imported homes in scope or found, and every home another
     stored path lies in (a second import elsewhere, a mirror). What the homes hold is
-    listed from their folders now; a listing that fails, or a home in scope that lists no
-    session at all, drops nothing.
+    listed from their folders now; an imported home whose listing fails, or a home in scope
+    that lists no session at all, drops nothing.
     """
     roots = [h.path.resolve() for h in scope if _claude_ai.is_imported_home(h.path)]
     if not roots:
@@ -280,7 +280,7 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
         path = (_ledger.get_entry(store.ledger, sid).get("source") or {}).get("path")
         try:  # a relative path would resolve against today's working directory: skip it
             stored = Path(path).resolve() if path and Path(path).is_absolute() else None
-        except (OSError, RuntimeError, ValueError):  # a symlink loop, a bad name
+        except (OSError, RuntimeError, TypeError, ValueError):  # a symlink loop, a bad value
             stored = None
         if stored is None:
             continue
@@ -292,10 +292,12 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
     if not owner:
         return []
     others = [h.path.resolve() for h in discover_homes() if _claude_ai.is_imported_home(h.path)]
-    held = {root: _session_ids(root) for root in {*roots, *others, *elsewhere}}
+    held = {root: _session_ids(root) for root in {*roots, *others}}
     if any(ids is None for ids in held.values()):
-        return []  # a folder that could not be listed is not an empty one
-    every = set().union(*held.values())
+        return []  # an imported home that could not be listed is not an empty one
+    # a home found only through a stored path may be long gone (an old data dir, a deleted
+    # mirror): one that cannot be listed holds nothing, and never stops pruning for good
+    every = set().union(*held.values(), *(_session_ids(h) or () for h in elsewhere - held.keys()))
     gone = [sid for sid, root in owner.items() if held[root] and sid not in every]
     if not gone:
         return []

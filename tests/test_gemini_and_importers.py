@@ -496,3 +496,17 @@ def test_a_relative_or_looping_stored_path_keeps_its_session(tmp_path, monkeypat
     monkeypatch.chdir(home)  # where the relative path would resolve inside the home
     assert tools.sync(str(home), offline=True)["dropped"] == []
     assert set(two) <= set(store.sessions)
+
+
+def test_a_stale_entry_under_a_deleted_home_does_not_stop_pruning(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    store = tools.mk_store(None)
+    store.ledger["old"] = {"source": {"path": str(tmp_path / "gone" / "projects" / "p" / "old.jsonl"), "home": "gone"}}
+    store.ledger["odd"] = {"source": {"path": 123, "home": "gemini"}}
+    sid = min(store.sessions)
+    next(home.rglob(f"{sid}.jsonl")).unlink()
+    assert tools.sync(str(home), offline=True)["dropped"] == [sid]
