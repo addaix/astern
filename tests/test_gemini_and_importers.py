@@ -372,3 +372,42 @@ def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, 
     assert json.dumps([store.turns[s] for s in store.turns]).count("secret c") == 1
     assert tools.sync([str(tmp_path / ".claude"), str(home)], offline=True)["dropped"] == []
     assert "loc" in store.sessions
+
+
+def _two_sessions(tmp_path, home):
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted c", "<p>C</p>")
+    _ingest(tmp_path, [a, c], home, "t1.zip")
+
+
+def test_a_session_whose_stored_path_went_stale_is_not_dropped(tmp_path, monkeypatch):
+    """The data dir moved, or the home was given by a relative path: the files are still
+    in the home, so nothing is dropped (astern#102, review round 1)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "old"))
+    _two_sessions(tmp_path, tmp_path / "old" / "homes" / "gemini")
+    monkeypatch.chdir(tmp_path / "old")
+    assert tools.sync("homes/gemini", offline=True)["read"] == 2  # a relative home
+    (tmp_path / "old").rename(tmp_path / "new")
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "new"))
+    monkeypatch.chdir(tmp_path)
+    out = tools.sync(str(tmp_path / "new" / "homes" / "gemini"), offline=True, since_days=1)
+    assert out["dropped"] == [] and len(tools.mk_store(None).sessions) == 2
+
+
+def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    one, two = (tmp_path / "data" / "homes" / n for n in ("gemini", "gemini-2"))
+    _two_sessions(tmp_path, one)
+    _two_sessions(tmp_path, two)
+    tools.sync(str(two), offline=True)
+    store = tools.mk_store(None)
+    sid = sorted(store.sessions)[0]
+    store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}}
+    (next(two.rglob(f"{sid}.jsonl"))).unlink()
+    assert tools.sync(str(two), offline=True)["dropped"] == []  # gemini still holds it
+    (next(one.rglob(f"{sid}.jsonl"))).unlink()
+    assert tools.sync(str(two), offline=True)["dropped"] == [sid]
+    kept = store.judgments[f"synopsis/{sid}/0"]
+    assert kept["usage"] == {"output_tokens": 3} and not kept["text"] and kept["data"] is None

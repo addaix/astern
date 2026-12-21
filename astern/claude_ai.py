@@ -158,8 +158,8 @@ def conversation_records(
 
 def is_imported_home(home: str | Path) -> bool:
     """``home`` was written by an importer (:func:`ingest` keeps its manifest there), so its
-    files are the only copy of the chats it holds: a file gone from its projects is a
-    session gone from the source (retired by a re-import, or removed by hand)."""
+    files are the only copy of the chats it holds: a session no imported home holds any
+    more is gone from the source (retired by a re-import, or removed by hand)."""
     return (Path(home).expanduser() / _MANIFEST).is_file()
 
 
