@@ -29,6 +29,15 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   own home (`dest=`). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next `sync` and the recall index at the next `index`.
+- **Known limits of re-importing** (nothing in an export says how new it is, so these
+  cannot be told apart from an older export’s import): a session whose last turn was
+  deleted is kept as it was (`kept_newer`) when that turn was later than anything the
+  newer export still holds, until a later export has activity after it; a session that straddles
+  the export’s start (its first turn aged out) is retired whole, so its aged-out turns
+  move to `retired/` with it rather than staying searchable; and re-importing an
+  older export after a newer one can put a turn in two sessions or bring back an
+  answer as the older export had it, inside the older export’s span. Import exports
+  oldest first.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 

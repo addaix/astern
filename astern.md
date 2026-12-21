@@ -1,4 +1,4 @@
-> built 2026-12-21 20:50 UTC from d136da2 (main) · astern 0.0.60. Details: build_info.json
+> built 2026-12-21 20:59 UTC from fa9379f (main) · astern 0.0.61. Details: build_info.json
 
 # index.html.md
 
@@ -1098,6 +1098,15 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   own home (`dest=`). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next `sync` and the recall index at the next `index`.
+- **Known limits of re-importing** (nothing in an export says how new it is, so these
+  cannot be told apart from an older export’s import): a session whose last turn was
+  deleted is kept as it was (`kept_newer`) when that turn was later than anything the
+  newer export still holds, until a later export has activity after it; a session that straddles
+  the export’s start (its first turn aged out) is retired whole, so its aged-out turns
+  move to `retired/` with it rather than staying searchable; and re-importing an
+  older export after a newer one can put a turn in two sessions or bring back an
+  answer as the older export had it, inside the older export’s span. Import exports
+  oldest first.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
@@ -4893,18 +4902,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 20:50 UTC** from commit d136da2 on branch main, for **astern 0.0.60** (from pyproject.toml).
+This documentation was built on **2026-12-21 20:59 UTC** from commit fa9379f on branch main, for **astern 0.0.61** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.60) is behind the latest release on PyPI (0.0.61): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d136da29476743360cbb4b7520d40d558f9fd596 |
+| Commit              | fa9379f0df5bfd33b865ae646c28798fbeba925c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4915,9 +4922,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50895795655                                                                   |
+| Run          | 50897337435                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d136da29476743360cbb4b7520d40d558f9fd596 (in the history of the built commit) |
+| Event commit | fa9379f0df5bfd33b865ae646c28798fbeba925c (in the history of the built commit) |
 
 ## Tools
 
@@ -4942,13 +4949,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.61, newer than the documented version (0.0.60).
+Latest release: 0.0.61, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d136da29476743360cbb4b7520d40d558f9fd596
+git checkout fa9379f0df5bfd33b865ae646c28798fbeba925c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
