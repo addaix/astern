@@ -40,6 +40,7 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 |-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`KEPT_SYSTEM_SUBTYPES`](#astern.turns.KEPT_SYSTEM_SUBTYPES) | Which `system` subtypes are kept on the turn record (others are counted only).                                                                                                                         |
 | [`META_TYPES`](#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
+| [`AGENT_TOOLS`](#astern.turns.AGENT_TOOLS)          | The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.                                                                                                                |
 | [`MAX_INPUT_TEXT_CHARS`](#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
 | [`WORK_SYSTEM_SUBTYPES`](#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
@@ -61,6 +62,10 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`session_meta`](#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).                                               |
 | [`tool_digest`](#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.                                             |
 | [`tool_input_text`](#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.                                                 |
+
+### astern.turns.AGENT_TOOLS *= ('Agent', 'Task')*
+
+The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.
 
 ### astern.turns.BRIEF_MARKERS *= ('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from')*
 

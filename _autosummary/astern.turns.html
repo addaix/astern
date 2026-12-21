@@ -188,22 +188,25 @@ repeat the same <code class="docutils literal notranslate"><span class="pre">usa
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.META_TYPES" title="astern.turns.META_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">META_TYPES</span></code></a></p></td>
 <td><p>Session-level records that are worth keeping as metadata, keyed by their type.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.MAX_INPUT_TEXT_CHARS" title="astern.turns.MAX_INPUT_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_INPUT_TEXT_CHARS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.AGENT_TOOLS" title="astern.turns.AGENT_TOOLS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AGENT_TOOLS</span></code></a></p></td>
+<td><p>The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.MAX_INPUT_TEXT_CHARS" title="astern.turns.MAX_INPUT_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_INPUT_TEXT_CHARS</span></code></a></p></td>
 <td><p>How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.BRIEF_MARKERS" title="astern.turns.BRIEF_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.BRIEF_MARKERS" title="astern.turns.BRIEF_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></p></td>
 <td><p>Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.WORK_SYSTEM_SUBTYPES" title="astern.turns.WORK_SYSTEM_SUBTYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORK_SYSTEM_SUBTYPES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.WORK_SYSTEM_SUBTYPES" title="astern.turns.WORK_SYSTEM_SUBTYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORK_SYSTEM_SUBTYPES</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">system</span></code> subtypes written as the turn's work ends.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.INJECTED_TEXT_CHARS" title="astern.turns.INJECTED_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INJECTED_TEXT_CHARS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.INJECTED_TEXT_CHARS" title="astern.turns.INJECTED_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INJECTED_TEXT_CHARS</span></code></a></p></td>
 <td><p>How much of an injected message's text a turn keeps (<code class="xref py py-func docutils literal notranslate"><span class="pre">_injected()</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.TURNS_VERSION" title="astern.turns.TURNS_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TURNS_VERSION</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.TURNS_VERSION" title="astern.turns.TURNS_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TURNS_VERSION</span></code></a></p></td>
 <td><p>The shape of the turns <a class="reference internal" href="#astern.turns.iter_turns" title="astern.turns.iter_turns"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_turns()</span></code></a> extracts.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.turns.MAX_HOOK_TEXT_CHARS" title="astern.turns.MAX_HOOK_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_HOOK_TEXT_CHARS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.turns.MAX_HOOK_TEXT_CHARS" title="astern.turns.MAX_HOOK_TEXT_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_HOOK_TEXT_CHARS</span></code></a></p></td>
 <td><p>Characters of a hook's output kept on its turn record (the message the agent saw).</p></td>
 </tr>
 </tbody>
@@ -246,6 +249,11 @@ repeat the same <code class="docutils literal notranslate"><span class="pre">usa
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.turns.AGENT_TOOLS">
+<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">AGENT_TOOLS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Agent',</span> <span class="pre">'Task')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.AGENT_TOOLS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.AGENT_TOOLS'">¶</a></dt>
+<dd><p>The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.</p>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.turns.BRIEF_MARKERS">
 <span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">BRIEF_MARKERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Reply</span> <span class="pre">in</span> <span class="pre">at</span> <span class="pre">most</span> <span class="pre">five</span> <span class="pre">lines',</span> <span class="pre">'&lt;task-notification',</span> <span class="pre">'&lt;cross-session-message',</span> <span class="pre">'[Message</span> <span class="pre">from',</span> <span class="pre">'status</span> <span class="pre">request</span> <span class="pre">from')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.BRIEF_MARKERS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.BRIEF_MARKERS'">¶</a></dt>
@@ -475,6 +483,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.turns.AGENT_TOOLS'" class="reference internal" href="#astern.turns.AGENT_TOOLS"><code class="docutils literal notranslate"><span class="pre">AGENT_TOOLS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.BRIEF_MARKERS'" class="reference internal" href="#astern.turns.BRIEF_MARKERS"><code class="docutils literal notranslate"><span class="pre">BRIEF_MARKERS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.INJECTED_TEXT_CHARS'" class="reference internal" href="#astern.turns.INJECTED_TEXT_CHARS"><code class="docutils literal notranslate"><span class="pre">INJECTED_TEXT_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.turns.KEPT_SYSTEM_SUBTYPES'" class="reference internal" href="#astern.turns.KEPT_SYSTEM_SUBTYPES"><code class="docutils literal notranslate"><span class="pre">KEPT_SYSTEM_SUBTYPES</span></code></a></li>
@@ -507,7 +516,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=2bfb35b6"></script>
+<script src="../_static/documentation_options.js?v=c3e19674"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

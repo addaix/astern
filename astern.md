@@ -1,4 +1,4 @@
-> built 2026-12-20 16:49 UTC from 97f2847 (main) · astern 0.0.57. Details: build_info.json
+> built 2026-12-21 13:46 UTC from a845257 (main) · astern 0.0.58. Details: build_info.json
 
 # index.html.md
 
@@ -4488,6 +4488,7 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 |-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`KEPT_SYSTEM_SUBTYPES`](_autosummary/astern.turns.html.md#astern.turns.KEPT_SYSTEM_SUBTYPES) | Which `system` subtypes are kept on the turn record (others are counted only).                                                                                                                         |
 | [`META_TYPES`](_autosummary/astern.turns.html.md#astern.turns.META_TYPES)           | Session-level records that are worth keeping as metadata, keyed by their type.                                                                                                                         |
+| [`AGENT_TOOLS`](_autosummary/astern.turns.html.md#astern.turns.AGENT_TOOLS)          | The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.                                                                                                                |
 | [`MAX_INPUT_TEXT_CHARS`](_autosummary/astern.turns.html.md#astern.turns.MAX_INPUT_TEXT_CHARS) | How much of a tool's full input text (a Bash command, a Write's content) to keep verbatim on the turn record.                                                                                          |
 | [`BRIEF_MARKERS`](_autosummary/astern.turns.html.md#astern.turns.BRIEF_MARKERS)        | Openings and phrases that mark a "user" prompt as written by an agent or the harness, not by a person: a dispatch brief's reply contract, a relayed cross-session message, a background task's result. |
 | [`WORK_SYSTEM_SUBTYPES`](_autosummary/astern.turns.html.md#astern.turns.WORK_SYSTEM_SUBTYPES) | `system` subtypes written as the turn's work ends.                                                                                                                                                     |
@@ -4509,6 +4510,10 @@ repeat the same `usage`; summing per line overcounts by an order of magnitude).
 | [`session_meta`](_autosummary/astern.turns.html.md#astern.turns.session_meta)(records)                  | Session-level facts from the non-conversational records (last occurrence wins).                                               |
 | [`tool_digest`](_autosummary/astern.turns.html.md#astern.turns.tool_digest)(name, inp)                 | A short, comparable summary of a tool input: the command, the path, or the query.                                             |
 | [`tool_input_text`](_autosummary/astern.turns.html.md#astern.turns.tool_input_text)(name, inp)             | The full text of a tool input worth keeping verbatim: a command, a file body.                                                 |
+
+### astern.turns.AGENT_TOOLS *= ('Agent', 'Task')*
+
+The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.
 
 ### astern.turns.BRIEF_MARKERS *= ('Reply in at most five lines', '<task-notification', '<cross-session-message', '[Message from', 'status request from')*
 
@@ -4873,7 +4878,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 16:49 UTC** from commit 97f2847 on branch main, for **astern 0.0.57** (from pyproject.toml).
+This documentation was built on **2026-12-21 13:46 UTC** from commit a845257 on branch main, for **astern 0.0.58** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4882,7 +4887,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 97f2847ed9085d448d15d648e8d84a963303742a |
+| Commit              | a84525704725b8bb73d1882fad673f76882b9c02 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4893,9 +4898,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50652429898                                                                   |
+| Run          | 50814100728                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 97f2847ed9085d448d15d648e8d84a963303742a (in the history of the built commit) |
+| Event commit | a84525704725b8bb73d1882fad673f76882b9c02 (in the history of the built commit) |
 
 ## Tools
 
@@ -4920,13 +4925,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.57, the same as the documented version.
+Latest release: 0.0.58, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 97f2847ed9085d448d15d648e8d84a963303742a
+git checkout a84525704725b8bb73d1882fad673f76882b9c02
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
