@@ -88,6 +88,25 @@ MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
 EXACT_SLOPE_TOLERANCE = 0.1
+#: View sizes closer than this fraction of the whole range of sizes lever as one size
+#: (:data:`MAX_LEVERAGE`): two far views a few chars apart are one far place, not two.
+SAME_SIZE_FRACTION = 0.01
+
+
+def _size_groups(xs: list[float]) -> dict[float, float]:
+    """Each view size mapped to the smallest size of its group: sizes in sorted order
+    join a group while each is within :data:`SAME_SIZE_FRACTION` of the range of the
+    one before.
+
+    >>> sorted(set(_size_groups([4000.0, 4010.0, 23990.0, 24000.0, 9000.0]).values()))
+    [4000.0, 9000.0, 23990.0]
+    """
+    sizes = sorted(set(xs))
+    gap = SAME_SIZE_FRACTION * (sizes[-1] - sizes[0]) if sizes else 0.0
+    group: dict[float, float] = {}
+    for prev, x in zip([None, *sizes], sizes):
+        group[x] = group[prev] if prev is not None and x - prev <= gap else x
+    return group
 
 
 def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -135,12 +154,14 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     if fitted is None:
         return None
     n, xbar, sxx = len(xs), fitted.pop("xbar"), fitted.pop("sxx")
+    group = _size_groups(xs)
     leverage: dict[float, float] = {}
-    for x in xs:  # re-runs at one size lever together
-        leverage[x] = leverage.get(x, 0.0) + 1 / n + (x - xbar) ** 2 / sxx
+    for x in xs:  # re-runs at one size, or at nearly one, lever together
+        g = group[x]
+        leverage[g] = leverage.get(g, 0.0) + 1 / n + (x - xbar) ** 2 / sxx
     lever = max(leverage, key=leverage.__getitem__)
     if leverage[lever] > MAX_LEVERAGE:
-        rest = [(x, y) for x, y in zip(xs, ys) if x != lever]
+        rest = [(x, y) for x, y in zip(xs, ys) if group[x] != lever]
         alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
         if alone is None:
             return None
@@ -154,19 +175,40 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     return fitted
 
 
+def _anchor_slope(xs: list[float], ys: list[float]) -> float:
+    """The slope :func:`_ratio` anchors its intercept with: with two view sizes or more
+    and a positive least-squares slope, the data's own (not sure enough to trust as a
+    line, but theirs), raised to :data:`MIN_TOKENS_PER_VIEW_CHAR` when weaker; else the
+    prior's :data:`PRIOR_INPUT_PER_CHAR`."""
+    if len(set(xs)) >= 2:
+        xbar, ybar = mean(xs), mean(ys)
+        sxx = sum((x - xbar) ** 2 for x in xs)
+        slope = sum((x - xbar) * (y - ybar) for x, y in zip(xs, ys)) / sxx
+        if slope > 0:
+            return max(slope, MIN_TOKENS_PER_VIEW_CHAR)
+    return PRIOR_INPUT_PER_CHAR
+
+
 def _ratio(xs: list[float], ys: list[float]) -> tuple[float, float]:
-    """The fallback line: an intercept anchored in the data, the most that is not above
-    any point's cost less what the prior slope says its view adds, then the slope as a
-    ratio of sums through it, so one tiny view does not set the slope for all of them.
-    When that intercept is above zero the slope is at least the prior's. Retries resend
-    the whole view, so on calls that retried the intercept takes up some of what is
-    really per-char cost: the fallback then under-prices big views.
+    """The fallback line: an intercept anchored in the data, the smallest cost less what
+    the anchor slope (:func:`_anchor_slope`: the data's own when they have one, else the
+    prior's) says the smallest view adds, then the slope as a ratio of sums through it,
+    so one tiny view does not set the slope for all of them. (The intercept used to be
+    the most under *every* point's cost less its view's share: the minimum of noisy
+    points, which under-priced small views by half on a few noisy calls.) With views
+    cheaper than the anchor slope implies, the intercept is 0. Retries resend the whole
+    view, so on calls that retried the intercept takes up some of what is really
+    per-char cost: the fallback then under-prices big views.
 
     >>> b0, b1 = _ratio([4000.0], [2200.0])
     >>> b0, round(b1, 2)
     (1120.0, 0.27)
+    >>> b0, b1 = _ratio([2000.0, 24000.0, 24000.0], [1500.0, 4900.0, 5100.0])
+    >>> round(b0), round(b1, 3)  # not the prior's slope, which gave (0, 0.23)
+    (1167, 0.16)
     """
-    b0 = max(0.0, min(y - PRIOR_INPUT_PER_CHAR * x for x, y in zip(xs, ys)))
+    slope = _anchor_slope(xs, ys)
+    b0 = max(0.0, min(ys) - slope * min(xs)) if xs else 0.0
     b1 = max(0.0, (sum(ys) - b0 * len(ys)) / sum(xs)) if sum(xs) else 0.0
     return b0, b1
 

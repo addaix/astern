@@ -49,16 +49,36 @@ def test_noise_at_nearly_one_size_is_not_a_slope():
 
 
 def test_the_ratio_fallback_anchors_its_intercept_in_the_data():
-    # the most that is under every point's cost less what the prior says its view adds
-    b0, b1 = _ratio([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2210.0])
-    assert b0 == pytest.approx(2210 - 0.27 * 6000)
-    assert b1 >= 0.27  # an intercept above zero keeps the slope at least the prior's
-    # costs far above the prior intercept move the intercept up with them
+    # the smallest cost less what the anchor slope says the smallest view adds; one
+    # view size has no slope of its own, so the anchor is the prior's
+    b0, b1 = _ratio([4000.0] * 3, [2200.0] * 3)
+    assert b0 == pytest.approx(2200 - 0.27 * 4000) and b1 == pytest.approx(0.27)
+    # two sizes: the data's own slope (0.3 here) anchors, not the prior's
     b0, b1 = _ratio([20000.0, 21000.0], [9000.0, 9300.0])
-    assert b0 == pytest.approx(9000 - 0.27 * 20000) and b1 >= 0.27
-    # a cost below what the prior slope says the view adds clamps at zero, slope stays positive
+    assert b0 == pytest.approx(9000 - 0.3 * 20000) and b1 == pytest.approx(0.3)
+    # a flat slope is raised to the plausible minimum (1/6 token per char)
+    b0, b1 = _ratio([4000.0] * 11 + [6000.0], [2200.0] * 11 + [2210.0])
+    assert b0 == pytest.approx(2200 - 4000 / 6) and b1 > 0
+    # far views cheaper than that still clamp the intercept at zero (#99's item 3 is
+    # the case where the data's slope keeps it above zero)
     b0, b1 = _ratio([10000.0, 20000.0], [1000.0, 2000.0])
     assert b0 == 0.0 and b1 == pytest.approx(0.1)
+    b0, _ = _ratio([2000.0, 24000.0, 24000.0], [1500.0, 4900.0, 5100.0])
+    assert b0 > 500  # the prior's slope priced a 1-char view at 0 here
+
+
+def test_near_equal_far_views_lever_as_one_size():
+    # a cluster at 4000-4010 plus two far views a few chars apart is the same data as
+    # the cluster at exactly 4000: both are refused as a line one far place decides
+    xs_exact = [4000.0] * 10 + [23990.0, 24000.0]
+    xs_near = [4000.0 + i for i in range(10)] + [23990.0, 24000.0]
+    wobble = [5.0, -5.0] * 6
+
+    def costs(xs):
+        return [1100 + 0.27 * x + w for x, w in zip(xs, wobble)]
+
+    assert _line(xs_exact, costs(xs_exact)) is None
+    assert _line(xs_near, costs(xs_near)) is None  # was trusted: each size levered alone
 
 
 def test_a_line_one_far_view_decides_is_refused_even_when_plausible():
