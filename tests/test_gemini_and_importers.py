@@ -457,3 +457,42 @@ def test_a_home_that_cannot_be_listed_drops_nothing(tmp_path, monkeypatch):
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
     assert tools.sync(str(home), offline=True)["dropped"] == []  # lists empty: nothing either
     assert len(tools.mk_store(None).sessions) == 2
+
+
+def test_a_copy_in_a_home_found_only_through_the_ledger_keeps_the_session(tmp_path, monkeypatch):
+    """The same export also imported with dest= outside the data dir, which the store knows
+    from a session only it holds (review round 3)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home, backup = tmp_path / "data" / "homes" / "gemini", tmp_path / "backup" / "gemini"
+    _two_sessions(tmp_path, home)
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted c", "<p>C</p>")
+    d = _entry("2026-11-05T10:00:00Z", "Prompted d", "<p>D</p>")
+    _ingest(tmp_path, [a, c, d], backup, "t9.zip")
+    tools.sync(str(home), offline=True)
+    tools.sync([str(backup)], offline=True)  # reads only d: a and c are unchanged
+    sid = min(p.stem for p in home.rglob("*.jsonl"))
+    next(home.rglob(f"{sid}.jsonl")).unlink()
+    assert tools.sync(str(home), offline=True)["dropped"] == []  # the backup holds it
+
+
+def test_a_relative_or_looping_stored_path_keeps_its_session(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    store = tools.mk_store(None)
+    (loop := tmp_path / "loop").symlink_to(loop)
+    two = sorted(store.sessions)
+    for sid, path in zip(two, ("projects/gemini/x.jsonl", str(loop / "x.jsonl"))):
+        entry = dict(store.ledger[sid])
+        entry["source"] = dict(entry["source"], path=path)
+        store.ledger[sid] = entry
+    for p in home.rglob("*.jsonl"):
+        p.unlink()
+    _local_session(home, "unrelated")  # the home still lists a session
+    monkeypatch.chdir(home)  # where the relative path would resolve inside the home
+    assert tools.sync(str(home), offline=True)["dropped"] == []
+    assert set(two) <= set(store.sessions)

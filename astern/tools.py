@@ -263,25 +263,36 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
     Claude Code deletes old transcripts while the store keeps their history on purpose.
     Returns the ids dropped.
 
-    A session belongs to a home when the path the ledger stored lies inside it, so a home
-    of the same name elsewhere (a mirror, a local account) is never touched, and a stored
-    path gone stale (a moved data dir) keeps its session. What the homes hold is listed
-    from their folders now; a listing that fails, or a home that lists no session at all,
-    drops nothing.
+    A session belongs to a home when the absolute path the ledger stored lies inside it, so
+    a home of the same name elsewhere (a mirror, a local account) is never touched, and a
+    stored path gone stale (a moved data dir) or relative keeps its session. It is gone
+    when no home holds it: the imported homes in scope or found, and every home another
+    stored path lies in (a second import elsewhere, a mirror). What the homes hold is
+    listed from their folders now; a listing that fails, or a home in scope that lists no
+    session at all, drops nothing.
     """
     roots = [h.path.resolve() for h in scope if _claude_ai.is_imported_home(h.path)]
     if not roots:
         return []
     owner: dict[str, Path] = {}
+    elsewhere: set[Path] = set()  # every other home a stored path lies in: it may hold a copy
     for sid in [s for s in store.ledger if s not in seen]:
         path = (_ledger.get_entry(store.ledger, sid).get("source") or {}).get("path")
-        root = path and next((r for r in roots if Path(path).resolve().is_relative_to(r)), None)
+        try:  # a relative path would resolve against today's working directory: skip it
+            stored = Path(path).resolve() if path and Path(path).is_absolute() else None
+        except (OSError, RuntimeError, ValueError):  # a symlink loop, a bad name
+            stored = None
+        if stored is None:
+            continue
+        root = next((r for r in roots if stored.is_relative_to(r)), None)
         if root:
             owner[sid] = root
+        else:
+            elsewhere.update(p.parent for p in stored.parents if p.name == "projects")
     if not owner:
         return []
     others = [h.path.resolve() for h in discover_homes() if _claude_ai.is_imported_home(h.path)]
-    held = {root: _session_ids(root) for root in {*roots, *others}}
+    held = {root: _session_ids(root) for root in {*roots, *others, *elsewhere}}
     if any(ids is None for ids in held.values()):
         return []  # a folder that could not be listed is not an empty one
     every = set().union(*held.values())
