@@ -311,7 +311,10 @@ def test_a_killed_continuation_records_its_status():
     killed = "<task-notification><task-id>bg1</task-id><status>killed</status></task-notification>"
     recs = _records() + [_user("u8", killed), _asst("a9", "m9", [])]
     meta = {**session_meta(recs), "session_id": "s"}
-    bg = {s["tool_use_id"]: s for s in use(meta, list(iter_turns(recs)))[0]["evidence"]["spawns"]}["t3"]
+    bg = {
+        s["tool_use_id"]: s
+        for s in use(meta, list(iter_turns(recs)))[0]["evidence"]["spawns"]
+    }["t3"]
     assert bg["status"] == "killed" and bg["runs"] == 1  # a status, not another run
 
 
@@ -332,7 +335,9 @@ def test_a_continuation_only_the_top_level_saw_is_added_to_a_nested_run():
         **session,
         "kind": "session",
         "agent_results": session["agent_results"]
-        + session_meta([_user("u9", nested_note), _user("u10", continued)])["agent_results"],
+        + session_meta([_user("u9", nested_note), _user("u10", continued)])[
+            "agent_results"
+        ],
     }
     sub_recs = [
         _user("v1", "go"),
