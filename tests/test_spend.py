@@ -475,3 +475,38 @@ def test_a_level_entry_that_is_not_json_is_reported_and_rewritten(store, tmp_pat
     out = sp.check(store=js, settings=cfg, now=NOW)
     assert out["unreadable"] and [e["id"] for e in out["events"]] == ["a"]
     assert sp.check(store=js, settings=cfg, now=NOW)["unreadable"] == []
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda st: st.turns.__setitem__("b", {"not": "a list"}),
+        lambda st: st.turns.__setitem__("b", ["a string turn", *st.turns["b"]]),
+        lambda st: st.sessions.__setitem__("b", {**st.sessions["b"], "parent_id": ["x"]}),
+        lambda st: st.turns.__setitem__(
+            "b",
+            [{**st.turns["b"][0], "usage": {"input_tokens": "lots"}, "models": {"m": 1}}],
+        ),
+        lambda st: st.turns.__setitem__("b", [{**st.turns["b"][0], "usage": "broken"}]),
+    ],
+)
+def test_malformed_turn_data_is_reported_not_fatal(store, damage):
+    damage(store)
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert [(e["id"], e["level"]) for e in out["events"]] == [("a", "warn")]
+
+
+def test_malformed_turns_are_named_in_unreadable(store):
+    store.turns["b"] = {"not": "a list"}
+    store.sessions["a-sub"] = {**store.sessions["a-sub"], "parent_id": 7}
+    out = sp.check(
+        store=store, settings={"project": {"warn": {"tokens": 10**9}}}, now=NOW
+    )
+    assert {"turns/b", "sessions/a-sub"} <= set(out["unreadable"])
+
+
+def test_a_named_settings_file_that_is_missing_is_said(store, monkeypatch, tmp_path):
+    monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "gone.json"))
+    out = sp.check(store=store)
+    assert out["configured"] is False and out["settings_missing"].endswith("gone.json")
