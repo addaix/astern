@@ -375,6 +375,23 @@ def _count(v: Any) -> int:
     return n if 0 <= n <= MAX_TOKEN_COUNT else 0
 
 
+def _not_files(store: Store, kind: str, prefix: str = "") -> list[str]:
+    """``<kind>/<key>`` of each entry of an on-disk store that is not a regular file (a
+    directory named ``<id>.json``): the store does not list it, so it would be skipped
+    without a word. A store of dicts has none."""
+    root = getattr(store, "root", None)
+    if type(store)._open is not Store._open or root is None:
+        return []
+    base = Path(root) / kind
+    if not base.is_dir():
+        return []
+    return sorted(
+        f"{kind}/{f.relative_to(base).as_posix()[: -len('.json')]}"
+        for f in (base / prefix).rglob("*.json")
+        if not f.is_file()
+    )
+
+
 def _turns_of(store: Store, sid: str, unreadable: list[str] | None) -> list[Mapping]:
     """The session's turns that are objects; a damaged list or entry is noted in
     ``unreadable`` (``turns/<id>``) and left out, so one bad file cannot stop the check."""
@@ -546,10 +563,12 @@ def _write_event(store: Store, event: dict[str, Any], at: datetime) -> None:
 
 def _raw(store: Store, key: str) -> tuple[Any, bool]:
     """``(entry, readable)``: the stored level entry, and whether it is an object (or
-    absent). One that is not valid JSON (an interrupted write) is unreadable too."""
+    absent). One that is not valid JSON (an interrupted write) or that the store cannot
+    decode is unreadable too."""
     try:
-        state = store.levels.get(key)
-    except ValueError:
+        # not ``.get``: dol's own ``get`` reads an undecodable file as absent
+        state = store.levels[key] if key in store.levels else None  # noqa: SIM401
+    except _UNREADABLE:
         return None, False
     return state, state is None or isinstance(state, Mapping)
 
@@ -590,7 +609,10 @@ def _clear_all(store: Store) -> None:
         if k.startswith(SECTION + "/"):
             state = _state(store, k)
             if state.get("level") or not _raw(store, k)[1]:
-                store.levels[k] = {**state, "level": None}
+                try:
+                    store.levels[k] = {**state, "level": None}
+                except _UNREADABLE:  # a directory in its place: named by the next check
+                    pass
 
 
 def check(
@@ -631,7 +653,12 @@ def check(
     hours = float(section.get("window_hours", DFLT_WINDOW_HOURS))
     since = at - timedelta(hours=hours)
     window = {"since": _iso(since), "until": _iso(at), "hours": hours}
-    unreadable: list[str] = []
+    blocked = set(_not_files(store, "levels", SECTION))  # a level cannot be written
+    unreadable: list[str] = [
+        *_not_files(store, "sessions"),
+        *_not_files(store, "turns"),
+        *sorted(blocked),
+    ]
     figures = totals(
         store,
         since=since,
@@ -647,6 +674,8 @@ def check(
             levels = _levels_for(section, scope, fig.get("project") or "")
             level, why = level_of(fig, levels) if levels else (None, {})
             state_key = f"{SECTION}/{scope}/{_key(ident)}"
+            if f"levels/{state_key}" in blocked:
+                continue  # no level can be kept here: an event would repeat every run
             readable = _raw(store, state_key)[1]
             prior = _state(store, state_key, unreadable).get("level")
             if level:
