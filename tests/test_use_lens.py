@@ -295,3 +295,74 @@ def test_tags_quoted_in_a_result_are_not_read_and_shell_notes_are_dropped():
 def test_each_skill_points_at_the_turns_that_loaded_it():
     _, f = _finding()
     assert f["evidence"]["skills"]["ge"]["turns"] == [0, 0]
+
+
+def test_a_shell_note_with_a_tool_use_id_is_not_kept():
+    shell = (
+        "<task-notification><task-id>bsh2</task-id><tool-use-id>t-bash</tool-use-id>"
+        "<status>completed</status><summary>Background command finished</summary>"
+        "</task-notification>"
+    )
+    recs = _records() + [_user("u8", shell)]
+    assert all(r["agent_id"] != "bsh2" for r in session_meta(recs)["agent_results"])
+
+
+def test_a_killed_continuation_records_its_status():
+    killed = "<task-notification><task-id>bg1</task-id><status>killed</status></task-notification>"
+    recs = _records() + [_user("u8", killed), _asst("a9", "m9", [])]
+    meta = {**session_meta(recs), "session_id": "s"}
+    bg = {s["tool_use_id"]: s for s in use(meta, list(iter_turns(recs)))[0]["evidence"]["spawns"]}["t3"]
+    assert bg["status"] == "killed" and bg["runs"] == 1  # a status, not another run
+
+
+def test_a_continuation_only_the_top_level_saw_is_added_to_a_nested_run():
+    session, f = _finding()
+    nested_note = (
+        NOTE.replace("bg1", "nest1")
+        .replace("<tool-use-id>t3</tool-use-id>", "<tool-use-id>tn</tool-use-id>")
+        .replace("400", "900")
+    )
+    continued = (
+        nested_note.replace("<tool-use-id>tn</tool-use-id>", "")
+        .replace("900", "950")
+        .replace("<tool_uses>7", "<tool_uses>1")
+    )
+    store = MemoryStore()
+    store.sessions["s"] = {
+        **session,
+        "kind": "session",
+        "agent_results": session["agent_results"]
+        + session_meta([_user("u9", nested_note), _user("u10", continued)])["agent_results"],
+    }
+    sub_recs = [
+        _user("v1", "go"),
+        _asst("b1", "n1", [_tool("tn", "Agent", {"prompt": "dig", "run_in_background": True})]),
+        _result("v2", "tn", {"agentId": "nest1", "status": "async_launched"}),
+        _asst("b2", "n2", [{"type": "text", "text": "launched"}]),
+        _user("v3", nested_note),  # the subagent's own copy of the first run
+        _asst("b3", "n3", []),
+    ]  # fmt: skip
+    sub_meta = {**session_meta(sub_recs), "session_id": "agent-fg1"}
+    store.sessions["agent-fg1"] = {**sub_meta, "kind": "subagent", "parent_id": "s"}
+    sub = use(sub_meta, list(iter_turns(sub_recs)))[0]
+    (nest,) = sub["evidence"]["spawns"]
+    assert nest["runs"] == 1
+    agg = aggregate("use", {"s": [f], "agent-fg1": [sub]}, store=store)
+    gp = {r["type"]: r for r in agg["agents"]}["general-purpose"]
+    assert gp["runs"] == 1 + 2  # bg1 once; nest1's own run plus the continuation, not 3
+
+
+def test_since_keeps_a_subagent_with_its_session():
+    from astern.tools import _findings_by_session
+
+    store = MemoryStore()
+    store.sessions["s"] = {"kind": "session", "ended_at": "2999-01-01T00:00:00Z"}
+    store.sessions["agent-x"] = {"kind": "subagent", "parent_id": "s",
+                                 "ended_at": "2000-01-01T00:00:00Z"}  # fmt: skip
+    store.sessions["old"] = {"kind": "session", "ended_at": "2000-01-01T00:00:00Z"}
+    store.sessions["agent-y"] = {"kind": "subagent", "parent_id": "old",
+                                 "ended_at": "2999-01-01T00:00:00Z"}  # fmt: skip
+    for sid in store.sessions:
+        store.findings[f"use/{sid}"] = [{"kind": "use"}]
+    got = _findings_by_session(store, "use", project=None, since_days=1)
+    assert sorted(got) == ["agent-x", "s"]
