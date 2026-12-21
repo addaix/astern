@@ -53,10 +53,7 @@ from typing import Any
 
 from astern.items import TOKEN_KEYS
 from astern.lenses import finding, lens
-
-AGENT_TOOLS = ("Agent", "Task")
-#: The type Claude Code runs when a spawn names none.
-DFLT_AGENT_TYPE = "general-purpose"
+from astern.turns import AGENT_TOOLS, DFLT_AGENT_TYPE
 
 
 def merge_result(spawn: dict[str, Any], result: dict[str, Any]) -> None:

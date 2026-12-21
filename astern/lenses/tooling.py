@@ -2,14 +2,13 @@
 
 Pure tallying over one session's tool calls: every tool name, the subset with an
 ``mcp__`` prefix, ``Skill`` tool calls by skill name, ``Agent``/``Task`` subagent spawns
-by subagent type (``general-purpose`` when the call names none; never by prompt, which
-made every spawn its own key and put prompt text into the finding), and every
+by ``subagent_type`` (``general-purpose`` when the call names none), and every
 ``ToolSearch`` query. Cross-session, :mod:`astern.report` turns this into the
 never-triggering / missing-skill lists the plan's lens N describes.
 
 Skill loads and subagent spawns are owned by the ``use`` lens (:mod:`astern.lenses.use`),
 which also counts slash commands and joins each spawn to what Claude Code reported of its
-run; the tallies here are only the raw tool-call counts, beside the other tools.
+run; the tallies here are plain tool-call counts, beside the other tools.
 
 >>> from astern.turns import iter_turns
 >>> recs = [
@@ -42,7 +41,7 @@ from collections import Counter
 from typing import Any
 
 from astern.lenses import finding, lens
-from astern.lenses.use import AGENT_TOOLS, DFLT_AGENT_TYPE
+from astern.turns import AGENT_TOOLS, DFLT_AGENT_TYPE
 
 
 @lens("tooling", version=2, kind="H")

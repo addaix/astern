@@ -84,6 +84,10 @@ META_TYPES = (
 
 DIGEST_CHARS = 200
 
+#: The tools that spawn a subagent, and the type Claude Code runs when a spawn names none.
+AGENT_TOOLS = ("Agent", "Task")
+DFLT_AGENT_TYPE = "general-purpose"
+
 #: How much of a tool's full input text (a Bash command, a Write's content) to keep
 #: verbatim on the turn record. Big enough for real scripts, capped so one pasted
 #: blob can't blow up the store.
@@ -277,7 +281,7 @@ def _tools(turn: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "input_text": full_text[:MAX_INPUT_TEXT_CHARS],
                     "input_chars": len(full_text),
                 }
-                if name in ("Agent", "Task") and isinstance(inp, dict):
+                if name in AGENT_TOOLS and isinstance(inp, dict):
                     uses[tid]["subagent_type"] = str(inp.get("subagent_type") or "")
                 order.append(tid)
         elif m.get("type") == "user":

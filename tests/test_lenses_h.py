@@ -293,6 +293,7 @@ def test_tooling_keys_subagents_by_type_never_by_prompt():
     turns = list(iter_turns(records))
     ev = tooling({"session_id": "s"}, turns)[0]["evidence"]
     assert ev["subagents"] == {"Explore": 2, "general-purpose": 1}
-    assert not any("prompt" in str(k) for k in ev["subagents"])
-    assert "first prompt" not in repr(ev) and "third prompt" not in repr(ev)
+    assert not any(
+        p in repr(ev) for p in ("first prompt", "second prompt", "third prompt")
+    )
     assert LENSES["tooling"].version == 2
