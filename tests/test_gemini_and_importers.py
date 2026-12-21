@@ -388,9 +388,9 @@ def test_a_session_whose_stored_path_went_stale_is_not_dropped(tmp_path, monkeyp
     _two_sessions(tmp_path, tmp_path / "old" / "homes" / "gemini")
     monkeypatch.chdir(tmp_path / "old")
     assert tools.sync("homes/gemini", offline=True)["read"] == 2  # a relative home
+    monkeypatch.chdir(tmp_path)  # Windows renames no folder that is a working directory
     (tmp_path / "old").rename(tmp_path / "new")
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "new"))
-    monkeypatch.chdir(tmp_path)
     out = tools.sync(str(tmp_path / "new" / "homes" / "gemini"), offline=True, since_days=1)
     assert out["dropped"] == [] and len(tools.mk_store(None).sessions) == 2
 
