@@ -97,6 +97,9 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
 
     ``settings`` is the section itself, a whole settings mapping holding a ``spend``
     key, a path to a JSON file, or ``None`` for :func:`settings_path` (absent → ``{}``).
+    A file holds the whole app's settings, so one without a ``spend`` key reads as
+    ``{}``; a mapping without one is read as the section itself, so a key it does not
+    know is an error (a typo must not pass for "no thresholds").
 
     >>> load_settings({'spend': {'session': {'warn': {'tokens': 5}}}})['session']
     {'warn': {'tokens': 5}}
@@ -105,12 +108,24 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
     ...
     ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
     """
+    return _read_settings(settings)[0]
+
+
+def _read_settings(
+    settings: Mapping[str, Any] | str | Path | None,
+) -> tuple[dict, bool]:
+    """``(section, given)``: the validated section, and whether the settings speak for
+    the thresholds at all. A missing default file, or a default file with no ``spend``
+    key (it may hold only other apps' settings), does not, so a check must not take it
+    for "every threshold removed". A file named on purpose (``settings=`` or
+    ``$ASTERN_SETTINGS``) does, and so does ``"spend": null`` or ``{}``: the way to
+    switch thresholds off and clear their levels."""
     if settings is None or isinstance(settings, (str, Path)):
         p = Path(settings).expanduser() if settings is not None else settings_path()
         if not p.exists():
             if settings is not None:
                 raise FileNotFoundError(f"astern settings file not found: {p}")
-            return {}
+            return {}, False
         try:
             whole = json.loads(p.read_text())
         except ValueError as e:
@@ -118,24 +133,37 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
         if not isinstance(whole, Mapping):
             raise ValueError(f"astern settings file {p}: expected a JSON object")
         # a file holds the whole app's settings: only its ``spend`` section is ours
-        section = whole.get(SECTION) or {}
+        named = settings is not None or bool(os.environ.get("ASTERN_SETTINGS"))
+        if SECTION not in whole:
+            return {}, named
+        section = whole[SECTION]
     elif isinstance(settings, Mapping):
         section = settings.get(SECTION, settings)
     else:
         raise ValueError(
             f"spend settings must be a mapping, got {type(settings).__name__}"
         )
-    if not isinstance(section, Mapping):
-        raise ValueError("spend settings must be a mapping")  # noqa: TRY004  one ValueError family for settings
+    if section is None:  # "spend": null switches the thresholds off
+        return {}, True
+    if not isinstance(section, Mapping):  # "spend": [] or 0 is not "no thresholds"
+        raise ValueError(  # noqa: TRY004  one ValueError family for settings
+            f"spend settings must be a mapping, got {type(section).__name__}"
+        )
     _validate(section)
-    return dict(section)
+    return dict(section), True
 
 
 def _validate(section: Mapping[str, Any]) -> None:
     unknown = set(section) - _SETTING_KEYS
     if unknown:
+        hint = (  # nothing here is a spend key: likely a whole app's settings mapping
+            f"; a whole settings mapping holds its thresholds under {SECTION!r}"
+            if not set(section) & _SETTING_KEYS
+            else ""
+        )
         raise ValueError(
             f"spend: unknown key(s) {sorted(unknown)} (known: {sorted(_SETTING_KEYS)})"
+            + hint
         )
     for key, kind in (
         ("projects", Mapping),
@@ -178,7 +206,9 @@ def _validate(section: Mapping[str, Any]) -> None:
         raise ValueError(f"spend.window_hours: {w!r} is too large") from None
     keys = section.get("token_keys")
     if keys is not None and (
-        isinstance(keys, str) or not all(isinstance(k, str) for k in keys) or not keys
+        isinstance(keys, str)
+        or not keys
+        or not all(isinstance(k, str) and k.strip() for k in keys)
     ):
         raise ValueError(
             "spend.token_keys: expected a non-empty list of usage field names"
@@ -342,17 +372,27 @@ def totals(
     store: Store,
     *,
     since: datetime,
+    until: datetime | None = None,
     token_keys: Iterable[str] = TOKEN_KEYS,
     prices: Mapping[str, Any] | None = None,
+    unreadable: list[str] | None = None,
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """Running figures of recent sessions and of each project's window.
 
     ``session``: each top-level session that it or any of its subagents was active in
     since ``since``, with its *whole* total (subagents included). ``project``: per
-    project, every turn timestamped at or after ``since``.
+    project, every turn timestamped at or after ``since`` and, given ``until`` (a
+    back-dated check), not after it. A session whose stored meta is not a mapping is
+    left out and its id appended to ``unreadable``.
     """
     prices = prices or {}
-    metas = {sid: store.sessions[sid] for sid in store.sessions}
+    metas = {}
+    for sid in store.sessions:
+        m = store.sessions[sid]
+        if isinstance(m, Mapping):
+            metas[sid] = m
+        elif unreadable is not None:
+            unreadable.append(f"sessions/{sid}")
     parents = {sid: m.get("parent_id") for sid, m in metas.items()}
     roots = {sid: _root(sid, parents) for sid in metas}
     recent = set()
@@ -374,12 +414,13 @@ def totals(
         for turn in store.turns.get(sid, ()) or ():
             tally.add(turn)
             when = _when(turn.get("timestamp"))
-            if when is not None and when >= since:
+            if when is not None and when >= since and (until is None or when <= until):
                 ptally.add(turn)
 
     def session_figures(sid: str, t: _Tally) -> dict[str, Any]:
         meta = metas.get(sid) or {}
-        reported = (meta.get("cost_state") or {}).get("totalCostUSD")
+        cs = meta.get("cost_state")
+        reported = cs.get("totalCostUSD") if isinstance(cs, Mapping) else None
         return {
             **t.figures(),
             "project": t.project,
@@ -447,7 +488,30 @@ def _write_event(store: Store, event: dict[str, Any], at: datetime) -> None:
     store.events[key] = event
 
 
-def _gone_projects(store: Store, present: Iterable[str]) -> dict[str, dict[str, Any]]:
+def _raw(store: Store, key: str) -> tuple[Any, bool]:
+    """``(entry, readable)``: the stored level entry, and whether it is an object (or
+    absent). One that is not valid JSON (an interrupted write) is unreadable too."""
+    try:
+        state = store.levels.get(key)
+    except ValueError:
+        return None, False
+    return state, state is None or isinstance(state, Mapping)
+
+
+def _state(store: Store, key: str, unreadable: list[str] | None = None) -> dict[str, Any]:
+    """The stored level state at ``key``; ``{}`` (and ``key`` noted in ``unreadable``)
+    for an entry that is not an object or not valid JSON, which a later write replaces."""
+    state, ok = _raw(store, key)
+    if ok:
+        return dict(state or {})
+    if unreadable is not None:
+        unreadable.append(f"levels/{key}")
+    return {}
+
+
+def _gone_projects(
+    store: Store, present: Iterable[str], unreadable: list[str] | None = None
+) -> dict[str, dict[str, Any]]:
     """Projects at a level that have no turn in the window now: their figures are zero,
     so they clear (a quiet project must not stay at ``warn`` and swallow its next
     crossing). Sessions are not revisited: one that went quiet has not shrunk."""
@@ -457,17 +521,20 @@ def _gone_projects(store: Store, present: Iterable[str]) -> dict[str, dict[str, 
     for k in list(store.levels):
         if not k.startswith(prefix):
             continue
-        state = store.levels[k] or {}
+        state = _state(store, k, unreadable)
         ident = state.get("id", unquote(k[len(prefix) :]))
-        if state.get("level") and ident not in present:
+        corrupt = not _raw(store, k)[1]
+        if (state.get("level") or corrupt) and ident not in present:
             out[ident] = {"tokens": 0, "cost_usd": 0.0, "project": ident}
     return out
 
 
 def _clear_all(store: Store) -> None:
     for k in list(store.levels):
-        if k.startswith(SECTION + "/") and (store.levels[k] or {}).get("level"):
-            store.levels[k] = {**store.levels[k], "level": None}
+        if k.startswith(SECTION + "/"):
+            state = _state(store, k)
+            if state.get("level") or not _raw(store, k)[1]:
+                store.levels[k] = {**state, "level": None}
 
 
 def check(
@@ -480,16 +547,19 @@ def check(
 ) -> dict[str, Any]:
     """Compare recent running totals to the thresholds; write one event per crossing.
 
-    Returns ``configured`` (``False``, and nothing read, when no threshold is set), the
+    Returns ``configured`` (``False`` when no threshold is set: stored levels are then
+    cleared only when the settings hold a ``spend`` section, so a run that cannot see
+    the settings, such as a scheduled one without ``$ASTERN_SETTINGS``, leaves them), the
     ``window``, every session and project currently at a level (``at_level``), and the
     ``events`` written by this call. ``notify(event)`` is called once per new event,
     after it is written; its failure is reported in ``notify_errors`` and does not undo
-    the event. ``dry_run`` computes everything and writes nothing.
+    the event. ``unreadable`` lists stored entries that are not objects: a session's
+    is left out, a level entry is read as no level and rewritten. ``dry_run`` computes everything and writes nothing.
     """
-    section = load_settings(settings)
+    section, given = _read_settings(settings)
     store = mk_store(store)
     if not configured(section):
-        if not dry_run:
+        if given and not dry_run:
             _clear_all(store)  # thresholds removed: a level they set no longer holds
         return {"configured": False, "events": [], "at_level": []}
     at = _when(now) if isinstance(now, str) else (now or datetime.now(timezone.utc))
@@ -500,24 +570,28 @@ def check(
     hours = float(section.get("window_hours", DFLT_WINDOW_HOURS))
     since = at - timedelta(hours=hours)
     window = {"since": _iso(since), "until": _iso(at), "hours": hours}
+    unreadable: list[str] = []
     figures = totals(
         store,
         since=since,
+        until=at,
         token_keys=section.get("token_keys") or TOKEN_KEYS,
         prices=section.get("prices") or {},
+        unreadable=unreadable,
     )
-    figures["project"].update(_gone_projects(store, figures["project"]))
+    figures["project"].update(_gone_projects(store, figures["project"], unreadable))
     events, at_level, errors = [], [], []
     for scope in SCOPES:
         for ident, fig in figures[scope].items():
             levels = _levels_for(section, scope, fig.get("project") or "")
             level, why = level_of(fig, levels) if levels else (None, {})
             state_key = f"{SECTION}/{scope}/{_key(ident)}"
-            prior = (store.levels.get(state_key) or {}).get("level")
+            readable = _raw(store, state_key)[1]
+            prior = _state(store, state_key, unreadable).get("level")
             if level:
                 at_level.append({"scope": scope, "id": ident, "level": level, **why})
-            if _rank(level) == _rank(prior):
-                continue
+            if _rank(level) == _rank(prior) and readable:
+                continue  # an unreadable entry falls through and is rewritten
             if _rank(level) > _rank(prior):
                 event = {
                     "kind": EVENT_KIND,
@@ -554,6 +628,7 @@ def check(
         "at_level": at_level,
         "events": events,
         "notify_errors": errors,
+        "unreadable": sorted(set(unreadable)),
         "dry_run": dry_run,
     }
 
@@ -566,6 +641,8 @@ def events(
     keys = sorted((k for k in store.events if k.startswith(SECTION + "/")), reverse=True)
     out = []
     cut = _when(since) if since else None
+    if since and cut is None:
+        raise ValueError(f"since: not an ISO time: {since!r}")
     for k in keys:
         e = store.events[k]
         if cut is not None and (_when(e.get("at")) or cut) < cut:
