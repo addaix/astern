@@ -147,9 +147,12 @@ def test_unconfigured_reports_so_and_clears_only_what_settings_removed(
     monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "absent.json"))
     assert sp.check(store=store)["configured"] is False
     assert store.levels["spend/session/a"]["level"] == "warn"
-    f = tmp_path / "other.json"
-    f.write_text(json.dumps({"other_app": {"x": 1}}))  # a file with no spend section
-    assert sp.check(store=store, settings=f)["configured"] is False
+    default = tmp_path / "xdg" / "astern" / "settings.json"
+    default.parent.mkdir(parents=True)
+    default.write_text(json.dumps({"other_app": {"x": 1}}))  # the default file, no spend
+    monkeypatch.delenv("ASTERN_SETTINGS")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert sp.check(store=store)["configured"] is False
     assert store.levels["spend/session/a"]["level"] == "warn"
     # a spend section that sets no threshold: the thresholds were removed
     assert sp.check(store=store, settings={"prices": {"m": {}}})["configured"] is False
@@ -157,7 +160,7 @@ def test_unconfigured_reports_so_and_clears_only_what_settings_removed(
     assert sp.check(store=store, settings=cfg, now=NOW)["events"]  # crosses again
 
 
-@pytest.mark.parametrize("value", [[], 0, None, ""])
+@pytest.mark.parametrize("value", [[], 0, ""])
 def test_a_spend_section_that_is_not_a_mapping_is_refused(tmp_path, value):
     f = tmp_path / "s.json"
     f.write_text(json.dumps({"spend": value}))
@@ -446,3 +449,29 @@ def test_unconfiguring_clears_levels_so_the_next_crossing_is_heard(store):
 def test_a_whole_settings_mapping_without_spend_is_told_where_thresholds_go():
     with pytest.raises(ValueError, match="under 'spend'"):
         sp.load_settings({"other_app": {"x": 1}})
+
+
+@pytest.mark.parametrize("whole", [{"spend": None}, {"spend": {}}, {"other_app": {}}])
+def test_a_named_file_that_switches_thresholds_off_clears_levels(store, tmp_path, whole):
+    sp.check(store=store, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps(whole))
+    assert sp.check(store=store, settings=f)["configured"] is False
+    assert store.levels["spend/session/a"]["level"] is None
+
+
+def test_a_level_entry_that_is_not_json_is_reported_and_rewritten(store, tmp_path):
+    from astern.store import mk_store
+
+    js = mk_store(tmp_path / "st")
+    for sid in store.sessions:
+        js.sessions[sid], js.turns[sid] = store.sessions[sid], store.turns[sid]
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    sp.check(store=js, settings=cfg, now=NOW)
+    bad = [f for f in (tmp_path / "st").rglob("*.json") if "levels" in f.parts]
+    assert bad
+    for f in bad:
+        f.write_text('{"id": "a", "lev')  # an interrupted write
+    out = sp.check(store=js, settings=cfg, now=NOW)
+    assert out["unreadable"] and [e["id"] for e in out["events"]] == ["a"]
+    assert sp.check(store=js, settings=cfg, now=NOW)["unreadable"] == []

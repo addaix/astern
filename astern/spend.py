@@ -114,9 +114,12 @@ def load_settings(settings: Mapping[str, Any] | str | Path | None = None) -> dic
 def _read_settings(
     settings: Mapping[str, Any] | str | Path | None,
 ) -> tuple[dict, bool]:
-    """``(section, given)``: the validated section, and whether the source holds one
-    at all (a missing default file, or a file with no ``spend`` key, gives none, so a
-    check must not take it for "every threshold removed")."""
+    """``(section, given)``: the validated section, and whether the settings speak for
+    the thresholds at all. A missing default file, or a default file with no ``spend``
+    key (it may hold only other apps' settings), does not, so a check must not take it
+    for "every threshold removed". A file named on purpose (``settings=`` or
+    ``$ASTERN_SETTINGS``) does, and so does ``"spend": null`` or ``{}``: the way to
+    switch thresholds off and clear their levels."""
     if settings is None or isinstance(settings, (str, Path)):
         p = Path(settings).expanduser() if settings is not None else settings_path()
         if not p.exists():
@@ -130,8 +133,9 @@ def _read_settings(
         if not isinstance(whole, Mapping):
             raise ValueError(f"astern settings file {p}: expected a JSON object")
         # a file holds the whole app's settings: only its ``spend`` section is ours
+        named = settings is not None or bool(os.environ.get("ASTERN_SETTINGS"))
         if SECTION not in whole:
-            return {}, False
+            return {}, named
         section = whole[SECTION]
     elif isinstance(settings, Mapping):
         section = settings.get(SECTION, settings)
@@ -139,6 +143,8 @@ def _read_settings(
         raise ValueError(
             f"spend settings must be a mapping, got {type(settings).__name__}"
         )
+    if section is None:  # "spend": null switches the thresholds off
+        return {}, True
     if not isinstance(section, Mapping):  # "spend": [] or 0 is not "no thresholds"
         raise ValueError(  # noqa: TRY004  one ValueError family for settings
             f"spend settings must be a mapping, got {type(section).__name__}"
@@ -482,11 +488,21 @@ def _write_event(store: Store, event: dict[str, Any], at: datetime) -> None:
     store.events[key] = event
 
 
+def _raw(store: Store, key: str) -> tuple[Any, bool]:
+    """``(entry, readable)``: the stored level entry, and whether it is an object (or
+    absent). One that is not valid JSON (an interrupted write) is unreadable too."""
+    try:
+        state = store.levels.get(key)
+    except ValueError:
+        return None, False
+    return state, state is None or isinstance(state, Mapping)
+
+
 def _state(store: Store, key: str, unreadable: list[str] | None = None) -> dict[str, Any]:
     """The stored level state at ``key``; ``{}`` (and ``key`` noted in ``unreadable``)
-    for an entry that is not an object, which a later write replaces."""
-    state = store.levels.get(key)
-    if state is None or isinstance(state, Mapping):
+    for an entry that is not an object or not valid JSON, which a later write replaces."""
+    state, ok = _raw(store, key)
+    if ok:
         return dict(state or {})
     if unreadable is not None:
         unreadable.append(f"levels/{key}")
@@ -507,7 +523,7 @@ def _gone_projects(
             continue
         state = _state(store, k, unreadable)
         ident = state.get("id", unquote(k[len(prefix) :]))
-        corrupt = not isinstance(store.levels[k], Mapping)
+        corrupt = not _raw(store, k)[1]
         if (state.get("level") or corrupt) and ident not in present:
             out[ident] = {"tokens": 0, "cost_usd": 0.0, "project": ident}
     return out
@@ -517,7 +533,7 @@ def _clear_all(store: Store) -> None:
     for k in list(store.levels):
         if k.startswith(SECTION + "/"):
             state = _state(store, k)
-            if state.get("level") or not isinstance(store.levels[k], Mapping):
+            if state.get("level") or not _raw(store, k)[1]:
                 store.levels[k] = {**state, "level": None}
 
 
@@ -570,11 +586,11 @@ def check(
             levels = _levels_for(section, scope, fig.get("project") or "")
             level, why = level_of(fig, levels) if levels else (None, {})
             state_key = f"{SECTION}/{scope}/{_key(ident)}"
-            raw = store.levels.get(state_key)
+            readable = _raw(store, state_key)[1]
             prior = _state(store, state_key, unreadable).get("level")
             if level:
                 at_level.append({"scope": scope, "id": ident, "level": level, **why})
-            if _rank(level) == _rank(prior) and (raw is None or isinstance(raw, Mapping)):
+            if _rank(level) == _rank(prior) and readable:
                 continue  # an unreadable entry falls through and is rewritten
             if _rank(level) > _rank(prior):
                 event = {
