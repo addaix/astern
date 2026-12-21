@@ -156,6 +156,13 @@ def conversation_records(
             }
 
 
+def is_imported_home(home: str | Path) -> bool:
+    """``home`` was written by an importer (:func:`ingest` keeps its manifest there), so its
+    files are the only copy of the chats it holds: a file gone from its projects is a
+    session gone from the source (retired by a re-import, or removed by hand)."""
+    return (Path(home).expanduser() / _MANIFEST).is_file()
+
+
 def read_manifest(home: str | Path) -> dict[str, str]:
     """``{conversation id: stamp}`` of what was last written into ``home`` (empty if none)."""
     try:

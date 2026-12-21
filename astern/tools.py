@@ -41,6 +41,7 @@ from astern.lenses import LENSES, load_builtin_lenses
 from astern.recall import DFLT_EMBEDDER
 from astern.sources import (
     ALL_HOMES,
+    Home,
     SessionFile,
     homes,
     iter_session_files,
@@ -236,17 +237,50 @@ def sync(
             else:
                 agg["ran"] += 1
                 agg["findings"] += r["n_findings"]
+    in_scope = homes(home)
+    dropped = _drop_gone_imports(store, in_scope, seen=set(session_ids))
     _refresh.stamp("synced_at", store=store)
     return {
-        "homes": [h.name for h in homes(home)],
+        "homes": [h.name for h in in_scope],
         "pulled": pulled,
         "store": str(store.root),
         "seen": seen,
         "read": read,
         "unchanged": skipped,
+        "dropped": dropped,
         "lenses": per_lens,
         "session_ids": session_ids,
     }
+
+
+def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -> list[str]:
+    """Drop from the store each session of an imported home in ``scope`` whose file is gone
+    (a re-import retired it to ``<home>/retired/``, or it was removed): its record, turns,
+    lens findings and ledger entry, so the next ``index`` drops it from ``recall`` too.
+    Judge calls stay, as the cost record they are. A local or mirrored home is never
+    pruned: its transcripts are cleaned up by Claude Code while the store keeps their
+    history on purpose. Returns the ids dropped."""
+    imported = {h.name: h.path for h in scope if _claude_ai.is_imported_home(h.path)}
+    if not imported:
+        return []
+    gone = []
+    for sid in [s for s in store.ledger if s not in seen]:
+        source = _ledger.get_entry(store.ledger, sid).get("source") or {}
+        path = source.get("path")
+        if source.get("home") in imported and path and not Path(path).exists():
+            gone.append(sid)
+    if not gone:
+        return []
+    ids = set(gone)
+    for key in [k for k in store.findings if k.rpartition("/")[2] in ids]:
+        del store.findings[key]
+    for sid in gone:
+        for kind in (store.sessions, store.turns, store.ledger):
+            try:
+                del kind[sid]
+            except KeyError:
+                pass
+    return gone
 
 
 def grep(

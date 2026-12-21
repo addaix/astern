@@ -335,3 +335,40 @@ def test_imported_homes_are_discovered_by_default(tmp_path, monkeypatch):
     gemini.ingest(_takeout(tmp_path))
     names = [h.name for h in discover_homes(mirrors=tmp_path / "nomirrors")]
     assert "gemini" in names
+
+
+def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, monkeypatch):
+    """astern#102: a retired session leaves the store, so ``recall`` stops finding it."""
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    home = tmp_path / "data" / "homes" / "gemini"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted secret c", "<p>C</p>")
+    b = _entry("2026-11-01T10:20:00Z", "Prompted b", "<p>B</p>")
+    _ingest(tmp_path, [a, c], home, "t1.zip")
+    first = tools.sync(str(home), offline=True)
+    assert first["read"] == 2 and first["dropped"] == []
+    store = tools.mk_store(None)
+    before = set(store.sessions)
+    lensed = {k for k in store.findings if k.rpartition("/")[2] in before}
+    assert lensed, "the heuristic lenses wrote findings for both sessions"
+    # a local home whose transcript is gone stays in the store (Claude Code cleans them up)
+    local = tmp_path / ".claude" / "projects" / "p"
+    local.mkdir(parents=True)
+    (local / "loc.jsonl").write_text(
+        json.dumps({"type": "user", "uuid": "u1", "sessionId": "loc", "timestamp": "2026-11-01T09:00:00Z",
+                    "message": {"role": "user", "content": "hello"}}) + "\n"
+    )  # fmt: skip
+    tools.sync([str(tmp_path / ".claude")], offline=True)
+    (local / "loc.jsonl").unlink()
+
+    _ingest(tmp_path, [a, b, c], home, "t2.zip")  # one session now: the T1040 one is retired
+    second = tools.sync(str(home), offline=True)
+    (gone,) = before - set(store.sessions)
+    assert second["dropped"] == [gone]
+    assert gone not in store.turns and gone not in store.ledger
+    assert not [k for k in store.findings if k.rpartition("/")[2] == gone]
+    # its turn is in the regrouped session now, once, not also in the retired one
+    assert json.dumps([store.turns[s] for s in store.turns]).count("secret c") == 1
+    assert tools.sync([str(tmp_path / ".claude"), str(home)], offline=True)["dropped"] == []
+    assert "loc" in store.sessions
