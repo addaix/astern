@@ -1,4 +1,4 @@
-> built 2026-12-21 21:28 UTC from 625f0a0 (main) · astern 0.0.63. Details: build_info.json
+> built 2026-12-21 21:51 UTC from f459a43 (main) · astern 0.0.64. Details: build_info.json
 
 # index.html.md
 
@@ -3533,6 +3533,11 @@ window clears its level.
 []
 ```
 
+### Module Attributes
+
+| [`MAX_TOKEN_COUNT`](_autosummary/astern.spend.html.md#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`check`](_autosummary/astern.spend.html.md#astern.spend.check)(\*[, store, settings, notify, now, dry_run])   | Compare recent running totals to the thresholds; write one event per crossing.   |
@@ -3543,6 +3548,11 @@ window clears its level.
 | [`load_settings`](_autosummary/astern.spend.html.md#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](_autosummary/astern.spend.html.md#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
 | [`totals`](_autosummary/astern.spend.html.md#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
+
+### astern.spend.MAX_TOKEN_COUNT *= 1000000000000000*
+
+A stored token count above this is damage, not use, and counts as 0 (a far larger one
+would not even convert to a float for the cost).
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
@@ -3624,8 +3634,9 @@ Running figures of recent sessions and of each project’s window.
 `session`: each top-level session that it or any of its subagents was active in
 since `since`, with its *whole* total (subagents included). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a
-back-dated check), not after it. A session whose stored meta is not a mapping is
-left out and its id appended to `unreadable`.
+back-dated check), not after it. A session whose stored meta is not a readable
+mapping is left out, a parent id that is not a string is read as none, and a damaged
+turn list or turn is left out: each noted in `unreadable`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
@@ -4916,18 +4927,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 21:28 UTC** from commit 625f0a0 on branch main, for **astern 0.0.63** (from pyproject.toml).
+This documentation was built on **2026-12-21 21:51 UTC** from commit f459a43 on branch main, for **astern 0.0.64** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 625f0a009c94ca156ffaa54cb94ad7227dc1c0ca |
+| Commit              | f459a437c48b89c78bb554e47c90aab1786af5c2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4938,9 +4947,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50902983500                                                                   |
+| Run          | 50907332671                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 625f0a009c94ca156ffaa54cb94ad7227dc1c0ca (in the history of the built commit) |
+| Event commit | f459a437c48b89c78bb554e47c90aab1786af5c2 (in the history of the built commit) |
 
 ## Tools
 
@@ -4965,13 +4974,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.64, newer than the documented version (0.0.63).
+Latest release: 0.0.64, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 625f0a009c94ca156ffaa54cb94ad7227dc1c0ca
+git checkout f459a437c48b89c78bb554e47c90aab1786af5c2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

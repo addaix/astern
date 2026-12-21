@@ -57,6 +57,11 @@ window clears its level.
 []
 ```
 
+### Module Attributes
+
+| [`MAX_TOKEN_COUNT`](#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`check`](#astern.spend.check)(\*[, store, settings, notify, now, dry_run])   | Compare recent running totals to the thresholds; write one event per crossing.   |
@@ -67,6 +72,11 @@ window clears its level.
 | [`load_settings`](#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
 | [`totals`](#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
+
+### astern.spend.MAX_TOKEN_COUNT *= 1000000000000000*
+
+A stored token count above this is damage, not use, and counts as 0 (a far larger one
+would not even convert to a float for the cost).
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
@@ -148,8 +158,9 @@ Running figures of recent sessions and of each project’s window.
 `session`: each top-level session that it or any of its subagents was active in
 since `since`, with its *whole* total (subagents included). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a
-back-dated check), not after it. A session whose stored meta is not a mapping is
-left out and its id appended to `unreadable`.
+back-dated check), not after it. A session whose stored meta is not a readable
+mapping is left out, a parent id that is not a string is read as none, and a damaged
+turn list or turn is left out: each noted in `unreadable`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]

@@ -4,6 +4,12 @@ astern.spend
 .. automodule:: astern.spend
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_TOKEN_COUNT
+   
    .. rubric:: Functions
 
    .. autosummary::

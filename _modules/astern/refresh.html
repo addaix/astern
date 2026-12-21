@@ -363,7 +363,7 @@
 </span><span id="line-159">            <span class="n">spend_error</span> <span class="o">=</span> <span class="n">e</span>
 </span><span id="line-160">            <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
 </span><span id="line-161">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-162">            <span class="k">if</span> <span class="n">checked</span><span class="p">[</span><span class="s2">"configured"</span><span class="p">]:</span>
+</span><span id="line-162">            <span class="k">if</span> <span class="n">checked</span><span class="p">[</span><span class="s2">"configured"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">checked</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings_missing"</span><span class="p">):</span>
 </span><span id="line-163">                <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="n">checked</span>
 </span><span id="line-164">    <span class="n">topics_error</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-165">    <span class="k">if</span> <span class="n">topics</span><span class="p">:</span>  <span class="c1"># like the spend check: it cannot stop the status from being read</span>
@@ -471,7 +471,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
+    <script src="../../_static/documentation_options.js?v=b153cf10"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
