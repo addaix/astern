@@ -66,17 +66,20 @@ window clears its level.
 | [`level_of`](#astern.spend.level_of)(figures, levels)                            | The highest level whose limits `figures` reach, and the metric that reached it.  |
 | [`load_settings`](#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
-| [`totals`](#astern.spend.totals)(store, \*, since[, token_keys, prices])       | Running figures of recent sessions and of each project's window.                 |
+| [`totals`](#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
 Compare recent running totals to the thresholds; write one event per crossing.
 
-Returns `configured` (`False`, and nothing read, when no threshold is set), the
+Returns `configured` (`False` when no threshold is set: stored levels are then
+cleared only when the settings hold a `spend` section, so a run that cannot see
+the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), the
 `window`, every session and project currently at a level (`at_level`), and the
 `events` written by this call. `notify(event)` is called once per new event,
 after it is written; its failure is reported in `notify_errors` and does not undo
-the event. `dry_run` computes everything and writes nothing.
+the event. `unreadable` lists stored entries that are not objects: a session’s
+is left out, a level entry is read as no level and rewritten. `dry_run` computes everything and writes nothing.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -115,6 +118,9 @@ The validated `spend` section; `{}` when nothing is configured.
 
 `settings` is the section itself, a whole settings mapping holding a `spend`
 key, a path to a JSON file, or `None` for [`settings_path()`](#astern.spend.settings_path) (absent → `{}`).
+A file holds the whole app’s settings, so one without a `spend` key reads as
+`{}`; a mapping without one is read as the section itself, so a key it does not
+know is an error (a typo must not pass for “no thresholds”).
 
 ```pycon
 >>> load_settings({'spend': {'session': {'warn': {'tokens': 5}}}})['session']
@@ -135,13 +141,15 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### astern.spend.totals(store, `*`, since, token_keys=('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'), prices=None)
+### astern.spend.totals(store, `*`, since, until=None, token_keys=('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'), prices=None, unreadable=None)
 
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
 since `since`, with its *whole* total (subagents included). `project`: per
-project, every turn timestamped at or after `since`.
+project, every turn timestamped at or after `since` and, given `until` (a
+back-dated check), not after it. A session whose stored meta is not a mapping is
+left out and its id appended to `unreadable`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]

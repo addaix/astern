@@ -1,4 +1,4 @@
-> built 2026-12-21 20:59 UTC from fa9379f (main) · astern 0.0.61. Details: build_info.json
+> built 2026-12-21 21:08 UTC from eb48ad7 (main) · astern 0.0.62. Details: build_info.json
 
 # index.html.md
 
@@ -3536,17 +3536,20 @@ window clears its level.
 | [`level_of`](_autosummary/astern.spend.html.md#astern.spend.level_of)(figures, levels)                            | The highest level whose limits `figures` reach, and the metric that reached it.  |
 | [`load_settings`](_autosummary/astern.spend.html.md#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](_autosummary/astern.spend.html.md#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
-| [`totals`](_autosummary/astern.spend.html.md#astern.spend.totals)(store, \*, since[, token_keys, prices])       | Running figures of recent sessions and of each project's window.                 |
+| [`totals`](_autosummary/astern.spend.html.md#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
 Compare recent running totals to the thresholds; write one event per crossing.
 
-Returns `configured` (`False`, and nothing read, when no threshold is set), the
+Returns `configured` (`False` when no threshold is set: stored levels are then
+cleared only when the settings hold a `spend` section, so a run that cannot see
+the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), the
 `window`, every session and project currently at a level (`at_level`), and the
 `events` written by this call. `notify(event)` is called once per new event,
 after it is written; its failure is reported in `notify_errors` and does not undo
-the event. `dry_run` computes everything and writes nothing.
+the event. `unreadable` lists stored entries that are not objects: a session’s
+is left out, a level entry is read as no level and rewritten. `dry_run` computes everything and writes nothing.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3585,6 +3588,9 @@ The validated `spend` section; `{}` when nothing is configured.
 
 `settings` is the section itself, a whole settings mapping holding a `spend`
 key, a path to a JSON file, or `None` for [`settings_path()`](_autosummary/astern.spend.html.md#astern.spend.settings_path) (absent → `{}`).
+A file holds the whole app’s settings, so one without a `spend` key reads as
+`{}`; a mapping without one is read as the section itself, so a key it does not
+know is an error (a typo must not pass for “no thresholds”).
 
 ```pycon
 >>> load_settings({'spend': {'session': {'warn': {'tokens': 5}}}})['session']
@@ -3605,13 +3611,15 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### astern.spend.totals(store, `*`, since, token_keys=('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'), prices=None)
+### astern.spend.totals(store, `*`, since, until=None, token_keys=('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'), prices=None, unreadable=None)
 
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
 since `since`, with its *whole* total (subagents included). `project`: per
-project, every turn timestamped at or after `since`.
+project, every turn timestamped at or after `since` and, given `until` (a
+back-dated check), not after it. A session whose stored meta is not a mapping is
+left out and its id appended to `unreadable`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
@@ -4902,7 +4910,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 20:59 UTC** from commit fa9379f on branch main, for **astern 0.0.61** (from pyproject.toml).
+This documentation was built on **2026-12-21 21:08 UTC** from commit eb48ad7 on branch main, for **astern 0.0.62** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4911,7 +4919,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fa9379f0df5bfd33b865ae646c28798fbeba925c |
+| Commit              | eb48ad77aa6f9138fa70288d710ea01d60d104b7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4922,9 +4930,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50897337435                                                                   |
+| Run          | 50899130365                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fa9379f0df5bfd33b865ae646c28798fbeba925c (in the history of the built commit) |
+| Event commit | eb48ad77aa6f9138fa70288d710ea01d60d104b7 (in the history of the built commit) |
 
 ## Tools
 
@@ -4949,13 +4957,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.61, the same as the documented version.
+Latest release: 0.0.62, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout fa9379f0df5bfd33b865ae646c28798fbeba925c
+git checkout eb48ad77aa6f9138fa70288d710ea01d60d104b7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

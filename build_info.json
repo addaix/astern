@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T20:59:00Z",
+  "built_at": "2026-12-21T21:08:19Z",
   "package": {
     "name": "astern",
-    "version": "0.0.61",
+    "version": "0.0.62",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "fa9379f0df5bfd33b865ae646c28798fbeba925c",
-    "short_commit": "fa9379f",
+    "commit": "eb48ad77aa6f9138fa70288d710ea01d60d104b7",
+    "short_commit": "eb48ad7",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/fa9379f0df5bfd33b865ae646c28798fbeba925c",
+    "commit_url": "https://github.com/addaix/astern/commit/eb48ad77aa6f9138fa70288d710ea01d60d104b7",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "fa9379f0df5bfd33b865ae646c28798fbeba925c",
+    "sha": "eb48ad77aa6f9138fa70288d710ea01d60d104b7",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50897337435",
-    "run_url": "https://github.com/addaix/astern/actions/runs/50897337435",
+    "run_id": "50899130365",
+    "run_url": "https://github.com/addaix/astern/actions/runs/50899130365",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.61",
+    "latest": "0.0.62",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout fa9379f0df5bfd33b865ae646c28798fbeba925c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout eb48ad77aa6f9138fa70288d710ea01d60d104b7\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
