@@ -19,7 +19,9 @@ times; never a prompt or a file's content):
 ``own_tokens``     the session's own tokens (every usage kind), so a spawn's share of the
                    whole can be computed.
 
-Cross-session, :mod:`astern.report` turns these into per-skill and per-type tables. What
+This lens owns skill loads and subagent spawns; the ``tooling`` lens
+(:mod:`astern.lenses.tooling`) keeps only raw tool-call tallies of them beside the other
+tools. Cross-session, :mod:`astern.report` turns these into per-skill and per-type tables. What
 a spawn *spent* (in/out tokens, its share of the session) comes only from its own
 transcript, when ``sync`` read the subagents too (``--kinds session,subagent``): Claude
 Code's own figure is the size of the run's last call, not a sum.
