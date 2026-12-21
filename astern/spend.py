@@ -609,7 +609,10 @@ def _clear_all(store: Store) -> None:
         if k.startswith(SECTION + "/"):
             state = _state(store, k)
             if state.get("level") or not _raw(store, k)[1]:
-                store.levels[k] = {**state, "level": None}
+                try:
+                    store.levels[k] = {**state, "level": None}
+                except _UNREADABLE:  # a directory in its place: named by the next check
+                    pass
 
 
 def check(
@@ -650,10 +653,11 @@ def check(
     hours = float(section.get("window_hours", DFLT_WINDOW_HOURS))
     since = at - timedelta(hours=hours)
     window = {"since": _iso(since), "until": _iso(at), "hours": hours}
+    blocked = set(_not_files(store, "levels", SECTION))  # a level cannot be written
     unreadable: list[str] = [
         *_not_files(store, "sessions"),
         *_not_files(store, "turns"),
-        *_not_files(store, "levels", SECTION),
+        *sorted(blocked),
     ]
     figures = totals(
         store,
@@ -670,6 +674,8 @@ def check(
             levels = _levels_for(section, scope, fig.get("project") or "")
             level, why = level_of(fig, levels) if levels else (None, {})
             state_key = f"{SECTION}/{scope}/{_key(ident)}"
+            if f"levels/{state_key}" in blocked:
+                continue  # no level can be kept here: an event would repeat every run
             readable = _raw(store, state_key)[1]
             prior = _state(store, state_key, unreadable).get("level")
             if level:

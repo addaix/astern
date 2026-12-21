@@ -577,3 +577,25 @@ def test_a_level_file_dol_cannot_decode_and_a_directory_in_place_are_named(tmp_p
         u.startswith("levels/")
         for u in sp.check(store=st, settings=cfg, now=NOW)["unreadable"]
     )  # and rewritten
+
+
+def test_a_directory_in_place_of_a_level_that_crosses_is_named_not_fatal(tmp_path):
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    st.sessions["a"] = {"project": "p", "started_at": ts, "ended_at": ts}
+    st.turns["a"] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": 1100}}]
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    sp.check(store=st, settings=cfg, now=NOW)
+    (level,) = (tmp_path / "st" / "levels").rglob("*.json")
+    level.unlink()
+    level.mkdir()
+    for _ in range(2):  # no crash, no event repeated run after run
+        out = sp.check(store=st, settings=cfg, now=NOW)
+        assert out["events"] == [] and any(
+            u.startswith("levels/") for u in out["unreadable"]
+        )
+    assert (
+        sp.check(store=st, settings={"prices": {}})["configured"] is False
+    )  # clear: no crash
