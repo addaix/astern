@@ -33,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.63] - 2026-12-21
+
+- Spend thresholds: edge cases from the round-3 review ([#114](https://github.com/addaix/astern/pull/114))
+
 ## [0.0.62] - 2026-12-21
 
 - Gemini detection ignores ancestor folders; re-import limits documented ([#112](https://github.com/addaix/astern/pull/112))
