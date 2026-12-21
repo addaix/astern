@@ -552,3 +552,28 @@ def test_refresh_shows_a_missing_settings_file(tmp_path, monkeypatch):
     monkeypatch.setattr(refresh, "status", lambda **kw: {})
     out = refresh.refresh(store=MemoryStore(), index=False, spend=True, topics=False)
     assert out["spend"]["settings_missing"].endswith("gone.json")
+
+
+def test_a_level_file_dol_cannot_decode_and_a_directory_in_place_are_named(tmp_path):
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    for sid, n in (("a", 1100), ("b", 50)):
+        st.sessions[sid] = {"project": "p", "started_at": ts, "ended_at": ts}
+        st.turns[sid] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": n}}]
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    sp.check(store=st, settings=cfg, now=NOW)
+    (level,) = [f for f in (tmp_path / "st" / "levels").rglob("*.json") if "a" in f.stem]
+    level.write_bytes(b"\xff\xfe binary")
+    turns_b = next((tmp_path / "st" / "turns").rglob("b.json"))
+    turns_b.unlink()
+    turns_b.mkdir()  # a directory where the file was
+    out = sp.check(store=st, settings=cfg, now=NOW)
+    assert "turns/b" in out["unreadable"]
+    assert any(u.startswith("levels/spend/session/") for u in out["unreadable"])
+    assert [e["id"] for e in out["events"]] == ["a"]  # the level read as none: re-armed
+    assert not any(
+        u.startswith("levels/")
+        for u in sp.check(store=st, settings=cfg, now=NOW)["unreadable"]
+    )  # and rewritten
