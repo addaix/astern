@@ -404,10 +404,56 @@ def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_pa
     tools.sync(str(two), offline=True)
     store = tools.mk_store(None)
     sid = min(store.sessions)
-    store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}}
+    store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}, "error": "bad JSON: goal: plan a trip"}
     (next(two.rglob(f"{sid}.jsonl"))).unlink()
     assert tools.sync(str(two), offline=True)["dropped"] == []  # gemini still holds it
     (next(one.rglob(f"{sid}.jsonl"))).unlink()
     assert tools.sync(str(two), offline=True)["dropped"] == [sid]
     kept = store.judgments[f"synopsis/{sid}/0"]
     assert kept["usage"] == {"output_tokens": 3} and not kept["text"] and kept["data"] is None
+    assert kept["error"] == "dropped"
+
+
+def _local_session(home, sid):
+    folder = home / "projects" / "p"
+    folder.mkdir(parents=True)
+    path = folder / f"{sid}.jsonl"
+    path.write_text(
+        json.dumps({"type": "user", "uuid": "u1", "sessionId": sid, "timestamp": "2026-11-01T09:00:00Z",
+                    "message": {"role": "user", "content": "hello"}}) + "\n"
+    )  # fmt: skip
+    return path
+
+
+def test_a_home_of_the_same_name_elsewhere_is_never_pruned(tmp_path, monkeypatch):
+    """An import into a folder named like a local account (review round 2)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    local = _local_session(tmp_path / ".claude", "loc")
+    tools.sync([str(tmp_path / ".claude")], offline=True)
+    local.unlink()  # Claude Code cleaned it up; the store keeps its history
+    imported = tmp_path / "exports" / "claude"  # an imported home also named "claude"
+    _two_sessions(tmp_path, imported)
+    assert tools.sync(str(imported), offline=True)["dropped"] == []
+    assert "loc" in tools.mk_store(None).sessions
+
+
+def test_a_home_that_cannot_be_listed_drops_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    for p in home.rglob("*.jsonl"):  # unreadable, as far as sync can tell
+        p.unlink()
+
+    def refused(top, onerror=None, **kw):
+        onerror(PermissionError(13, "Permission denied", str(top)))
+        return iter(())
+
+    monkeypatch.setattr(tools.os, "walk", refused)
+    assert tools.sync(str(home), offline=True)["dropped"] == []
+    monkeypatch.undo()
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    assert tools.sync(str(home), offline=True)["dropped"] == []  # lists empty: nothing either
+    assert len(tools.mk_store(None).sessions) == 2

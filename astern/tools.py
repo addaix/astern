@@ -259,28 +259,33 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
     home holds any more (a re-import retired it to ``<home>/retired/``, or it was
     removed): its record, turns, lens findings and ledger entry, so the next ``index``
     drops it from ``recall`` too. Its judge calls stay as the cost record they are, with
-    the judge's answer about the chat taken out. A local or mirrored home is never
-    pruned: Claude Code deletes old transcripts while the store keeps their history on
-    purpose. Returns the ids dropped.
+    the judge's words about the chat taken out. A local or mirrored home is never pruned:
+    Claude Code deletes old transcripts while the store keeps their history on purpose.
+    Returns the ids dropped.
 
-    What a home holds is read from its folder now, never from the path the ledger stored
-    (a moved data dir or a home given by a relative path would make that look gone), and
-    a session another imported home still holds stays.
+    A session belongs to a home when the path the ledger stored lies inside it, so a home
+    of the same name elsewhere (a mirror, a local account) is never touched, and a stored
+    path gone stale (a moved data dir) keeps its session. What the homes hold is listed
+    from their folders now; a listing that fails, or a home that lists no session at all,
+    drops nothing.
     """
-    imported = {h.name for h in scope if _claude_ai.is_imported_home(h.path)}
-    if not imported:
+    roots = [h.path.resolve() for h in scope if _claude_ai.is_imported_home(h.path)]
+    if not roots:
         return []
-    held = {
-        p.stem
-        for h in {*scope, *discover_homes()}
-        if _claude_ai.is_imported_home(h.path)
-        for p in h.projects_dir.rglob("*.jsonl")
-    }
-    gone = []
-    for sid in [s for s in store.ledger if s not in seen and s not in held]:
-        source = _ledger.get_entry(store.ledger, sid).get("source") or {}
-        if source.get("home") in imported:
-            gone.append(sid)
+    owner: dict[str, Path] = {}
+    for sid in [s for s in store.ledger if s not in seen]:
+        path = (_ledger.get_entry(store.ledger, sid).get("source") or {}).get("path")
+        root = path and next((r for r in roots if Path(path).resolve().is_relative_to(r)), None)
+        if root:
+            owner[sid] = root
+    if not owner:
+        return []
+    others = [h.path.resolve() for h in discover_homes() if _claude_ai.is_imported_home(h.path)]
+    held = {root: _session_ids(root) for root in {*roots, *others}}
+    if any(ids is None for ids in held.values()):
+        return []  # a folder that could not be listed is not an empty one
+    every = set().union(*held.values())
+    gone = [sid for sid, root in owner.items() if held[root] and sid not in every]
     if not gone:
         return []
     ids = set(gone)
@@ -288,9 +293,10 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
         del store.findings[key]
     for key in [k for k in store.judgments if k.split("/")[1:2] and k.split("/")[1] in ids]:
         record = dict(store.judgments[key])
-        if "text" in record or "data" in record:
-            record.update(text="", data=None)
-            store.judgments[key] = record
+        record.update(text="", data=None)
+        if record.get("error"):  # an error keeps a slice of the model's answer
+            record["error"] = "dropped"
+        store.judgments[key] = record
     for sid in gone:
         for kind in (store.sessions, store.turns, store.ledger):
             try:
@@ -298,6 +304,22 @@ def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -
             except KeyError:
                 pass
     return gone
+
+
+def _session_ids(home: Path) -> set[str] | None:
+    """The ids of every transcript under ``home``'s projects, ``None`` if any folder of it
+    cannot be listed (``Path.rglob`` would skip it silently)."""
+
+    def fail(error: OSError) -> None:
+        raise error
+
+    ids: set[str] = set()
+    try:
+        for _, _, files in os.walk(home / "projects", onerror=fail):
+            ids.update(f[: -len(".jsonl")] for f in files if f.endswith(".jsonl"))
+    except OSError:
+        return None
+    return ids
 
 
 def grep(
