@@ -132,3 +132,11 @@ def test_two_far_reruns_lever_together():
 def test_a_far_view_on_the_line_is_kept():
     xs = [1000.0 + 400 * i for i in range(11)] + [20000.0]
     assert _line(xs, [1100 + 0.27 * x for x in xs]) is not None
+
+
+def test_evenly_spread_sizes_do_not_chain_into_one_group():
+    from astern.estimate import _size_groups
+
+    xs = [1000.0 + 230.0 * i for i in range(101)]  # 1% of the range apart
+    assert len(set(_size_groups(xs).values())) > 50
+    assert _line(xs, [1100 + 0.27 * x + (-1) ** i * 20 for i, x in enumerate(xs)])

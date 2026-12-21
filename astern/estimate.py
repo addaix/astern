@@ -95,8 +95,8 @@ SAME_SIZE_FRACTION = 0.01
 
 def _size_groups(xs: list[float]) -> dict[float, float]:
     """Each view size mapped to the smallest size of its group: sizes in sorted order
-    join a group while each is within :data:`SAME_SIZE_FRACTION` of the range of the
-    one before.
+    join a group while within :data:`SAME_SIZE_FRACTION` of the range of its first
+    size (not of the size before, which would chain an evenly spread run into one).
 
     >>> sorted(set(_size_groups([4000.0, 4010.0, 23990.0, 24000.0, 9000.0]).values()))
     [4000.0, 9000.0, 23990.0]
@@ -104,8 +104,11 @@ def _size_groups(xs: list[float]) -> dict[float, float]:
     sizes = sorted(set(xs))
     gap = SAME_SIZE_FRACTION * (sizes[-1] - sizes[0]) if sizes else 0.0
     group: dict[float, float] = {}
-    for prev, x in zip([None, *sizes], sizes):
-        group[x] = group[prev] if prev is not None and x - prev <= gap else x
+    first = None
+    for x in sizes:
+        if first is None or x - first > gap:
+            first = x
+        group[x] = first
     return group
 
 
@@ -176,16 +179,17 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
 
 
 def _anchor_slope(xs: list[float], ys: list[float]) -> float:
-    """The slope :func:`_ratio` anchors its intercept with: with two view sizes or more
-    and a positive least-squares slope, the data's own (not sure enough to trust as a
-    line, but theirs), raised to :data:`MIN_TOKENS_PER_VIEW_CHAR` when weaker; else the
-    prior's :data:`PRIOR_INPUT_PER_CHAR`."""
+    """The slope :func:`_ratio` anchors its intercept with: with two view sizes or more,
+    the data's own least-squares slope (not sure enough to trust as a line, but theirs),
+    raised to :data:`MIN_TOKENS_PER_VIEW_CHAR` when weaker, flat or falling; with one
+    size, the prior's :data:`PRIOR_INPUT_PER_CHAR`. When the smallest view retried (its
+    cost inflated by a resent view), the slope comes out flat and the fallback
+    over-prices small views: the safe direction."""
     if len(set(xs)) >= 2:
         xbar, ybar = mean(xs), mean(ys)
         sxx = sum((x - xbar) ** 2 for x in xs)
         slope = sum((x - xbar) * (y - ybar) for x, y in zip(xs, ys)) / sxx
-        if slope > 0:
-            return max(slope, MIN_TOKENS_PER_VIEW_CHAR)
+        return max(slope, MIN_TOKENS_PER_VIEW_CHAR)
     return PRIOR_INPUT_PER_CHAR
 
 
