@@ -550,3 +550,14 @@ def test_an_ancestor_folder_named_gemini_does_not_make_a_takeout_gemini(tmp_path
     (yt / "MyActivity.html").write_text("<html></html>")
     with pytest.raises(ValueError, match="not an export"):  # no Gemini HTML hint either
         importers.detect(root / "Takeout")
+
+
+def test_a_relative_dot_inside_the_gemini_folder_is_still_gemini(tmp_path, monkeypatch):
+    gem = tmp_path / "Takeout" / "My Activity" / "Gemini Apps"
+    gem.mkdir(parents=True)
+    (gem / "MyActivity.json").write_text(json.dumps(ENTRIES))
+    monkeypatch.chdir(gem)
+    assert importers.detect(".").name == "gemini"
+    (gem / "sub").mkdir()
+    monkeypatch.chdir(gem / "sub")
+    assert importers.detect("..").name == "gemini"

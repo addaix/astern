@@ -15,6 +15,7 @@ newest export any of them finds.
 
 from __future__ import annotations
 
+import os
 import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -98,7 +99,8 @@ def _inside(f: Path, p: Path) -> str:
     ...         Path("/home/gemini-notes/Takeout"))
     'Takeout/My Activity/Chrome/MyActivity.json'
     """
-    return f.relative_to(p.parent).as_posix()
+    p = Path(os.path.abspath(p))  # "." or "..": its own name, a symlink's as given
+    return Path(os.path.abspath(f)).relative_to(p.parent).as_posix()
 
 
 def _is_gemini(p: Path) -> bool:

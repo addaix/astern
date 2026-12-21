@@ -29,8 +29,8 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   next ``sync`` and the recall index at the next ``index``.
 - **Known limits of re-importing** (nothing in an export says how new it is, so these
   cannot be told apart from an older export's import): a session whose last turn was
-  deleted ends after the newer export's last activity and is kept as it was
-  (``kept_newer``) until a later export has activity after it; a session that straddles
+  deleted is kept as it was (``kept_newer``) when that turn was the newer export's latest
+  activity, until a later export has activity after it; a session that straddles
   the export's start (its first turn aged out) is retired whole, so its aged-out turns
   move to ``retired/`` with it rather than staying searchable; and re-importing an
   older export after a newer one can put a turn in two sessions or bring back an
