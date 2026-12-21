@@ -337,7 +337,9 @@ def test_imported_homes_are_discovered_by_default(tmp_path, monkeypatch):
     assert "gemini" in names
 
 
-def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, monkeypatch):
+def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(
+    tmp_path, monkeypatch
+):
     """astern#102: a retired session leaves the store, so ``recall`` stops finding it."""
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("ASTERN_HOME", raising=False)
@@ -362,7 +364,9 @@ def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, 
     tools.sync([str(tmp_path / ".claude")], offline=True)
     (local / "loc.jsonl").unlink()
 
-    _ingest(tmp_path, [a, b, c], home, "t2.zip")  # one session now: the T1040 one is retired
+    _ingest(
+        tmp_path, [a, b, c], home, "t2.zip"
+    )  # one session now: the T1040 one is retired
     second = tools.sync(str(home), offline=True)
     (gone,) = before - set(store.sessions)
     assert second["dropped"] == [gone]
@@ -370,7 +374,9 @@ def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, 
     assert not [k for k in store.findings if k.rpartition("/")[2] == gone]
     # its turn is in the regrouped session now, once, not also in the retired one
     assert json.dumps([store.turns[s] for s in store.turns]).count("secret c") == 1
-    assert tools.sync([str(tmp_path / ".claude"), str(home)], offline=True)["dropped"] == []
+    assert (
+        tools.sync([str(tmp_path / ".claude"), str(home)], offline=True)["dropped"] == []
+    )
     assert "loc" in store.sessions
 
 
@@ -391,11 +397,15 @@ def test_a_session_whose_stored_path_went_stale_is_not_dropped(tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)  # Windows renames no folder that is a working directory
     (tmp_path / "old").rename(tmp_path / "new")
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "new"))
-    out = tools.sync(str(tmp_path / "new" / "homes" / "gemini"), offline=True, since_days=1)
+    out = tools.sync(
+        str(tmp_path / "new" / "homes" / "gemini"), offline=True, since_days=1
+    )
     assert out["dropped"] == [] and len(tools.mk_store(None).sessions) == 2
 
 
-def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_path, monkeypatch):
+def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(
+    tmp_path, monkeypatch
+):
     monkeypatch.delenv("ASTERN_HOME", raising=False)
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
     one, two = (tmp_path / "data" / "homes" / n for n in ("gemini", "gemini-2"))
@@ -404,13 +414,22 @@ def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_pa
     tools.sync(str(two), offline=True)
     store = tools.mk_store(None)
     sid = min(store.sessions)
-    store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}, "error": "bad JSON: goal: plan a trip"}
+    store.judgments[f"synopsis/{sid}/0"] = {
+        "text": "goal: plan a trip",
+        "data": {"goal": "trip"},
+        "usage": {"output_tokens": 3},
+        "error": "bad JSON: goal: plan a trip",
+    }
     (next(two.rglob(f"{sid}.jsonl"))).unlink()
     assert tools.sync(str(two), offline=True)["dropped"] == []  # gemini still holds it
     (next(one.rglob(f"{sid}.jsonl"))).unlink()
     assert tools.sync(str(two), offline=True)["dropped"] == [sid]
     kept = store.judgments[f"synopsis/{sid}/0"]
-    assert kept["usage"] == {"output_tokens": 3} and not kept["text"] and kept["data"] is None
+    assert (
+        kept["usage"] == {"output_tokens": 3}
+        and not kept["text"]
+        and kept["data"] is None
+    )
     assert kept["error"] == "dropped"
 
 
@@ -455,11 +474,15 @@ def test_a_home_that_cannot_be_listed_drops_nothing(tmp_path, monkeypatch):
     assert tools.sync(str(home), offline=True)["dropped"] == []
     monkeypatch.undo()
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
-    assert tools.sync(str(home), offline=True)["dropped"] == []  # lists empty: nothing either
+    assert (
+        tools.sync(str(home), offline=True)["dropped"] == []
+    )  # lists empty: nothing either
     assert len(tools.mk_store(None).sessions) == 2
 
 
-def test_a_copy_in_a_home_found_only_through_the_ledger_keeps_the_session(tmp_path, monkeypatch):
+def test_a_copy_in_a_home_found_only_through_the_ledger_keeps_the_session(
+    tmp_path, monkeypatch
+):
     """The same export also imported with dest= outside the data dir, which the store knows
     from a session only it holds (review round 3)."""
     monkeypatch.delenv("ASTERN_HOME", raising=False)
@@ -505,7 +528,12 @@ def test_a_stale_entry_under_a_deleted_home_does_not_stop_pruning(tmp_path, monk
     _two_sessions(tmp_path, home)
     tools.sync(str(home), offline=True)
     store = tools.mk_store(None)
-    store.ledger["old"] = {"source": {"path": str(tmp_path / "gone" / "projects" / "p" / "old.jsonl"), "home": "gone"}}
+    store.ledger["old"] = {
+        "source": {
+            "path": str(tmp_path / "gone" / "projects" / "p" / "old.jsonl"),
+            "home": "gone",
+        }
+    }
     store.ledger["odd"] = {"source": {"path": 123, "home": "gemini"}}
     sid = min(store.sessions)
     next(home.rglob(f"{sid}.jsonl")).unlink()
