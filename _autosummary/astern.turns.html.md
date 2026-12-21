@@ -95,7 +95,7 @@ blob can’t blow up the store.
 
 Session-level records that are worth keeping as metadata, keyed by their type.
 
-### astern.turns.TURNS_VERSION *= 3*
+### astern.turns.TURNS_VERSION *= 4*
 
 The shape of the turns [`iter_turns()`](#astern.turns.iter_turns) extracts. Raise it when a field is added that
 lenses read (2: `injected`): `astern sync` then re-reads every transcript once, even
@@ -124,10 +124,12 @@ Two sources, keyed by the spawning `tool_use_id`: an Agent tool result’s
 and a `<task-notification>` (a background run’s totals, arriving later, as a user
 line or, mid-turn, as a queued-command attachment; the copies are merged; a run
 continued by `SendMessage` notifies again under the same `task-id`, which is the
-agent id). Only notes with a `<usage>` block or a tool-use id are kept (a note
-with neither, such as a killed continuation’s, is dropped; a background shell’s
-note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
-read from a `<result>`, which may quote these very tags. The token figure is Claude Code’s own (`totalTokens` /
+agent id). A note is a subagent’s when it carries a `<usage>` block, or when its
+tool-use id is an Agent call of this transcript or its task id an agent this
+transcript launched (a killed continuation has neither usage nor tool-use id, and its
+status is still recorded); a background shell’s or monitor’s note is none of these,
+and is dropped. Tags are read only outside a note’s `<result>`
+(`_notifications()`). The token figure is Claude Code’s own (`totalTokens` /
 `subagent_tokens`): the size of the run’s *last* API call, its final context, not
 what the run spent, which only the subagent’s own transcript can say.
 
@@ -135,8 +137,11 @@ what the run spent, which only the subagent’s own transcript can say.
 >>> note = ("<task-notification><task-id>a1</task-id><tool-use-id>t9</tool-use-id>"
 ...   "<status>completed</status><usage><subagent_tokens>120</subagent_tokens>"
 ...   "<tool_uses>3</tool_uses><duration_ms>4000</duration_ms></usage></task-notification>")
+>>> shell = ("<task-notification><task-id>b7</task-id><tool-use-id>t5</tool-use-id>"
+...   "<status>completed</status></task-notification>")
 >>> recs = [{"type": "queue-operation", "operation": "enqueue", "content": note},
-...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}}]
+...         {"type": "attachment", "attachment": {"type": "queued_command", "prompt": note}},
+...         {"type": "user", "message": {"content": shell}}]
 >>> [(r["tool_use_id"], r["final_context_tokens"]) for r in agent_results(recs)]
 [('t9', 120)]
 ```

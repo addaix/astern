@@ -290,7 +290,7 @@ blob can’t blow up the store.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.turns.TURNS_VERSION">
-<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">TURNS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.TURNS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.TURNS_VERSION'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.turns.</span></span><span class="sig-name descname"><span class="pre">TURNS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.turns.TURNS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.turns.TURNS_VERSION'">¶</a></dt>
 <dd><p>The shape of the turns <a class="reference internal" href="#astern.turns.iter_turns" title="astern.turns.iter_turns"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_turns()</span></code></a> extracts. Raise it when a field is added that
 lenses read (2: <code class="docutils literal notranslate"><span class="pre">injected</span></code>): <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span></code> then re-reads every transcript once, even
 unchanged ones, so stored turns gain the field. Re-reading itself costs no tokens (<code class="docutils literal notranslate"><span class="pre">sync</span></code>
@@ -320,19 +320,24 @@ so it carries the human’s words, not tooling noise.</p>
 and a <code class="docutils literal notranslate"><span class="pre">&lt;task-notification&gt;</span></code> (a background run’s totals, arriving later, as a user
 line or, mid-turn, as a queued-command attachment; the copies are merged; a run
 continued by <code class="docutils literal notranslate"><span class="pre">SendMessage</span></code> notifies again under the same <code class="docutils literal notranslate"><span class="pre">task-id</span></code>, which is the
-agent id). Only notes with a <code class="docutils literal notranslate"><span class="pre">&lt;usage&gt;</span></code> block or a tool-use id are kept (a note
-with neither, such as a killed continuation’s, is dropped; a background shell’s
-note has a tool-use id, so it is kept, though it joins no spawn), and nothing is
-read from a <code class="docutils literal notranslate"><span class="pre">&lt;result&gt;</span></code>, which may quote these very tags. The token figure is Claude Code’s own (<code class="docutils literal notranslate"><span class="pre">totalTokens</span></code> /
+agent id). A note is a subagent’s when it carries a <code class="docutils literal notranslate"><span class="pre">&lt;usage&gt;</span></code> block, or when its
+tool-use id is an Agent call of this transcript or its task id an agent this
+transcript launched (a killed continuation has neither usage nor tool-use id, and its
+status is still recorded); a background shell’s or monitor’s note is none of these,
+and is dropped. Tags are read only outside a note’s <code class="docutils literal notranslate"><span class="pre">&lt;result&gt;</span></code>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">_notifications()</span></code>). The token figure is Claude Code’s own (<code class="docutils literal notranslate"><span class="pre">totalTokens</span></code> /
 <code class="docutils literal notranslate"><span class="pre">subagent_tokens</span></code>): the size of the run’s <em>last</em> API call, its final context, not
 what the run spent, which only the subagent’s own transcript can say.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">note</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"&lt;task-notification&gt;&lt;task-id&gt;a1&lt;/task-id&gt;&lt;tool-use-id&gt;t9&lt;/tool-use-id&gt;"</span>
 </span><span id="line-2"><span class="gp">... </span>  <span class="s2">"&lt;status&gt;completed&lt;/status&gt;&lt;usage&gt;&lt;subagent_tokens&gt;120&lt;/subagent_tokens&gt;"</span>
 </span><span id="line-3"><span class="gp">... </span>  <span class="s2">"&lt;tool_uses&gt;3&lt;/tool_uses&gt;&lt;duration_ms&gt;4000&lt;/duration_ms&gt;&lt;/usage&gt;&lt;/task-notification&gt;"</span><span class="p">)</span>
-</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">recs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"queue-operation"</span><span class="p">,</span> <span class="s2">"operation"</span><span class="p">:</span> <span class="s2">"enqueue"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">note</span><span class="p">},</span>
-</span><span id="line-5"><span class="gp">... </span>        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"attachment"</span><span class="p">,</span> <span class="s2">"attachment"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"queued_command"</span><span class="p">,</span> <span class="s2">"prompt"</span><span class="p">:</span> <span class="n">note</span><span class="p">}}]</span>
-</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"tool_use_id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"final_context_tokens"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">agent_results</span><span class="p">(</span><span class="n">recs</span><span class="p">)]</span>
-</span><span id="line-7"><span class="go">[('t9', 120)]</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">shell</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"&lt;task-notification&gt;&lt;task-id&gt;b7&lt;/task-id&gt;&lt;tool-use-id&gt;t5&lt;/tool-use-id&gt;"</span>
+</span><span id="line-5"><span class="gp">... </span>  <span class="s2">"&lt;status&gt;completed&lt;/status&gt;&lt;/task-notification&gt;"</span><span class="p">)</span>
+</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="n">recs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"queue-operation"</span><span class="p">,</span> <span class="s2">"operation"</span><span class="p">:</span> <span class="s2">"enqueue"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">note</span><span class="p">},</span>
+</span><span id="line-7"><span class="gp">... </span>        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"attachment"</span><span class="p">,</span> <span class="s2">"attachment"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"queued_command"</span><span class="p">,</span> <span class="s2">"prompt"</span><span class="p">:</span> <span class="n">note</span><span class="p">}},</span>
+</span><span id="line-8"><span class="gp">... </span>        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"content"</span><span class="p">:</span> <span class="n">shell</span><span class="p">}}]</span>
+</span><span id="line-9"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"tool_use_id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"final_context_tokens"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">agent_results</span><span class="p">(</span><span class="n">recs</span><span class="p">)]</span>
+</span><span id="line-10"><span class="go">[('t9', 120)]</span>
 </span></code></pre></div>
 </div>
 <dl class="field-list simple">
@@ -516,7 +521,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=6799126d"></script>
+<script src="../_static/documentation_options.js?v=4d22d5b7"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
