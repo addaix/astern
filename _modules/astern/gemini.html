@@ -218,8 +218,8 @@
 </span><span id="line-25"><span class="sd">- **One Google account per home.** Takeout says nothing of the account, so a second</span>
 </span><span id="line-26"><span class="sd">  account's export would read as replacing the first's sessions: import it into its</span>
 </span><span id="line-27"><span class="sd">  own home (``dest=``). Sessions that only an older export holds stay in the home</span>
-</span><span id="line-28"><span class="sd">  (auto-deleted activity is not removed), and so do the stored records and the recall</span>
-</span><span id="line-29"><span class="sd">  index of a retired session until they are rebuilt.</span>
+</span><span id="line-28"><span class="sd">  (auto-deleted activity is not removed). A retired session leaves the store at the</span>
+</span><span id="line-29"><span class="sd">  next ``sync`` and the recall index at the next ``index``.</span>
 </span><span id="line-30">
 </span><span id="line-31"><span class="sd">Not this: scraping gemini.google.com, its cookies or internal endpoints.</span>
 </span><span id="line-32">
@@ -687,7 +687,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=c3e19674"></script>
+    <script src="../../_static/documentation_options.js?v=6799126d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

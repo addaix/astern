@@ -171,8 +171,8 @@ touched, and a session a newer export wrote is never downgraded by an older one.
 <li><p><strong>One Google account per home.</strong> Takeout says nothing of the account, so a second
 account’s export would read as replacing the first’s sessions: import it into its
 own home (<code class="docutils literal notranslate"><span class="pre">dest=</span></code>). Sessions that only an older export holds stay in the home
-(auto-deleted activity is not removed), and so do the stored records and the recall
-index of a retired session until they are rebuilt.</p></li>
+(auto-deleted activity is not removed). A retired session leaves the store at the
+next <code class="docutils literal notranslate"><span class="pre">sync</span></code> and the recall index at the next <code class="docutils literal notranslate"><span class="pre">index</span></code>.</p></li>
 </ul>
 <p>Not this: scraping gemini.google.com, its cookies or internal endpoints.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">entries</span> <span class="o">=</span> <span class="p">[</span>
@@ -421,7 +421,7 @@ oldest first, each in the shape <a class="reference internal" href="astern.claud
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=c3e19674"></script>
+<script src="../_static/documentation_options.js?v=6799126d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

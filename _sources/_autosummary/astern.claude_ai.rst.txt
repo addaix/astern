@@ -22,6 +22,7 @@ astern.claude\_ai
       find_exports
       home
       ingest
+      is_imported_home
       read_conversations
       read_manifest
    

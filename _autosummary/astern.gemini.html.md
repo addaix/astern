@@ -27,8 +27,8 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
 - **One Google account per home.** Takeout says nothing of the account, so a second
   account’s export would read as replacing the first’s sessions: import it into its
   own home (`dest=`). Sessions that only an older export holds stay in the home
-  (auto-deleted activity is not removed), and so do the stored records and the recall
-  index of a retired session until they are rebuilt.
+  (auto-deleted activity is not removed). A retired session leaves the store at the
+  next `sync` and the recall index at the next `index`.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 

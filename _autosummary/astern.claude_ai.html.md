@@ -46,14 +46,15 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 
 ### Functions
 
-| [`conversation_records`](#astern.claude_ai.conversation_records)(conv, \*[, href, meta_type])   | One conversation as Claude Code-shaped transcript records.                                                           |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`default_dest`](#astern.claude_ai.default_dest)()                                      | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                       |
-| [`find_exports`](#astern.claude_ai.find_exports)([folder])                              | Export archives (`data-*.zip`) in `folder`, newest first.                                                            |
-| [`home`](#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested. |
-| [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
-| [`read_conversations`](#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
-| [`read_manifest`](#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                     |
+| [`conversation_records`](#astern.claude_ai.conversation_records)(conv, \*[, href, meta_type])   | One conversation as Claude Code-shaped transcript records.                                                                                                                                                                                                                                    |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_dest`](#astern.claude_ai.default_dest)()                                      | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                                                                                                                |
+| [`find_exports`](#astern.claude_ai.find_exports)([folder])                              | Export archives (`data-*.zip`) in `folder`, newest first.                                                                                                                                                                                                                                     |
+| [`home`](#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested.                                                                                                                                                                          |
+| [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                                                                                                                                                                                                        |
+| [`is_imported_home`](#astern.claude_ai.is_imported_home)(home)                              | `home` was written by an importer ([`ingest()`](#astern.claude_ai.ingest) keeps its manifest there), so its files are the only copy of the chats it holds: a session no imported home holds any more is gone from the source (retired by a re-import, or removed by hand). |
+| [`read_conversations`](#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
+| [`read_manifest`](#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -119,6 +120,15 @@ between imports passes one). Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.claude_ai.is_imported_home(home)
+
+`home` was written by an importer ([`ingest()`](#astern.claude_ai.ingest) keeps its manifest there), so its
+files are the only copy of the chats it holds: a session no imported home holds any
+more is gone from the source (retired by a re-import, or removed by hand).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### astern.claude_ai.read_conversations(export)
 

@@ -1,4 +1,4 @@
-> built 2026-12-21 13:46 UTC from a845257 (main) · astern 0.0.58. Details: build_info.json
+> built 2026-12-21 14:44 UTC from 6625621 (main) · astern 0.0.59. Details: build_info.json
 
 # index.html.md
 
@@ -457,14 +457,15 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 
 ### Functions
 
-| [`conversation_records`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.conversation_records)(conv, \*[, href, meta_type])   | One conversation as Claude Code-shaped transcript records.                                                           |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`default_dest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.default_dest)()                                      | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                       |
-| [`find_exports`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.find_exports)([folder])                              | Export archives (`data-*.zip`) in `folder`, newest first.                                                            |
-| [`home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) if an export was ingested. |
-| [`ingest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                               |
-| [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                 |
-| [`read_manifest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                     |
+| [`conversation_records`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.conversation_records)(conv, \*[, href, meta_type])   | One conversation as Claude Code-shaped transcript records.                                                                                                                                                                                                                                    |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_dest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.default_dest)()                                      | `<data_dir>/homes/claude-ai`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                                                                                                                |
+| [`find_exports`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.find_exports)([folder])                              | Export archives (`data-*.zip`) in `folder`, newest first.                                                                                                                                                                                                                                     |
+| [`home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) if an export was ingested.                                                                                                                                                                          |
+| [`ingest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                                                                                                                                                                                                        |
+| [`is_imported_home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.is_imported_home)(home)                              | `home` was written by an importer ([`ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest) keeps its manifest there), so its files are the only copy of the chats it holds: a session no imported home holds any more is gone from the source (retired by a re-import, or removed by hand). |
+| [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
+| [`read_manifest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -530,6 +531,15 @@ between imports passes one). Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.claude_ai.is_imported_home(home)
+
+`home` was written by an importer ([`ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest) keeps its manifest there), so its
+files are the only copy of the chats it holds: a session no imported home holds any
+more is gone from the source (retired by a re-import, or removed by hand).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### astern.claude_ai.read_conversations(export)
 
@@ -1086,8 +1096,8 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
 - **One Google account per home.** Takeout says nothing of the account, so a second
   account’s export would read as replacing the first’s sessions: import it into its
   own home (`dest=`). Sessions that only an older export holds stay in the home
-  (auto-deleted activity is not removed), and so do the stored records and the recall
-  index of a retired session until they are rebuilt.
+  (auto-deleted activity is not removed). A retired session leaves the store at the
+  next `sync` and the recall index at the next `index`.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
@@ -4878,7 +4888,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 13:46 UTC** from commit a845257 on branch main, for **astern 0.0.58** (from pyproject.toml).
+This documentation was built on **2026-12-21 14:44 UTC** from commit 6625621 on branch main, for **astern 0.0.59** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4887,7 +4897,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a84525704725b8bb73d1882fad673f76882b9c02 |
+| Commit              | 66256213e9625e888390b6443427e5d49c31a1dc |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4898,9 +4908,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50814100728                                                                   |
+| Run          | 50825031216                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a84525704725b8bb73d1882fad673f76882b9c02 (in the history of the built commit) |
+| Event commit | 66256213e9625e888390b6443427e5d49c31a1dc (in the history of the built commit) |
 
 ## Tools
 
@@ -4925,13 +4935,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.58, the same as the documented version.
+Latest release: 0.0.59, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout a84525704725b8bb73d1882fad673f76882b9c02
+git checkout 66256213e9625e888390b6443427e5d49c31a1dc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
