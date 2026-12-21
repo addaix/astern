@@ -560,8 +560,9 @@ def _findings_by_session(
             and project not in (s.get("project_slug") or "")
         ):
             continue
-        if cutoff is not None:
-            ts = _parse_ts(s.get("ended_at") or "")
+        if cutoff is not None:  # a subagent goes with its session: one family, one cut
+            root = store.sessions.get(s.get("parent_id") or "") or s
+            ts = _parse_ts(root.get("ended_at") or s.get("ended_at") or "")
             if ts is not None and ts < cutoff:
                 continue
         key = f"{lens_name}/{sid}"

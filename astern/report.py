@@ -391,6 +391,12 @@ def _transcript_tokens(store: Store, agent_id: str) -> tuple[int, int] | None:
     return None
 
 
+def _figures_key(r: dict[str, Any]) -> tuple:
+    """What tells one notified run from another: the agent, the spawn and its figures."""
+    return tuple(r.get(k) for k in ("agent_id", "tool_use_id", "status",
+                                    "final_context_tokens", "tool_uses", "duration_ms"))  # fmt: skip
+
+
 def _median(xs: list[float]) -> float | None:
     return statistics.median(xs) if xs else None
 
@@ -440,11 +446,20 @@ def _use_report(
             tool_loads[name] += int(n.get("tool") or 0)
             command_runs[name] += int(n.get("command") or 0)
             sessions_of.setdefault(name, set()).add(root)
+        # the notes the spawning transcript already gave, so a run is never counted twice
+        here = {
+            _figures_key(r)
+            for r in (store.sessions.get(sid) or {}).get("agent_results") or []
+            if r.get("source") == "notification"
+        }
         for sp in ev.get("spawns") or []:
             sp = {**sp}
-            if not sp.get("runs") and sp.get("agent_id"):
+            if sp.get("agent_id") and sid != root:
+                # a run's note can reach only the top-level transcript (a nested spawn's,
+                # or a continuation's): add those the subagent's own copy lacks
                 for r in notes.get(root, {}).get(sp["agent_id"], []):
-                    merge_result(sp, r)
+                    if _figures_key(r) not in here:
+                        merge_result(sp, r)
             spawns_of.setdefault(root, []).append(sp)
     for root, spawns in spawns_of.items():
         spent = [_transcript_tokens(store, sp.get("agent_id") or "") for sp in spawns]
