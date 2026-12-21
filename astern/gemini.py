@@ -27,6 +27,15 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   own home (``dest=``). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next ``sync`` and the recall index at the next ``index``.
+- **Known limits of re-importing** (nothing in an export says how new it is, so these
+  cannot be told apart from an older export's import): a session whose last turn was
+  deleted ends after the newer export's last activity and is kept as it was
+  (``kept_newer``) until a later export has activity after it; a session that straddles
+  the export's start (its first turn aged out) is retired whole, so its aged-out turns
+  move to ``retired/`` with it rather than staying searchable; and re-importing an
+  older export after a newer one can put a turn in two sessions or bring back an
+  answer as the older export had it, inside the older export's span. Import exports
+  oldest first.
 
 Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
@@ -376,7 +385,9 @@ def _not_newer(
     grouped: list[dict[str, Any]], manifest: dict[str, str]
 ) -> list[dict[str, Any]]:
     """The sessions to write: one a newer export already wrote with turns after this
-    export's end is left as it is (an older export never downgrades a session)."""
+    export's end is left as it is (an older export never downgrades a session). A
+    session whose last turn the newer export deleted looks the same, and is kept too
+    (see the module's known limits)."""
     _, hi = _span(grouped)
     if hi is None:
         return grouped
@@ -392,7 +403,8 @@ def _replaced_within(grouped: list[dict[str, Any]]):
     """``retire(uuid, old_stamp)``: an earlier session this export no longer produces
     is retired when its time span overlaps the export's (the export covers that time,
     so its turns now live in other sessions, or were deleted). Sessions outside the
-    export's span, older or newer, are left alone.
+    export's span, older or newer, are left alone. One that straddles the export's start
+    is retired whole, its aged-out turns with it (see the module's known limits).
 
     >>> retire = _replaced_within([{"created_at": "2026-11-01T10:00:00Z",
     ...                             "updated_at": "2026-11-01T12:00:00Z"}])
