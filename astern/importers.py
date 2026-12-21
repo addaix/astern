@@ -15,6 +15,7 @@ newest export any of them finds.
 
 from __future__ import annotations
 
+import os
 import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -90,11 +91,21 @@ def _is_gemini_path(n: str) -> bool:
     )
 
 
+def _inside(f: Path, p: Path) -> str:
+    """*f*'s path from *p*'s parent: the export folder's own name and what is under it,
+    never the folders above it (an ancestor named "gemini" says nothing of the export).
+
+    >>> _inside(Path("/home/gemini-notes/Takeout/My Activity/Chrome/MyActivity.json"),
+    ...         Path("/home/gemini-notes/Takeout"))
+    'Takeout/My Activity/Chrome/MyActivity.json'
+    """
+    p = Path(os.path.abspath(p))  # "." or "..": its own name, a symlink's as given
+    return Path(os.path.abspath(f)).relative_to(p.parent).as_posix()
+
+
 def _is_gemini(p: Path) -> bool:
     if p.is_dir():
-        return any(
-            _is_gemini_path(f.resolve().as_posix()) for f in p.rglob("MyActivity.json")
-        )
+        return any(_is_gemini_path(_inside(f, p)) for f in p.rglob("MyActivity.json"))
     if p.suffix == ".zip":
         return gemini._is_export(_zip_names(p))
     return p.name == "MyActivity.json"
@@ -138,9 +149,7 @@ def detect(export: str | Path, *, importers: Sequence[Importer] = IMPORTERS) -> 
         if i.is_export(p):
             return i
     names = (
-        [f.resolve().as_posix() for f in p.rglob("MyActivity.html")]
-        if p.is_dir()
-        else _names(p)
+        [_inside(f, p) for f in p.rglob("MyActivity.html")] if p.is_dir() else _names(p)
     )
     if gemini.html_only(names):
         raise ValueError(f"{p}: {gemini.HTML_HINT}")

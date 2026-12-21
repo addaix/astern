@@ -538,3 +538,26 @@ def test_a_stale_entry_under_a_deleted_home_does_not_stop_pruning(tmp_path, monk
     sid = min(store.sessions)
     next(home.rglob(f"{sid}.jsonl")).unlink()
     assert tools.sync(str(home), offline=True)["dropped"] == [sid]
+
+
+def test_an_ancestor_folder_named_gemini_does_not_make_a_takeout_gemini(tmp_path):
+    root = tmp_path / "gemini-notes" / "bard-stuff"
+    yt = root / "Takeout" / "My Activity" / "YouTube"
+    yt.mkdir(parents=True)
+    (yt / "MyActivity.json").write_text("[]")
+    with pytest.raises(ValueError, match="not an export"):
+        importers.detect(root / "Takeout")
+    (yt / "MyActivity.html").write_text("<html></html>")
+    with pytest.raises(ValueError, match="not an export"):  # no Gemini HTML hint either
+        importers.detect(root / "Takeout")
+
+
+def test_a_relative_dot_inside_the_gemini_folder_is_still_gemini(tmp_path, monkeypatch):
+    gem = tmp_path / "Takeout" / "My Activity" / "Gemini Apps"
+    gem.mkdir(parents=True)
+    (gem / "MyActivity.json").write_text(json.dumps(ENTRIES))
+    monkeypatch.chdir(gem)
+    assert importers.detect(".").name == "gemini"
+    (gem / "sub").mkdir()
+    monkeypatch.chdir(gem / "sub")
+    assert importers.detect("..").name == "gemini"
