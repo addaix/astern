@@ -403,7 +403,7 @@ def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_pa
     _two_sessions(tmp_path, two)
     tools.sync(str(two), offline=True)
     store = tools.mk_store(None)
-    sid = sorted(store.sessions)[0]
+    sid = min(store.sessions)
     store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}}
     (next(two.rglob(f"{sid}.jsonl"))).unlink()
     assert tools.sync(str(two), offline=True)["dropped"] == []  # gemini still holds it
