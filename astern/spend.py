@@ -297,7 +297,7 @@ def _levels_for(section: Mapping[str, Any], scope: str, project: str) -> dict[st
 
 
 def _when(ts: str | None) -> datetime | None:
-    if not ts:
+    if not ts or not isinstance(ts, str):
         return None
     try:
         d = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
@@ -327,9 +327,15 @@ class _Tally:
         self.project = ""
 
     def add(self, turn: Mapping[str, Any]) -> None:
-        usage = turn.get("usage") or {}
-        model = turn_model(turn)
-        n = sum(int(usage.get(k) or 0) for k in self.keys)
+        usage = turn.get("usage")
+        usage = usage if isinstance(usage, Mapping) else {}
+        models = turn.get("models")
+        model = (
+            str(turn_model(turn))
+            if isinstance(models, (list, tuple, type(None)))
+            else "unknown"
+        )
+        n = sum(_count(usage.get(k)) for k in self.keys)
         if n:
             self.tokens += n
             self.by_model[model] += n
@@ -339,7 +345,7 @@ class _Tally:
                 self.unpriced.add(model)
             return
         # cost prices every kind the price names, whatever ``token_keys`` counts
-        self.cost += sum(int(usage.get(k) or 0) * float(v) for k, v in price.items())
+        self.cost += sum(_count(usage.get(k)) * float(v) for k, v in price.items())
 
     def figures(self) -> dict[str, Any]:
         return {
@@ -348,6 +354,42 @@ class _Tally:
             "tokens_by_model": dict(sorted(self.by_model.items())),
             "unpriced_models": sorted(self.unpriced),
         }
+
+
+#: A stored token count above this is damage, not use, and counts as 0 (a far larger one
+#: would not even convert to a float for the cost).
+MAX_TOKEN_COUNT = 10**15
+#: What a store read raises for an entry it cannot give back: dol reports a file it cannot
+#: decode, a directory or an unreadable file as a ``KeyError``, bad JSON as a ``ValueError``.
+_UNREADABLE = (ValueError, KeyError, OSError)
+
+
+def _count(v: Any) -> int:
+    """A token count as stored, or 0 for one that is not a plausible number (damage)."""
+    if isinstance(v, bool):
+        return 0
+    try:
+        n = int(v or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return n if 0 <= n <= MAX_TOKEN_COUNT else 0
+
+
+def _turns_of(store: Store, sid: str, unreadable: list[str] | None) -> list[Mapping]:
+    """The session's turns that are objects; a damaged list or entry is noted in
+    ``unreadable`` (``turns/<id>``) and left out, so one bad file cannot stop the check."""
+    try:
+        turns = (store.turns[sid] or ()) if sid in store.turns else ()
+    except _UNREADABLE:  # not valid JSON, not decodable, not a file
+        turns = None
+    if not isinstance(turns, (list, tuple)):
+        if unreadable is not None:
+            unreadable.append(f"turns/{sid}")
+        return []
+    good = [t for t in turns if isinstance(t, Mapping)]
+    if len(good) != len(turns) and unreadable is not None:
+        unreadable.append(f"turns/{sid}")
+    return good
 
 
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
@@ -360,11 +402,13 @@ def _root(sid: str, parents: Mapping[str, str | None]) -> str:
     return sid
 
 
-def _last_active(store: Store, sid: str, meta: Mapping[str, Any]) -> datetime | None:
+def _last_active(
+    store: Store, sid: str, meta: Mapping[str, Any], unreadable: list[str] | None = None
+) -> datetime | None:
     when = _when(meta.get("ended_at")) or _when(meta.get("started_at"))
     if when is not None:
         return when
-    stamps = [_when(t.get("timestamp")) for t in store.turns.get(sid, ()) or ()]
+    stamps = [_when(t.get("timestamp")) for t in _turns_of(store, sid, unreadable)]
     return max((w for w in stamps if w is not None), default=None)
 
 
@@ -382,22 +426,33 @@ def totals(
     ``session``: each top-level session that it or any of its subagents was active in
     since ``since``, with its *whole* total (subagents included). ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a
-    back-dated check), not after it. A session whose stored meta is not a mapping is
-    left out and its id appended to ``unreadable``.
+    back-dated check), not after it. A session whose stored meta is not a readable
+    mapping is left out, a parent id that is not a string is read as none, and a damaged
+    turn list or turn is left out: each noted in ``unreadable``.
     """
     prices = prices or {}
     metas = {}
     for sid in store.sessions:
-        m = store.sessions[sid]
+        try:
+            m = store.sessions[sid]
+        except _UNREADABLE:  # not valid JSON, not decodable, not a file
+            m = None
         if isinstance(m, Mapping):
             metas[sid] = m
         elif unreadable is not None:
             unreadable.append(f"sessions/{sid}")
-    parents = {sid: m.get("parent_id") for sid, m in metas.items()}
+    parents = {}
+    for sid, m in metas.items():
+        parent = m.get("parent_id")
+        if parent is not None and not isinstance(parent, str):
+            if unreadable is not None:
+                unreadable.append(f"sessions/{sid}")
+            parent = None
+        parents[sid] = parent
     roots = {sid: _root(sid, parents) for sid in metas}
     recent = set()
     for sid, m in metas.items():
-        when = _last_active(store, sid, m)
+        when = _last_active(store, sid, m, unreadable)
         if when is not None and when >= since:
             recent.add(roots[sid])
     sessions: dict[str, _Tally] = {}
@@ -408,10 +463,11 @@ def totals(
         project = (
             (metas.get(root) or {}).get("project") or metas[sid].get("project") or ""
         )
+        project = project if isinstance(project, str) else str(project)
         tally = sessions.setdefault(root, _Tally(token_keys, prices))
         tally.project = tally.project or project
         ptally = projects.setdefault(project, _Tally(token_keys, prices))
-        for turn in store.turns.get(sid, ()) or ():
+        for turn in _turns_of(store, sid, unreadable):
             tally.add(turn)
             when = _when(turn.get("timestamp"))
             if when is not None and when >= since and (until is None or when <= until):
@@ -561,7 +617,12 @@ def check(
     if not configured(section):
         if given and not dry_run:
             _clear_all(store)  # thresholds removed: a level they set no longer holds
-        return {"configured": False, "events": [], "at_level": []}
+        out = {"configured": False, "events": [], "at_level": []}
+        named = os.environ.get("ASTERN_SETTINGS")
+        if settings is None and named and not settings_path().exists():
+            # said, not raised: a scheduled run must still read the status
+            out["settings_missing"] = str(settings_path())
+        return out
     at = _when(now) if isinstance(now, str) else (now or datetime.now(timezone.utc))
     if at is None:
         raise ValueError(f"now: not an ISO time: {now!r}")

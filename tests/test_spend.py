@@ -475,3 +475,80 @@ def test_a_level_entry_that_is_not_json_is_reported_and_rewritten(store, tmp_pat
     out = sp.check(store=js, settings=cfg, now=NOW)
     assert out["unreadable"] and [e["id"] for e in out["events"]] == ["a"]
     assert sp.check(store=js, settings=cfg, now=NOW)["unreadable"] == []
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda st: st.turns.__setitem__("b", {"not": "a list"}),
+        lambda st: st.turns.__setitem__("b", ["a string turn", *st.turns["b"]]),
+        lambda st: st.sessions.__setitem__("b", {**st.sessions["b"], "parent_id": ["x"]}),
+        lambda st: st.turns.__setitem__(
+            "b",
+            [{**st.turns["b"][0], "usage": {"input_tokens": "lots"}, "models": {"m": 1}}],
+        ),
+        lambda st: st.turns.__setitem__("b", [{**st.turns["b"][0], "usage": "broken"}]),
+    ],
+)
+def test_malformed_turn_data_is_reported_not_fatal(store, damage):
+    damage(store)
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert [(e["id"], e["level"]) for e in out["events"]] == [("a", "warn")]
+
+
+def test_malformed_turns_are_named_in_unreadable(store):
+    store.turns["b"] = {"not": "a list"}
+    store.sessions["a-sub"] = {**store.sessions["a-sub"], "parent_id": 7}
+    out = sp.check(
+        store=store, settings={"project": {"warn": {"tokens": 10**9}}}, now=NOW
+    )
+    assert {"turns/b", "sessions/a-sub"} <= set(out["unreadable"])
+
+
+def test_a_named_settings_file_that_is_missing_is_said(store, monkeypatch, tmp_path):
+    monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "gone.json"))
+    out = sp.check(store=store)
+    assert out["configured"] is False and out["settings_missing"].endswith("gone.json")
+
+
+def test_store_entries_that_cannot_be_read_are_named(tmp_path):
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    for sid, n in (("a", 1100), ("b", 50), ("c", 10)):
+        st.sessions[sid] = {"project": "p", "started_at": ts, "ended_at": ts}
+        st.turns[sid] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": n}}]
+    files = {f.stem: f for f in (tmp_path / "st").rglob("*.json")}
+    sess = [f for f in (tmp_path / "st").rglob("b.json") if "sessions" in f.parts]
+    turns = [f for f in (tmp_path / "st").rglob("c.json") if "turns" in f.parts]
+    assert sess and turns and files
+    sess[0].write_bytes(b"\xff\xfe binary")
+    turns[0].write_bytes(b"\xff\xfe binary")
+    out = sp.check(store=st, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)
+    assert [e["id"] for e in out["events"]] == ["a"]
+    assert {"sessions/b", "turns/c"} <= set(out["unreadable"])
+
+
+def test_an_absurd_count_is_damage_not_spend(store):
+    store.turns["b"] = [{**store.turns["b"][0], "usage": {"input_tokens": 10**400}}]
+    cfg = {
+        "session": {"warn": {"tokens": 1000}},
+        "prices": {"claude-opus-x": {"input_tokens": 1}},
+    }
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert [e["id"] for e in out["events"]] == ["a"]
+
+
+def test_refresh_shows_a_missing_settings_file(tmp_path, monkeypatch):
+    from astern import refresh
+
+    monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "gone.json"))
+    monkeypatch.setattr(refresh, "_summarize", lambda s: {})
+    from astern import tools
+
+    monkeypatch.setattr(tools, "sync", lambda store=None: {})
+    monkeypatch.setattr(refresh, "status", lambda **kw: {})
+    out = refresh.refresh(store=MemoryStore(), index=False, spend=True, topics=False)
+    assert out["spend"]["settings_missing"].endswith("gone.json")
