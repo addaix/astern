@@ -215,7 +215,10 @@ explanation instead of a shrug, and a prediction says in its own output
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.EXACT_SLOPE_TOLERANCE" title="astern.estimate.EXACT_SLOPE_TOLERANCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXACT_SLOPE_TOLERANCE</span></code></a></p></td>
 <td><p>How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION" title="astern.estimate.SAME_SIZE_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></p></td>
+<td><p>View sizes closer than this fraction of the whole range of sizes lever as one size (<a class="reference internal" href="#astern.estimate.MAX_LEVERAGE" title="astern.estimate.MAX_LEVERAGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LEVERAGE</span></code></a>): two far views a few chars apart are one far place, not two.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
 <td><p>A <em>non-zero</em> cache read does not mean a retry.</p></td>
 </tr>
 </tbody>
@@ -294,6 +297,12 @@ but a line levered by a few far views.</p>
 <dd><p>What one tool-less <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> call costs before the view is added, and roughly
 how many input tokens a char of view buys (measured 2026-09-07 on haiku). Used
 only when nothing has been judged yet — a prior, replaced by the first real fit.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.estimate.SAME_SIZE_FRACTION">
+<span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">SAME_SIZE_FRACTION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.01</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.SAME_SIZE_FRACTION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.SAME_SIZE_FRACTION'">¶</a></dt>
+<dd><p>View sizes closer than this fraction of the whole range of sizes lever as one size
+(<a class="reference internal" href="#astern.estimate.MAX_LEVERAGE" title="astern.estimate.MAX_LEVERAGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LEVERAGE</span></code></a>): two far views a few chars apart are one far place, not two.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.T_CRIT_95">
@@ -396,6 +405,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 <li><a :data-current="activeSection === '#astern.estimate.MIN_SLOPE_T'" class="reference internal" href="#astern.estimate.MIN_SLOPE_T"><code class="docutils literal notranslate"><span class="pre">MIN_SLOPE_T</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR'" class="reference internal" href="#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR"><code class="docutils literal notranslate"><span class="pre">MIN_TOKENS_PER_VIEW_CHAR</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.PRIOR_INPUT_INTERCEPT'" class="reference internal" href="#astern.estimate.PRIOR_INPUT_INTERCEPT"><code class="docutils literal notranslate"><span class="pre">PRIOR_INPUT_INTERCEPT</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.estimate.SAME_SIZE_FRACTION'" class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION"><code class="docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.T_CRIT_95'" class="reference internal" href="#astern.estimate.T_CRIT_95"><code class="docutils literal notranslate"><span class="pre">T_CRIT_95</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.features'" class="reference internal" href="#astern.estimate.features"><code class="docutils literal notranslate"><span class="pre">features()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.fit'" class="reference internal" href="#astern.estimate.fit"><code class="docutils literal notranslate"><span class="pre">fit()</span></code></a></li>
@@ -414,7 +424,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=dea2dbc4"></script>
+<script src="../_static/documentation_options.js?v=7ada5fdd"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

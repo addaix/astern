@@ -59,6 +59,7 @@ Three decisions:
 | [`MIN_TOKENS_PER_VIEW_CHAR`](#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR) |                                                                                                                                                                                                                              |
 | [`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
 | [`EXACT_SLOPE_TOLERANCE`](#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
+| [`SAME_SIZE_FRACTION`](#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
 | [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
@@ -117,6 +118,11 @@ but a line levered by a few far views.
 What one tool-less `claude -p` call costs before the view is added, and roughly
 how many input tokens a char of view buys (measured 2026-09-07 on haiku). Used
 only when nothing has been judged yet — a prior, replaced by the first real fit.
+
+### astern.estimate.SAME_SIZE_FRACTION *= 0.01*
+
+View sizes closer than this fraction of the whole range of sizes lever as one size
+([`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.
 
 ### astern.estimate.T_CRIT_95 *= (12.71, 4.3, 3.18)*
 

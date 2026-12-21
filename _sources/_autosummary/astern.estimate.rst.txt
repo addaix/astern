@@ -15,6 +15,7 @@ astern.estimate
       MIN_TOKENS_PER_VIEW_CHAR
       MAX_LEVERAGE
       EXACT_SLOPE_TOLERANCE
+      SAME_SIZE_FRACTION
       FIXED_CACHE_TOKENS
    
    .. rubric:: Functions
