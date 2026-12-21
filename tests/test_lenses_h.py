@@ -266,3 +266,34 @@ def test_long_turn_uses_session_percentile_not_just_the_floor():
     assert ev["duration_ms"] == 200_000
     assert ev["threshold_ms"] > LONG_TURN_MS
     assert ev["session_median_ms"] == statistics.median(durations)
+
+
+def test_tooling_keys_subagents_by_type_never_by_prompt():
+    # astern#97: keyed by the prompt digest, every spawn was its own key and its prompt
+    # text sat in the finding
+    from astern.lenses import LENSES
+
+    records = [
+        user("u0", "review it", ts="t0"),
+        assistant(
+            "a0",
+            "m0",
+            blocks=[
+                tool_use(
+                    "t1", "Agent", {"prompt": "first prompt", "subagent_type": "Explore"}
+                ),
+                tool_use(
+                    "t2", "Agent", {"prompt": "second prompt", "subagent_type": "Explore"}
+                ),
+                tool_use("t3", "Task", {"prompt": "third prompt"}),
+            ],
+            ts="t1",
+        ),
+    ]
+    turns = list(iter_turns(records))
+    ev = tooling({"session_id": "s"}, turns)[0]["evidence"]
+    assert ev["subagents"] == {"Explore": 2, "general-purpose": 1}
+    assert not any(
+        p in repr(ev) for p in ("first prompt", "second prompt", "third prompt")
+    )
+    assert LENSES["tooling"].version == 2

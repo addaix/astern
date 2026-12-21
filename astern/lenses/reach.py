@@ -38,11 +38,11 @@ from typing import Any
 
 from astern.lenses import finding, lens
 from astern.packages import PP_TOKEN, Universe, default_universe, normalize
+from astern.turns import AGENT_TOOLS
 
 SWEEP_PACKAGES = 25
 EDIT_TOOLS = ("Write", "Edit", "NotebookEdit", "MultiEdit")
 READ_TOOLS = ("Read", "Glob", "Grep")
-AGENT_TOOLS = ("Agent", "Task")
 SIGNALS = ("home", "edit", "read", "run", "skill", "skill_reads", "agent", "mcp")
 TOOL_SIGNALS = ("run", "skill", "agent", "mcp")
 #: Words that front a command without being the command.

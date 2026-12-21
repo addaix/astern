@@ -1,11 +1,14 @@
 """``tooling``: which skills/subagents/MCP tools got used — one finding, kind ``tooling``.
 
 Pure tallying over one session's tool calls: every tool name, the subset with an
-``mcp__`` prefix, ``Skill`` invocations by skill name, ``Agent`` subagent spawns
-(keyed by whatever :func:`astern.turns.tool_digest` extracted — usually the prompt,
-since that is the field :mod:`astern.turns` picks first), and every ``ToolSearch``
-query. Cross-session, :mod:`astern.report` turns this into the never-triggering /
-missing-skill lists the plan's lens N describes.
+``mcp__`` prefix, ``Skill`` tool calls by skill name, ``Agent``/``Task`` subagent spawns
+by ``subagent_type`` (``general-purpose`` when the call names none), and every
+``ToolSearch`` query. Cross-session, :mod:`astern.report` turns this into the
+never-triggering / missing-skill lists the plan's lens N describes.
+
+Skill loads and subagent spawns are owned by the ``use`` lens (:mod:`astern.lenses.use`),
+which also counts slash commands and joins each spawn to what Claude Code reported of its
+run; the tallies here are plain tool-call counts, beside the other tools.
 
 >>> from astern.turns import iter_turns
 >>> recs = [
@@ -21,6 +24,15 @@ missing-skill lists the plan's lens N describes.
 >>> f = tooling({"session_id": "s"}, t)[0]
 >>> f["kind"], f["evidence"]["skills"]
 ('tooling', {'twp-deploy': 1})
+
+A spawn counts under its type, never under its prompt:
+
+>>> recs[1]["message"]["content"] += [
+...   {"type": "tool_use", "id": "t2", "name": "Agent",
+...    "input": {"prompt": "review the diff", "subagent_type": "Explore"}},
+...   {"type": "tool_use", "id": "t3", "name": "Task", "input": {"prompt": "find x"}}]
+>>> tooling({"session_id": "s"}, list(iter_turns(recs)))[0]["evidence"]["subagents"]
+{'Explore': 1, 'general-purpose': 1}
 """
 
 from __future__ import annotations
@@ -29,9 +41,10 @@ from collections import Counter
 from typing import Any
 
 from astern.lenses import finding, lens
+from astern.turns import AGENT_TOOLS, DFLT_AGENT_TYPE
 
 
-@lens("tooling", version=1, kind="H")
+@lens("tooling", version=2, kind="H")
 def tooling(
     session: dict[str, Any], turns: list[dict[str, Any]], **ctx: Any
 ) -> list[dict[str, Any]]:
@@ -49,8 +62,8 @@ def tooling(
                 mcp_counts[name] += 1
             elif name == "Skill" and digest:
                 skill_counts[digest] += 1
-            elif name == "Agent" and digest:
-                subagent_counts[digest] += 1
+            elif name in AGENT_TOOLS:
+                subagent_counts[tc.get("subagent_type") or DFLT_AGENT_TYPE] += 1
             elif name == "ToolSearch" and digest:
                 tool_search_queries.append(digest)
     ev = {
