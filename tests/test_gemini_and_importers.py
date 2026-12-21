@@ -335,3 +335,178 @@ def test_imported_homes_are_discovered_by_default(tmp_path, monkeypatch):
     gemini.ingest(_takeout(tmp_path))
     names = [h.name for h in discover_homes(mirrors=tmp_path / "nomirrors")]
     assert "gemini" in names
+
+
+def test_sync_drops_a_session_a_reimport_retired_and_keeps_local_ones(tmp_path, monkeypatch):
+    """astern#102: a retired session leaves the store, so ``recall`` stops finding it."""
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    home = tmp_path / "data" / "homes" / "gemini"
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted secret c", "<p>C</p>")
+    b = _entry("2026-11-01T10:20:00Z", "Prompted b", "<p>B</p>")
+    _ingest(tmp_path, [a, c], home, "t1.zip")
+    first = tools.sync(str(home), offline=True)
+    assert first["read"] == 2 and first["dropped"] == []
+    store = tools.mk_store(None)
+    before = set(store.sessions)
+    lensed = {k for k in store.findings if k.rpartition("/")[2] in before}
+    assert lensed, "the heuristic lenses wrote findings for both sessions"
+    # a local home whose transcript is gone stays in the store (Claude Code cleans them up)
+    local = tmp_path / ".claude" / "projects" / "p"
+    local.mkdir(parents=True)
+    (local / "loc.jsonl").write_text(
+        json.dumps({"type": "user", "uuid": "u1", "sessionId": "loc", "timestamp": "2026-11-01T09:00:00Z",
+                    "message": {"role": "user", "content": "hello"}}) + "\n"
+    )  # fmt: skip
+    tools.sync([str(tmp_path / ".claude")], offline=True)
+    (local / "loc.jsonl").unlink()
+
+    _ingest(tmp_path, [a, b, c], home, "t2.zip")  # one session now: the T1040 one is retired
+    second = tools.sync(str(home), offline=True)
+    (gone,) = before - set(store.sessions)
+    assert second["dropped"] == [gone]
+    assert gone not in store.turns and gone not in store.ledger
+    assert not [k for k in store.findings if k.rpartition("/")[2] == gone]
+    # its turn is in the regrouped session now, once, not also in the retired one
+    assert json.dumps([store.turns[s] for s in store.turns]).count("secret c") == 1
+    assert tools.sync([str(tmp_path / ".claude"), str(home)], offline=True)["dropped"] == []
+    assert "loc" in store.sessions
+
+
+def _two_sessions(tmp_path, home):
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted c", "<p>C</p>")
+    _ingest(tmp_path, [a, c], home, "t1.zip")
+
+
+def test_a_session_whose_stored_path_went_stale_is_not_dropped(tmp_path, monkeypatch):
+    """The data dir moved, or the home was given by a relative path: the files are still
+    in the home, so nothing is dropped (astern#102, review round 1)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "old"))
+    _two_sessions(tmp_path, tmp_path / "old" / "homes" / "gemini")
+    monkeypatch.chdir(tmp_path / "old")
+    assert tools.sync("homes/gemini", offline=True)["read"] == 2  # a relative home
+    monkeypatch.chdir(tmp_path)  # Windows renames no folder that is a working directory
+    (tmp_path / "old").rename(tmp_path / "new")
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "new"))
+    out = tools.sync(str(tmp_path / "new" / "homes" / "gemini"), offline=True, since_days=1)
+    assert out["dropped"] == [] and len(tools.mk_store(None).sessions) == 2
+
+
+def test_a_session_another_imported_home_holds_stays_and_judge_answers_go(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    one, two = (tmp_path / "data" / "homes" / n for n in ("gemini", "gemini-2"))
+    _two_sessions(tmp_path, one)
+    _two_sessions(tmp_path, two)
+    tools.sync(str(two), offline=True)
+    store = tools.mk_store(None)
+    sid = min(store.sessions)
+    store.judgments[f"synopsis/{sid}/0"] = {"text": "goal: plan a trip", "data": {"goal": "trip"}, "usage": {"output_tokens": 3}, "error": "bad JSON: goal: plan a trip"}
+    (next(two.rglob(f"{sid}.jsonl"))).unlink()
+    assert tools.sync(str(two), offline=True)["dropped"] == []  # gemini still holds it
+    (next(one.rglob(f"{sid}.jsonl"))).unlink()
+    assert tools.sync(str(two), offline=True)["dropped"] == [sid]
+    kept = store.judgments[f"synopsis/{sid}/0"]
+    assert kept["usage"] == {"output_tokens": 3} and not kept["text"] and kept["data"] is None
+    assert kept["error"] == "dropped"
+
+
+def _local_session(home, sid):
+    folder = home / "projects" / "p"
+    folder.mkdir(parents=True)
+    path = folder / f"{sid}.jsonl"
+    path.write_text(
+        json.dumps({"type": "user", "uuid": "u1", "sessionId": sid, "timestamp": "2026-11-01T09:00:00Z",
+                    "message": {"role": "user", "content": "hello"}}) + "\n"
+    )  # fmt: skip
+    return path
+
+
+def test_a_home_of_the_same_name_elsewhere_is_never_pruned(tmp_path, monkeypatch):
+    """An import into a folder named like a local account (review round 2)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    local = _local_session(tmp_path / ".claude", "loc")
+    tools.sync([str(tmp_path / ".claude")], offline=True)
+    local.unlink()  # Claude Code cleaned it up; the store keeps its history
+    imported = tmp_path / "exports" / "claude"  # an imported home also named "claude"
+    _two_sessions(tmp_path, imported)
+    assert tools.sync(str(imported), offline=True)["dropped"] == []
+    assert "loc" in tools.mk_store(None).sessions
+
+
+def test_a_home_that_cannot_be_listed_drops_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    for p in home.rglob("*.jsonl"):  # unreadable, as far as sync can tell
+        p.unlink()
+
+    def refused(top, onerror=None, **kw):
+        onerror(PermissionError(13, "Permission denied", str(top)))
+        return iter(())
+
+    monkeypatch.setattr(tools.os, "walk", refused)
+    assert tools.sync(str(home), offline=True)["dropped"] == []
+    monkeypatch.undo()
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    assert tools.sync(str(home), offline=True)["dropped"] == []  # lists empty: nothing either
+    assert len(tools.mk_store(None).sessions) == 2
+
+
+def test_a_copy_in_a_home_found_only_through_the_ledger_keeps_the_session(tmp_path, monkeypatch):
+    """The same export also imported with dest= outside the data dir, which the store knows
+    from a session only it holds (review round 3)."""
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home, backup = tmp_path / "data" / "homes" / "gemini", tmp_path / "backup" / "gemini"
+    _two_sessions(tmp_path, home)
+    a = _entry("2026-11-01T10:00:00Z", "Prompted a", "<p>A</p>")
+    c = _entry("2026-11-01T10:40:00Z", "Prompted c", "<p>C</p>")
+    d = _entry("2026-11-05T10:00:00Z", "Prompted d", "<p>D</p>")
+    _ingest(tmp_path, [a, c, d], backup, "t9.zip")
+    tools.sync(str(home), offline=True)
+    tools.sync([str(backup)], offline=True)  # reads only d: a and c are unchanged
+    sid = min(p.stem for p in home.rglob("*.jsonl"))
+    next(home.rglob(f"{sid}.jsonl")).unlink()
+    assert tools.sync(str(home), offline=True)["dropped"] == []  # the backup holds it
+
+
+def test_a_relative_or_looping_stored_path_keeps_its_session(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    store = tools.mk_store(None)
+    (loop := tmp_path / "loop").symlink_to(loop)
+    two = sorted(store.sessions)
+    for sid, path in zip(two, ("projects/gemini/x.jsonl", str(loop / "x.jsonl"))):
+        entry = dict(store.ledger[sid])
+        entry["source"] = dict(entry["source"], path=path)
+        store.ledger[sid] = entry
+    for p in home.rglob("*.jsonl"):
+        p.unlink()
+    _local_session(home, "unrelated")  # the home still lists a session
+    monkeypatch.chdir(home)  # where the relative path would resolve inside the home
+    assert tools.sync(str(home), offline=True)["dropped"] == []
+    assert set(two) <= set(store.sessions)
+
+
+def test_a_stale_entry_under_a_deleted_home_does_not_stop_pruning(tmp_path, monkeypatch):
+    monkeypatch.delenv("ASTERN_HOME", raising=False)
+    monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
+    home = tmp_path / "data" / "homes" / "gemini"
+    _two_sessions(tmp_path, home)
+    tools.sync(str(home), offline=True)
+    store = tools.mk_store(None)
+    store.ledger["old"] = {"source": {"path": str(tmp_path / "gone" / "projects" / "p" / "old.jsonl"), "home": "gone"}}
+    store.ledger["odd"] = {"source": {"path": 123, "home": "gemini"}}
+    sid = min(store.sessions)
+    next(home.rglob(f"{sid}.jsonl")).unlink()
+    assert tools.sync(str(home), offline=True)["dropped"] == [sid]

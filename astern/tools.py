@@ -41,7 +41,9 @@ from astern.lenses import LENSES, load_builtin_lenses
 from astern.recall import DFLT_EMBEDDER
 from astern.sources import (
     ALL_HOMES,
+    Home,
     SessionFile,
+    discover_homes,
     homes,
     iter_session_files,
     load_records,
@@ -236,17 +238,101 @@ def sync(
             else:
                 agg["ran"] += 1
                 agg["findings"] += r["n_findings"]
+    in_scope = homes(home)
+    dropped = _drop_gone_imports(store, in_scope, seen=set(session_ids))
     _refresh.stamp("synced_at", store=store)
     return {
-        "homes": [h.name for h in homes(home)],
+        "homes": [h.name for h in in_scope],
         "pulled": pulled,
         "store": str(store.root),
         "seen": seen,
         "read": read,
         "unchanged": skipped,
+        "dropped": dropped,
         "lenses": per_lens,
         "session_ids": session_ids,
     }
+
+
+def _drop_gone_imports(store: Store, scope: Iterable[Home], *, seen: set[str]) -> list[str]:
+    """Drop from the store each session of an imported home in ``scope`` that no imported
+    home holds any more (a re-import retired it to ``<home>/retired/``, or it was
+    removed): its record, turns, lens findings and ledger entry, so the next ``index``
+    drops it from ``recall`` too. Its judge calls stay as the cost record they are, with
+    the judge's words about the chat taken out. A local or mirrored home is never pruned:
+    Claude Code deletes old transcripts while the store keeps their history on purpose.
+    Returns the ids dropped.
+
+    A session belongs to a home when the absolute path the ledger stored lies inside it, so
+    a home of the same name elsewhere (a mirror, a local account) is never touched, and a
+    stored path gone stale (a moved data dir) or relative keeps its session. It is gone
+    when no home holds it: the imported homes in scope or found, and every home another
+    stored path lies in (a second import elsewhere, a mirror). What the homes hold is
+    listed from their folders now; an imported home whose listing fails, or a home in scope
+    that lists no session at all, drops nothing.
+    """
+    roots = [h.path.resolve() for h in scope if _claude_ai.is_imported_home(h.path)]
+    if not roots:
+        return []
+    owner: dict[str, Path] = {}
+    elsewhere: set[Path] = set()  # every other home a stored path lies in: it may hold a copy
+    for sid in [s for s in store.ledger if s not in seen]:
+        path = (_ledger.get_entry(store.ledger, sid).get("source") or {}).get("path")
+        try:  # a relative path would resolve against today's working directory: skip it
+            stored = Path(path).resolve() if path and Path(path).is_absolute() else None
+        except (OSError, RuntimeError, TypeError, ValueError):  # a symlink loop, a bad value
+            stored = None
+        if stored is None:
+            continue
+        root = next((r for r in roots if stored.is_relative_to(r)), None)
+        if root:
+            owner[sid] = root
+        else:
+            elsewhere.update(p.parent for p in stored.parents if p.name == "projects")
+    if not owner:
+        return []
+    others = [h.path.resolve() for h in discover_homes() if _claude_ai.is_imported_home(h.path)]
+    held = {root: _session_ids(root) for root in {*roots, *others}}
+    if any(ids is None for ids in held.values()):
+        return []  # an imported home that could not be listed is not an empty one
+    # a home found only through a stored path may be long gone (an old data dir, a deleted
+    # mirror): one that cannot be listed holds nothing, and never stops pruning for good
+    every = set().union(*held.values(), *(_session_ids(h) or () for h in elsewhere - held.keys()))
+    gone = [sid for sid, root in owner.items() if held[root] and sid not in every]
+    if not gone:
+        return []
+    ids = set(gone)
+    for key in [k for k in store.findings if k.rpartition("/")[2] in ids]:
+        del store.findings[key]
+    for key in [k for k in store.judgments if k.split("/")[1:2] and k.split("/")[1] in ids]:
+        record = dict(store.judgments[key])
+        record.update(text="", data=None)
+        if record.get("error"):  # an error keeps a slice of the model's answer
+            record["error"] = "dropped"
+        store.judgments[key] = record
+    for sid in gone:
+        for kind in (store.sessions, store.turns, store.ledger):
+            try:
+                del kind[sid]
+            except KeyError:
+                pass
+    return gone
+
+
+def _session_ids(home: Path) -> set[str] | None:
+    """The ids of every transcript under ``home``'s projects, ``None`` if any folder of it
+    cannot be listed (``Path.rglob`` would skip it silently)."""
+
+    def fail(error: OSError) -> None:
+        raise error
+
+    ids: set[str] = set()
+    try:
+        for _, _, files in os.walk(home / "projects", onerror=fail):
+            ids.update(f[: -len(".jsonl")] for f in files if f.endswith(".jsonl"))
+    except OSError:
+        return None
+    return ids
 
 
 def grep(
