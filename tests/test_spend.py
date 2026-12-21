@@ -510,3 +510,45 @@ def test_a_named_settings_file_that_is_missing_is_said(store, monkeypatch, tmp_p
     monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "gone.json"))
     out = sp.check(store=store)
     assert out["configured"] is False and out["settings_missing"].endswith("gone.json")
+
+
+def test_store_entries_that_cannot_be_read_are_named(tmp_path):
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    for sid, n in (("a", 1100), ("b", 50), ("c", 10)):
+        st.sessions[sid] = {"project": "p", "started_at": ts, "ended_at": ts}
+        st.turns[sid] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": n}}]
+    files = {f.stem: f for f in (tmp_path / "st").rglob("*.json")}
+    sess = [f for f in (tmp_path / "st").rglob("b.json") if "sessions" in f.parts]
+    turns = [f for f in (tmp_path / "st").rglob("c.json") if "turns" in f.parts]
+    assert sess and turns and files
+    sess[0].write_bytes(b"\xff\xfe binary")
+    turns[0].write_bytes(b"\xff\xfe binary")
+    out = sp.check(store=st, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)
+    assert [e["id"] for e in out["events"]] == ["a"]
+    assert {"sessions/b", "turns/c"} <= set(out["unreadable"])
+
+
+def test_an_absurd_count_is_damage_not_spend(store):
+    store.turns["b"] = [{**store.turns["b"][0], "usage": {"input_tokens": 10**400}}]
+    cfg = {
+        "session": {"warn": {"tokens": 1000}},
+        "prices": {"claude-opus-x": {"input_tokens": 1}},
+    }
+    out = sp.check(store=store, settings=cfg, now=NOW)
+    assert [e["id"] for e in out["events"]] == ["a"]
+
+
+def test_refresh_shows_a_missing_settings_file(tmp_path, monkeypatch):
+    from astern import refresh
+
+    monkeypatch.setenv("ASTERN_SETTINGS", str(tmp_path / "gone.json"))
+    monkeypatch.setattr(refresh, "_summarize", lambda s: {})
+    from astern import tools
+
+    monkeypatch.setattr(tools, "sync", lambda store=None: {})
+    monkeypatch.setattr(refresh, "status", lambda **kw: {})
+    out = refresh.refresh(store=MemoryStore(), index=False, spend=True, topics=False)
+    assert out["spend"]["settings_missing"].endswith("gone.json")

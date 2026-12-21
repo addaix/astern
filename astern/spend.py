@@ -356,22 +356,31 @@ class _Tally:
         }
 
 
+#: A stored token count above this is damage, not use, and counts as 0 (a far larger one
+#: would not even convert to a float for the cost).
+MAX_TOKEN_COUNT = 10**15
+#: What a store read raises for an entry it cannot give back: dol reports a file it cannot
+#: decode, a directory or an unreadable file as a ``KeyError``, bad JSON as a ``ValueError``.
+_UNREADABLE = (ValueError, KeyError, OSError)
+
+
 def _count(v: Any) -> int:
-    """A token count as stored, or 0 for one that is not a number (a damaged entry)."""
+    """A token count as stored, or 0 for one that is not a plausible number (damage)."""
     if isinstance(v, bool):
         return 0
     try:
-        return int(v or 0)
+        n = int(v or 0)
     except (TypeError, ValueError, OverflowError):
         return 0
+    return n if 0 <= n <= MAX_TOKEN_COUNT else 0
 
 
 def _turns_of(store: Store, sid: str, unreadable: list[str] | None) -> list[Mapping]:
     """The session's turns that are objects; a damaged list or entry is noted in
     ``unreadable`` (``turns/<id>``) and left out, so one bad file cannot stop the check."""
     try:
-        turns = store.turns.get(sid, ()) or ()
-    except ValueError:  # not valid JSON: an interrupted write
+        turns = (store.turns[sid] or ()) if sid in store.turns else ()
+    except _UNREADABLE:  # not valid JSON, not decodable, not a file
         turns = None
     if not isinstance(turns, (list, tuple)):
         if unreadable is not None:
@@ -426,7 +435,7 @@ def totals(
     for sid in store.sessions:
         try:
             m = store.sessions[sid]
-        except ValueError:  # not valid JSON: an interrupted write
+        except _UNREADABLE:  # not valid JSON, not decodable, not a file
             m = None
         if isinstance(m, Mapping):
             metas[sid] = m

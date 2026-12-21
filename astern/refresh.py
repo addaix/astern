@@ -159,7 +159,7 @@ def refresh(
             spend_error = e
             out["spend"] = {"error": f"{type(e).__name__}: {e}"}
         else:
-            if checked["configured"]:
+            if checked["configured"] or checked.get("settings_missing"):
                 out["spend"] = checked
     topics_error = None
     if topics:  # like the spend check: it cannot stop the status from being read
