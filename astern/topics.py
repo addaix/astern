@@ -8,16 +8,18 @@ reads what the ``synopsis`` lens already judged and, for a session never judged,
 title and first prompts.
 
 - **Grouping**: average linkage over the tf-idf cosine of each session's text (two
-  groups join while their sessions are, on average, at least ``threshold`` alike), with
-  the terms in more than :data:`MAX_DF` of the sessions left out: a brief every worker
-  gets, or a greeting, is not a topic (and a theme in more than that share of the
-  sessions loses its shared words too). Single linkage chains such sessions into one
-  giant group. Pairs are scored through an inverted index, so pairs that share no term
-  cost nothing; pairs under :data:`PAIR_FLOOR` of ``threshold`` count as 0. Time and
-  memory still grow with the square of the sessions when every session shares terms
-  with every other. ``embedder=`` swaps in real
-  embeddings, with a threshold on their scale. A topic needs :data:`MIN_MEMBERS`
-  sessions.
+  groups join while their sessions are, on average, at least ``threshold`` alike). Single
+  linkage chains sessions into one giant group. ``embedder=`` swaps in real embeddings,
+  with a threshold on their scale. A topic needs :data:`MIN_MEMBERS` sessions.
+- **A brief is not a topic**: terms in more than :data:`MAX_DF` of the sessions are left out
+  (a brief every worker gets, a greeting, work words). So a theme in more than that share
+  of the sessions loses its shared words too, and can come out in pieces: by its words
+  alone it cannot be told from a brief in several wordings.
+- **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
+  nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
+  ``threshold`` count as 0. Time and memory still grow with the square of the sessions
+  when every session shares terms with every other: a warning says so before a grouping
+  that will take long (:data:`SLOW_PRODUCTS`), not with ``embedder=``.
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
@@ -25,7 +27,10 @@ title and first prompts.
   it keeps at least :data:`MATCH_KEPT` of, so a topic that grows keeps both. Ids are
   handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
   that absorbs a small one keeps its own name and a dropped topic that returns whole
-  gets its id back. A group that matches none is a new topic, under an id no stored topic has.
+  gets its id back. A renamed topic left without a group then takes the free group that is
+  mostly its sessions, if there is one (:data:`NAME_KEPT`), and remembers the sessions it
+  had, so the name goes back to them when they come together again. A group that matches
+  none is a new topic, under an id no stored topic has.
 - **Renames survive** while the topic does: :func:`rename` sets a topic's ``name``;
   regeneration keeps it with the id (see above) and only refreshes ``auto_name`` (the
   group's commonest terms). When two topics merge, one name stays.
@@ -55,6 +60,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -72,12 +78,22 @@ DFLT_THRESHOLD = 0.2
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
+#: The grouping's version: a new one groups every store again.
+GROUPING = 2
 #: A new group can take a stored topic's id only when it holds at least this share of
 #: the topic's sessions (so a topic that grows keeps its id and name); see ``_match``.
 MATCH_KEPT = 0.5
-#: Pairs this fraction of ``threshold`` alike or more are kept for the averages (weaker
-#: ones count as 0): near-exact average linkage, without every faint pair in memory.
+#: A renamed topic no group matched keeps its name on a free group that holds this share of
+#: its sessions, when they are at least half of the group.
+NAME_KEPT = 0.3
+#: Up to this many sessions every pair counts in the averages...
+EXACT_UP_TO = 500
+#: ... and over it, pairs this fraction of ``threshold`` alike or more (weaker ones count as 0): near-exact
+#: average linkage, without every faint pair in memory.
 PAIR_FLOOR = 0.25
+#: A grouping that takes more products of term weights than this is announced as slow: about
+#: 1,800 sessions that all draw on one small vocabulary, half a minute.
+SLOW_PRODUCTS = 8_000_000
 #: The page's format: a new one rewrites every page once.
 PAGE_FORMAT = 2
 #: How many first prompts stand for a session never judged...
@@ -186,6 +202,18 @@ def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]
     return [[w for w in t if df[w] <= cut] for t in terms]
 
 
+def _warn_if_slow(vecs: list[dict[str, float]]) -> None:
+    df = Counter(w for v in vecs for w in v)
+    products = sum(n * n for n in df.values()) // 2
+    if products > SLOW_PRODUCTS:
+        warnings.warn(
+            f"grouping {len(vecs)} sessions that share much of their vocabulary: this can take "
+            "minutes, and time and memory grow with the square of the sessions; since= groups "
+            "fewer",
+            stacklevel=3,
+        )
+
+
 def _close_pairs(
     vecs: list[dict[str, float]], *, threshold: float
 ) -> Iterable[tuple[int, int, float]]:
@@ -281,28 +309,56 @@ def _match(
     a live topic before a dropped one at a tie, then the most shared sessions; each group
     and each topic once. So a big topic that absorbs a small one keeps its own id, a
     dropped topic that returns whole gets its id back, and a dropped topic's old members
-    do not pull a live topic's id away. The pairing is greedy, not the best overall.
+    do not pull a live topic's id away. The pairing is greedy, not the best overall. Then a
+    renamed topic without a group takes the free one its sessions are at least half of
+    (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays. Such a
+    topic remembers the sessions it had (``anchor``): a group is matched against them too, so
+    the name returns to them when they are together again, unless a name in use is on them.
+    It remembers them for as long as they are apart, whatever else it grows into meanwhile.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
     """
     holders: dict[str, list[str]] = defaultdict(list)
     for k, t in stored.items():
-        for sid in t.get("members") or []:
+        for sid in {*(t.get("members") or []), *(t.get("anchor") or [])}:
             holders[sid].append(k)
     candidates = []
     for n, sids in enumerate(groups):
         group = set(sids)
+        taken = {  # a name in use keeps its group from a name that would return to it
+            k
+            for sid in group
+            for k in holders.get(sid, ())
+            if stored[k].get("name")
+            and stored[k].get("active", True)
+            and _kept(group, stored[k].get("members") or ()) >= MATCH_KEPT
+        }
         for k in sorted({k for sid in group for k in holders.get(sid, ())}):
-            members = set(stored[k].get("members") or [])
-            shared = len(group & members)
-            kept = shared / len(members)
-            if kept >= MATCH_KEPT:
-                dropped = not stored[k].get("active", True)
-                jaccard = shared / len(group | members)
-                candidates.append((-jaccard, dropped, -shared, n, k))
+            dropped = not stored[k].get("active", True)
+            anchor = None if taken - {k} else stored[k].get("anchor")
+            for held in (stored[k].get("members"), anchor):
+                if _kept(group, held or ()) >= MATCH_KEPT:
+                    shared = len(group & set(held))
+                    closest = -shared / len(group | set(held))
+                    candidates.append((closest, dropped, -shared, n, k))
     out: dict[int, str] = {}
     for *_, n, k in sorted(candidates):
+        if n not in out and k not in out.values():
+            out[n] = k
+    unplaced = []
+    for n, sids in enumerate(groups):
+        if n in out:
+            continue
+        for k in sorted({k for sid in sids for k in holders.get(sid, ())}):
+            topic = stored[k]
+            had = set(topic.get("anchor") or topic["members"])
+            shared = len(had & set(sids))
+            kept = shared / len(had)
+            mostly = shared * 2 >= len(set(sids)) and shared >= MIN_MEMBERS
+            if topic.get("name") and mostly and kept >= NAME_KEPT:
+                unplaced.append((not topic.get("active", True), -kept, n, k))
+    for *_, n, k in sorted(unplaced):
         if n not in out and k not in out.values():
             out[n] = k
     return out
@@ -312,6 +368,13 @@ def _kept(group: Iterable[str], stored: Iterable[str]) -> float:
     """The share of a stored topic's sessions a new group holds."""
     stored = set(stored)
     return len(set(group) & stored) / len(stored) if stored else 0.0
+
+
+def _anchor(group: list[str], prior: Mapping[str, Any]) -> list[str]:
+    """The sessions a topic had before it was matched to less than :data:`MATCH_KEPT` of them
+    (it keeps its name meanwhile); empty while it has them."""
+    had = prior.get("anchor") or prior.get("members") or []
+    return [] if not had or _kept(group, had) >= MATCH_KEPT else sorted(had)
 
 
 def _new_id(members: list[str], taken: Iterable[str]) -> str:
@@ -424,7 +487,7 @@ def refresh_topics(
             sink(topic, markdown)
 
     docs = _docs(store, since=since)
-    params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS]  # fmt: skip
+    params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS, GROUPING]  # fmt: skip
     names = {k: t["name"] for k, t in stored_topics(store).items() if t.get("name")}
     inputs = _hash([params, names, [[d[k] for k in sorted(d)] for d in docs]])
     state = store.topics.get(STATE_KEY) or {}
@@ -433,15 +496,19 @@ def refresh_topics(
     if not dry_run and state.get("inputs") == inputs and pages_here:
         kept = active
         return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
+    floor = float(threshold) * PAIR_FLOOR if len(docs) > EXACT_UP_TO else 0.0
+
+    def grouped(pairs: Iterable[tuple[int, int, float]]) -> list[list[int]]:
+        return _average_linkage(len(docs), pairs, threshold=float(threshold))
+
     vocab = _vocabulary(docs, max_df=float(max_df))
     vecs, idf = _c._tfidf(vocab)
-    floor = float(threshold) * PAIR_FLOOR
     if embedder is None:
-        pairs = _close_pairs(vecs, threshold=floor)
+        _warn_if_slow(vecs)
+        groups = grouped(_close_pairs(vecs, threshold=floor))
     else:
         sim = _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
-        pairs = _all_pairs(len(docs), sim, threshold=floor)
-    groups = _average_linkage(len(docs), pairs, threshold=float(threshold))
+        groups = grouped(_all_pairs(len(docs), sim, threshold=floor))
     stored = stored_topics(store)
     ordered = sorted(groups, key=lambda g: (-len(g), min(docs[i]["sid"] for i in g)))
     ordered = [g for g in ordered if len(g) >= int(min_members)]
@@ -464,6 +531,8 @@ def refresh_topics(
             "created_at": prior.get("created_at") or _now(),
             "updated_at": prior.get("updated_at") or _now(),
         }
+        if anchor := _anchor(sids, prior):
+            topic["anchor"] = anchor
         markdown = page(topic, members)
         topic["digest"] = _hash(
             markdown
@@ -498,11 +567,12 @@ def refresh_topics(
 def rename(
     topic_id: str, name: str, *, store: str | Store | None = None
 ) -> dict[str, Any]:
-    """Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (``''`` goes back to the automatic one). The page is rewritten at the next :func:`refresh_topics`."""
+    """Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own (:data:`NAME_KEPT`) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (``''`` goes back to the automatic one). The page is rewritten at the next :func:`refresh_topics`."""
     store = mk_store(store)
     known = stored_topics(store)
     if topic_id not in known:
         raise KeyError(f"no topic {topic_id!r}; known: {sorted(known)[:20]}")
     t = {**known[topic_id], "name": str(name), "digest": ""}
+    t.pop("anchor", None)  # the sessions an earlier name was given to
     store.topics[topic_id] = t
     return t
