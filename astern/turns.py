@@ -553,6 +553,9 @@ def _notification_text(m: Mapping[str, Any]) -> str:
 
 
 _NOTE_TOKEN_RE = re.compile(r"</?(?:task-notification|result)>")
+#: A subagent's id, as its ``<task-id>`` carries it ("a" and 16 hex digits); a background
+#: shell's or monitor's task id is 9 characters.
+_AGENT_ID_RE = re.compile(r"a[0-9a-f]{16}")
 
 
 def _notifications(text: str) -> list[tuple[str, str]]:
@@ -561,6 +564,9 @@ def _notifications(text: str) -> list[tuple[str, str]]:
     ``<usage>`` or closing tags, nested), and its last ``<usage>`` block. Tags are read
     only outside a result. A note whose result is cut off (never closed) ends at the
     record's last ``</task-notification>``, its figures the last ``<usage>`` before it.
+    A cut-off note that another note follows in the same record runs into it: it
+    takes that note's figures, and that note is lost (not seen in practice; a split at
+    the next note misreads quoted tags, #111).
 
     >>> fake = ("<task-notification><task-id>a1</task-id><result>quote <result>x</result>"
     ...   " <usage><tool_uses>99</tool_uses></usage></task-notification></result>"
@@ -610,8 +616,9 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     agent id). A note is a subagent's when it carries a ``<usage>`` block, or when its
     tool-use id is an Agent call of this transcript or its task id an agent this
     transcript launched (a killed continuation has neither usage nor tool-use id, and its
-    status is still recorded); a background shell's or monitor's note is none of these,
-    and is dropped. Tags are read only outside a note's ``<result>``
+    status is still recorded), or when its task id has an agent's shape (a nested spawn's
+    failed note, which only the top level saw); a background shell's or monitor's note is
+    none of these, and is dropped. Tags are read only outside a note's ``<result>``
     (:func:`_notifications`). The token figure is Claude Code's own (``totalTokens`` /
     ``subagent_tokens``): the size of the run's *last* API call, its final context, not
     what the run spent, which only the subagent's own transcript can say.
@@ -662,7 +669,12 @@ def agent_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for own, figures in _notifications(text):
             tool_use_id = _tag(own, "tool-use-id")
             task_id = _tag(own, "task-id")
-            if not (figures or tool_use_id in agent_calls or task_id in launched):
+            if not (
+                figures
+                or tool_use_id in agent_calls
+                or task_id in launched
+                or _AGENT_ID_RE.fullmatch(task_id)
+            ):
                 continue  # a background shell or monitor, not a subagent run
             r = {
                 "tool_use_id": tool_use_id,
