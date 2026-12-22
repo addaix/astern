@@ -662,7 +662,7 @@ def check(
     the settings, such as a scheduled one without ``$ASTERN_SETTINGS``, leaves them), the
     ``window``, every session and project currently at a level (``at_level``), and the
     ``events`` written by this call. ``notify(event)`` is called once per new event,
-    after it is written; its failure is reported in ``notify_errors`` and does not undo
+    as soon as it and its level are written; its failure is reported in ``notify_errors`` and does not undo
     the event. ``unreadable`` lists stored entries that are not objects: a session's
     is left out, a level entry is read as no level and rewritten; an event no key can be
     written under (a directory in its place) is named ``events/<key>``, still returned and
@@ -705,6 +705,15 @@ def check(
     )
     figures["project"].update(_gone_projects(store, figures["project"], unreadable))
     events, at_level, errors = [], [], []
+
+    def tell(e: dict[str, Any]) -> None:
+        try:
+            notify(e)
+        except Exception as exc:  # noqa: BLE001  delivery is another tool's: keep the event
+            errors.append(
+                {"event": f"{e['scope']}/{e['id']}/{e['level']}", "error": repr(exc)}
+            )
+
     for scope in SCOPES:
         for ident, fig in figures[scope].items():
             levels = _levels_for(section, scope, fig.get("project") or "")
@@ -718,6 +727,7 @@ def check(
             prior = _state(store, state_key, unreadable).get("level")
             if _rank(level) == _rank(prior) and readable:
                 continue  # an unreadable entry falls through and is rewritten
+            event = None
             if _rank(level) > _rank(prior):
                 event = {
                     "kind": EVENT_KIND,
@@ -740,14 +750,10 @@ def check(
                     unreadable.append(f"events/{key}")
             if not dry_run:
                 store.levels[state_key] = {"id": ident, "level": level, "since": _iso(at)}
-    if notify is not None and not dry_run:
-        for e in events:
-            try:
-                notify(e)
-            except Exception as exc:  # noqa: BLE001  delivery is another tool's: keep the event
-                errors.append(
-                    {"event": f"{e['scope']}/{e['id']}/{e['level']}", "error": repr(exc)}
-                )
+                # told as soon as it and its level are kept: a later write that raises
+                # cannot leave it stored and never told (#123)
+                if event is not None and notify is not None:
+                    tell(event)
     return {
         "configured": True,
         "window": window,
