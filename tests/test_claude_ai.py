@@ -126,8 +126,15 @@ def test_an_entry_that_is_no_conversation_is_skipped_and_retires_nothing(tmp_pat
     f.write_text(json.dumps([_conv("kept", 9), odd]))
     r = claude_ai.ingest(f, dest=home, complete=True)
     assert (r["skipped"], r["retired"], r["absent"]) == (1, 0, 1)
-    f.write_text(json.dumps(odd))  # a file that holds no list
-    assert claude_ai.read_conversations(f) in ([], [{}])
+    assert claude_ai.read_conversations(f) == [_conv("kept", 9), {}]
+
+
+@pytest.mark.parametrize("data", [None, "text", {"conversations": None}])
+def test_a_file_that_holds_no_list_of_conversations_says_so(tmp_path, data):
+    f = tmp_path / "conversations.json"
+    f.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="no list of conversations"):
+        claude_ai.ingest(f, dest=tmp_path / "home")
 
 
 def test_an_older_complete_export_retires_no_chat_newer_than_it(tmp_path):

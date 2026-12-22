@@ -90,7 +90,7 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
     p = Path(export).expanduser()
     if p.is_dir():
         p = p / _MEMBER
-    if p.suffix == ".zip":
+    if p.suffix.lower() == ".zip":
         with zipfile.ZipFile(p) as z:
             name = next(
                 (n for n in z.namelist() if n.rsplit("/", 1)[-1] == _MEMBER), None
@@ -102,9 +102,9 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
         data = json.loads(p.read_text(encoding="utf-8"))
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
-    return (
-        [c if isinstance(c, dict) else {} for c in data] if isinstance(data, list) else []
-    )
+    if not isinstance(data, list):
+        raise ValueError(f"{p} holds no list of conversations")  # noqa: TRY004
+    return [c if isinstance(c, dict) else {} for c in data]
 
 
 def _message_text(msg: dict[str, Any]) -> str:

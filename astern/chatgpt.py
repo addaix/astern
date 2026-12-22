@@ -50,6 +50,7 @@ import re
 import zipfile
 from collections.abc import Iterator
 from datetime import datetime, timezone
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -121,24 +122,24 @@ def _parts_in_order(names: list[str]) -> list[str]:
 
 
 def _missing_part(names: list[str]) -> str | None:
-    """What the numbers of an export's parts say is missing, or ``None``. They run from 0 (or
-    1) without a gap; that the last ones are missing, no number tells.
+    """What the numbers of an export's parts say is missing, or ``None``. They run from 0
+    without a gap; from 1 where ``conversations.json`` itself comes first, or where the
+    numbers are not padded. That the last ones are missing, no number tells.
 
     >>> _missing_part(["conversations-000.json", "conversations-002.json"])
     'part 1'
-    >>> _missing_part(["conversations-003.json"])
+    >>> _missing_part(["conversations-001.json", "conversations-002.json"])
     'part 0'
-    >>> _missing_part(["conversations-000.json", "conversations-001.json", "chat.html"])
+    >>> _missing_part(["conversations.json", "conversations-1.json", "chat.html"])
     """
-    parts = (n.rsplit("/", 1)[-1] for n in names if _PART_RE.search(n))
-    numbers = {int(m.group(1)) for n in parts if (m := _NUMBER_RE.search(n))}
-    first = 0 if min(numbers, default=0) != 1 else 1
-    gone = (
-        sorted(set(range(first, max(numbers, default=0) + 1)) - numbers)
-        if numbers
-        else []
-    )
-    return f"part {gone[0]}" if gone else None
+    parts = {n.rsplit("/", 1)[-1] for n in names if _PART_RE.search(n)}
+    written = {m.group(1) for n in parts if (m := _NUMBER_RE.search(n))}
+    if not written:
+        return None
+    numbers = {int(w) for w in written}
+    from_one = 0 not in numbers and ("1" in written or "conversations.json" in parts)
+    gone = next(n for n in count(int(from_one)) if n not in numbers)
+    return f"part {gone}" if gone < max(numbers) else None
 
 
 def _names_in(export: Path) -> list[str]:
@@ -163,7 +164,7 @@ def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
     """Every conversation of an export, one part at a time: a ZIP, a folder, or a
     ``conversations*.json`` file. Numbered parts are read in order."""
     p = Path(export).expanduser()
-    if p.suffix == ".zip":
+    if p.suffix.lower() == ".zip":
         with zipfile.ZipFile(p) as z:
             names = _parts_in_order(z.namelist())
             if not names:
@@ -328,7 +329,8 @@ def ingest(
     if complete and (gone := _missing_part(_names_in(Path(export).expanduser()))):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
-            "its conversations: the chats in there would be taken for deleted"
+            "its conversations: the chats in there would be taken for deleted (a single "
+            "file that holds them all is named conversations.json)"
         )
     result = claude_ai.ingest(
         conversations=read_threads(export),

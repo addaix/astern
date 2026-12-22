@@ -245,7 +245,7 @@ def test_one_numbered_part_is_not_a_complete_export(tmp_path):
     assert not (tmp_path / "h").exists()
 
 
-@pytest.mark.parametrize("numbers", [(0, 2), (3, 4), (1, 3), (2,)])
+@pytest.mark.parametrize("numbers", [(0, 2), (3, 4), (1, 3), (2,), (1, 2), (1,), (0, 20261222)])
 @pytest.mark.parametrize("zipped", [False, True])
 def test_an_export_that_lacks_a_part_is_not_complete(tmp_path, numbers, zipped):
     parts = {f"conversations-{n:03}.json": [_conv(f"c{n}")] for n in numbers}
@@ -267,6 +267,11 @@ def test_an_export_with_every_part_can_be_complete(tmp_path, names):
     export = _zip(tmp_path, {n: [_conv(f"c{i}")] for i, n in enumerate(names)})
     r = chatgpt.ingest(export, dest=tmp_path / "h", complete=True)
     assert r["written"] == len(names)
+
+
+def test_the_suffix_of_an_export_may_be_in_capitals(tmp_path):
+    export = _zip(tmp_path, {"conversations.json": [_conv("c1")]}, name="EXPORT.ZIP")
+    assert chatgpt.ingest(export, dest=tmp_path / "h", complete=True)["written"] == 1
 
 
 def test_the_command_the_texts_give_runs(tmp_path):
