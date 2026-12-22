@@ -323,8 +323,9 @@ continued by <code class="docutils literal notranslate"><span class="pre">SendMe
 agent id). A note is a subagent’s when it carries a <code class="docutils literal notranslate"><span class="pre">&lt;usage&gt;</span></code> block, or when its
 tool-use id is an Agent call of this transcript or its task id an agent this
 transcript launched (a killed continuation has neither usage nor tool-use id, and its
-status is still recorded); a background shell’s or monitor’s note is none of these,
-and is dropped. Tags are read only outside a note’s <code class="docutils literal notranslate"><span class="pre">&lt;result&gt;</span></code>
+status is still recorded), or when its task id has an agent’s shape (a nested spawn’s
+failed note, which only the top level saw); a background shell’s or monitor’s note is
+none of these, and is dropped. Tags are read only outside a note’s <code class="docutils literal notranslate"><span class="pre">&lt;result&gt;</span></code>
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">_notifications()</span></code>). The token figure is Claude Code’s own (<code class="docutils literal notranslate"><span class="pre">totalTokens</span></code> /
 <code class="docutils literal notranslate"><span class="pre">subagent_tokens</span></code>): the size of the run’s <em>last</em> API call, its final context, not
 what the run spent, which only the subagent’s own transcript can say.</p>
@@ -521,7 +522,7 @@ text — a rewrites lens needs the whole script, not its first 200 chars.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=86ab457a"></script>
+<script src="../_static/documentation_options.js?v=6eb1e6b8"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

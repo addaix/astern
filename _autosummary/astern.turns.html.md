@@ -127,8 +127,9 @@ continued by `SendMessage` notifies again under the same `task-id`, which is the
 agent id). A note is a subagent’s when it carries a `<usage>` block, or when its
 tool-use id is an Agent call of this transcript or its task id an agent this
 transcript launched (a killed continuation has neither usage nor tool-use id, and its
-status is still recorded); a background shell’s or monitor’s note is none of these,
-and is dropped. Tags are read only outside a note’s `<result>`
+status is still recorded), or when its task id has an agent’s shape (a nested spawn’s
+failed note, which only the top level saw); a background shell’s or monitor’s note is
+none of these, and is dropped. Tags are read only outside a note’s `<result>`
 (`_notifications()`). The token figure is Claude Code’s own (`totalTokens` /
 `subagent_tokens`): the size of the run’s *last* API call, its final context, not
 what the run spent, which only the subagent’s own transcript can say.
