@@ -140,3 +140,53 @@ def test_evenly_spread_sizes_do_not_chain_into_one_group():
     xs = [1000.0 + 230.0 * i for i in range(101)]  # 1% of the range apart
     assert len(set(_size_groups(xs).values())) > 50
     assert _line(xs, [1100 + 0.27 * x + (-1) ** i * 20 for i, x in enumerate(xs)])
+
+
+def test_a_far_cluster_wider_than_a_size_group_still_levers_as_one():
+    # one far view 250 chars below the others split the cluster into two size groups,
+    # neither of which had the leverage to be set aside
+    near = [
+        3500.0,
+        3610.0,
+        3720.0,
+        3830.0,
+        3940.0,
+        4050.0,
+        4160.0,
+        4270.0,
+        4380.0,
+        4490.0,
+    ]
+    xs = near + [23750.0, 23990.0, 24000.0]
+    wobble = [250.0, -250.0, 200.0, -300.0, 280.0] * 3
+    ys = [1100 + 0.27 * x + w for x, w in zip(xs, wobble)]
+    assert _line(xs, ys) is None
+
+
+def _retried(x, tokens):
+    return {**_call(x, round(tokens * 2.1)), "num_turns": 2}
+
+
+def test_a_smallest_view_that_retried_does_not_price_small_views():
+    def cost(x):
+        return 1100 + 0.27 * x
+
+    calls = [_retried(2500, cost(2500))]
+    calls += [_call(x, round(cost(x))) for x in (15000, 24000, 24000, 24000)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    small = predict(model, {"view_chars": 2000})["input_tokens"]
+    assert small == pytest.approx(cost(2000), rel=0.15)  # was more than twice that
+
+
+def test_retries_are_still_paid_for_by_the_views_they_resend():
+    calls = [_call(4000, 2200), _call(4000, 2200), _retried(4000, 2200)]
+    model = fit(calls)
+    assert model["method"] == "ratio"
+    total = 3 * predict(model, {"view_chars": 4000})["input_tokens"]
+    assert total == pytest.approx(2200 * 4.1, rel=0.01)
+
+
+def test_when_every_call_retried_the_fallback_uses_them_all():
+    model = fit([_retried(4000, 2200), _retried(4000, 2200)])
+    assert predict(model, {"view_chars": 4000})["input_tokens"] == round(2200 * 2.1)
