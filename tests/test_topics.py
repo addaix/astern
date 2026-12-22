@@ -543,3 +543,62 @@ def test_a_name_in_use_is_not_replaced_by_one_that_returns():
     }
     live = {"members": list("defgh"), "active": True, "name": "Drift"}
     assert topics._match([list("cdefgh"), list("ab")], {"t1": old, "t2": live}) == {0: "t2", 1: "t1"}  # fmt: skip
+
+
+# --- a theme in most of the sessions (#104)
+
+
+def _titled(rows):
+    """A store of ``(title, first prompt, judged goal)``."""
+    s = MemoryStore()
+    for i, (title, prompt, goal) in enumerate(rows):
+        _session(s, f"s{i:03d}", title)
+        s.turns[f"s{i:03d}"] = [{"user_prompt": prompt}]
+        if goal:
+            _synopsis(s, f"s{i:03d}", goal)
+    return s
+
+
+@pytest.mark.parametrize("share", [0.5, 0.7])
+@pytest.mark.parametrize("judged", [False, True])
+def test_a_theme_in_most_sessions_is_one_topic_by_its_titles_or_goals(share, judged):
+    import random
+
+    rng, main = random.Random(3), [_word(5000 + k) for k in range(6)]
+    rows = []
+    for i in range(100):
+        mine = i < 100 * share
+        about = rng.sample(main, 4) if mine else [_word(5100 + 10 * k + i % 10) for k in range(3)]  # fmt: skip
+        prompt = [_word(6000 + 2 * i), _word(6001 + 2 * i), *(about if mine else [])]
+        about = " ".join(about)
+        rows.append(("" if judged else about, " ".join(prompt), about if judged else ""))
+    sizes = sorted((len(t["members"]) for t in _quiet(_titled(rows))["topics"]), reverse=True)  # fmt: skip
+    assert sizes[0] == 100 * share and max(sizes[1:]) <= 10
+
+
+@pytest.mark.parametrize("n_themes", [12, 60])
+def test_a_brief_in_the_prompts_does_not_merge_themes_that_have_titles(n_themes):
+    import random
+
+    rng, brief = random.Random(5), [_word(3000 + k) for k in range(30)]
+    themes = [[_word(7000 + 10 * t + k) for k in range(4)] for t in range(n_themes)]
+    rows = [
+        (
+            " ".join(
+                [*brief[:3], *themes[i % n_themes][:2]]
+            ),  # three words in each title
+            " ".join([*rng.sample(brief, 20), *themes[i % n_themes]]),
+            "",
+        )
+        for i in range(120)
+    ]
+    sizes = [len(t["members"]) for t in _quiet(_titled(rows))["topics"]]
+    assert max(sizes) <= 120 // n_themes
+
+
+def test_a_title_copied_from_the_first_prompt_keeps_no_brief():
+    brief = " ".join(_word(3000 + k) for k in range(12))
+    prompts = [f"{brief} {_word(8000 + i)}" for i in range(20)]
+    for cut in (None, 30):  # an import cuts a long one short
+        rows = [(p if cut is None else p[:cut] + "…", p, "") for p in prompts]
+        assert _quiet(_titled(rows))["topics"] == []

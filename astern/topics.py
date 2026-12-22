@@ -12,9 +12,12 @@ title and first prompts.
   linkage chains sessions into one giant group. ``embedder=`` swaps in real embeddings,
   with a threshold on their scale. A topic needs :data:`MIN_MEMBERS` sessions.
 - **A brief is not a topic**: terms in more than :data:`MAX_DF` of the sessions are left out
-  (a brief every worker gets, a greeting, work words). So a theme in more than that share
-  of the sessions loses its shared words too, and can come out in pieces: by its words
-  alone it cannot be told from a brief in several wordings.
+  (a brief every worker gets, a greeting, work words). A theme can be in more than that
+  share too (the main project), and by its words alone it cannot be told from a brief in
+  several wordings. Where they stand tells them apart: a brief is in the prompts, a subject
+  is in the title the session was given or the goal a judge read. So a common term is kept
+  when it is in one of those in :data:`SUBJECT_SHARE` of the sessions that have it. A theme
+  of sessions with neither can still come out in pieces.
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
@@ -74,12 +77,15 @@ MIN_MEMBERS = 2
 #: Mean tf-idf cosine at or above which two groups of sessions are one topic.
 DFLT_THRESHOLD = 0.2
 #: A term in more than this share of the sessions is left out of the grouping (a brief
-#: most sessions start from); a theme bigger than this loses its shared words...
+#: most sessions start from), unless it is their subject (:data:`SUBJECT_SHARE`)...
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
+#: A term is the subject of the sessions that have it, not a brief's word, when this share of
+#: them has it in the title they were given or in a judged goal.
+SUBJECT_SHARE = 0.5
 #: The grouping's version: a new one groups every store again.
-GROUPING = 2
+GROUPING = 3
 #: A new group can take a stored topic's id only when it holds at least this share of
 #: the topic's sessions (so a topic that grows keeps its id and name); see ``_match``.
 MATCH_KEPT = 0.5
@@ -156,6 +162,7 @@ def _doc(store: Store, sid: str, meta: Mapping[str, Any]) -> dict[str, Any]:
         else:
             solved.append(_norm(problem))
     title = _text(meta.get("title"))
+    subject = " ".join([title, *goals]) if syn else ""
     if syn:
         text = " ".join(
             [title, *goals, *decisions, *(_text(p.get("problem")) for p in problems)]
@@ -164,9 +171,13 @@ def _doc(store: Store, sid: str, meta: Mapping[str, Any]) -> dict[str, Any]:
         turns = store.turns.get(sid) or []
         prompts = [_text(t.get("user_prompt"))[:PROMPT_CHARS] for t in turns[:N_PROMPTS] if isinstance(t, dict)]  # fmt: skip
         text = " ".join([title, *prompts])
+        # an import that has no titles copies the first prompt: that is no title given
+        if any(prompts) and not _norm(prompts[0]).startswith(_norm(title).rstrip("…")):
+            subject = title
     return {
         "sid": sid,
         "text": text,
+        "subject": subject,
         "title": title or sid[:8],
         "home": _text(meta.get("home")),
         "ended_at": _text(meta.get("ended_at")),
@@ -195,11 +206,14 @@ def _docs(store: Store, *, since: str | None) -> list[dict[str, Any]]:
 
 
 def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]:
-    """Each session's terms, without those too common to tell topics apart."""
+    """Each session's terms, without those too common to tell topics apart, unless they are
+    what the sessions that have them are about (:data:`SUBJECT_SHARE`)."""
     terms = [_c._terms(d["text"]) for d in docs]
     df = Counter(w for t in terms for w in set(t))
+    about = Counter(w for d in docs for w in set(_c._terms(d["subject"])))
     cut = max(max_df * len(terms), MIN_DF_CUT)
-    return [[w for w in t if df[w] <= cut] for t in terms]
+    kept = {w for w, n in df.items() if n <= cut or about[w] >= SUBJECT_SHARE * n}
+    return [[w for w in t if w in kept] for t in terms]
 
 
 def _warn_if_slow(vecs: list[dict[str, float]]) -> None:
