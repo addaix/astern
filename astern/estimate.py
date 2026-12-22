@@ -48,7 +48,7 @@ Three decisions:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from statistics import mean, pstdev
 from typing import Any
 
@@ -134,28 +134,32 @@ def _far_ends(sizes: list[float]) -> list[set[float]]:
     return ends
 
 
-def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
-    """The least-squares line if its slope is positive, significant and plausible and its
-    intercept is not negative; else ``None``. ``slope_t`` is ``None`` for an exact fit."""
+def _least_squares(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line, sure or not; ``None`` with too few points or one size."""
     if len(xs) < MIN_POINTS_FOR_OLS:
         return None
     xbar = mean(xs)
     sxx = sum((x - xbar) ** 2 for x in xs)
-    if sxx <= 0:
-        return None
-    fitted = _ols([[1.0, x] for x in xs], ys)
-    if not fitted:
+    fitted = _ols([[1.0, x] for x in xs], ys) if sxx > 0 else None
+    return {**fitted, "sxx": sxx, "xbar": xbar} if fitted else None
+
+
+def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line if its slope is positive, significant and plausible and its
+    intercept is not negative; else ``None``. ``slope_t`` is ``None`` for an exact fit."""
+    fitted = _least_squares(xs, ys)
+    if fitted is None:
         return None
     b0, b1 = fitted["coef"]
     if b1 < MIN_TOKENS_PER_VIEW_CHAR or b0 < 0:
         return None
-    se = fitted["resid_std"] / sxx**0.5
+    se = fitted["resid_std"] / fitted["sxx"] ** 0.5
     t = b1 / se if se > 0 else None  # None: an exact fit, as sure as data get
     df = len(xs) - 2
     need = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
     if t is not None and t < need:
         return None
-    return {**fitted, "slope_t": t, "sxx": sxx, "xbar": xbar}
+    return {**fitted, "slope_t": t}
 
 
 def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -186,9 +190,9 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def leverage(place: set[float]) -> float:
         return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
 
-    def without(place: set[float]) -> dict[str, Any] | None:
+    def without(place: set[float], line: Callable = _slope_check):
         rest = [(x, y) for x, y in zip(xs, ys) if x not in place]
-        return _slope_check([x for x, _ in rest], [y for _, y in rest])
+        return line([x for x, _ in rest], [y for _, y in rest])
 
     def agrees(alone: dict[str, Any], views: int) -> bool:
         """Whether the whole line has the slope of *alone*, a line through *views*."""
@@ -196,7 +200,7 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
         se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
         df = views - 2
         crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
-        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * b_rest
+        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * abs(b_rest)
         return abs(b_all - b_rest) <= allowed
 
     def size(place: set[float]) -> int:
@@ -209,11 +213,12 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
         alone = without(lever)
         if alone is None or not agrees(alone, n - size(lever)):
             return None
-    # an end that holds more than half of the views is heard against the others only when
-    # they make a sure line of their own: a few near views that make none contradict nothing
+    # an end that holds more than half of the views is heard against the slope of the others,
+    # whatever it is (flat, falling, too weak to trust): the less sure it is, the more it
+    # allows, so a few near views that show no slope contradict nothing
     for bulk in far:
         if 2 * size(bulk) > n:
-            alone = without(bulk)
+            alone = without(bulk, _least_squares)
             if alone is not None and not agrees(alone, n - size(bulk)):
                 return None
     return fitted

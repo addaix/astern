@@ -224,6 +224,17 @@ def test_a_far_majority_that_agrees_with_the_near_views_is_kept():
     assert fitted is not None and fitted["coef"][1] == pytest.approx(0.27, abs=0.01)
 
 
+@pytest.mark.parametrize(
+    "near_cost",
+    [lambda x: 2200, lambda x: 1700 + 0.12 * x, lambda x: 3000 - 0.2 * x, lambda x: 0.7 * x - 600],
+    ids=["flat", "weak", "falling", "below zero at 0"],
+)  # fmt: skip
+def test_near_views_whose_slope_is_no_line_to_trust_still_contradict(near_cost):
+    near = [near_cost(x) + WOBBLE[i % len(WOBBLE)] for i, x in enumerate(NEAR)]
+    assert _line(NEAR + FAR, near + _costs(FAR, 0.27 * 1.6)) is None
+    assert _line(NEAR + FAR, near + _costs(FAR)) is None
+
+
 def test_near_views_with_no_line_of_their_own_contradict_nothing():
     xs = [3000.0, 9000.0] + FAR
     assert _line(xs, _costs(xs)) is not None
