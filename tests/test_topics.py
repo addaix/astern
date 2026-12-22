@@ -398,6 +398,59 @@ def test_a_brief_with_a_different_job_each_time_is_no_topic():
     assert _quiet(s)["topics"] == []
 
 
+def _titles(titles):
+    s = MemoryStore()
+    for i, title in enumerate(titles):
+        _session(s, f"s{i:03d}", title)
+    return s
+
+
+def _word(i):
+    return "".join(chr(97 + (i // 26**k) % 26) for k in range(3)) + "q"
+
+
+THEMES = [[_word(t * 10 + k) for k in range(5)] for t in range(12)]
+
+
+@pytest.mark.parametrize("share", [1.0, 0.6])
+def test_a_brief_with_its_blanks_filled_in_does_not_merge_the_themes(share):
+    import random
+
+    rng, fixed = random.Random(5), [_word(1000 + k) for k in range(20)]
+
+    def brief():
+        out = []
+        for k in range(0, 20, 2):  # two fixed words, then one of six values
+            out += [*fixed[k : k + 2], _word(2000 + 10 * k + rng.randrange(6))]
+        return out
+
+    titles = [
+        " ".join([*(brief() if i % 10 < 10 * share else []), *THEMES[i % 12]])
+        for i in range(120)
+    ]
+    sizes = [len(t["members"]) for t in _quiet(_titles(titles))["topics"]]
+    assert max(sizes) <= 10
+
+
+@pytest.mark.parametrize("share", [1.0, 0.6])
+def test_work_words_in_any_order_do_not_merge_the_themes(share):
+    import random
+
+    rng, work = random.Random(5), [_word(3000 + k) for k in range(30)]
+    titles = [
+        " ".join([*(rng.sample(work, 20) if i % 10 < 10 * share else []), *THEMES[i % 12]])
+        for i in range(120)
+    ]
+    sizes = [len(t["members"]) for t in _quiet(_titles(titles))["topics"]]
+    assert max(sizes) <= 10
+
+
+@pytest.mark.parametrize("title", ["hello claude, can you help me please with {}", "fix failing test in {}"])  # fmt: skip
+def test_a_greeting_is_no_topic_in_a_small_corpus(title):
+    titles = [title.format(_word(4000 + i)) for i in range(12)]
+    assert _quiet(_titles(titles))["topics"] == []
+
+
 def test_a_small_corpus_is_grouped_by_the_exact_average(monkeypatch):
     # two pairs, alike by 0.37 and 0.04 across: 0.205 on average, over the threshold
     rows = {"a": (1.0, 0.0), "b": (1.0, 0.0), "c": (0.37, 0.93), "d": (0.04, 0.99)}
@@ -437,3 +490,40 @@ def test_a_name_does_not_move_to_a_group_that_is_mostly_something_else():
     assert topics._match([[*"abc", *"wxyz"]], stored) == {}
     assert topics._match([["a", "x"]], stored) == {}
     assert topics._match([list("ab"), list("cde")], stored) == {1: "T"}
+
+
+def _runs(sequence, name_at):
+    """The names after a sequence of groupings (each a list of groups of session letters),
+    the topic of ``name_at``'s first group renamed "CI" after that step."""
+    stored = {}
+    for step, groups in enumerate(sequence):
+        got = topics._match([sorted(g) for g in groups], stored)
+        for n, g in enumerate(groups):
+            tid = got.get(n) or f"t{step}{n}"
+            prior = stored.get(tid) or {}
+            stored[tid] = {"members": sorted(g), "active": True, "name": prior.get("name", "")}  # fmt: skip
+            if anchor := topics._anchor(sorted(g), prior):
+                stored[tid]["anchor"] = anchor
+            got[n] = tid
+        for tid in stored.keys() - set(got.values()):
+            stored[tid] = {**stored[tid], "active": False}
+        if step == name_at:
+            stored[got[0]]["name"] = "CI"
+    return {g: stored[got[n]]["name"] for n, g in enumerate(sequence[-1])}
+
+
+def test_a_name_returns_to_its_sessions_when_they_are_together_again():
+    whole = [["abc", "defg"], ["abcdefg"], ["abcd", "efg"]]
+    assert _runs(whole, 1) == {"abcd": "", "efg": "CI"}
+    assert _runs([*whole, ["abcdefg"]], 1) == {"abcdefg": "CI"}
+    assert _runs([*whole, ["abcdefg"], ["abcdefgh"]], 1) == {"abcdefgh": "CI"}
+    dwindling = [["abcdefghij"], ["abcwxy"], ["awxy"], ["abcdefghij", "wxy"]]
+    assert _runs(dwindling, 0) == {"abcdefghij": "CI", "wxy": ""}
+
+
+def test_a_new_version_of_the_grouping_groups_a_store_again(monkeypatch):
+    s = _corpus()
+    _quiet(s)
+    assert _quiet(s)["skipped"]
+    monkeypatch.setattr(topics, "GROUPING", topics.GROUPING + 1)
+    assert not _quiet(s)["skipped"]

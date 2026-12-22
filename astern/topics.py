@@ -11,11 +11,11 @@ title and first prompts.
   groups join while their sessions are, on average, at least ``threshold`` alike). Single
   linkage chains sessions into one giant group. ``embedder=`` swaps in real embeddings,
   with a threshold on their scale. A topic needs :data:`MIN_MEMBERS` sessions.
-- **A brief is not a topic, a main project is**: what more than :data:`MAX_DF` of the
-  sessions say word for word (:data:`RUN` terms in a row) is left out, and so is a common
-  term beside nothing else common (a greeting). A term that common which sessions use in
-  their own words, with others like it, is the vocabulary of a theme most of the work is
-  about, and stays (:func:`_vocabulary`).
+- **A brief is not a topic, a main project is**: terms in more than :data:`MAX_DF` of the
+  sessions are left out (a brief every worker gets, a greeting, work words). Where that
+  leaves a big share of the sessions in fragments although they share a vocabulary of their
+  own, each in its own words, they are grouped again with it: the theme most of the work is
+  about (:func:`_themed_vocabulary`).
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
@@ -29,8 +29,9 @@ title and first prompts.
   handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
   that absorbs a small one keeps its own name and a dropped topic that returns whole
   gets its id back. A renamed topic left without a group then takes the free group that is
-  mostly its sessions, if there is one (:data:`NAME_KEPT`). A group that matches none is a
-  new topic, under an id no stored topic has.
+  mostly its sessions, if there is one (:data:`NAME_KEPT`), and remembers the sessions it
+  had, so the name goes back to them when they come together again. A group that matches
+  none is a new topic, under an id no stored topic has.
 - **Renames survive** while the topic does: :func:`rename` sets a topic's ``name``;
   regeneration keeps it with the id (see above) and only refreshes ``auto_name`` (the
   group's commonest terms). When two topics merge, one name stays.
@@ -73,16 +74,20 @@ from astern.store import Store, mk_store
 MIN_MEMBERS = 2
 #: Mean tf-idf cosine at or above which two groups of sessions are one topic.
 DFLT_THRESHOLD = 0.2
-#: What more than this share of the sessions say word for word is left out of the grouping
-#: (a brief most sessions start from), and so is a lone term this common...
+#: A term in more than this share of the sessions is left out of the grouping (a brief
+#: most sessions start from), unless it is a big theme's (:func:`_themed_vocabulary`)...
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
-#: How many terms in a row make the same words a repeated text rather than a shared theme.
+#: How many terms in a row make the same words a repeated text, not a theme's vocabulary.
 RUN = 4
-#: A term as common as that is a theme's when at least this share of the sessions that have
-#: it have another one too.
-THEME_TOGETHER = 0.8
+#: A share this high is nearly all: a term in that many of the sessions that share common
+#: terms is a template's, and common terms in that many of all sessions tell nothing apart.
+NEARLY_ALL = 0.9
+#: Without its common terms a theme is in fragments: less than half of it in groups this big.
+FRAGMENT = 3
+#: The grouping's version: a new one groups every store again.
+GROUPING = 2
 #: A new group can take a stored topic's id only when it holds at least this share of
 #: the topic's sessions (so a topic that grows keeps its id and name); see ``_match``.
 MATCH_KEPT = 0.5
@@ -95,7 +100,7 @@ EXACT_UP_TO = 500
 #: average linkage, without every faint pair in memory.
 PAIR_FLOOR = 0.25
 #: A grouping that takes more products of term weights than this is announced as slow: about
-#: 1,500 sessions that all draw on one small vocabulary, half a minute.
+#: 1,900 sessions that all draw on one small vocabulary, half a minute.
 SLOW_PRODUCTS = 20_000_000
 #: The page's format: a new one rewrites every page once.
 PAGE_FORMAT = 2
@@ -197,17 +202,31 @@ def _docs(store: Store, *, since: str | None) -> list[dict[str, Any]]:
     return out
 
 
-def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]:
-    """Each session's terms, without those that say nothing of its topic: the texts more
-    than ``max_df`` of the sessions repeat word for word, and then a term still that common
-    unless the sessions that have it mostly have others like it (one theme's vocabulary).
+def _vocabulary(terms: list[list[str]], *, max_df: float) -> list[list[str]]:
+    """Each session's terms, without those too common to tell topics apart."""
+    df = Counter(w for t in terms for w in set(t))
+    cut = max(max_df * len(terms), MIN_DF_CUT)
+    return [[w for w in t if df[w] <= cut] for t in terms]
 
-    >>> brief = "you are a worker, read your rules file and reply in five lines"
-    >>> docs = [{"text": f"{brief} {w}"} for w in "lyon tmux lyon pdf tmux pdf lyon tmux".split()]
-    >>> _vocabulary(docs, max_df=0.4)[:3]
-    [['lyon'], ['tmux'], ['lyon']]
+
+def _themed_vocabulary(
+    terms: list[list[str]], *, max_df: float
+) -> tuple[list[list[str]], set[int]]:
+    """Each session's terms with the common ones that look like a big theme's kept, and the
+    sessions (by position) that share them; no session when there is no such theme.
+
+    A theme's sessions draw on its vocabulary, each in its own words. A brief says the same
+    in every session: word for word (:data:`RUN` terms in a row), or with blanks filled in
+    (terms in :data:`NEARLY_ALL` of the sessions that have common terms).
+
+    >>> words = "lockfile drift windows resolver wheel".split()
+    >>> theme = [[w for k, w in enumerate(words) if k != i % 5] for i in range(20)]
+    >>> _themed_vocabulary([*theme, *([f"own{i}"] for i in range(10))], max_df=0.4)[1] == set(range(20))
+    True
+    >>> brief = [["you", "worker", f"job{i}", "read", "rules", f"on{i}", "reply"] for i in range(20)]
+    >>> _themed_vocabulary([*brief, *([f"own{i}"] for i in range(10))], max_df=0.4)[1]
+    set()
     """
-    terms = [_c._terms(d["text"]) for d in docs]
     cut = max(max_df * len(terms), MIN_DF_CUT)
 
     def runs(t: list[str]) -> list[tuple[str, ...]]:
@@ -216,18 +235,32 @@ def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]
     in_sessions = Counter(r for t in terms for r in set(runs(t)))
     kept = []
     for t in terms:
-        repeated = {
+        said = {
             i + k
             for i, r in enumerate(runs(t))
             if in_sessions[r] > cut
             for k in range(RUN)
         }
-        kept.append([w for i, w in enumerate(t) if i not in repeated])
+        kept.append([w for i, w in enumerate(t) if i not in said])
+
+    def sharing(common: set[str]) -> set[int]:
+        return {i for i, t in enumerate(kept) if len(common & set(t)) > 1}
+
     df = Counter(w for t in kept for w in set(t))
     common = {w for w, n in df.items() if n > cut}
-    together = Counter(w for t in kept if len(s := common & set(t)) > 1 for w in s)
-    alone = {w for w in common if together[w] < THEME_TOGETHER * df[w]}
-    return [[w for w in t if w not in alone] for t in kept]
+    theme = sharing(common)
+    within = Counter(w for i in theme for w in common & set(kept[i]))
+    own = {w for w in common if cut < within[w] < NEARLY_ALL * len(theme)}
+    theme = sharing(own)
+    if not cut < len(theme) < NEARLY_ALL * len(terms):
+        return kept, set()
+    return [[w for w in t if w in own or w not in common] for t in kept], theme
+
+
+def _in_fragments(theme: set[int], groups: list[list[int]]) -> bool:
+    """Whether *groups* hold less than half of *theme* in pieces of :data:`FRAGMENT` or more."""
+    held = [n for g in groups if (n := len(theme & set(g))) >= FRAGMENT]
+    return 2 * sum(held) < len(theme)
 
 
 def _warn_if_slow(vecs: list[dict[str, float]]) -> None:
@@ -339,26 +372,27 @@ def _match(
     dropped topic that returns whole gets its id back, and a dropped topic's old members
     do not pull a live topic's id away. The pairing is greedy, not the best overall. Then a
     renamed topic without a group takes the free one its sessions are at least half of
-    (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays.
+    (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays. Such a
+    topic remembers the sessions it had (``anchor``): a group is matched against them too, so
+    the name returns to them when they are together again.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
     """
     holders: dict[str, list[str]] = defaultdict(list)
     for k, t in stored.items():
-        for sid in t.get("members") or []:
+        for sid in {*(t.get("members") or []), *(t.get("anchor") or [])}:
             holders[sid].append(k)
     candidates = []
     for n, sids in enumerate(groups):
         group = set(sids)
         for k in sorted({k for sid in group for k in holders.get(sid, ())}):
-            members = set(stored[k].get("members") or [])
-            shared = len(group & members)
-            kept = shared / len(members)
-            if kept >= MATCH_KEPT:
-                dropped = not stored[k].get("active", True)
-                jaccard = shared / len(group | members)
-                candidates.append((-jaccard, dropped, -shared, n, k))
+            dropped = not stored[k].get("active", True)
+            for held in (stored[k].get("members"), stored[k].get("anchor")):
+                if _kept(group, held or ()) >= MATCH_KEPT:
+                    shared = len(group & set(held))
+                    closest = -shared / len(group | set(held))
+                    candidates.append((closest, dropped, -shared, n, k))
     out: dict[int, str] = {}
     for *_, n, k in sorted(candidates):
         if n not in out and k not in out.values():
@@ -367,10 +401,11 @@ def _match(
     for n, sids in enumerate(groups):
         if n in out:
             continue
-        shared_with = Counter(k for sid in set(sids) for k in holders.get(sid, ()))
-        for k, shared in shared_with.items():
+        for k in sorted({k for sid in sids for k in holders.get(sid, ())}):
             topic = stored[k]
-            kept = shared / len(set(topic["members"]))
+            had = set(topic.get("anchor") or topic["members"])
+            shared = len(had & set(sids))
+            kept = shared / len(had)
             mostly = shared * 2 >= len(set(sids)) and shared >= MIN_MEMBERS
             if topic.get("name") and mostly and kept >= NAME_KEPT:
                 unplaced.append((not topic.get("active", True), -kept, n, k))
@@ -384,6 +419,13 @@ def _kept(group: Iterable[str], stored: Iterable[str]) -> float:
     """The share of a stored topic's sessions a new group holds."""
     stored = set(stored)
     return len(set(group) & stored) / len(stored) if stored else 0.0
+
+
+def _anchor(group: list[str], prior: Mapping[str, Any]) -> list[str]:
+    """The sessions a topic had before it was matched to less than :data:`MATCH_KEPT` of them
+    (it keeps its name meanwhile); empty while it has them."""
+    had = prior.get("anchor") or prior.get("members") or []
+    return [] if not had or _kept(group, had) >= MATCH_KEPT else sorted(had)
 
 
 def _new_id(members: list[str], taken: Iterable[str]) -> str:
@@ -496,7 +538,7 @@ def refresh_topics(
             sink(topic, markdown)
 
     docs = _docs(store, since=since)
-    params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS]  # fmt: skip
+    params = [since, float(threshold), int(min_members), float(max_df), embedder is None, PAGE_FORMAT, PAGE_ITEMS, GROUPING]  # fmt: skip
     names = {k: t["name"] for k, t in stored_topics(store).items() if t.get("name")}
     inputs = _hash([params, names, [[d[k] for k in sorted(d)] for d in docs]])
     state = store.topics.get(STATE_KEY) or {}
@@ -505,17 +547,25 @@ def refresh_topics(
     if not dry_run and state.get("inputs") == inputs and pages_here:
         kept = active
         return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
-    vocab = _vocabulary(docs, max_df=float(max_df))
-    vecs, idf = _c._tfidf(vocab)
     floor = float(threshold) * PAIR_FLOOR if len(docs) > EXACT_UP_TO else 0.0
+
+    def grouped(pairs: Iterable[tuple[int, int, float]]) -> list[list[int]]:
+        return _average_linkage(len(docs), pairs, threshold=float(threshold))
+
+    terms = [_c._terms(d["text"]) for d in docs]
+    vocab = _vocabulary(terms, max_df=float(max_df))
+    vecs, idf = _c._tfidf(vocab)
     if embedder is None:
         _warn_if_slow(vecs)
-    if embedder is None:
-        pairs = _close_pairs(vecs, threshold=floor)
+        groups = grouped(_close_pairs(vecs, threshold=floor))
+        themed, theme = _themed_vocabulary(terms, max_df=float(max_df))
+        if theme and _in_fragments(theme, groups):
+            vocab = themed
+            vecs, idf = _c._tfidf(vocab)
+            groups = grouped(_close_pairs(vecs, threshold=floor))
     else:
         sim = _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
-        pairs = _all_pairs(len(docs), sim, threshold=floor)
-    groups = _average_linkage(len(docs), pairs, threshold=float(threshold))
+        groups = grouped(_all_pairs(len(docs), sim, threshold=floor))
     stored = stored_topics(store)
     ordered = sorted(groups, key=lambda g: (-len(g), min(docs[i]["sid"] for i in g)))
     ordered = [g for g in ordered if len(g) >= int(min_members)]
@@ -538,6 +588,8 @@ def refresh_topics(
             "created_at": prior.get("created_at") or _now(),
             "updated_at": prior.get("updated_at") or _now(),
         }
+        if anchor := _anchor(sids, prior):
+            topic["anchor"] = anchor
         markdown = page(topic, members)
         topic["digest"] = _hash(
             markdown
