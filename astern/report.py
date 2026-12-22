@@ -405,9 +405,11 @@ def _median(xs: list[float]) -> float | None:
 def _spawned(store: Store) -> dict[tuple[str, str], tuple[str, str]]:
     """``{(top-level session, tool-use id): (agent id, agent type)}``, from what each stored
     subagent's meta file says spawned it (:func:`astern.sources.spawned_by`). It holds where
-    the spawning transcript never names the agent; without the file, that is all there is."""
+    the spawning transcript never names the agent; without the file, that is all there is.
+    A call that several subagents claim is nobody's (a direct subagent goes before a
+    workflow's), so the join never depends on the order of the store."""
     prefix = SUBAGENT_KEY.format(agent_id="")
-    out = {}
+    claims: dict[tuple[str, str], list[tuple[bool, str, str]]] = {}
     for sid in store.sessions:
         if not sid.startswith(prefix):  # a top-level session: not opened
             continue
@@ -415,7 +417,18 @@ def _spawned(store: Store) -> dict[tuple[str, str], tuple[str, str]]:
         by = meta.get("spawned_by") or {}
         if by.get("tool_use_id") and meta.get("parent_id"):
             key = (meta["parent_id"], by["tool_use_id"])
-            out[key] = (sid.removeprefix(prefix), by.get("agent_type") or "")
+            claims.setdefault(key, []).append(
+                (
+                    meta.get("kind") == "subagent",
+                    sid.removeprefix(prefix),
+                    by.get("agent_type") or "",
+                )
+            )
+    out = {}
+    for key, found in claims.items():
+        first = [c for c in found if c[0]] or found
+        if len(first) == 1:
+            out[key] = first[0][1:]
     return out
 
 
@@ -475,14 +488,15 @@ def _use_report(
         for sp in ev.get("spawns") or []:
             sp = {**sp}
             meta_id, meta_type = spawned.get((root, sp.get("tool_use_id")), ("", ""))
-            if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
-                sp["type"] = meta_type
-            if meta_id and meta_id != sp.get("agent_id"):
-                known = sp.get("agent_id")
-                sp["agent_id"] = meta_id
-                if not known:  # its notes had nothing to be joined by until now
+            known = sp.get("agent_id")  # what the transcript says goes first
+            if meta_id and known in (None, "", meta_id):
+                if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
+                    sp["type"] = meta_type
+                if not known:
+                    sp["agent_id"] = meta_id
+                    # the notes that named only the agent: nothing joined them so far
                     for r in own_notes:
-                        if r.get("agent_id") == meta_id:
+                        if r.get("agent_id") == meta_id and not r.get("tool_use_id"):
                             merge_result(sp, r)
             if sp.get("agent_id") and sid != root:
                 # a run's note can reach only the top-level transcript (a nested spawn's,

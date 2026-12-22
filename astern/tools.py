@@ -227,6 +227,10 @@ def sync(
         else:
             records = load_records(sf.path)
             session = _session_record(sf, records)
+            before = store.sessions.get(sf.session_id) or {}
+            if sf.kind != "session" and before.get("spawned_by"):
+                # another home's copy may have no meta file: what was read stays
+                session.setdefault("spawned_by", before["spawned_by"])
             turns = list(iter_turns(records))
             store.sessions[sf.session_id] = session
             store.turns[sf.session_id] = turns

@@ -280,23 +280,27 @@ _SPAWN_FIELDS = {
     "agentType": "agent_type",
     "parentAgentId": "parent_agent_id",
 }
+_MAX_SPAWN_VALUE = 200  # characters: ids and agent types are names, not texts
 
 
 def spawned_by(transcript: Path) -> dict[str, str]:
     """What spawned the subagent of *transcript* (``agent-<id>.jsonl``), from the
     ``agent-<id>.meta.json`` Claude Code writes beside it: the ``tool_use_id`` of the call,
     the ``agent_type`` and, for a nested one, the ``parent_agent_id``. ``{}`` when there is
-    no such file (an older Claude Code) or it cannot be read."""
+    no such file (an older Claude Code) or it cannot be read; a value that is no plain name
+    (not text, too long, unprintable) is left out."""
     try:
         data = json.loads(transcript.with_suffix(".meta.json").read_bytes())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     if not isinstance(data, dict):
         return {}
     return {
         ours: data[theirs]
         for theirs, ours in _SPAWN_FIELDS.items()
-        if isinstance(data.get(theirs), str) and data[theirs]
+        if isinstance(data.get(theirs), str)
+        and 0 < len(data[theirs]) <= _MAX_SPAWN_VALUE
+        and data[theirs].isprintable()
     }
 
 
