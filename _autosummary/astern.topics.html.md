@@ -14,9 +14,18 @@ title and first prompts.
   linkage chains sessions into one giant group. `embedder=` swaps in real embeddings,
   with a threshold on their scale. A topic needs [`MIN_MEMBERS`](#astern.topics.MIN_MEMBERS) sessions.
 - **A brief is not a topic**: terms in more than [`MAX_DF`](#astern.topics.MAX_DF) of the sessions are left out
-  (a brief every worker gets, a greeting, work words). So a theme in more than that share
-  of the sessions loses its shared words too, and can come out in pieces: by its words
-  alone it cannot be told from a brief in several wordings.
+  (a brief every worker gets, a greeting, work words). A theme can be in more than that
+  share too (the main project), and by its words alone it cannot be told from a brief in
+  several wordings. Where they stand tells them apart: a brief is in the prompts, a subject
+  is in the title the session was given or the goal a judge read. So a common term is kept
+  when it is in one of those in [`SUBJECT_SHARE`](#astern.topics.SUBJECT_SHARE) of the sessions that have it, unless
+  it nearly always comes with the same word there ([`TEMPLATE_SHARE`](#astern.topics.TEMPLATE_SHARE) beside it,
+  [`TOGETHER_SHARE`](#astern.topics.TOGETHER_SHARE) anywhere): that is a
+  > stock phrase (“Fix the failing test in …”). A theme of sessions with neither, or one
+  > always named by the same phrase, can still come out in pieces. Two limits the other way:
+  > a few work words in ever new combinations (“X: fix test”, “X: review fix”) can group
+  > sessions that say little else, and only English small words are left out, so those of
+  > another language count as terms.
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over [`EXACT_UP_TO`](#astern.topics.EXACT_UP_TO) sessions, pairs under [`PAIR_FLOOR`](#astern.topics.PAIR_FLOOR) of
   `threshold` count as 0. Time and memory still grow with the square of the sessions
@@ -60,22 +69,25 @@ title and first prompts.
 
 ### Module Attributes
 
-| [`MIN_MEMBERS`](#astern.topics.MIN_MEMBERS)    | Fewer sessions than this are not a topic.                                                                                                                            |
-|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DFLT_THRESHOLD`](#astern.topics.DFLT_THRESHOLD) | Mean tf-idf cosine at or above which two groups of sessions are one topic.                                                                                           |
-| [`MAX_DF`](#astern.topics.MAX_DF)         | A term in more than this share of the sessions is left out of the grouping (a brief most sessions start from); a theme bigger than this loses its shared words...    |
-| [`MIN_DF_CUT`](#astern.topics.MIN_DF_CUT)     |                                                                                                                                                                      |
-| [`GROUPING`](#astern.topics.GROUPING)       | a new one groups every store again.                                                                                                                                  |
-| [`MATCH_KEPT`](#astern.topics.MATCH_KEPT)     | A new group can take a stored topic's id only when it holds at least this share of the topic's sessions (so a topic that grows keeps its id and name); see `_match`. |
-| [`NAME_KEPT`](#astern.topics.NAME_KEPT)      | A renamed topic no group matched keeps its name on a free group that holds this share of its sessions, when they are at least half of the group.                     |
-| [`EXACT_UP_TO`](#astern.topics.EXACT_UP_TO)    | Up to this many sessions every pair counts in the averages...                                                                                                        |
-| [`PAIR_FLOOR`](#astern.topics.PAIR_FLOOR)     | near-exact average linkage, without every faint pair in memory.                                                                                                      |
-| [`SLOW_PRODUCTS`](#astern.topics.SLOW_PRODUCTS)  | about 1,800 sessions that all draw on one small vocabulary, half a minute.                                                                                           |
-| [`PAGE_FORMAT`](#astern.topics.PAGE_FORMAT)    | a new one rewrites every page once.                                                                                                                                  |
-| [`N_PROMPTS`](#astern.topics.N_PROMPTS)      | How many first prompts stand for a session never judged...                                                                                                           |
-| [`PROMPT_CHARS`](#astern.topics.PROMPT_CHARS)   |                                                                                                                                                                      |
-| [`PAGE_ITEMS`](#astern.topics.PAGE_ITEMS)     | How many items of each kind a page lists (newest sessions first).                                                                                                    |
-| [`STATE_KEY`](#astern.topics.STATE_KEY)      | The key, in the `topics` store, of what the last grouping read (not a topic).                                                                                        |
+| [`MIN_MEMBERS`](#astern.topics.MIN_MEMBERS)    | Fewer sessions than this are not a topic.                                                                                                                                                                     |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_THRESHOLD`](#astern.topics.DFLT_THRESHOLD) | Mean tf-idf cosine at or above which two groups of sessions are one topic.                                                                                                                                    |
+| [`MAX_DF`](#astern.topics.MAX_DF)         | A term in more than this share of the sessions is left out of the grouping (a brief most sessions start from), unless it is their subject ([`SUBJECT_SHARE`](#astern.topics.SUBJECT_SHARE))... |
+| [`MIN_DF_CUT`](#astern.topics.MIN_DF_CUT)     |                                                                                                                                                                                                               |
+| [`SUBJECT_SHARE`](#astern.topics.SUBJECT_SHARE)  | A term is the subject of the sessions that have it, not a brief's word, when this share of them has it in the title they were given or in a judged goal.                                                      |
+| [`TEMPLATE_SHARE`](#astern.topics.TEMPLATE_SHARE) |                                                                                                                                                                                                               |
+| [`TOGETHER_SHARE`](#astern.topics.TOGETHER_SHARE) | a stock phrase in several wordings.                                                                                                                                                                           |
+| [`GROUPING`](#astern.topics.GROUPING)       | a new one groups every store again.                                                                                                                                                                           |
+| [`MATCH_KEPT`](#astern.topics.MATCH_KEPT)     | A new group can take a stored topic's id only when it holds at least this share of the topic's sessions (so a topic that grows keeps its id and name); see `_match`.                                          |
+| [`NAME_KEPT`](#astern.topics.NAME_KEPT)      | A renamed topic no group matched keeps its name on a free group that holds this share of its sessions, when they are at least half of the group.                                                              |
+| [`EXACT_UP_TO`](#astern.topics.EXACT_UP_TO)    | Up to this many sessions every pair counts in the averages...                                                                                                                                                 |
+| [`PAIR_FLOOR`](#astern.topics.PAIR_FLOOR)     | near-exact average linkage, without every faint pair in memory.                                                                                                                                               |
+| [`SLOW_PRODUCTS`](#astern.topics.SLOW_PRODUCTS)  | about 1,800 sessions that all draw on one small vocabulary, half a minute.                                                                                                                                    |
+| [`PAGE_FORMAT`](#astern.topics.PAGE_FORMAT)    | a new one rewrites every page once.                                                                                                                                                                           |
+| [`N_PROMPTS`](#astern.topics.N_PROMPTS)      | How many first prompts stand for a session never judged...                                                                                                                                                    |
+| [`PROMPT_CHARS`](#astern.topics.PROMPT_CHARS)   |                                                                                                                                                                                                               |
+| [`PAGE_ITEMS`](#astern.topics.PAGE_ITEMS)     | How many items of each kind a page lists (newest sessions first).                                                                                                                                             |
+| [`STATE_KEY`](#astern.topics.STATE_KEY)      | The key, in the `topics` store, of what the last grouping read (not a topic).                                                                                                                                 |
 
 ### Functions
 
@@ -93,7 +105,7 @@ Mean tf-idf cosine at or above which two groups of sessions are one topic.
 
 Up to this many sessions every pair counts in the averages…
 
-### astern.topics.GROUPING *= 2*
+### astern.topics.GROUPING *= 3*
 
 a new one groups every store again.
 
@@ -108,7 +120,7 @@ the topic’s sessions (so a topic that grows keeps its id and name); see `_matc
 ### astern.topics.MAX_DF *= 0.4*
 
 A term in more than this share of the sessions is left out of the grouping (a brief
-most sessions start from); a theme bigger than this loses its shared words…
+most sessions start from), unless it is their subject ([`SUBJECT_SHARE`](#astern.topics.SUBJECT_SHARE))…
 
 ### astern.topics.MIN_DF_CUT *= 5*
 
@@ -161,6 +173,24 @@ about
 ### astern.topics.STATE_KEY *= '_state'*
 
 The key, in the `topics` store, of what the last grouping read (not a topic).
+
+### astern.topics.SUBJECT_SHARE *= 0.5*
+
+A term is the subject of the sessions that have it, not a brief’s word, when this share of
+them has it in the title they were given or in a judged goal.
+
+### astern.topics.TEMPLATE_SHARE *= 0.8*
+
+… unless one and the same word stands next to it in this share of those titles and goals:
+then it belongs to a stock phrase.
+
+### astern.topics.TOGETHER_SHARE *= 0.9*
+
+a stock
+phrase in several wordings.
+
+* **Type:**
+  … or unless one and the same other common word is anywhere in this share of them
 
 ### astern.topics.page(topic, members, `*`, items=12)
 

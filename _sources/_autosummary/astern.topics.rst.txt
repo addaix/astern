@@ -12,6 +12,9 @@ astern.topics
       DFLT_THRESHOLD
       MAX_DF
       MIN_DF_CUT
+      SUBJECT_SHARE
+      TEMPLATE_SHARE
+      TOGETHER_SHARE
       GROUPING
       MATCH_KEPT
       NAME_KEPT
