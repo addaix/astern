@@ -34,8 +34,9 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   turn shortens its session), but never one whose last turn is later than both the
   moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export's first activity on: it adds or rewrites only sessions that end
-  before it (activity the newer export aged out; one that straddles it is left out
-  whole). A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule
+  before it (activity the newer export aged out). A session that straddles it is added
+  up to it, unless the home holds a session of that time already, so its earlier turns
+  are searchable and no turn is in two sessions. A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule
   below, and resets the record, so the next named ZIP is compared to nothing and keeps
   the rule below too.
 - **Known limits of re-importing** (for an export whose time is not known, these
@@ -359,9 +360,11 @@ def sessions(
     *,
     gap_minutes: float = DFLT_GAP_MINUTES,
     prompt_prefixes: Iterable[str] = PROMPT_PREFIXES,
+    before: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Group single-turn entries into sessions (a pause over ``gap_minutes`` splits),
-    oldest first, each in the shape :mod:`astern.claude_ai` writes from."""
+    oldest first, each in the shape :mod:`astern.claude_ai` writes from. ``before`` leaves
+    out the turns from that time on."""
     if not float(gap_minutes) >= 0:
         raise ValueError(
             f"gap_minutes is a number of minutes, 0 or more, not {gap_minutes!r}"
@@ -372,7 +375,7 @@ def sessions(
     turns = []
     for e in entries:
         when, prompt = _when(e), _prompt(e, prefixes)
-        if when is None or prompt is None:
+        if when is None or prompt is None or (before is not None and when >= before):
             continue
         answer = _answer(e)
         if prompt or answer:  # a turn whose prompt is lost keeps its answer
@@ -415,6 +418,17 @@ def _last_of(stamp: str) -> datetime | None:
     return _when({"time": str(stamp).split("#", 1)[0]})
 
 
+def _first_of(uuid: str) -> datetime | None:
+    """When a session of this home began, from its id."""
+    if not uuid.startswith(SID_PREFIX):
+        return None
+    try:
+        first = datetime.strptime(uuid[len(SID_PREFIX) :], _SID_TIME)
+    except ValueError:
+        return None
+    return first.replace(tzinfo=timezone.utc)
+
+
 def _not_newer(
     grouped: list[dict[str, Any]], manifest: dict[str, str]
 ) -> list[dict[str, Any]]:
@@ -431,6 +445,21 @@ def _not_newer(
         if last is None or last <= hi:
             keep.append(conv)
     return keep
+
+
+def _held(
+    conv: dict[str, Any], stored: dict[str, str], *, fence: datetime, retire: Any
+) -> bool:
+    """Whether a stored session that stays holds the time of ``conv``: the same one with
+    turns from ``fence`` on, or another that overlaps it."""
+    lo, hi = _span([conv])
+    for uuid, stamp in stored.items():
+        first, last = _first_of(uuid), _last_of(stamp)
+        if first is None or last is None or first > hi or last < lo:
+            continue
+        if last >= fence if uuid == conv["uuid"] else not retire(uuid, stamp):
+            return True
+    return False
 
 
 def _replaced_within(grouped: list[dict[str, Any]]):
@@ -452,20 +481,12 @@ def _replaced_within(grouped: list[dict[str, Any]]):
     lo, hi = _span(grouped)
 
     def retire(uuid: str, old: str) -> bool:
-        if not uuid.startswith(SID_PREFIX) or lo is None or hi is None:
+        first, last = _first_of(uuid), _last_of(old)
+        if first is None or last is None or lo is None or hi is None:
             return False
-        try:
-            first = datetime.strptime(uuid[len(SID_PREFIX) :], _SID_TIME)
-        except ValueError:
-            return False
-        last = _last_of(old)
         # covered by the export: it began before its end and ended within it (one that
         # ends later holds turns this older export never had)
-        return (
-            last is not None
-            and first.replace(tzinfo=timezone.utc) <= hi
-            and lo <= last <= hi
-        )
+        return first <= hi and lo <= last <= hi
 
     return retire
 
@@ -526,9 +547,8 @@ def ingest(
                 f"no Google Takeout ZIP with Gemini activity ({_ACTIVITY_FILE}) in {folder}"
             )
         export = found[0]
-    grouped = read_sessions(
-        export, gap_minutes=gap_minutes, prompt_prefixes=prompt_prefixes
-    )
+    options = {"gap_minutes": gap_minutes, "prompt_prefixes": prompt_prefixes}
+    grouped = read_sessions(export, **options)
     home = Path(dest).expanduser() if dest else default_dest()
     when = export_time(export)
     record = _read_exports(home)
@@ -569,6 +589,16 @@ def ingest(
                     and last < first
                     and within(uuid, old)
                 )
+
+            # the one session that runs past that time is added up to it
+            ends = {c["uuid"]: _last_of(c["updated_at"]) for c in grouped}
+            stored = claude_ai.read_manifest(home)
+            fresh += [
+                c
+                for c in read_sessions(export, **options, before=first)
+                if (ends[c["uuid"]] or first) >= first
+                and not _held(c, stored, fence=first, retire=retire)
+            ]
 
     result = claude_ai.ingest(
         conversations=fresh,

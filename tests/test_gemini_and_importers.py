@@ -703,6 +703,54 @@ def test_a_newer_export_gathered_past_its_name_rewrites_what_it_holds(tmp_path):
     assert "only in E" in (home / "projects" / "gemini" / f).read_text()
 
 
+def _texts(home):
+    folder = home / "projects" / "gemini"
+    return {f: (folder / f).read_text() for f in _files(home)}
+
+
+def _day(*times):
+    return [_entry(f"2026-11-01T{t}:00Z", f"Prompted at {t}", f"<p>A{t}</p>") for t in times]  # fmt: skip
+
+
+@pytest.mark.parametrize("oldest_first", [False, True])
+def test_an_older_export_adds_the_turns_before_the_newest_one_s_first(
+    tmp_path, oldest_first
+):
+    """The session both hold is split at the newest export's first turn (#127)."""
+    home = tmp_path / "home"
+    old, new = _day("10:00", "10:10", "10:20"), _day("10:20", "10:30")
+    if oldest_first:  # the newer import then retires the whole session
+        _ingest(tmp_path, old, home, _OLD)
+    _ingest(tmp_path, new, home, _NEW)
+    before = _texts(home)
+    r = _ingest(tmp_path, old, home, _OLD)
+    assert (r["order"], r["written"], r["retired"]) == ("older", 1, 0)
+    after = _texts(home)
+    assert {f: after[f] for f in before} == before
+    (added,) = set(after) - set(before)
+    assert "at 10:00" in after[added] and "at 10:10" in after[added]
+    for t in ("10:00", "10:10", "10:20", "10:30"):  # each turn in one session
+        assert sum(f"at {t}" in text for text in after.values()) == 1
+    r = _ingest(tmp_path, old, home, _OLD)
+    assert (r["written"], r["retired"]) == (0, 0) and _texts(home) == after
+
+
+def test_an_older_export_adds_no_turn_that_a_kept_session_holds(tmp_path):
+    home = tmp_path / "home"
+    loose = tmp_path / "MyActivity.json"
+    whole = _day("10:00", "10:10", "10:20", "10:30")
+    loose.write_text(json.dumps(whole))
+    gemini.ingest(loose, dest=home)  # of unknown time: it holds the session whole
+    record = {"exported_at": "2026-12-10T10:00:00Z", "first": "2026-11-01T10:20:00Z"}
+    (home / gemini._EXPORTS).write_text(json.dumps(record))
+    before = _texts(home)
+    r = _ingest(tmp_path, whole[:3], home, _OLD)  # the same first turn
+    assert (r["order"], r["written"], r["retired"]) == ("older", 0, 0)
+    r = _ingest(tmp_path, whole[1:3], home, _OLD)  # another first turn
+    assert (r["order"], r["written"], r["retired"]) == ("older", 0, 0)
+    assert _texts(home) == before
+
+
 def test_complete_is_refused_for_an_export_that_covers_a_span_of_time(tmp_path):
     with pytest.raises(ValueError, match="span of time"):
         importers.chat_import(_takeout(tmp_path), complete=True)
