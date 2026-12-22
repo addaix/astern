@@ -1,0 +1,58 @@
+{
+ "chatgpt": [
+  {
+   "id": "gpt-1",
+   "created": "2025-12-01T10:00:00+00:00",
+   "title": "Lyon",
+   "user_texts": [
+    "Where to eat in Lyon?",
+    "Og på dansk?\nTak."
+   ]
+  },
+  {
+   "id": "gpt-2",
+   "created": "2025-12-02T10:00:00+00:00",
+   "title": "",
+   "user_texts": [
+    "Bonjour"
+   ]
+  }
+ ],
+ "claude_ai": [
+  {
+   "id": "cl-1",
+   "created": "2026-11-01T10:00:00.123456+00:00",
+   "title": "Trip plan",
+   "user_texts": [
+    "Where to eat in Lyon?",
+    "Et à Paris ?"
+   ]
+  },
+  {
+   "id": "cl-2",
+   "created": "2026-11-02T08:00:00+00:00",
+   "title": "",
+   "user_texts": []
+  }
+ ],
+ "gemini": [
+  {
+   "created": "2026-11-01T10:00:00+00:00",
+   "user_texts": [
+    "Where to eat in Lyon?"
+   ]
+  },
+  {
+   "created": "2026-11-01T10:05:00+00:00",
+   "user_texts": [
+    "And for lunch?"
+   ]
+  },
+  {
+   "created": "2026-11-01T12:00:00.500000+00:00",
+   "user_texts": [
+    "Et à Paris ?"
+   ]
+  }
+ ]
+}

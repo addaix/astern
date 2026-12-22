@@ -1,0 +1,212 @@
+[
+ {
+  "id": "gpt-1",
+  "title": "Lyon, later copy",
+  "create_time": 1764583200.0,
+  "update_time": 1764583500.0,
+  "current_node": "a2",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "s1"
+    ],
+    "message": null
+   },
+   "s1": {
+    "id": "s1",
+    "parent": "root",
+    "children": [
+     "u0",
+     "u1"
+    ],
+    "message": {
+     "id": "s1",
+     "author": {
+      "role": "system"
+     },
+     "create_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "You are helpful."
+      ]
+     }
+    }
+   },
+   "u0": {
+    "id": "u0",
+    "parent": "s1",
+    "children": [],
+    "message": {
+     "id": "u0",
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764583200.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Where to eat in Lyon? (edited away)"
+      ]
+     }
+    }
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "s1",
+    "children": [
+     "a0",
+     "a1"
+    ],
+    "message": {
+     "id": "u1",
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764583210.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Where to eat in Lyon?"
+      ]
+     }
+    }
+   },
+   "a0": {
+    "id": "a0",
+    "parent": "u1",
+    "children": [],
+    "message": {
+     "id": "a0",
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1764583215.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "(regenerated away)"
+      ]
+     }
+    }
+   },
+   "a1": {
+    "id": "a1",
+    "parent": "u1",
+    "children": [
+     "h1"
+    ],
+    "message": {
+     "id": "a1",
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1764583220.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Try a bouchon."
+      ]
+     }
+    }
+   },
+   "h1": {
+    "id": "h1",
+    "parent": "a1",
+    "children": [
+     "u2"
+    ],
+    "message": {
+     "id": "h1",
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764583221.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "(context the app added)"
+      ]
+     },
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     }
+    }
+   },
+   "u2": {
+    "id": "u2",
+    "parent": "h1",
+    "children": [
+     "a2"
+    ],
+    "message": {
+     "id": "u2",
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764583300.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Og på dansk?\nTak."
+      ]
+     }
+    }
+   },
+   "a2": {
+    "id": "a2",
+    "parent": "u2",
+    "children": [],
+    "message": {
+     "id": "a2",
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1764583310.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Prøv en bouchon."
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "conversation_id": "gpt-2",
+  "title": null,
+  "create_time": 1764669600,
+  "current_node": "u1",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "u1"
+    ],
+    "message": null
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "root",
+    "children": [],
+    "message": {
+     "id": "u1",
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764669600,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Bonjour"
+      ]
+     }
+    }
+   }
+  }
+ }
+]

@@ -41,6 +41,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
@@ -48,6 +49,9 @@ from pathlib import Path
 from typing import Any
 
 from astern.sources import Home
+
+#: A conversation's id is its file's name: no path in it.
+_SAFE_ID_RE = re.compile(r"[\w-]+")
 
 #: The home's directory name under ``<data_dir>/homes/``, and so the ``home`` of every hit.
 HOME_NAME = "claude-ai"
@@ -100,17 +104,33 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
 
 
 def _message_text(msg: dict[str, Any]) -> str:
-    if (msg.get("text") or "").strip():
-        return msg["text"]
+    text = msg.get("text")
+    if isinstance(text, str) and text.strip():
+        return text
     blocks = msg.get("content")
     if isinstance(blocks, str):
         return blocks
     parts = [
         b.get("text", "")
-        for b in blocks or []
+        for b in (blocks if isinstance(blocks, list) else [])
         if isinstance(b, dict) and b.get("type", "text") == "text"
     ]
-    return "\n\n".join(p for p in parts if p.strip())
+    return "\n\n".join(p for p in parts if isinstance(p, str) and p.strip())
+
+
+def iter_messages(
+    conv: dict[str, Any],
+) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    """``(who, text, message)`` of each message of *conv* that says something, in order;
+    ``who`` is ``user`` or ``assistant``."""
+    messages = conv.get("chat_messages") or conv.get("messages")
+    for msg in messages if isinstance(messages, list) else []:
+        if not isinstance(msg, dict):
+            continue
+        text = _message_text(msg)
+        if text.strip():
+            human = msg.get("sender", msg.get("role")) in ("human", "user")
+            yield "user" if human else "assistant", text, msg
 
 
 def conversation_records(
@@ -132,18 +152,14 @@ def conversation_records(
     }
     if conv.get("name"):
         yield {"type": "ai-title", "sessionId": sid, "aiTitle": conv["name"]}
-    for msg in conv.get("chat_messages") or conv.get("messages") or []:
-        text = _message_text(msg)
-        if not text.strip():
-            continue
-        human = msg.get("sender", msg.get("role")) in ("human", "user")
+    for who, text, msg in iter_messages(conv):
         base = {
             "uuid": msg.get("uuid") or "",
             "sessionId": sid,
             "cwd": "",
             "timestamp": msg.get("created_at") or conv.get("created_at") or "",
         }
-        if human:
+        if who == "user":
             yield {**base, "type": "user", "message": {"role": "user", "content": text}}
         else:
             yield {
@@ -195,8 +211,8 @@ def _absent_from(newest: float | None) -> Callable[[str, str], bool]:
 
 def _epoch(iso: str | None) -> float | None:
     try:
-        return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
-    except ValueError:
+        return datetime.fromisoformat(str(iso or "").replace("Z", "+00:00")).timestamp()
+    except (ValueError, OverflowError, OSError):
         return None
 
 
@@ -246,8 +262,9 @@ def ingest(
     newest: float | None = None  # when this export's latest conversation changed
     seen: set[str] = set()
     for conv in conversations:
-        if not conv.get("uuid"):
-            skipped += 1
+        uuid = conv.get("uuid") if isinstance(conv, dict) else None
+        if not (isinstance(uuid, str) and _SAFE_ID_RE.fullmatch(uuid)):
+            skipped += 1  # no id, or one that is no file name
             continue
         seen.add(conv["uuid"])
         ts = _epoch(conv.get("updated_at"))
@@ -268,6 +285,7 @@ def ingest(
             )
             + "\n",
             encoding="utf-8",
+            errors="replace",  # a text cut inside an emoji
         )
         if ts is not None:
             os.utime(path, (ts, ts))

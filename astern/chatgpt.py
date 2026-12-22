@@ -77,7 +77,6 @@ _TEXT_TYPES = ("text", "multimodal_text")
 _NUMBER_RE = re.compile(r"-(\d+)\.json$")
 #: web search's citation markers (private-use characters) in the assistant's text
 _CITATION_RE = re.compile("\ue200[^\ue201]*\ue201")
-_SAFE_ID_RE = re.compile(r"^[\w-]+$")
 
 
 def default_dest() -> Path:
@@ -125,7 +124,8 @@ def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
     # one that is no conversation counts as one without an id: skipped, not unseen
-    yield from (c if isinstance(c, dict) else {} for c in data)
+    for c in data if isinstance(data, list) else ():
+        yield c if isinstance(c, dict) else {}
 
 
 def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
@@ -170,37 +170,46 @@ def _iso(epoch: Any) -> str | None:
         return None
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    """*value*, or an empty mapping where a malformed record holds something else."""
+    return value if isinstance(value, dict) else {}
+
+
+def _seconds(message: dict[str, Any]) -> float:
+    when = message.get("create_time")
+    return when if isinstance(when, (int, float)) else 0
+
+
 def thread(conv: dict[str, Any]) -> list[dict[str, Any]]:
     """The messages of the branch the user ended on, oldest first.
 
     From ``current_node`` up to the root; a conversation without a usable
     ``current_node`` falls back to every message, ordered by time.
     """
-    mapping = conv.get("mapping") or {}
+    mapping = _dict(conv.get("mapping"))
     current, seen, path = conv.get("current_node"), set(), []
-    if current in mapping:
-        while current in mapping and current not in seen:
+    if isinstance(current, str) and current in mapping:
+        while isinstance(current, str) and current in mapping and current not in seen:
             seen.add(current)
-            node = mapping[current] or {}
-            if node.get("message"):
-                path.append(node["message"])
+            node = _dict(mapping[current])
+            if message := _dict(node.get("message")):
+                path.append(message)
             current = node.get("parent")
         return path[::-1]
-    messages = [
-        n["message"] for n in mapping.values() if isinstance(n, dict) and n.get("message")
-    ]
-    return sorted(messages, key=lambda m: m.get("create_time") or 0)
+    messages = [m for n in mapping.values() if (m := _dict(_dict(n).get("message")))]
+    return sorted(messages, key=_seconds)
 
 
 def _text(message: dict[str, Any]) -> str:
-    content = message.get("content") or {}
+    content = _dict(message.get("content"))
     kind = content.get("content_type")
     if kind == "code":
-        return content.get("text") or ""
+        return code if isinstance(code := content.get("text"), str) else ""
     if kind not in _TEXT_TYPES:
         return ""
     texts = []
-    for part in content.get("parts") or []:
+    parts = content.get("parts")
+    for part in parts if isinstance(parts, list) else []:
         if isinstance(part, dict) and part.get("content_type") == "audio_transcription":
             part = part.get("text")  # what was said in voice mode
         if isinstance(part, str) and part.strip():
@@ -210,10 +219,10 @@ def _text(message: dict[str, Any]) -> str:
 
 def _messages(conv: dict[str, Any]) -> Iterator[dict[str, Any]]:
     for m in thread(conv):
-        role = (m.get("author") or {}).get("role")
+        role = _dict(m.get("author")).get("role")
         if role not in ("user", "assistant"):
             continue
-        if (m.get("metadata") or {}).get("is_visually_hidden_from_conversation"):
+        if _dict(m.get("metadata")).get("is_visually_hidden_from_conversation"):
             continue
         if role == "assistant" and m.get("recipient", "all") != "all":
             continue  # a call to a tool, not words for the user
@@ -238,12 +247,17 @@ def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
         updated = f"n{len(messages)}-{last}"
     uuid = str(conv.get("id") or conv.get("conversation_id") or "")
     return {
-        "uuid": uuid if _SAFE_ID_RE.match(uuid) else "",  # a file name: no path in it
+        "uuid": uuid if claude_ai._SAFE_ID_RE.fullmatch(uuid) else "",  # a file name: no path in it
         "name": conv.get("title") or "",
         "created_at": created,
         "updated_at": updated,
         "chat_messages": messages,
     }
+
+
+def read_threads(export: str | Path) -> Iterator[dict[str, Any]]:
+    """Every conversation of an export, as :func:`to_claude_ai_shape` gives it."""
+    return map(to_claude_ai_shape, iter_conversations(export))
 
 
 def ingest(
@@ -277,9 +291,8 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    conversations = (to_claude_ai_shape(c) for c in iter_conversations(export))
     result = claude_ai.ingest(
-        conversations=conversations,
+        conversations=read_threads(export),
         dest=dest or default_dest(),
         href=HREF,
         meta_type=META_TYPE,
