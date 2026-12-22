@@ -584,15 +584,21 @@ def test_a_call_a_fork_repeats_from_its_parent_is_counted_once(tmp_path):
     parent = [r for r in _records() if r.get("uuid") not in ("u3", "u4")]
     copied = "\n".join(json.dumps(r) for r in parent) + "\n"
     transcript.write_text(copied + transcript.read_text())
+    before = _by_type(store)
     sync()
-    assert sum(r["with_transcript"] for r in _by_type(store).values()) == 1
+    after = _by_type(store)
+    assert sum(r["with_transcript"] for r in after.values()) == 1
+    assert set(after) == set(before)  # the repeated call has the type the file gives
 
 
 @pytest.mark.parametrize("stored", ["zz", [1], 3])
 def test_a_stored_spawn_that_is_no_mapping_is_not_carried_over(stored):
     from types import SimpleNamespace
 
+    from astern.report import _spawned
     from astern.tools import _stored_spawned_by
 
-    store = SimpleNamespace(sessions={"agent-x": {"spawned_by": stored}})
+    session = {"spawned_by": stored, "parent_id": "s"}
+    store = SimpleNamespace(sessions={"agent-x": session, "subagent:x": session})
     assert _stored_spawned_by(store, "agent-x") == {}
+    assert _spawned(store) == {}

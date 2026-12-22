@@ -414,7 +414,9 @@ def _spawned(store: Store) -> dict[tuple[str, str], tuple[str, str]]:
         if not sid.startswith(prefix):  # a top-level session: not opened
             continue
         meta = store.sessions.get(sid) or {}
-        by = meta.get("spawned_by") or {}
+        by = meta.get("spawned_by")
+        if not isinstance(by, dict):  # a damaged record says nothing
+            continue
         if by.get("tool_use_id") and meta.get("parent_id"):
             key = (meta["parent_id"], by["tool_use_id"])
             claims.setdefault(key, []).append(
@@ -498,10 +500,10 @@ def _use_report(
             sp = {**sp}
             meta_id, meta_type = spawned.get((root, sp.get("tool_use_id")), ("", ""))
             known = sp.get("agent_id")  # what the transcript says goes first
-            if meta_id and (known == meta_id or not known and meta_id not in joined):
+            if meta_id and (not known or known == meta_id):
                 if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
-                    sp["type"] = meta_type
-                if not known:
+                    sp["type"] = meta_type  # a repeated call's too
+                if not known and meta_id not in joined:
                     sp["agent_id"] = meta_id
                     joined.add(meta_id)
                     # the notes that named only the agent: nothing joined them so far
