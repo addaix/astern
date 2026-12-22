@@ -262,7 +262,7 @@ def iter_entries(export: str | Path) -> Iterator[dict[str, Any]]:
                     )
         return
     if p.is_dir():
-        found = sorted(str(f) for f in p.rglob(_ACTIVITY_FILE))
+        found = sorted(f.as_posix() for f in p.rglob(_ACTIVITY_FILE))
         files = [Path(f) for f in _activity_members(found)]
     else:
         files = [p]
