@@ -93,3 +93,48 @@ def test_an_importer_without_a_reader_says_so():
     bare = [dataclasses.replace(i, read=None) for i in IMPORTERS]
     with pytest.raises(ValueError, match="no reader"):
         iter_conversations(EXPORTS / "chatgpt", importers=bare)
+
+
+def _chatgpt(id_, **odd):
+    message = {
+        "id": "m", "author": {"role": "user"}, "create_time": 1.0,
+        "content": {"content_type": "text", "parts": ["hi"]},
+    }  # fmt: skip
+    nodes = {"r": {"parent": None}, "u": {"parent": "r", "message": message}}
+    if "node" in odd:
+        nodes["u"] = odd["node"]
+    message.update(odd.get("message") or {})
+    chat = {"id": id_, "title": id_, "current_node": "u", "mapping": nodes}
+    return {**chat, **(odd.get("chat") or {})}
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        {"node": "x"},
+        {"node": {"parent": ["r"], "message": "x"}},
+        {"node": {"message": ["x"]}},
+        {"message": {"author": "x"}},
+        {"message": {"metadata": "x"}},
+        {"message": {"content": "x"}},
+        {"message": {"content": {"content_type": "text", "parts": 3}}},
+        {"message": {"content": {"content_type": "code", "text": 3}}},
+        {"chat": {"mapping": ["x"]}},
+        {"chat": {"current_node": ["u"]}},
+        {"chat": {"current_node": None}, "message": {"create_time": "x"}},
+    ],
+)
+def test_a_malformed_chatgpt_record_does_not_lose_the_chats_after_it(odd, tmp_path):
+    chats = [_chatgpt("first"), _chatgpt("bad", **odd), _chatgpt("after")]
+    (tmp_path / "conversations.json").write_text(json.dumps(chats))
+    found = {c.id: c.user_texts for c in iter_conversations(tmp_path, source="chatgpt")}
+    assert list(found) == ["first", "bad", "after"]
+    assert found["first"] == found["after"] == ("hi",)
+
+
+@pytest.mark.parametrize("messages", [3, [{"sender": "human", "content": 3}]])
+def test_what_is_no_list_is_empty(messages, tmp_path):
+    chats = [{"uuid": "a", "chat_messages": messages}, {"uuid": "b", "chat_messages": []}]
+    (tmp_path / "conversations.json").write_text(json.dumps(chats))
+    found = iter_conversations(tmp_path, source="claude-ai")
+    assert [(c.id, c.user_texts) for c in found] == [("a", ()), ("b", ())]

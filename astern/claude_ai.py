@@ -108,7 +108,7 @@ def _message_text(msg: dict[str, Any]) -> str:
         return blocks
     parts = [
         b.get("text", "")
-        for b in blocks or []
+        for b in (blocks if isinstance(blocks, list) else [])
         if isinstance(b, dict) and b.get("type", "text") == "text"
     ]
     return "\n\n".join(p for p in parts if isinstance(p, str) and p.strip())
@@ -119,7 +119,8 @@ def iter_messages(
 ) -> Iterator[tuple[str, str, dict[str, Any]]]:
     """``(who, text, message)`` of each message of *conv* that says something, in order;
     ``who`` is ``user`` or ``assistant``."""
-    for msg in conv.get("chat_messages") or conv.get("messages") or []:
+    messages = conv.get("chat_messages") or conv.get("messages")
+    for msg in messages if isinstance(messages, list) else []:
         if not isinstance(msg, dict):
             continue
         text = _message_text(msg)
