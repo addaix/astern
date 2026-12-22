@@ -15,7 +15,8 @@ times; never a prompt or a file's content):
                    summed over runs, the last run's final context size), from the session
                    meta's ``agent_results``: a background spawn's figures arrive later in
                    a ``<task-notification>``, joined by tool-use id, and a ``SendMessage``
-                   continuation's by agent id.
+                   continuation's by agent id. An agent id the transcript never gives is
+                   added by the report, from the subagent's own meta file.
 ``own_tokens``     the session's own tokens (every usage kind), so a spawn's share of the
                    whole can be computed.
 

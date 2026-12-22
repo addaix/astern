@@ -274,6 +274,36 @@ class SessionFile:
         return {"size": self.size, "mtime": self.mtime}
 
 
+#: The fields of a subagent's meta file that say what spawned it, and their names here.
+_SPAWN_FIELDS = {
+    "toolUseId": "tool_use_id",
+    "agentType": "agent_type",
+    "parentAgentId": "parent_agent_id",
+}
+_MAX_SPAWN_VALUE = 200  # characters: ids and agent types are names, not texts
+
+
+def spawned_by(transcript: Path) -> dict[str, str]:
+    """What spawned the subagent of *transcript* (``agent-<id>.jsonl``), from the
+    ``agent-<id>.meta.json`` Claude Code writes beside it: the ``tool_use_id`` of the call,
+    the ``agent_type`` and, for a nested one, the ``parent_agent_id``. ``{}`` when there is
+    no such file (an older Claude Code) or it cannot be read; a value that is no plain name
+    (not text, too long, unprintable) is left out."""
+    try:
+        data = json.loads(transcript.with_suffix(".meta.json").read_bytes())
+    except (OSError, ValueError, RecursionError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        ours: data[theirs]
+        for theirs, ours in _SPAWN_FIELDS.items()
+        if isinstance(data.get(theirs), str)
+        and 0 < len(data[theirs]) <= _MAX_SPAWN_VALUE
+        and data[theirs].isprintable()
+    }
+
+
 def _kind_and_parent(path: Path, project_dir: Path) -> tuple[str, str | None]:
     rel = path.relative_to(project_dir)
     if len(rel.parts) == 1:

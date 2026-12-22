@@ -32,6 +32,7 @@ from typing import Any
 
 from astern.lenses.use import merge_result
 from astern.store import Store
+from astern.turns import DFLT_AGENT_TYPE
 
 
 def _title(store: Store, sid: str) -> str:
@@ -401,6 +402,38 @@ def _median(xs: list[float]) -> float | None:
     return statistics.median(xs) if xs else None
 
 
+def _spawned(store: Store) -> dict[tuple[str, str], tuple[str, str]]:
+    """``{(top-level session, tool-use id): (agent id, agent type)}``, from what each stored
+    subagent's meta file says spawned it (:func:`astern.sources.spawned_by`). It holds where
+    the spawning transcript never names the agent; without the file, that is all there is.
+    A call that several subagents claim is nobody's (a direct subagent goes before a
+    workflow's), so the join never depends on the order of the store."""
+    prefix = SUBAGENT_KEY.format(agent_id="")
+    claims: dict[tuple[str, str], list[tuple[bool, str, str]]] = {}
+    for sid in store.sessions:
+        if not sid.startswith(prefix):  # a top-level session: not opened
+            continue
+        meta = store.sessions.get(sid) or {}
+        by = meta.get("spawned_by")
+        if not isinstance(by, dict):  # a damaged record says nothing
+            continue
+        if by.get("tool_use_id") and meta.get("parent_id"):
+            key = (meta["parent_id"], by["tool_use_id"])
+            claims.setdefault(key, []).append(
+                (
+                    meta.get("kind") == "subagent",
+                    sid.removeprefix(prefix),
+                    by.get("agent_type") or "",
+                )
+            )
+    out = {}
+    for key, found in claims.items():
+        first = [c for c in found if c[0]] or found
+        if len(first) == 1:
+            out[key] = first[0][1:]
+    return out
+
+
 def _top_level(store: Store, sid: str) -> tuple[bool, str]:
     """Whether ``sid`` is a top-level session, and the top-level session it belongs to."""
     meta = store.sessions.get(sid) or {}
@@ -431,6 +464,15 @@ def _use_report(
         for r in (store.sessions.get(root) or {}).get("agent_results") or []:
             if r.get("source") == "notification" and r.get("agent_id"):
                 by_id.setdefault(r["agent_id"], []).append(r)
+    spawned = _spawned(store)
+    # Per family, the agents already joined to a call. A fork's transcript may repeat the
+    # calls of its parent's, so the top-level transcript goes first and an agent is counted once.
+    taken: dict[str, set[str]] = {}
+    for _, _, root, f in uses:
+        for sp in (f.get("evidence") or {}).get("spawns") or []:
+            if sp.get("agent_id"):
+                taken.setdefault(root, set()).add(sp["agent_id"])
+    uses.sort(key=lambda u: not u[1])
     spawns_of: dict[str, list[dict[str, Any]]] = {}
     own_of: dict[str, int] = {}
     for sid, is_top, root, f in uses:
@@ -447,13 +489,27 @@ def _use_report(
             command_runs[name] += int(n.get("command") or 0)
             sessions_of.setdefault(name, set()).add(root)
         # the notes the spawning transcript already gave, so a run is never counted twice
-        here = {
-            _figures_key(r)
+        own_notes = [
+            r
             for r in (store.sessions.get(sid) or {}).get("agent_results") or []
             if r.get("source") == "notification"
-        }
+        ]
+        here = {_figures_key(r) for r in own_notes}
+        joined = taken.setdefault(root, set())
         for sp in ev.get("spawns") or []:
             sp = {**sp}
+            meta_id, meta_type = spawned.get((root, sp.get("tool_use_id")), ("", ""))
+            known = sp.get("agent_id")  # what the transcript says goes first
+            if meta_id and (not known or known == meta_id):
+                if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
+                    sp["type"] = meta_type  # a repeated call's too
+                if not known and meta_id not in joined:
+                    sp["agent_id"] = meta_id
+                    joined.add(meta_id)
+                    # the notes that named only the agent: nothing joined them so far
+                    for r in own_notes:
+                        if r.get("agent_id") == meta_id and not r.get("tool_use_id"):
+                            merge_result(sp, r)
             if sp.get("agent_id") and sid != root:
                 # a run's note can reach only the top-level transcript (a nested spawn's,
                 # or a continuation's): add those the subagent's own copy lacks

@@ -1,5 +1,7 @@
 """The ``use`` lens and its report: skills loaded, sub-agents spawned, their cost."""
 
+import json
+
 import pytest
 
 from astern.lenses import load_builtin_lenses
@@ -424,3 +426,179 @@ def test_cut_off_notes_in_one_record_run_together_as_documented():
            + _FIGS + "</task-notification> ")  # fmt: skip
     # a cut-off note runs into the next (the docstring's limit, #111): one note, no error
     assert len(_notifications(one * 3000)) == 1
+
+
+def _synced(tmp_path, *, meta_file, records=None):
+    """A home with one session and the transcript of the subagent it spawned as ``t3``,
+    synced; the session's records never name the subagent. Returns ``(store, sync, meta path)``."""
+    from astern import tools
+
+    parent = records or [r for r in _records() if r.get("uuid") not in ("u3", "u4")]
+    project = tmp_path / ".claude" / "projects" / "p"
+    subs = project / "s" / "subagents"
+    subs.mkdir(parents=True)
+    own = [_user("v1", "review"),
+           _asst("b1", "n1", [{"type": "text", "text": "fine"}], {"input_tokens": 300, "output_tokens": 20})]  # fmt: skip
+    for path, recs in ((project / "s.jsonl", parent), (subs / "agent-bg1.jsonl", own)):
+        path.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+    meta = subs / "agent-bg1.meta.json"
+    if meta_file is not None:
+        meta.write_text(meta_file)
+    store = MemoryStore()
+
+    def sync():
+        return tools.sync(str(tmp_path / ".claude"), kinds="session,subagent", offline=True, store=store)  # fmt: skip
+
+    sync()
+    return store, sync, meta
+
+
+def _by_type(store):
+    rows = aggregate("use", {s: store.findings[f"use/{s}"] for s in store.sessions}, store=store)  # fmt: skip
+    return {r["type"]: r for r in rows["agents"]}
+
+
+SPAWNED_BY = json.dumps(
+    {"toolUseId": "t3", "agentType": "reviewer", "parentAgentId": "fg1", "model": "x"}
+)
+
+
+def test_a_spawn_is_joined_to_its_transcript_by_the_subagents_meta_file(tmp_path):
+    """astern#107: the session's records name no agent id for the spawn."""
+    store, _, _ = _synced(tmp_path, meta_file=SPAWNED_BY)
+    assert store.sessions["agent-bg1"]["spawned_by"] == {
+        "tool_use_id": "t3",
+        "agent_type": "reviewer",
+        "parent_agent_id": "fg1",
+    }
+    row = _by_type(store)["reviewer"]
+    assert (row["with_transcript"], row["tokens_in"], row["tokens_out"]) == (1, 300, 20)
+
+
+@pytest.mark.parametrize("meta_file", [None, "{not json", "[]", '{"toolUseId": 3}'])
+def test_without_a_readable_meta_file_the_join_is_the_transcripts(tmp_path, meta_file):
+    store, _, _ = _synced(tmp_path, meta_file=meta_file)
+    assert "spawned_by" not in store.sessions["agent-bg1"]
+    assert _by_type(store)["general-purpose"]["with_transcript"] == 0
+    # the launch result names the agent: joined as before
+    store, _, _ = _synced(tmp_path / "2", meta_file=meta_file, records=_records())
+    row = _by_type(store)["general-purpose"]
+    assert (row["with_transcript"], row["runs"]) == (1, 1)
+
+
+def test_a_meta_file_is_read_for_a_transcript_already_in_the_store(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=None)
+    meta.write_text(SPAWNED_BY)
+    assert sync()["read"] == 0
+    assert _by_type(store)["reviewer"]["with_transcript"] == 1
+
+
+def test_a_note_that_names_only_the_agent_counts_once_the_meta_file_names_it(tmp_path):
+    bare = NOTE.replace("<tool-use-id>t3</tool-use-id>", "")
+    records = [r for r in _records() if r.get("uuid") != "u3"]
+    next(r for r in records if r.get("uuid") == "u4")["message"]["content"] = bare
+    store, _, _ = _synced(tmp_path, meta_file=SPAWNED_BY, records=records)
+    row = _by_type(store)["reviewer"]
+    assert (row["runs"], row["median_final_context_tokens"]) == (1, 400)
+    # and once only when the launch names the agent too
+    store, _, _ = _synced(tmp_path / "2", meta_file=SPAWNED_BY, records=_records())
+    assert _by_type(store)["reviewer"]["runs"] == 1
+
+
+def _add_subagent(tmp_path, agent, tokens, meta):
+    subs = tmp_path / ".claude" / "projects" / "p" / "s" / "subagents"
+    own = [_user("w1", "x"), _asst("c1", "o1", [{"type": "text", "text": "y"}], {"input_tokens": tokens, "output_tokens": 1})]  # fmt: skip
+    (subs / f"{agent}.jsonl").write_text("\n".join(json.dumps(r) for r in own) + "\n")
+    (subs / f"{agent}.meta.json").write_text(meta)
+
+
+def test_the_transcripts_own_agent_id_goes_before_a_meta_file(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=None, records=_records())
+    _add_subagent(tmp_path, "agent-other", 9000, SPAWNED_BY)
+    sync()
+    row = _by_type(store)["general-purpose"]
+    assert (row["with_transcript"], row["tokens_in"]) == (1, 300)
+
+
+def test_a_call_two_meta_files_claim_is_joined_to_neither(tmp_path):
+    store, sync, _ = _synced(tmp_path, meta_file=SPAWNED_BY)
+    _add_subagent(tmp_path, "agent-other", 9000, SPAWNED_BY)
+    sync()
+    assert _by_type(store)["general-purpose"]["with_transcript"] == 0
+
+
+def test_another_calls_note_is_not_counted_again_through_the_meta_file(tmp_path):
+    records = [r for r in _records() if r.get("uuid") != "u3"]
+    note = next(r for r in records if r.get("uuid") == "u4")["message"]
+    note["content"] = NOTE.replace("t3", "t9")
+    store, _, _ = _synced(tmp_path, meta_file=SPAWNED_BY, records=records)
+    assert _by_type(store)["reviewer"]["runs"] == 0
+
+
+@pytest.mark.parametrize(
+    "agent_type", ['"' + "x" * 5000 + '"', '"\\ud800"', "[" * 200_000]
+)
+def test_a_meta_value_that_is_no_name_is_left_out(tmp_path, agent_type):
+    meta_file = '{"toolUseId": "t3", "agentType": ' + agent_type + "}"
+    store, _, _ = _synced(tmp_path, meta_file=meta_file)
+    spawn = store.sessions["agent-bg1"].get("spawned_by") or {}
+    assert "agent_type" not in spawn
+
+
+def test_what_a_meta_file_said_stays_when_a_later_copy_has_none(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=SPAWNED_BY)
+    meta.rename(meta.with_suffix(".gone"))
+    transcript = meta.parent / "agent-bg1.jsonl"
+    transcript.write_text(transcript.read_text() + json.dumps(_user("v9", "more")) + "\n")
+    assert sync()["read"] == 1
+    assert store.sessions["agent-bg1"]["spawned_by"]["tool_use_id"] == "t3"
+
+
+def test_a_damaged_stored_record_is_written_again(tmp_path):
+    from astern.tools import _stored_spawned_by
+
+    class Damaged:
+        class sessions:
+            @staticmethod
+            def get(key):
+                raise json.JSONDecodeError("cut short", "", 0)
+
+    assert _stored_spawned_by(Damaged, "agent-bg1") == {}
+
+
+def test_an_agent_the_transcript_names_for_another_call_is_not_counted_twice(tmp_path):
+    named_by = SPAWNED_BY.replace("t3", "t1")  # t3's launch names bg1, its file says t1
+    store, _, _ = _synced(tmp_path, meta_file=named_by, records=_records())
+    plain, _, _ = _synced(tmp_path / "2", meta_file=None, records=_records())
+
+    def totals(st):
+        rows = _by_type(st).values()
+        return sum(r["runs"] for r in rows), sum(r["with_transcript"] for r in rows)
+
+    assert totals(store) == totals(plain)
+
+
+def test_a_call_a_fork_repeats_from_its_parent_is_counted_once(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=SPAWNED_BY)
+    transcript = meta.parent / "agent-bg1.jsonl"
+    parent = [r for r in _records() if r.get("uuid") not in ("u3", "u4")]
+    copied = "\n".join(json.dumps(r) for r in parent) + "\n"
+    transcript.write_text(copied + transcript.read_text())
+    before = _by_type(store)
+    sync()
+    after = _by_type(store)
+    assert sum(r["with_transcript"] for r in after.values()) == 1
+    assert set(after) == set(before)  # the repeated call has the type the file gives
+
+
+@pytest.mark.parametrize("stored", ["zz", [1], 3])
+def test_a_stored_spawn_that_is_no_mapping_is_not_carried_over(stored):
+    from types import SimpleNamespace
+
+    from astern.report import _spawned
+    from astern.tools import _stored_spawned_by
+
+    session = {"spawned_by": stored, "parent_id": "s"}
+    store = SimpleNamespace(sessions={"agent-x": session, "subagent:x": session})
+    assert _stored_spawned_by(store, "agent-x") == {}
+    assert _spawned(store) == {}
