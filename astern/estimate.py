@@ -83,7 +83,9 @@ MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
 #: leverage together (``1/n + (x - mean)² / sxx`` summed over its re-runs) is set aside
 #: when that is above this, and the rest must fit a line of their own that the whole
 #: line agrees with: eleven re-runs at one size plus one far view fit any line through
-#: the far one exactly.
+#: the far one exactly. A far end (:data:`FAR_CLUSTER_FRACTION`) with more than half of
+#: the views is never set aside so, but the line must agree with the line the other views
+#: make, when they make a sure one.
 MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
@@ -184,21 +186,36 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def leverage(place: set[float]) -> float:
         return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
 
-    # a far end is set aside, never the bulk of the views the rest stands far from
-    ends = [p for p in _far_ends(xs) if 2 * sum(x in p for x in xs) <= n]
-    lever = max(places + ends, key=leverage)
-    if leverage(lever) > MAX_LEVERAGE:
-        rest = [(x, y) for x, y in zip(xs, ys) if x not in lever]
-        alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
-        if alone is None:
-            return None
+    def without(place: set[float]) -> dict[str, Any] | None:
+        rest = [(x, y) for x, y in zip(xs, ys) if x not in place]
+        return _slope_check([x for x, _ in rest], [y for _, y in rest])
+
+    def agrees(alone: dict[str, Any], views: int) -> bool:
+        """Whether the whole line has the slope of *alone*, a line through *views*."""
         b_rest, b_all = alone["coef"][1], fitted["coef"][1]
         se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
-        df = len(rest) - 2
+        df = views - 2
         crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
         allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * b_rest
-        if abs(b_all - b_rest) > allowed:
+        return abs(b_all - b_rest) <= allowed
+
+    def size(place: set[float]) -> int:
+        return sum(x in place for x in xs)
+
+    # a far end is set aside, never the bulk of the views the rest stands far from
+    far = _far_ends(xs)
+    lever = max(places + [p for p in far if 2 * size(p) <= n], key=leverage)
+    if leverage(lever) > MAX_LEVERAGE:
+        alone = without(lever)
+        if alone is None or not agrees(alone, n - size(lever)):
             return None
+    # an end that holds more than half of the views is heard against the others only when
+    # they make a sure line of their own: a few near views that make none contradict nothing
+    for bulk in far:
+        if 2 * size(bulk) > n:
+            alone = without(bulk)
+            if alone is not None and not agrees(alone, n - size(bulk)):
+                return None
     return fitted
 
 
