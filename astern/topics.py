@@ -16,8 +16,11 @@ title and first prompts.
   share too (the main project), and by its words alone it cannot be told from a brief in
   several wordings. Where they stand tells them apart: a brief is in the prompts, a subject
   is in the title the session was given or the goal a judge read. So a common term is kept
-  when it is in one of those in :data:`SUBJECT_SHARE` of the sessions that have it. A theme
-  of sessions with neither can still come out in pieces.
+  when it is in one of those in :data:`SUBJECT_SHARE` of the sessions that have it, unless
+  it nearly always stands beside the same word there (:data:`TEMPLATE_SHARE`): that is a
+  stock phrase ("Fix the failing test in ..."). A theme of sessions with neither, or one
+  always named by the same phrase, can still come out in pieces; and only English small
+  words are left out, so those of another language count as terms.
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
@@ -67,6 +70,7 @@ import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
+from itertools import pairwise
 from typing import Any
 
 from astern import corrections as _c
@@ -84,6 +88,9 @@ MIN_DF_CUT = 5
 #: A term is the subject of the sessions that have it, not a brief's word, when this share of
 #: them has it in the title they were given or in a judged goal.
 SUBJECT_SHARE = 0.5
+#: ... unless one and the same word stands next to it in this share of those titles and goals:
+#: then it belongs to a stock phrase.
+TEMPLATE_SHARE = 0.8
 #: The grouping's version: a new one groups every store again.
 GROUPING = 3
 #: A new group can take a stored topic's id only when it holds at least this share of
@@ -171,8 +178,10 @@ def _doc(store: Store, sid: str, meta: Mapping[str, Any]) -> dict[str, Any]:
         turns = store.turns.get(sid) or []
         prompts = [_text(t.get("user_prompt"))[:PROMPT_CHARS] for t in turns[:N_PROMPTS] if isinstance(t, dict)]  # fmt: skip
         text = " ".join([title, *prompts])
-        # an import that has no titles copies the first prompt: that is no title given
-        if any(prompts) and not _norm(prompts[0]).startswith(_norm(title).rstrip("…")):
+        # an import that has no titles copies a prompt: that is no title given
+        copied = _norm(title).strip("\"'“”").removesuffix("...").removesuffix("…")
+        whole = [_norm(_text(t.get("user_prompt"))) for t in turns[:N_PROMPTS] if isinstance(t, dict)]  # fmt: skip
+        if any(whole) and not any(p.startswith(copied) for p in whole):
             subject = title
     return {
         "sid": sid,
@@ -210,9 +219,18 @@ def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]
     what the sessions that have them are about (:data:`SUBJECT_SHARE`)."""
     terms = [_c._terms(d["text"]) for d in docs]
     df = Counter(w for t in terms for w in set(t))
-    about = Counter(w for d in docs for w in set(_c._terms(d["subject"])))
+    subjects = [_c._terms(d["subject"]) for d in docs]
+    about = Counter(w for s in subjects for w in set(s))
+    beside = Counter(pair for s in subjects for pair in set(pairwise(s)))
+    template = {
+        w for pair, n in beside.items() for w in pair if n >= TEMPLATE_SHARE * about[w]
+    }
     cut = max(max_df * len(terms), MIN_DF_CUT)
-    kept = {w for w, n in df.items() if n <= cut or about[w] >= SUBJECT_SHARE * n}
+    kept = {
+        w
+        for w, n in df.items()
+        if n <= cut or (about[w] >= SUBJECT_SHARE * n and w not in template)
+    }
     return [[w for w in t if w in kept] for t in terms]
 
 

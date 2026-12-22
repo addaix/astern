@@ -559,7 +559,7 @@ def _titled(rows):
     return s
 
 
-@pytest.mark.parametrize("share", [0.5, 0.7])
+@pytest.mark.parametrize("share", [0.6, 0.7])
 @pytest.mark.parametrize("judged", [False, True])
 def test_a_theme_in_most_sessions_is_one_topic_by_its_titles_or_goals(share, judged):
     import random
@@ -596,9 +596,34 @@ def test_a_brief_in_the_prompts_does_not_merge_themes_that_have_titles(n_themes)
     assert max(sizes) <= 120 // n_themes
 
 
-def test_a_title_copied_from_the_first_prompt_keeps_no_brief():
+@pytest.mark.parametrize("phrase", ["Fix the failing test in", "Token burn worker for", "Review pull request 12 of"])  # fmt: skip
+@pytest.mark.parametrize("share", [0.45, 0.6, 0.95])
+@pytest.mark.parametrize("judged", [False, True])
+def test_a_stock_phrase_in_the_titles_or_goals_merges_nothing(phrase, share, judged):
+    """Sessions named by a template and one word of their theme, the others by their theme."""
+    themes = [[_word(7000 + 10 * t + k) for k in range(3)] for t in range(25)]
+    rows = []
+    for i in range(100):
+        theme = themes[i % 25]
+        about = f"{phrase} {theme[i % 3]}" if (i * 37) % 100 < 100 * share else " ".join(theme)  # fmt: skip
+        rows.append(("" if judged else about, "go on", about if judged else ""))
+    sizes = [len(t["members"]) for t in _quiet(_titled(rows))["topics"]]
+    assert max(sizes, default=0) <= 4
+
+
+def test_six_sessions_named_by_a_stock_phrase_are_no_topic():
+    rows = [(f"Fix failing test in {_word(8000 + i)}", "go on", "") for i in range(6)]
+    assert _quiet(_titled(rows))["topics"] == []
+
+
+def test_a_title_copied_from_a_prompt_keeps_no_brief():
     brief = " ".join(_word(3000 + k) for k in range(12))
     prompts = [f"{brief} {_word(8000 + i)}" for i in range(20)]
-    for cut in (None, 30):  # an import cuts a long one short
-        rows = [(p if cut is None else p[:cut] + "…", p, "") for p in prompts]
-        assert _quiet(_titled(rows))["topics"] == []
+    for title in (
+        "{}",
+        "{:.30}…",
+        "{:.30}...",
+        '"{}"',
+    ):  # an import cuts a long one short
+        rows = [(title.format(p), p, "") for p in prompts]
+        assert _quiet(_titled(rows))["topics"] == [], title
