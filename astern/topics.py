@@ -8,16 +8,19 @@ reads what the ``synopsis`` lens already judged and, for a session never judged,
 title and first prompts.
 
 - **Grouping**: average linkage over the tf-idf cosine of each session's text (two
-  groups join while their sessions are, on average, at least ``threshold`` alike), with
-  the terms in more than :data:`MAX_DF` of the sessions left out: a brief every worker
-  gets, or a greeting, is not a topic (and a theme in more than that share of the
-  sessions loses its shared words too). Single linkage chains such sessions into one
-  giant group. Pairs are scored through an inverted index, so pairs that share no term
-  cost nothing; pairs under :data:`PAIR_FLOOR` of ``threshold`` count as 0. Time and
-  memory still grow with the square of the sessions when every session shares terms
-  with every other. ``embedder=`` swaps in real
-  embeddings, with a threshold on their scale. A topic needs :data:`MIN_MEMBERS`
-  sessions.
+  groups join while their sessions are, on average, at least ``threshold`` alike). Single
+  linkage chains sessions into one giant group. ``embedder=`` swaps in real embeddings,
+  with a threshold on their scale. A topic needs :data:`MIN_MEMBERS` sessions.
+- **A brief is not a topic, a main project is**: what more than :data:`MAX_DF` of the
+  sessions say word for word (:data:`RUN` terms in a row) is left out, and so is a common
+  term beside nothing else common (a greeting). A term that common which sessions use in
+  their own words, with others like it, is the vocabulary of a theme most of the work is
+  about, and stays (:func:`_vocabulary`).
+- **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
+  nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
+  ``threshold`` count as 0. Time and memory still grow with the square of the sessions
+  when every session shares terms with every other: a warning says so before a grouping
+  that will take long (:data:`SLOW_PRODUCTS`).
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
@@ -25,7 +28,9 @@ title and first prompts.
   it keeps at least :data:`MATCH_KEPT` of, so a topic that grows keeps both. Ids are
   handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
   that absorbs a small one keeps its own name and a dropped topic that returns whole
-  gets its id back. A group that matches none is a new topic, under an id no stored topic has.
+  gets its id back. A renamed topic left without a group then takes the free group that is
+  mostly its sessions, if there is one (:data:`NAME_KEPT`). A group that matches none is a
+  new topic, under an id no stored topic has.
 - **Renames survive** while the topic does: :func:`rename` sets a topic's ``name``;
   regeneration keeps it with the id (see above) and only refreshes ``auto_name`` (the
   group's commonest terms). When two topics merge, one name stays.
@@ -55,6 +60,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -67,17 +73,30 @@ from astern.store import Store, mk_store
 MIN_MEMBERS = 2
 #: Mean tf-idf cosine at or above which two groups of sessions are one topic.
 DFLT_THRESHOLD = 0.2
-#: A term in more than this share of the sessions is left out of the grouping (a brief
-#: most sessions start from); a theme bigger than this loses its shared words...
+#: What more than this share of the sessions say word for word is left out of the grouping
+#: (a brief most sessions start from), and so is a lone term this common...
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
+#: How many terms in a row make the same words a repeated text rather than a shared theme.
+RUN = 4
+#: A term as common as that is a theme's when at least this share of the sessions that have
+#: it have another one too.
+THEME_TOGETHER = 0.8
 #: A new group can take a stored topic's id only when it holds at least this share of
 #: the topic's sessions (so a topic that grows keeps its id and name); see ``_match``.
 MATCH_KEPT = 0.5
-#: Pairs this fraction of ``threshold`` alike or more are kept for the averages (weaker
-#: ones count as 0): near-exact average linkage, without every faint pair in memory.
+#: A renamed topic no group matched keeps its name on a free group that holds this share of
+#: its sessions, when they are at least half of the group.
+NAME_KEPT = 0.3
+#: Up to this many sessions every pair counts in the averages...
+EXACT_UP_TO = 500
+#: ... and over it, pairs this fraction of ``threshold`` alike or more (weaker ones count as 0): near-exact
+#: average linkage, without every faint pair in memory.
 PAIR_FLOOR = 0.25
+#: A grouping that takes more products of term weights than this is announced as slow: about
+#: 1,500 sessions that all draw on one small vocabulary, half a minute.
+SLOW_PRODUCTS = 20_000_000
 #: The page's format: a new one rewrites every page once.
 PAGE_FORMAT = 2
 #: How many first prompts stand for a session never judged...
@@ -179,11 +198,48 @@ def _docs(store: Store, *, since: str | None) -> list[dict[str, Any]]:
 
 
 def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]:
-    """Each session's terms, without those too common to tell topics apart."""
+    """Each session's terms, without those that say nothing of its topic: the texts more
+    than ``max_df`` of the sessions repeat word for word, and then a term still that common
+    unless the sessions that have it mostly have others like it (one theme's vocabulary).
+
+    >>> brief = "you are a worker, read your rules file and reply in five lines"
+    >>> docs = [{"text": f"{brief} {w}"} for w in "lyon tmux lyon pdf tmux pdf lyon tmux".split()]
+    >>> _vocabulary(docs, max_df=0.4)[:3]
+    [['lyon'], ['tmux'], ['lyon']]
+    """
     terms = [_c._terms(d["text"]) for d in docs]
-    df = Counter(w for t in terms for w in set(t))
     cut = max(max_df * len(terms), MIN_DF_CUT)
-    return [[w for w in t if df[w] <= cut] for t in terms]
+
+    def runs(t: list[str]) -> list[tuple[str, ...]]:
+        return [tuple(t[i : i + RUN]) for i in range(len(t) - RUN + 1)]
+
+    in_sessions = Counter(r for t in terms for r in set(runs(t)))
+    kept = []
+    for t in terms:
+        repeated = {
+            i + k
+            for i, r in enumerate(runs(t))
+            if in_sessions[r] > cut
+            for k in range(RUN)
+        }
+        kept.append([w for i, w in enumerate(t) if i not in repeated])
+    df = Counter(w for t in kept for w in set(t))
+    common = {w for w, n in df.items() if n > cut}
+    together = Counter(w for t in kept if len(s := common & set(t)) > 1 for w in s)
+    alone = {w for w in common if together[w] < THEME_TOGETHER * df[w]}
+    return [[w for w in t if w not in alone] for t in kept]
+
+
+def _warn_if_slow(vecs: list[dict[str, float]]) -> None:
+    df = Counter(w for v in vecs for w in v)
+    products = sum(n * n for n in df.values()) // 2
+    if products > SLOW_PRODUCTS:
+        warnings.warn(
+            f"grouping {len(vecs)} sessions that share much of their vocabulary: this can take "
+            "minutes, and time and memory grow with the square of the sessions; since= groups "
+            "fewer",
+            stacklevel=3,
+        )
 
 
 def _close_pairs(
@@ -281,7 +337,9 @@ def _match(
     a live topic before a dropped one at a tie, then the most shared sessions; each group
     and each topic once. So a big topic that absorbs a small one keeps its own id, a
     dropped topic that returns whole gets its id back, and a dropped topic's old members
-    do not pull a live topic's id away. The pairing is greedy, not the best overall.
+    do not pull a live topic's id away. The pairing is greedy, not the best overall. Then a
+    renamed topic without a group takes the free one its sessions are at least half of
+    (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
@@ -303,6 +361,20 @@ def _match(
                 candidates.append((-jaccard, dropped, -shared, n, k))
     out: dict[int, str] = {}
     for *_, n, k in sorted(candidates):
+        if n not in out and k not in out.values():
+            out[n] = k
+    unplaced = []
+    for n, sids in enumerate(groups):
+        if n in out:
+            continue
+        shared_with = Counter(k for sid in set(sids) for k in holders.get(sid, ()))
+        for k, shared in shared_with.items():
+            topic = stored[k]
+            kept = shared / len(set(topic["members"]))
+            mostly = shared * 2 >= len(set(sids)) and shared >= MIN_MEMBERS
+            if topic.get("name") and mostly and kept >= NAME_KEPT:
+                unplaced.append((not topic.get("active", True), -kept, n, k))
+    for *_, n, k in sorted(unplaced):
         if n not in out and k not in out.values():
             out[n] = k
     return out
@@ -435,7 +507,9 @@ def refresh_topics(
         return {"n_sessions": len(docs), "topics": kept, "rewritten": [], "dropped": [], "skipped": True}  # fmt: skip
     vocab = _vocabulary(docs, max_df=float(max_df))
     vecs, idf = _c._tfidf(vocab)
-    floor = float(threshold) * PAIR_FLOOR
+    floor = float(threshold) * PAIR_FLOOR if len(docs) > EXACT_UP_TO else 0.0
+    if embedder is None:
+        _warn_if_slow(vecs)
     if embedder is None:
         pairs = _close_pairs(vecs, threshold=floor)
     else:

@@ -367,3 +367,73 @@ def test_a_topic_splitting_out_of_the_one_that_absorbed_it_gets_its_id_back():
         "L": {"members": d + rest, "active": True},
     }
     assert topics._match([d, rest], stored) == {0: "D", 1: "L"}
+
+
+# --- a main project, exact averages, slow runs and names after a split (#104)
+
+
+def _main_project(n, *, of, brief=""):
+    import random
+
+    rng, s = random.Random(3), MemoryStore()
+    words = ["lockfile", "drift", "windows", "pin", "resolver", "wheel"]
+    for i in range(of):
+        own = rng.sample(words, 4) if i < n else [f"other{'abcde'[i % 5]}x", f"thing{'abcde'[i % 5]}x"]  # fmt: skip
+        _session(s, f"s{i:02d}", f"{brief} {' '.join(own)}")
+    return s
+
+
+@pytest.mark.parametrize("brief", ["", "you are a worker, read your rules file, ledger, reply in five lines"])  # fmt: skip
+def test_a_theme_most_sessions_share_stays_one_topic(brief):
+    topic = _quiet(_main_project(70, of=100, brief=brief))["topics"][0]
+    assert len(topic["members"]) == 70 and "lockfile" in topic["terms"]
+    assert not {"worker", "ledger"} & set(topic["terms"])
+
+
+def test_a_brief_with_a_different_job_each_time_is_no_topic():
+    s = MemoryStore()
+    for i in range(26):
+        job = " ".join(f"job{k}{chr(97 + i)}" for k in "abc")
+        _session(s, f"s{i}", f"worker {job} read your rules file ledger reply lines hello")
+    assert _quiet(s)["topics"] == []
+
+
+def test_a_small_corpus_is_grouped_by_the_exact_average(monkeypatch):
+    # two pairs, alike by 0.37 and 0.04 across: 0.205 on average, over the threshold
+    rows = {"a": (1.0, 0.0), "b": (1.0, 0.0), "c": (0.37, 0.93), "d": (0.04, 0.99)}
+    s = MemoryStore()
+    for sid in rows:
+        _session(s, sid, f"session {sid}")
+
+    def embedder(texts):
+        return [rows[t.split()[1]] for t in texts]
+
+    kw = {"embedder": embedder, "dry_run": True}
+    assert [len(t["members"]) for t in _quiet(s, **kw)["topics"]] == [4]
+    monkeypatch.setattr(topics, "EXACT_UP_TO", 3)
+    assert [len(t["members"]) for t in _quiet(s, **kw)["topics"]] == [2, 2]
+
+
+def test_a_grouping_that_will_be_slow_says_so(monkeypatch, recwarn):
+    _quiet(_corpus())
+    assert not recwarn.list
+    monkeypatch.setattr(topics, "SLOW_PRODUCTS", 3)
+    with pytest.warns(UserWarning, match="6 sessions"):
+        _quiet(_corpus())
+
+
+def test_a_renamed_topic_keeps_its_name_when_what_it_absorbed_splits_out():
+    stored = {
+        "D": {"members": list("abc"), "active": False},
+        "T": {"members": list("abcdefg"), "active": True, "name": "CI"},
+    }
+    assert topics._match([list("abcd"), list("efg")], stored) == {0: "D", 1: "T"}
+    stored["T"]["name"] = ""  # an automatic name is not worth a weaker match
+    assert topics._match([list("abcd"), list("efg")], stored) == {0: "D"}
+
+
+def test_a_name_does_not_move_to_a_group_that_is_mostly_something_else():
+    stored = {"T": {"members": list("abcdefg"), "active": True, "name": "CI"}}
+    assert topics._match([[*"abc", *"wxyz"]], stored) == {}
+    assert topics._match([["a", "x"]], stored) == {}
+    assert topics._match([list("ab"), list("cde")], stored) == {1: "T"}
