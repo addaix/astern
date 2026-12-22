@@ -247,7 +247,9 @@ def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
         updated = f"n{len(messages)}-{last}"
     uuid = str(conv.get("id") or conv.get("conversation_id") or "")
     return {
-        "uuid": uuid if claude_ai._SAFE_ID_RE.fullmatch(uuid) else "",  # a file name: no path in it
+        "uuid": uuid
+        if claude_ai._SAFE_ID_RE.fullmatch(uuid)
+        else "",  # a file name: no path in it
         "name": conv.get("title") or "",
         "created_at": created,
         "updated_at": updated,
