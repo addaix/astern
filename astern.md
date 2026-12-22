@@ -1,4 +1,4 @@
-> built 2026-12-22 00:29 UTC from 488b4cb (main) · astern 0.0.68. Details: build_info.json
+> built 2026-12-22 00:42 UTC from 112697c (main) · astern 0.0.69. Details: build_info.json
 
 # index.html.md
 
@@ -1104,11 +1104,23 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   own home (`dest=`). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next `sync` and the recall index at the next `index`.
-- **Known limits of re-importing** (nothing in an export says how new it is, so these
+- **Newer and older exports.** A Takeout ZIP’s name says when it was exported
+  (`takeout-<UTC stamp>-NNN.zip`, [`export_time()`](_autosummary/astern.gemini.html.md#astern.gemini.export_time)); the home keeps the newest
+  such time and that export’s first activity (`.exports.json`). A ZIP exported later
+  rewrites its sessions even where they end after its own last activity (a deleted last
+  turn shortens its session), but never one whose last turn is later than the moment it
+  was exported (another import knew of more). One exported earlier changes nothing from
+  the newest export’s first activity on: it adds or rewrites only sessions that end
+  before it (activity the newer export aged out; one that straddles it is left out
+  whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
+  below, and resets the record, so the next named ZIP is compared to nothing and keeps
+  the rule below too.
+- **Known limits of re-importing** (for an export whose time is not known, these
   cannot be told apart from an older export’s import): a session whose last turn was
   deleted is kept as it was (`kept_newer`) when that turn was later than anything the
   newer export still holds, until a later export has activity after it; a session that straddles
-  the export’s start (its first turn aged out) is retired whole, so its aged-out turns
+  the export’s start (its first turn aged out) is retired whole (a newer named export
+  does this too), so its aged-out turns
   move to `retired/` with it rather than staying searchable; and re-importing an
   older export after a newer one can put a turn in two sessions or bring back an
   answer as the older export had it, inside the older export’s span. Import exports
@@ -1146,7 +1158,8 @@ Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
 | [`default_dest`](_autosummary/astern.gemini.html.md#astern.gemini.default_dest)()                                   | `<data_dir>/homes/gemini`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                                         |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`find_exports`](_autosummary/astern.gemini.html.md#astern.gemini.find_exports)([folder])                           | Takeout archives in `folder` holding Gemini activity, newest first.                                                                                                                                                 |
+| [`export_time`](_autosummary/astern.gemini.html.md#astern.gemini.export_time)(export)                              | When a Takeout ZIP was exported, from its name (`takeout-20261216T100000Z-001.zip`); `None` for any other name, a folder or a loose file.                                                                           |
+| [`find_exports`](_autosummary/astern.gemini.html.md#astern.gemini.find_exports)([folder])                           | Takeout archives in `folder` holding Gemini activity, newest first (by the time in a Takeout name, else the file's own).                                                                                            |
 | [`html_only`](_autosummary/astern.gemini.html.md#astern.gemini.html_only)(names)                                 | Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which this importer cannot read: the export has to be redone choosing JSON.                                                               |
 | [`html_text`](_autosummary/astern.gemini.html.md#astern.gemini.html_text)(html)                                  | The text of an answer's HTML: tags dropped, blocks on their own lines, code in `<pre>` as written, table cells separated, scripts and styles left out.                                                              |
 | [`ingest`](_autosummary/astern.gemini.html.md#astern.gemini.ingest)([export, folder, dest, gap_minutes, ...]) | Render a Gemini Takeout export into the `gemini` home; rewrite only what changed.                                                                                                                                   |
@@ -1205,10 +1218,25 @@ How much of the first prompt names its session.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
+### astern.gemini.export_time(export)
+
+When a Takeout ZIP was exported, from its name (`takeout-20261216T100000Z-001.zip`);
+`None` for any other name, a folder or a loose file.
+
+```pycon
+>>> export_time("takeout-20261216T100000Z-001.zip").isoformat()
+'2026-12-16T10:00:00+00:00'
+>>> export_time("MyActivity.json") is None
+True
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### astern.gemini.find_exports(folder='~/Downloads')
 
-Takeout archives in `folder` holding Gemini activity, newest first. Only the
-archive’s list of names is read.
+Takeout archives in `folder` holding Gemini activity, newest first (by the time
+in a Takeout name, else the file’s own). Only the archive’s list of names is read.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
@@ -4942,18 +4970,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:29 UTC** from commit 488b4cb on branch main, for **astern 0.0.68** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:42 UTC** from commit 112697c on branch main, for **astern 0.0.69** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.68) is behind the latest release on PyPI (0.0.69): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 488b4cb90610ac06ef18ff0a46e16415bbe59b3b |
+| Commit              | 112697cd70f4c636b72d685fb6b064a4bb0e0da6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4964,9 +4990,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50935171797                                                                   |
+| Run          | 50937300232                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 488b4cb90610ac06ef18ff0a46e16415bbe59b3b (in the history of the built commit) |
+| Event commit | 112697cd70f4c636b72d685fb6b064a4bb0e0da6 (in the history of the built commit) |
 
 ## Tools
 
@@ -4991,13 +5017,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.69, newer than the documented version (0.0.68).
+Latest release: 0.0.69, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 488b4cb90610ac06ef18ff0a46e16415bbe59b3b
+git checkout 112697cd70f4c636b72d685fb6b064a4bb0e0da6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

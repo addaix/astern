@@ -24,6 +24,7 @@ astern.gemini
    .. autosummary::
    
       default_dest
+      export_time
       find_exports
       html_only
       html_text

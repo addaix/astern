@@ -29,11 +29,23 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   own home (`dest=`). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next `sync` and the recall index at the next `index`.
-- **Known limits of re-importing** (nothing in an export says how new it is, so these
+- **Newer and older exports.** A Takeout ZIP’s name says when it was exported
+  (`takeout-<UTC stamp>-NNN.zip`, [`export_time()`](#astern.gemini.export_time)); the home keeps the newest
+  such time and that export’s first activity (`.exports.json`). A ZIP exported later
+  rewrites its sessions even where they end after its own last activity (a deleted last
+  turn shortens its session), but never one whose last turn is later than the moment it
+  was exported (another import knew of more). One exported earlier changes nothing from
+  the newest export’s first activity on: it adds or rewrites only sessions that end
+  before it (activity the newer export aged out; one that straddles it is left out
+  whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
+  below, and resets the record, so the next named ZIP is compared to nothing and keeps
+  the rule below too.
+- **Known limits of re-importing** (for an export whose time is not known, these
   cannot be told apart from an older export’s import): a session whose last turn was
   deleted is kept as it was (`kept_newer`) when that turn was later than anything the
   newer export still holds, until a later export has activity after it; a session that straddles
-  the export’s start (its first turn aged out) is retired whole, so its aged-out turns
+  the export’s start (its first turn aged out) is retired whole (a newer named export
+  does this too), so its aged-out turns
   move to `retired/` with it rather than staying searchable; and re-importing an
   older export after a newer one can put a turn in two sessions or bring back an
   answer as the older export had it, inside the older export’s span. Import exports
@@ -71,7 +83,8 @@ Not this: scraping gemini.google.com, its cookies or internal endpoints.
 
 | [`default_dest`](#astern.gemini.default_dest)()                                   | `<data_dir>/homes/gemini`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                                         |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`find_exports`](#astern.gemini.find_exports)([folder])                           | Takeout archives in `folder` holding Gemini activity, newest first.                                                                                                                                                 |
+| [`export_time`](#astern.gemini.export_time)(export)                              | When a Takeout ZIP was exported, from its name (`takeout-20261216T100000Z-001.zip`); `None` for any other name, a folder or a loose file.                                                                           |
+| [`find_exports`](#astern.gemini.find_exports)([folder])                           | Takeout archives in `folder` holding Gemini activity, newest first (by the time in a Takeout name, else the file's own).                                                                                            |
 | [`html_only`](#astern.gemini.html_only)(names)                                 | Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which this importer cannot read: the export has to be redone choosing JSON.                                                               |
 | [`html_text`](#astern.gemini.html_text)(html)                                  | The text of an answer's HTML: tags dropped, blocks on their own lines, code in `<pre>` as written, table cells separated, scripts and styles left out.                                                              |
 | [`ingest`](#astern.gemini.ingest)([export, folder, dest, gap_minutes, ...]) | Render a Gemini Takeout export into the `gemini` home; rewrite only what changed.                                                                                                                                   |
@@ -130,10 +143,25 @@ How much of the first prompt names its session.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
+### astern.gemini.export_time(export)
+
+When a Takeout ZIP was exported, from its name (`takeout-20261216T100000Z-001.zip`);
+`None` for any other name, a folder or a loose file.
+
+```pycon
+>>> export_time("takeout-20261216T100000Z-001.zip").isoformat()
+'2026-12-16T10:00:00+00:00'
+>>> export_time("MyActivity.json") is None
+True
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### astern.gemini.find_exports(folder='~/Downloads')
 
-Takeout archives in `folder` holding Gemini activity, newest first. Only the
-archive’s list of names is read.
+Takeout archives in `folder` holding Gemini activity, newest first (by the time
+in a Takeout name, else the file’s own). Only the archive’s list of names is read.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]

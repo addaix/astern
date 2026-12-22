@@ -220,471 +220,575 @@
 </span><span id="line-27"><span class="sd">  own home (``dest=``). Sessions that only an older export holds stay in the home</span>
 </span><span id="line-28"><span class="sd">  (auto-deleted activity is not removed). A retired session leaves the store at the</span>
 </span><span id="line-29"><span class="sd">  next ``sync`` and the recall index at the next ``index``.</span>
-</span><span id="line-30"><span class="sd">- **Known limits of re-importing** (nothing in an export says how new it is, so these</span>
-</span><span id="line-31"><span class="sd">  cannot be told apart from an older export's import): a session whose last turn was</span>
-</span><span id="line-32"><span class="sd">  deleted is kept as it was (``kept_newer``) when that turn was later than anything the</span>
-</span><span id="line-33"><span class="sd">  newer export still holds, until a later export has activity after it; a session that straddles</span>
-</span><span id="line-34"><span class="sd">  the export's start (its first turn aged out) is retired whole, so its aged-out turns</span>
-</span><span id="line-35"><span class="sd">  move to ``retired/`` with it rather than staying searchable; and re-importing an</span>
-</span><span id="line-36"><span class="sd">  older export after a newer one can put a turn in two sessions or bring back an</span>
-</span><span id="line-37"><span class="sd">  answer as the older export had it, inside the older export's span. Import exports</span>
-</span><span id="line-38"><span class="sd">  oldest first.</span>
-</span><span id="line-39">
-</span><span id="line-40"><span class="sd">Not this: scraping gemini.google.com, its cookies or internal endpoints.</span>
-</span><span id="line-41">
-</span><span id="line-42"><span class="sd">&gt;&gt;&gt; entries = [</span>
-</span><span id="line-43"><span class="sd">...   {"header": "Gemini Apps", "title": "Prompted Where to eat in Lyon?",</span>
-</span><span id="line-44"><span class="sd">...    "time": "2026-11-01T10:00:00.000Z", "products": ["Gemini Apps"],</span>
-</span><span id="line-45"><span class="sd">...    "safeHtmlItem": [{"html": "&lt;p&gt;Try a &lt;b&gt;bouchon&lt;/b&gt;.&lt;/p&gt;"}]},</span>
-</span><span id="line-46"><span class="sd">...   {"header": "Gemini Apps", "title": "Gave feedback: Good response",</span>
-</span><span id="line-47"><span class="sd">...    "time": "2026-11-01T10:01:00.000Z", "products": ["Gemini Apps"]}]</span>
-</span><span id="line-48"><span class="sd">&gt;&gt;&gt; (s,) = sessions(entries)</span>
-</span><span id="line-49"><span class="sd">&gt;&gt;&gt; [(m["sender"], m["text"]) for m in s["chat_messages"]]</span>
-</span><span id="line-50"><span class="sd">[('human', 'Where to eat in Lyon?'), ('assistant', 'Try a bouchon.')]</span>
-</span><span id="line-51"><span class="sd">"""</span>
-</span><span id="line-52">
-</span><span id="line-53"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-54">
-</span><span id="line-55"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-</span><span id="line-56"><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
-</span><span id="line-57"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span id="line-58"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span id="line-59"><span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
-</span><span id="line-60"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
-</span><span id="line-61"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span id="line-62"><span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
-</span><span id="line-63"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-64"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span id="line-65">
-</span><span id="line-66"><span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_ai</span>
-</span><span id="line-67">
-</span><span id="line-68"><span class="c1">#: The home's directory name under ``&lt;data_dir&gt;/homes/``, and so the ``home`` of every hit.</span>
-</span><span id="line-69"><span class="n">HOME_NAME</span> <span class="o">=</span> <span class="s2">"gemini"</span>
-</span><span id="line-70">
-</span><span id="line-71"><span class="c1">#: The one project directory inside the home (Gemini chats have no cwd).</span>
-</span><span id="line-72"><span class="n">PROJECT_DIR</span> <span class="o">=</span> <span class="s2">"gemini"</span>
-</span><span id="line-73">
-</span><span id="line-74"><span class="c1">#: Takeout gives no link to a chat; this is where its activity is listed.</span>
-</span><span id="line-75"><span class="n">HREF</span> <span class="o">=</span> <span class="s2">"https://myactivity.google.com/product/gemini"</span>
-</span><span id="line-76">
-</span><span id="line-77"><span class="c1">#: The record type that marks a session as imported from Gemini.</span>
-</span><span id="line-78"><span class="n">META_TYPE</span> <span class="o">=</span> <span class="s2">"gemini-meta"</span>
+</span><span id="line-30"><span class="sd">- **Newer and older exports.** A Takeout ZIP's name says when it was exported</span>
+</span><span id="line-31"><span class="sd">  (``takeout-&lt;UTC stamp&gt;-NNN.zip``, :func:`export_time`); the home keeps the newest</span>
+</span><span id="line-32"><span class="sd">  such time and that export's first activity (``.exports.json``). A ZIP exported later</span>
+</span><span id="line-33"><span class="sd">  rewrites its sessions even where they end after its own last activity (a deleted last</span>
+</span><span id="line-34"><span class="sd">  turn shortens its session), but never one whose last turn is later than the moment it</span>
+</span><span id="line-35"><span class="sd">  was exported (another import knew of more). One exported earlier changes nothing from</span>
+</span><span id="line-36"><span class="sd">  the newest export's first activity on: it adds or rewrites only sessions that end</span>
+</span><span id="line-37"><span class="sd">  before it (activity the newer export aged out; one that straddles it is left out</span>
+</span><span id="line-38"><span class="sd">  whole). A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule</span>
+</span><span id="line-39"><span class="sd">  below, and resets the record, so the next named ZIP is compared to nothing and keeps</span>
+</span><span id="line-40"><span class="sd">  the rule below too.</span>
+</span><span id="line-41"><span class="sd">- **Known limits of re-importing** (for an export whose time is not known, these</span>
+</span><span id="line-42"><span class="sd">  cannot be told apart from an older export's import): a session whose last turn was</span>
+</span><span id="line-43"><span class="sd">  deleted is kept as it was (``kept_newer``) when that turn was later than anything the</span>
+</span><span id="line-44"><span class="sd">  newer export still holds, until a later export has activity after it; a session that straddles</span>
+</span><span id="line-45"><span class="sd">  the export's start (its first turn aged out) is retired whole (a newer named export</span>
+</span><span id="line-46"><span class="sd">  does this too), so its aged-out turns</span>
+</span><span id="line-47"><span class="sd">  move to ``retired/`` with it rather than staying searchable; and re-importing an</span>
+</span><span id="line-48"><span class="sd">  older export after a newer one can put a turn in two sessions or bring back an</span>
+</span><span id="line-49"><span class="sd">  answer as the older export had it, inside the older export's span. Import exports</span>
+</span><span id="line-50"><span class="sd">  oldest first.</span>
+</span><span id="line-51">
+</span><span id="line-52"><span class="sd">Not this: scraping gemini.google.com, its cookies or internal endpoints.</span>
+</span><span id="line-53">
+</span><span id="line-54"><span class="sd">&gt;&gt;&gt; entries = [</span>
+</span><span id="line-55"><span class="sd">...   {"header": "Gemini Apps", "title": "Prompted Where to eat in Lyon?",</span>
+</span><span id="line-56"><span class="sd">...    "time": "2026-11-01T10:00:00.000Z", "products": ["Gemini Apps"],</span>
+</span><span id="line-57"><span class="sd">...    "safeHtmlItem": [{"html": "&lt;p&gt;Try a &lt;b&gt;bouchon&lt;/b&gt;.&lt;/p&gt;"}]},</span>
+</span><span id="line-58"><span class="sd">...   {"header": "Gemini Apps", "title": "Gave feedback: Good response",</span>
+</span><span id="line-59"><span class="sd">...    "time": "2026-11-01T10:01:00.000Z", "products": ["Gemini Apps"]}]</span>
+</span><span id="line-60"><span class="sd">&gt;&gt;&gt; (s,) = sessions(entries)</span>
+</span><span id="line-61"><span class="sd">&gt;&gt;&gt; [(m["sender"], m["text"]) for m in s["chat_messages"]]</span>
+</span><span id="line-62"><span class="sd">[('human', 'Where to eat in Lyon?'), ('assistant', 'Try a bouchon.')]</span>
+</span><span id="line-63"><span class="sd">"""</span>
+</span><span id="line-64">
+</span><span id="line-65"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-66">
+</span><span id="line-67"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span id="line-68"><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+</span><span id="line-69"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span id="line-70"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span id="line-71"><span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
+</span><span id="line-72"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
+</span><span id="line-73"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span id="line-74"><span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
+</span><span id="line-75"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-76"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span id="line-77">
+</span><span id="line-78"><span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_ai</span>
 </span><span id="line-79">
-</span><span id="line-80"><span class="c1">#: Where exports land unless told otherwise.</span>
-</span><span id="line-81"><span class="n">DFLT_FOLDER</span> <span class="o">=</span> <span class="s2">"~/Downloads"</span>
+</span><span id="line-80"><span class="c1">#: The home's directory name under ``&lt;data_dir&gt;/homes/``, and so the ``home`` of every hit.</span>
+</span><span id="line-81"><span class="n">HOME_NAME</span> <span class="o">=</span> <span class="s2">"gemini"</span>
 </span><span id="line-82">
-</span><span id="line-83"><span class="c1">#: A pause longer than this between two turns starts a new session.</span>
-</span><span id="line-84"><span class="n">DFLT_GAP_MINUTES</span> <span class="o">=</span> <span class="mf">30.0</span>
+</span><span id="line-83"><span class="c1">#: The one project directory inside the home (Gemini chats have no cwd).</span>
+</span><span id="line-84"><span class="n">PROJECT_DIR</span> <span class="o">=</span> <span class="s2">"gemini"</span>
 </span><span id="line-85">
-</span><span id="line-86"><span class="c1">#: The title prefixes Takeout puts before a prompt, by account language (English and</span>
-</span><span id="line-87"><span class="c1">#: German seen in real exports). Extend through ``prompt_prefixes=`` for another one;</span>
-</span><span id="line-88"><span class="c1">#: without it, a turn that has an answer is still kept, its title whole.</span>
-</span><span id="line-89"><span class="n">PROMPT_PREFIXES</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-90">    <span class="s2">"Prompted "</span><span class="p">,</span>
-</span><span id="line-91">    <span class="s2">"Eingegebener Prompt: "</span><span class="p">,</span>
-</span><span id="line-92"><span class="p">)</span>
-</span><span id="line-93">
-</span><span id="line-94"><span class="c1">#: A session's id: this prefix and its first turn's UTC time.</span>
-</span><span id="line-95"><span class="n">SID_PREFIX</span> <span class="o">=</span> <span class="s2">"gemini-"</span>
-</span><span id="line-96"><span class="n">_SID_TIME</span> <span class="o">=</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">T%H%M%S</span><span class="si">%f</span><span class="s2">"</span>
+</span><span id="line-86"><span class="c1">#: Takeout gives no link to a chat; this is where its activity is listed.</span>
+</span><span id="line-87"><span class="n">HREF</span> <span class="o">=</span> <span class="s2">"https://myactivity.google.com/product/gemini"</span>
+</span><span id="line-88">
+</span><span id="line-89"><span class="c1">#: The record type that marks a session as imported from Gemini.</span>
+</span><span id="line-90"><span class="n">META_TYPE</span> <span class="o">=</span> <span class="s2">"gemini-meta"</span>
+</span><span id="line-91">
+</span><span id="line-92"><span class="c1">#: Where exports land unless told otherwise.</span>
+</span><span id="line-93"><span class="n">DFLT_FOLDER</span> <span class="o">=</span> <span class="s2">"~/Downloads"</span>
+</span><span id="line-94">
+</span><span id="line-95"><span class="c1">#: A pause longer than this between two turns starts a new session.</span>
+</span><span id="line-96"><span class="n">DFLT_GAP_MINUTES</span> <span class="o">=</span> <span class="mf">30.0</span>
 </span><span id="line-97">
-</span><span id="line-98"><span class="c1">#: How much of the first prompt names its session.</span>
-</span><span id="line-99"><span class="n">TITLE_CHARS</span> <span class="o">=</span> <span class="mi">80</span>
-</span><span id="line-100">
-</span><span id="line-101"><span class="n">_ACTIVITY_FILE</span> <span class="o">=</span> <span class="s2">"MyActivity.json"</span>
-</span><span id="line-102"><span class="n">_PRODUCT_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"gemini|bard"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-</span><span id="line-103"><span class="n">_BLOCK_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-</span><span id="line-104">    <span class="p">{</span><span class="s2">"p"</span><span class="p">,</span> <span class="s2">"br"</span><span class="p">,</span> <span class="s2">"li"</span><span class="p">,</span> <span class="s2">"div"</span><span class="p">,</span> <span class="s2">"tr"</span><span class="p">,</span> <span class="s2">"h1"</span><span class="p">,</span> <span class="s2">"h2"</span><span class="p">,</span> <span class="s2">"h3"</span><span class="p">,</span> <span class="s2">"h4"</span><span class="p">,</span> <span class="s2">"h5"</span><span class="p">,</span> <span class="s2">"h6"</span><span class="p">,</span> <span class="s2">"table"</span><span class="p">}</span>
-</span><span id="line-105"><span class="p">)</span>
-</span><span id="line-106"><span class="n">_SKIP_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"style"</span><span class="p">})</span>
-</span><span id="line-107"><span class="n">_CELL_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"td"</span><span class="p">,</span> <span class="s2">"th"</span><span class="p">})</span>
-</span><span id="line-108"><span class="n">_PRE_SPACE</span><span class="p">,</span> <span class="n">_PRE_TAB</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\x01</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\x02</span><span class="s2">"</span>
-</span><span id="line-109">
-</span><span id="line-110">
-</span><span id="line-111"><span class="k">class</span><span class="w"> </span><span class="nc">_Text</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
-</span><span id="line-112">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-113">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">convert_charrefs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-114">        <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-115">        <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-98"><span class="c1">#: The title prefixes Takeout puts before a prompt, by account language (English and</span>
+</span><span id="line-99"><span class="c1">#: German seen in real exports). Extend through ``prompt_prefixes=`` for another one;</span>
+</span><span id="line-100"><span class="c1">#: without it, a turn that has an answer is still kept, its title whole.</span>
+</span><span id="line-101"><span class="n">PROMPT_PREFIXES</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-102">    <span class="s2">"Prompted "</span><span class="p">,</span>
+</span><span id="line-103">    <span class="s2">"Eingegebener Prompt: "</span><span class="p">,</span>
+</span><span id="line-104"><span class="p">)</span>
+</span><span id="line-105">
+</span><span id="line-106"><span class="c1">#: A session's id: this prefix and its first turn's UTC time.</span>
+</span><span id="line-107"><span class="n">SID_PREFIX</span> <span class="o">=</span> <span class="s2">"gemini-"</span>
+</span><span id="line-108"><span class="c1">#: A Takeout ZIP's name: when Google made it (UTC), then its part number.</span>
+</span><span id="line-109"><span class="n">_TAKEOUT_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"takeout-(\d</span><span class="si">{8}</span><span class="s2">T\d</span><span class="si">{6}</span><span class="s2">Z)-\d+\.zip"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span id="line-110"><span class="c1">#: The home's record of the newest named export imported (its time, its first activity).</span>
+</span><span id="line-111"><span class="n">_EXPORTS</span> <span class="o">=</span> <span class="s2">".exports.json"</span>
+</span><span id="line-112"><span class="n">_SID_TIME</span> <span class="o">=</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">T%H%M%S</span><span class="si">%f</span><span class="s2">"</span>
+</span><span id="line-113">
+</span><span id="line-114"><span class="c1">#: How much of the first prompt names its session.</span>
+</span><span id="line-115"><span class="n">TITLE_CHARS</span> <span class="o">=</span> <span class="mi">80</span>
 </span><span id="line-116">
-</span><span id="line-117">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">attrs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-118">        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_SKIP_TAGS</span><span class="p">:</span>
-</span><span id="line-119">            <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-120">        <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"pre"</span><span class="p">:</span>
-</span><span id="line-121">            <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-122">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-123">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_CELL_TAGS</span><span class="p">:</span>
-</span><span id="line-124">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span><span class="p">:</span>
-</span><span id="line-125">                <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" | "</span><span class="p">)</span>
-</span><span id="line-126">            <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-127">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_BLOCK_TAGS</span><span class="p">:</span>
-</span><span id="line-128">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-129">            <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"tr"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span>
-</span><span id="line-130">
-</span><span id="line-131">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-132">        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_SKIP_TAGS</span><span class="p">:</span>
-</span><span id="line-133">            <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-</span><span id="line-134">        <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"pre"</span><span class="p">:</span>
-</span><span id="line-135">            <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-</span><span id="line-136">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-137">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_BLOCK_TAGS</span><span class="p">:</span>
+</span><span id="line-117"><span class="n">_ACTIVITY_FILE</span> <span class="o">=</span> <span class="s2">"MyActivity.json"</span>
+</span><span id="line-118"><span class="n">_PRODUCT_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"gemini|bard"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span id="line-119"><span class="n">_BLOCK_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span id="line-120">    <span class="p">{</span><span class="s2">"p"</span><span class="p">,</span> <span class="s2">"br"</span><span class="p">,</span> <span class="s2">"li"</span><span class="p">,</span> <span class="s2">"div"</span><span class="p">,</span> <span class="s2">"tr"</span><span class="p">,</span> <span class="s2">"h1"</span><span class="p">,</span> <span class="s2">"h2"</span><span class="p">,</span> <span class="s2">"h3"</span><span class="p">,</span> <span class="s2">"h4"</span><span class="p">,</span> <span class="s2">"h5"</span><span class="p">,</span> <span class="s2">"h6"</span><span class="p">,</span> <span class="s2">"table"</span><span class="p">}</span>
+</span><span id="line-121"><span class="p">)</span>
+</span><span id="line-122"><span class="n">_SKIP_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"style"</span><span class="p">})</span>
+</span><span id="line-123"><span class="n">_CELL_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"td"</span><span class="p">,</span> <span class="s2">"th"</span><span class="p">})</span>
+</span><span id="line-124"><span class="n">_PRE_SPACE</span><span class="p">,</span> <span class="n">_PRE_TAB</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\x01</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\x02</span><span class="s2">"</span>
+</span><span id="line-125">
+</span><span id="line-126">
+</span><span id="line-127"><span class="k">class</span><span class="w"> </span><span class="nc">_Text</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
+</span><span id="line-128">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-129">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">convert_charrefs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-130">        <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-131">        <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-132">
+</span><span id="line-133">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">attrs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-134">        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_SKIP_TAGS</span><span class="p">:</span>
+</span><span id="line-135">            <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-136">        <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"pre"</span><span class="p">:</span>
+</span><span id="line-137">            <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">+=</span> <span class="mi">1</span>
 </span><span id="line-138">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-139">
-</span><span id="line-140">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-141">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span><span class="p">:</span>
-</span><span id="line-142">            <span class="k">return</span>
-</span><span id="line-143">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span><span class="p">:</span>  <span class="c1"># code keeps its indentation</span>
-</span><span id="line-144">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">_PRE_SPACE</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="n">_PRE_TAB</span><span class="p">))</span>
-</span><span id="line-145">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-146">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">data</span><span class="p">))</span>
-</span><span id="line-147">
-</span><span id="line-148">
+</span><span id="line-139">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_CELL_TAGS</span><span class="p">:</span>
+</span><span id="line-140">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span><span class="p">:</span>
+</span><span id="line-141">                <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" | "</span><span class="p">)</span>
+</span><span id="line-142">            <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-143">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_BLOCK_TAGS</span><span class="p">:</span>
+</span><span id="line-144">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-145">            <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"tr"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cells</span>
+</span><span id="line-146">
+</span><span id="line-147">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-148">        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_SKIP_TAGS</span><span class="p">:</span>
+</span><span id="line-149">            <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="line-150">        <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"pre"</span><span class="p">:</span>
+</span><span id="line-151">            <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="line-152">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-153">        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_BLOCK_TAGS</span><span class="p">:</span>
+</span><span id="line-154">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-155">
+</span><span id="line-156">    <span class="k">def</span><span class="w"> </span><span class="nf">handle_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-157">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skip</span><span class="p">:</span>
+</span><span id="line-158">            <span class="k">return</span>
+</span><span id="line-159">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pre</span><span class="p">:</span>  <span class="c1"># code keeps its indentation</span>
+</span><span id="line-160">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">_PRE_SPACE</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="n">_PRE_TAB</span><span class="p">))</span>
+</span><span id="line-161">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-162">            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">data</span><span class="p">))</span>
+</span><span id="line-163">
+</span><span id="line-164">
 <div class="viewcode-block" id="html_text">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.html_text">[docs]</a>
-</span><span id="line-149"><span class="k">def</span><span class="w"> </span><span class="nf">html_text</span><span class="p">(</span><span class="n">html</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-150"><span class="w">    </span><span class="sd">"""The text of an answer's HTML: tags dropped, blocks on their own lines, code in</span>
-</span><span id="line-151"><span class="sd">    ``&lt;pre&gt;`` as written, table cells separated, scripts and styles left out.</span>
-</span><span id="line-152">
-</span><span id="line-153"><span class="sd">    &gt;&gt;&gt; html_text("&lt;p&gt;One &amp;amp; two&lt;/p&gt;&lt;ul&gt;&lt;li&gt;a&lt;/li&gt;&lt;li&gt;b&lt;/li&gt;&lt;/ul&gt;")</span>
-</span><span id="line-154"><span class="sd">    'One &amp; two\\na\\nb'</span>
-</span><span id="line-155"><span class="sd">    &gt;&gt;&gt; html_text("&lt;pre&gt;def f():\\n    return 1&lt;/pre&gt;&lt;table&gt;&lt;tr&gt;&lt;td&gt;x&lt;/td&gt;&lt;td&gt;y&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;")</span>
-</span><span id="line-156"><span class="sd">    'def f():\\n    return 1\\nx | y'</span>
-</span><span id="line-157"><span class="sd">    """</span>
-</span><span id="line-158">    <span class="n">parser</span> <span class="o">=</span> <span class="n">_Text</span><span class="p">()</span>
-</span><span id="line-159">    <span class="n">parser</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">html</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span id="line-160">    <span class="n">parser</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</span><span id="line-161">    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
-</span><span id="line-162">    <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">line</span><span class="p">)</span>
-</span><span id="line-163">    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_PRE_SPACE</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_PRE_TAB</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span></div>
+</span><span id="line-165"><span class="k">def</span><span class="w"> </span><span class="nf">html_text</span><span class="p">(</span><span class="n">html</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-166"><span class="w">    </span><span class="sd">"""The text of an answer's HTML: tags dropped, blocks on their own lines, code in</span>
+</span><span id="line-167"><span class="sd">    ``&lt;pre&gt;`` as written, table cells separated, scripts and styles left out.</span>
+</span><span id="line-168">
+</span><span id="line-169"><span class="sd">    &gt;&gt;&gt; html_text("&lt;p&gt;One &amp;amp; two&lt;/p&gt;&lt;ul&gt;&lt;li&gt;a&lt;/li&gt;&lt;li&gt;b&lt;/li&gt;&lt;/ul&gt;")</span>
+</span><span id="line-170"><span class="sd">    'One &amp; two\\na\\nb'</span>
+</span><span id="line-171"><span class="sd">    &gt;&gt;&gt; html_text("&lt;pre&gt;def f():\\n    return 1&lt;/pre&gt;&lt;table&gt;&lt;tr&gt;&lt;td&gt;x&lt;/td&gt;&lt;td&gt;y&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;")</span>
+</span><span id="line-172"><span class="sd">    'def f():\\n    return 1\\nx | y'</span>
+</span><span id="line-173"><span class="sd">    """</span>
+</span><span id="line-174">    <span class="n">parser</span> <span class="o">=</span> <span class="n">_Text</span><span class="p">()</span>
+</span><span id="line-175">    <span class="n">parser</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">html</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span id="line-176">    <span class="n">parser</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</span><span id="line-177">    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
+</span><span id="line-178">    <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">line</span><span class="p">)</span>
+</span><span id="line-179">    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_PRE_SPACE</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_PRE_TAB</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span></div>
 
-</span><span id="line-164">
-</span><span id="line-165">
-<div class="viewcode-block" id="default_dest">
-<a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.default_dest">[docs]</a>
-</span><span id="line-166"><span class="k">def</span><span class="w"> </span><span class="nf">default_dest</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span id="line-167"><span class="w">    </span><span class="sd">"""``&lt;data_dir&gt;/homes/gemini``: the synthetic home (follows ``$ASTERN_DATA_DIR``)."""</span>
-</span><span id="line-168">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
-</span><span id="line-169">
-</span><span id="line-170">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"homes"</span> <span class="o">/</span> <span class="n">HOME_NAME</span></div>
-
-</span><span id="line-171">
-</span><span id="line-172">
-</span><span id="line-173"><span class="k">def</span><span class="w"> </span><span class="nf">_activity_members</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-174"><span class="w">    </span><span class="sd">"""The ``MyActivity.json`` members of a Takeout archive under a Gemini (or Bard)</span>
-</span><span id="line-175"><span class="sd">    folder; any ``MyActivity.json`` when no folder says so (folder names are localized,</span>
-</span><span id="line-176"><span class="sd">    and entries are filtered by product anyway)."""</span>
-</span><span id="line-177">    <span class="n">acts</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">_ACTIVITY_FILE</span><span class="p">]</span>
-</span><span id="line-178">    <span class="n">gem</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">acts</span> <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
-</span><span id="line-179">    <span class="k">return</span> <span class="n">gem</span> <span class="ow">or</span> <span class="n">acts</span>
 </span><span id="line-180">
 </span><span id="line-181">
-</span><span id="line-182"><span class="k">def</span><span class="w"> </span><span class="nf">_is_export</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-183">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
-</span><span id="line-184">        <span class="n">n</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">_ACTIVITY_FILE</span> <span class="ow">and</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span>
-</span><span id="line-185">    <span class="p">)</span>
-</span><span id="line-186">
+<div class="viewcode-block" id="default_dest">
+<a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.default_dest">[docs]</a>
+</span><span id="line-182"><span class="k">def</span><span class="w"> </span><span class="nf">default_dest</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span id="line-183"><span class="w">    </span><span class="sd">"""``&lt;data_dir&gt;/homes/gemini``: the synthetic home (follows ``$ASTERN_DATA_DIR``)."""</span>
+</span><span id="line-184">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span id="line-185">
+</span><span id="line-186">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"homes"</span> <span class="o">/</span> <span class="n">HOME_NAME</span></div>
+
 </span><span id="line-187">
+</span><span id="line-188">
+</span><span id="line-189"><span class="k">def</span><span class="w"> </span><span class="nf">_activity_members</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-190"><span class="w">    </span><span class="sd">"""The ``MyActivity.json`` members of a Takeout archive under a Gemini (or Bard)</span>
+</span><span id="line-191"><span class="sd">    folder; any ``MyActivity.json`` when no folder says so (folder names are localized,</span>
+</span><span id="line-192"><span class="sd">    and entries are filtered by product anyway)."""</span>
+</span><span id="line-193">    <span class="n">acts</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">_ACTIVITY_FILE</span><span class="p">]</span>
+</span><span id="line-194">    <span class="n">gem</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">acts</span> <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
+</span><span id="line-195">    <span class="k">return</span> <span class="n">gem</span> <span class="ow">or</span> <span class="n">acts</span>
+</span><span id="line-196">
+</span><span id="line-197">
+</span><span id="line-198"><span class="k">def</span><span class="w"> </span><span class="nf">_is_export</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-199">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+</span><span id="line-200">        <span class="n">n</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">_ACTIVITY_FILE</span> <span class="ow">and</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span>
+</span><span id="line-201">    <span class="p">)</span>
+</span><span id="line-202">
+</span><span id="line-203">
 <div class="viewcode-block" id="html_only">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.html_only">[docs]</a>
-</span><span id="line-188"><span class="k">def</span><span class="w"> </span><span class="nf">html_only</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-189"><span class="w">    </span><span class="sd">"""Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which</span>
-</span><span id="line-190"><span class="sd">    this importer cannot read: the export has to be redone choosing JSON."""</span>
-</span><span id="line-191">    <span class="n">gem</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
-</span><span id="line-192">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">n</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"MyActivity.html"</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">gem</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_export</span><span class="p">(</span><span class="n">names</span><span class="p">)</span></div>
+</span><span id="line-204"><span class="k">def</span><span class="w"> </span><span class="nf">html_only</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-205"><span class="w">    </span><span class="sd">"""Whether a Takeout holds Gemini activity as HTML only (Takeout's default), which</span>
+</span><span id="line-206"><span class="sd">    this importer cannot read: the export has to be redone choosing JSON."""</span>
+</span><span id="line-207">    <span class="n">gem</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
+</span><span id="line-208">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">n</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"MyActivity.html"</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">gem</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_export</span><span class="p">(</span><span class="n">names</span><span class="p">)</span></div>
 
-</span><span id="line-193">
-</span><span id="line-194">
-</span><span id="line-195"><span class="c1">#: What to tell someone whose Takeout holds HTML.</span>
-</span><span id="line-196"><span class="n">HTML_HINT</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-197">    <span class="s2">"this Takeout holds Gemini activity as HTML; export again choosing JSON under "</span>
-</span><span id="line-198">    <span class="s2">"My Activity → Multiple formats"</span>
-</span><span id="line-199"><span class="p">)</span>
-</span><span id="line-200">
-</span><span id="line-201">
+</span><span id="line-209">
+</span><span id="line-210">
+</span><span id="line-211"><span class="c1">#: What to tell someone whose Takeout holds HTML.</span>
+</span><span id="line-212"><span class="n">HTML_HINT</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-213">    <span class="s2">"this Takeout holds Gemini activity as HTML; export again choosing JSON under "</span>
+</span><span id="line-214">    <span class="s2">"My Activity → Multiple formats"</span>
+</span><span id="line-215"><span class="p">)</span>
+</span><span id="line-216">
+</span><span id="line-217">
 <div class="viewcode-block" id="find_exports">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.find_exports">[docs]</a>
-</span><span id="line-202"><span class="k">def</span><span class="w"> </span><span class="nf">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-</span><span id="line-203"><span class="w">    </span><span class="sd">"""Takeout archives in ``folder`` holding Gemini activity, newest first. Only the</span>
-</span><span id="line-204"><span class="sd">    archive's list of names is read."""</span>
-</span><span id="line-205">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-206">    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.zip"</span><span class="p">):</span>
-</span><span id="line-207">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-208">            <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">as</span> <span class="n">z</span><span class="p">:</span>
-</span><span id="line-209">                <span class="k">if</span> <span class="n">_is_export</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">namelist</span><span class="p">()):</span>
-</span><span id="line-210">                    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-211">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">BadZipFile</span><span class="p">):</span>
-</span><span id="line-212">            <span class="k">continue</span>
-</span><span id="line-213">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+</span><span id="line-218"><span class="k">def</span><span class="w"> </span><span class="nf">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="line-219"><span class="w">    </span><span class="sd">"""Takeout archives in ``folder`` holding Gemini activity, newest first (by the time</span>
+</span><span id="line-220"><span class="sd">    in a Takeout name, else the file's own). Only the archive's list of names is read."""</span>
+</span><span id="line-221">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-222">    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.zip"</span><span class="p">):</span>
+</span><span id="line-223">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-224">            <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">as</span> <span class="n">z</span><span class="p">:</span>
+</span><span id="line-225">                <span class="k">if</span> <span class="n">_is_export</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">namelist</span><span class="p">()):</span>
+</span><span id="line-226">                    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-227">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">BadZipFile</span><span class="p">):</span>
+</span><span id="line-228">            <span class="k">continue</span>
+</span><span id="line-229">
+</span><span id="line-230">    <span class="k">def</span><span class="w"> </span><span class="nf">newest</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>  <span class="c1"># the time in its name, else when the file was written</span>
+</span><span id="line-231">        <span class="n">when</span> <span class="o">=</span> <span class="n">export_time</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-232">        <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
+</span><span id="line-233">
+</span><span id="line-234">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">newest</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
-</span><span id="line-214">
-</span><span id="line-215">
-</span><span id="line-216"><span class="k">def</span><span class="w"> </span><span class="nf">_entries_of</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-217">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]:</span>
-</span><span id="line-218">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-219">            <span class="k">continue</span>
-</span><span id="line-220">        <span class="n">products</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"products"</span><span class="p">)</span>
-</span><span id="line-221">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">products</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span id="line-222">            <span class="n">products</span> <span class="o">=</span> <span class="p">[</span><span class="n">products</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">products</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span id="line-223">        <span class="n">products</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"header"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">products</span><span class="p">)])</span>
-</span><span id="line-224">        <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">products</span><span class="p">):</span>
-</span><span id="line-225">            <span class="k">yield</span> <span class="n">e</span>
-</span><span id="line-226">
-</span><span id="line-227">
+</span><span id="line-235">
+</span><span id="line-236">
+</span><span id="line-237"><span class="k">def</span><span class="w"> </span><span class="nf">_entries_of</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-238">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]:</span>
+</span><span id="line-239">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-240">            <span class="k">continue</span>
+</span><span id="line-241">        <span class="n">products</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"products"</span><span class="p">)</span>
+</span><span id="line-242">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">products</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span id="line-243">            <span class="n">products</span> <span class="o">=</span> <span class="p">[</span><span class="n">products</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">products</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span id="line-244">        <span class="n">products</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"header"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">products</span><span class="p">)])</span>
+</span><span id="line-245">        <span class="k">if</span> <span class="n">_PRODUCT_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">products</span><span class="p">):</span>
+</span><span id="line-246">            <span class="k">yield</span> <span class="n">e</span>
+</span><span id="line-247">
+</span><span id="line-248">
 <div class="viewcode-block" id="iter_entries">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.iter_entries">[docs]</a>
-</span><span id="line-228"><span class="k">def</span><span class="w"> </span><span class="nf">iter_entries</span><span class="p">(</span><span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-229"><span class="w">    </span><span class="sd">"""Every Gemini activity entry of an export: a Takeout ZIP, a folder holding</span>
-</span><span id="line-230"><span class="sd">    ``MyActivity.json`` (searched below it), or that file."""</span>
-</span><span id="line-231">    <span class="n">p</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span id="line-232">    <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">".zip"</span><span class="p">:</span>
-</span><span id="line-233">        <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">as</span> <span class="n">z</span><span class="p">:</span>
-</span><span id="line-234">            <span class="n">members</span> <span class="o">=</span> <span class="n">_activity_members</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">namelist</span><span class="p">())</span>
-</span><span id="line-235">            <span class="k">if</span> <span class="ow">not</span> <span class="n">members</span><span class="p">:</span>
-</span><span id="line-236">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2"> has no </span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-237">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
-</span><span id="line-238">                <span class="k">with</span> <span class="n">z</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">as</span> <span class="n">member</span><span class="p">:</span>
-</span><span id="line-239">                    <span class="k">yield from</span> <span class="n">_entries_of</span><span class="p">(</span>
-</span><span id="line-240">                        <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">TextIOWrapper</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-241">                    <span class="p">)</span>
-</span><span id="line-242">        <span class="k">return</span>
-</span><span id="line-243">    <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span id="line-244">        <span class="n">found</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="n">_ACTIVITY_FILE</span><span class="p">))</span>
-</span><span id="line-245">        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">_activity_members</span><span class="p">(</span><span class="n">found</span><span class="p">)]</span>
-</span><span id="line-246">    <span class="k">else</span><span class="p">:</span>
-</span><span id="line-247">        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="p">]</span>
-</span><span id="line-248">    <span class="k">if</span> <span class="ow">not</span> <span class="n">files</span><span class="p">:</span>
-</span><span id="line-249">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2"> has no </span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-250">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
-</span><span id="line-251">        <span class="k">yield from</span> <span class="n">_entries_of</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)))</span></div>
+</span><span id="line-249"><span class="k">def</span><span class="w"> </span><span class="nf">iter_entries</span><span class="p">(</span><span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-250"><span class="w">    </span><span class="sd">"""Every Gemini activity entry of an export: a Takeout ZIP, a folder holding</span>
+</span><span id="line-251"><span class="sd">    ``MyActivity.json`` (searched below it), or that file."""</span>
+</span><span id="line-252">    <span class="n">p</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span id="line-253">    <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">".zip"</span><span class="p">:</span>
+</span><span id="line-254">        <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">as</span> <span class="n">z</span><span class="p">:</span>
+</span><span id="line-255">            <span class="n">members</span> <span class="o">=</span> <span class="n">_activity_members</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">namelist</span><span class="p">())</span>
+</span><span id="line-256">            <span class="k">if</span> <span class="ow">not</span> <span class="n">members</span><span class="p">:</span>
+</span><span id="line-257">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2"> has no </span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-258">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
+</span><span id="line-259">                <span class="k">with</span> <span class="n">z</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">as</span> <span class="n">member</span><span class="p">:</span>
+</span><span id="line-260">                    <span class="k">yield from</span> <span class="n">_entries_of</span><span class="p">(</span>
+</span><span id="line-261">                        <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">TextIOWrapper</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-262">                    <span class="p">)</span>
+</span><span id="line-263">        <span class="k">return</span>
+</span><span id="line-264">    <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-265">        <span class="n">found</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="n">_ACTIVITY_FILE</span><span class="p">))</span>
+</span><span id="line-266">        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">_activity_members</span><span class="p">(</span><span class="n">found</span><span class="p">)]</span>
+</span><span id="line-267">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-268">        <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="p">]</span>
+</span><span id="line-269">    <span class="k">if</span> <span class="ow">not</span> <span class="n">files</span><span class="p">:</span>
+</span><span id="line-270">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2"> has no </span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-271">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
+</span><span id="line-272">        <span class="k">yield from</span> <span class="n">_entries_of</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)))</span></div>
 
-</span><span id="line-252">
-</span><span id="line-253">
-</span><span id="line-254"><span class="k">def</span><span class="w"> </span><span class="nf">_when</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-255"><span class="w">    </span><span class="sd">"""The entry's time in UTC (a time without a zone is read as UTC).</span>
-</span><span id="line-256">
-</span><span id="line-257"><span class="sd">    &gt;&gt;&gt; _when({"time": "2026-11-01T11:00:00.5+01:00"}) == _when({"time": "2026-11-01T10:00:00.500Z"})</span>
-</span><span id="line-258"><span class="sd">    True</span>
-</span><span id="line-259"><span class="sd">    """</span>
-</span><span id="line-260">    <span class="n">raw</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"time"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
-</span><span id="line-261">    <span class="n">raw</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\.(\d+)"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"."</span> <span class="o">+</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"000000"</span><span class="p">)[:</span><span class="mi">6</span><span class="p">],</span> <span class="n">raw</span><span class="p">)</span>
-</span><span id="line-262">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-263">        <span class="n">when</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
-</span><span id="line-264">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-265">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-266">    <span class="k">if</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-267">        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span id="line-268">    <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span id="line-269">
-</span><span id="line-270">
-</span><span id="line-271"><span class="k">def</span><span class="w"> </span><span class="nf">_answer</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-272">    <span class="n">items</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"safeHtmlItem"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span id="line-273">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span><span class="p">)):</span>
-</span><span id="line-274">        <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">items</span><span class="p">]</span>
-</span><span id="line-275">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span id="line-276">        <span class="k">return</span> <span class="s2">""</span>
-</span><span id="line-277">    <span class="n">html</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">]</span>
-</span><span id="line-278">    <span class="n">texts</span> <span class="o">=</span> <span class="p">(</span><span class="n">html_text</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">html</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)))</span>
-</span><span id="line-279">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span> <span class="k">if</span> <span class="n">t</span><span class="p">)</span>
-</span><span id="line-280">
-</span><span id="line-281">
-</span><span id="line-282"><span class="k">def</span><span class="w"> </span><span class="nf">_prompt</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-283"><span class="w">    </span><span class="sd">"""The prompt of a turn, or ``None`` when the entry is not one (feedback, a Gem,</span>
-</span><span id="line-284"><span class="sd">    an extension used): an entry is a turn when its title has a prompt prefix or it</span>
-</span><span id="line-285"><span class="sd">    carries an answer."""</span>
-</span><span id="line-286">    <span class="n">title</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-287">    <span class="k">for</span> <span class="n">pre</span> <span class="ow">in</span> <span class="n">prefixes</span><span class="p">:</span>
-</span><span id="line-288">        <span class="k">if</span> <span class="n">title</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">pre</span><span class="p">)</span> <span class="ow">or</span> <span class="n">title</span> <span class="o">==</span> <span class="n">pre</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span id="line-289">            <span class="k">return</span> <span class="n">title</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">pre</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-290">    <span class="k">return</span> <span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">_answer</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-273">
+</span><span id="line-274">
+</span><span id="line-275"><span class="k">def</span><span class="w"> </span><span class="nf">_when</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-276"><span class="w">    </span><span class="sd">"""The entry's time in UTC (a time without a zone is read as UTC).</span>
+</span><span id="line-277">
+</span><span id="line-278"><span class="sd">    &gt;&gt;&gt; _when({"time": "2026-11-01T11:00:00.5+01:00"}) == _when({"time": "2026-11-01T10:00:00.500Z"})</span>
+</span><span id="line-279"><span class="sd">    True</span>
+</span><span id="line-280"><span class="sd">    """</span>
+</span><span id="line-281">    <span class="n">raw</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"time"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
+</span><span id="line-282">    <span class="n">raw</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\.(\d+)"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"."</span> <span class="o">+</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"000000"</span><span class="p">)[:</span><span class="mi">6</span><span class="p">],</span> <span class="n">raw</span><span class="p">)</span>
+</span><span id="line-283">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-284">        <span class="n">when</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+</span><span id="line-285">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-286">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-287">    <span class="k">if</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-288">        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-289">    <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-290">
 </span><span id="line-291">
-</span><span id="line-292">
-</span><span id="line-293"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-294">    <span class="k">return</span> <span class="n">d</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
-</span><span id="line-295">
-</span><span id="line-296">
-</span><span id="line-297"><span class="k">def</span><span class="w"> </span><span class="nf">_session</span><span class="p">(</span><span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-298">    <span class="n">first</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="n">turns</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-299">    <span class="n">sid</span> <span class="o">=</span> <span class="n">SID_PREFIX</span> <span class="o">+</span> <span class="n">first</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_SID_TIME</span><span class="p">)</span>
-</span><span id="line-300">    <span class="n">messages</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-301">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">turns</span><span class="p">):</span>
-</span><span id="line-302">        <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">when</span><span class="p">)</span>
-</span><span id="line-303">        <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-304">            <span class="p">{</span>
-</span><span id="line-305">                <span class="s2">"uuid"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-q"</span><span class="p">,</span>
-</span><span id="line-306">                <span class="s2">"sender"</span><span class="p">:</span> <span class="s2">"human"</span><span class="p">,</span>
-</span><span id="line-307">                <span class="s2">"text"</span><span class="p">:</span> <span class="n">prompt</span><span class="p">,</span>
-</span><span id="line-308">                <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span id="line-309">            <span class="p">}</span>
-</span><span id="line-310">        <span class="p">)</span>
-</span><span id="line-311">        <span class="k">if</span> <span class="n">answer</span><span class="p">:</span>
-</span><span id="line-312">            <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-313">                <span class="p">{</span>
-</span><span id="line-314">                    <span class="s2">"uuid"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-a"</span><span class="p">,</span>
-</span><span id="line-315">                    <span class="s2">"sender"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
-</span><span id="line-316">                    <span class="s2">"text"</span><span class="p">:</span> <span class="n">answer</span><span class="p">,</span>
-</span><span id="line-317">                    <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span id="line-318">                <span class="p">}</span>
-</span><span id="line-319">            <span class="p">)</span>
-</span><span id="line-320">    <span class="n">name</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="s2">"Gemini"</span><span class="p">)</span>
-</span><span id="line-321">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-322">        <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span id="line-323">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">TITLE_CHARS</span> <span class="k">else</span> <span class="n">name</span><span class="p">[:</span> <span class="n">TITLE_CHARS</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span><span class="p">,</span>
-</span><span id="line-324">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">first</span><span class="p">),</span>
-</span><span id="line-325">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">last</span><span class="p">),</span>
-</span><span id="line-326">        <span class="s2">"chat_messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
-</span><span id="line-327">    <span class="p">}</span>
-</span><span id="line-328">
-</span><span id="line-329">
+</span><span id="line-292"><span class="k">def</span><span class="w"> </span><span class="nf">_answer</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-293">    <span class="n">items</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"safeHtmlItem"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+</span><span id="line-294">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span><span class="p">)):</span>
+</span><span id="line-295">        <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">items</span><span class="p">]</span>
+</span><span id="line-296">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span id="line-297">        <span class="k">return</span> <span class="s2">""</span>
+</span><span id="line-298">    <span class="n">html</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">]</span>
+</span><span id="line-299">    <span class="n">texts</span> <span class="o">=</span> <span class="p">(</span><span class="n">html_text</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">html</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)))</span>
+</span><span id="line-300">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span> <span class="k">if</span> <span class="n">t</span><span class="p">)</span>
+</span><span id="line-301">
+</span><span id="line-302">
+</span><span id="line-303"><span class="k">def</span><span class="w"> </span><span class="nf">_prompt</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-304"><span class="w">    </span><span class="sd">"""The prompt of a turn, or ``None`` when the entry is not one (feedback, a Gem,</span>
+</span><span id="line-305"><span class="sd">    an extension used): an entry is a turn when its title has a prompt prefix or it</span>
+</span><span id="line-306"><span class="sd">    carries an answer."""</span>
+</span><span id="line-307">    <span class="n">title</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-308">    <span class="k">for</span> <span class="n">pre</span> <span class="ow">in</span> <span class="n">prefixes</span><span class="p">:</span>
+</span><span id="line-309">        <span class="k">if</span> <span class="n">title</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">pre</span><span class="p">)</span> <span class="ow">or</span> <span class="n">title</span> <span class="o">==</span> <span class="n">pre</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span id="line-310">            <span class="k">return</span> <span class="n">title</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">pre</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-311">    <span class="k">return</span> <span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">_answer</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-312">
+</span><span id="line-313">
+</span><span id="line-314"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-315">    <span class="k">return</span> <span class="n">d</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
+</span><span id="line-316">
+</span><span id="line-317">
+</span><span id="line-318"><span class="k">def</span><span class="w"> </span><span class="nf">_session</span><span class="p">(</span><span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-319">    <span class="n">first</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="n">turns</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-320">    <span class="n">sid</span> <span class="o">=</span> <span class="n">SID_PREFIX</span> <span class="o">+</span> <span class="n">first</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_SID_TIME</span><span class="p">)</span>
+</span><span id="line-321">    <span class="n">messages</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-322">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">turns</span><span class="p">):</span>
+</span><span id="line-323">        <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">when</span><span class="p">)</span>
+</span><span id="line-324">        <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-325">            <span class="p">{</span>
+</span><span id="line-326">                <span class="s2">"uuid"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-q"</span><span class="p">,</span>
+</span><span id="line-327">                <span class="s2">"sender"</span><span class="p">:</span> <span class="s2">"human"</span><span class="p">,</span>
+</span><span id="line-328">                <span class="s2">"text"</span><span class="p">:</span> <span class="n">prompt</span><span class="p">,</span>
+</span><span id="line-329">                <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span id="line-330">            <span class="p">}</span>
+</span><span id="line-331">        <span class="p">)</span>
+</span><span id="line-332">        <span class="k">if</span> <span class="n">answer</span><span class="p">:</span>
+</span><span id="line-333">            <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-334">                <span class="p">{</span>
+</span><span id="line-335">                    <span class="s2">"uuid"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-a"</span><span class="p">,</span>
+</span><span id="line-336">                    <span class="s2">"sender"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span>
+</span><span id="line-337">                    <span class="s2">"text"</span><span class="p">:</span> <span class="n">answer</span><span class="p">,</span>
+</span><span id="line-338">                    <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span id="line-339">                <span class="p">}</span>
+</span><span id="line-340">            <span class="p">)</span>
+</span><span id="line-341">    <span class="n">name</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="s2">"Gemini"</span><span class="p">)</span>
+</span><span id="line-342">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-343">        <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span id="line-344">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">TITLE_CHARS</span> <span class="k">else</span> <span class="n">name</span><span class="p">[:</span> <span class="n">TITLE_CHARS</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span><span class="p">,</span>
+</span><span id="line-345">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">first</span><span class="p">),</span>
+</span><span id="line-346">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">last</span><span class="p">),</span>
+</span><span id="line-347">        <span class="s2">"chat_messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
+</span><span id="line-348">    <span class="p">}</span>
+</span><span id="line-349">
+</span><span id="line-350">
 <div class="viewcode-block" id="sessions">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.sessions">[docs]</a>
-</span><span id="line-330"><span class="k">def</span><span class="w"> </span><span class="nf">sessions</span><span class="p">(</span>
-</span><span id="line-331">    <span class="n">entries</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
-</span><span id="line-332">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-333">    <span class="n">gap_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_GAP_MINUTES</span><span class="p">,</span>
-</span><span id="line-334">    <span class="n">prompt_prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">PROMPT_PREFIXES</span><span class="p">,</span>
-</span><span id="line-335"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-336"><span class="w">    </span><span class="sd">"""Group single-turn entries into sessions (a pause over ``gap_minutes`` splits),</span>
-</span><span id="line-337"><span class="sd">    oldest first, each in the shape :mod:`astern.claude_ai` writes from."""</span>
-</span><span id="line-338">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">float</span><span class="p">(</span><span class="n">gap_minutes</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-339">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-340">            <span class="sa">f</span><span class="s2">"gap_minutes is a number of minutes, 0 or more, not </span><span class="si">{</span><span class="n">gap_minutes</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span id="line-341">        <span class="p">)</span>
-</span><span id="line-342">    <span class="n">prefixes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">prompt_prefixes</span><span class="p">)</span>
-</span><span id="line-343">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-344">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">:</span>
-</span><span id="line-345">        <span class="n">when</span><span class="p">,</span> <span class="n">prompt</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">e</span><span class="p">),</span> <span class="n">_prompt</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">)</span>
-</span><span id="line-346">        <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">prompt</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-347">            <span class="k">continue</span>
-</span><span id="line-348">        <span class="n">answer</span> <span class="o">=</span> <span class="n">_answer</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
-</span><span id="line-349">        <span class="k">if</span> <span class="n">prompt</span> <span class="ow">or</span> <span class="n">answer</span><span class="p">:</span>  <span class="c1"># a turn whose prompt is lost keeps its answer</span>
-</span><span id="line-350">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">when</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">answer</span><span class="p">))</span>
-</span><span id="line-351">    <span class="n">turns</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</span><span id="line-352">    <span class="n">gap</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">gap_minutes</span><span class="p">))</span>
-</span><span id="line-353">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-354">    <span class="n">group</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-355">    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span><span class="p">:</span>
-</span><span id="line-356">        <span class="k">if</span> <span class="n">group</span> <span class="ow">and</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">group</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">gap</span><span class="p">:</span>
-</span><span id="line-357">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_session</span><span class="p">(</span><span class="n">group</span><span class="p">))</span>
-</span><span id="line-358">            <span class="n">group</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-359">        <span class="n">group</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
-</span><span id="line-360">    <span class="k">if</span> <span class="n">group</span><span class="p">:</span>
-</span><span id="line-361">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_session</span><span class="p">(</span><span class="n">group</span><span class="p">))</span>
-</span><span id="line-362">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-351"><span class="k">def</span><span class="w"> </span><span class="nf">sessions</span><span class="p">(</span>
+</span><span id="line-352">    <span class="n">entries</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+</span><span id="line-353">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-354">    <span class="n">gap_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_GAP_MINUTES</span><span class="p">,</span>
+</span><span id="line-355">    <span class="n">prompt_prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">PROMPT_PREFIXES</span><span class="p">,</span>
+</span><span id="line-356"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-357"><span class="w">    </span><span class="sd">"""Group single-turn entries into sessions (a pause over ``gap_minutes`` splits),</span>
+</span><span id="line-358"><span class="sd">    oldest first, each in the shape :mod:`astern.claude_ai` writes from."""</span>
+</span><span id="line-359">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">float</span><span class="p">(</span><span class="n">gap_minutes</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-360">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-361">            <span class="sa">f</span><span class="s2">"gap_minutes is a number of minutes, 0 or more, not </span><span class="si">{</span><span class="n">gap_minutes</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span id="line-362">        <span class="p">)</span>
+</span><span id="line-363">    <span class="n">prefixes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">prompt_prefixes</span><span class="p">)</span>
+</span><span id="line-364">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-365">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">:</span>
+</span><span id="line-366">        <span class="n">when</span><span class="p">,</span> <span class="n">prompt</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">e</span><span class="p">),</span> <span class="n">_prompt</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">prefixes</span><span class="p">)</span>
+</span><span id="line-367">        <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">prompt</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-368">            <span class="k">continue</span>
+</span><span id="line-369">        <span class="n">answer</span> <span class="o">=</span> <span class="n">_answer</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+</span><span id="line-370">        <span class="k">if</span> <span class="n">prompt</span> <span class="ow">or</span> <span class="n">answer</span><span class="p">:</span>  <span class="c1"># a turn whose prompt is lost keeps its answer</span>
+</span><span id="line-371">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">when</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">answer</span><span class="p">))</span>
+</span><span id="line-372">    <span class="n">turns</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span id="line-373">    <span class="n">gap</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">gap_minutes</span><span class="p">))</span>
+</span><span id="line-374">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-375">    <span class="n">group</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-376">    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span><span class="p">:</span>
+</span><span id="line-377">        <span class="k">if</span> <span class="n">group</span> <span class="ow">and</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">group</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">gap</span><span class="p">:</span>
+</span><span id="line-378">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_session</span><span class="p">(</span><span class="n">group</span><span class="p">))</span>
+</span><span id="line-379">            <span class="n">group</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-380">        <span class="n">group</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+</span><span id="line-381">    <span class="k">if</span> <span class="n">group</span><span class="p">:</span>
+</span><span id="line-382">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_session</span><span class="p">(</span><span class="n">group</span><span class="p">))</span>
+</span><span id="line-383">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span id="line-363">
-</span><span id="line-364">
-</span><span id="line-365"><span class="k">def</span><span class="w"> </span><span class="nf">_stamp</span><span class="p">(</span><span class="n">conv</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-366"><span class="w">    </span><span class="sd">"""``&lt;last turn time&gt;#&lt;digest of the messages&gt;``: a turn deleted, changed or added</span>
-</span><span id="line-367"><span class="sd">    anywhere in the session changes it."""</span>
-</span><span id="line-368">    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"chat_messages"</span><span class="p">],</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-369">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'updated_at'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">body</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-370">
-</span><span id="line-371">
-</span><span id="line-372"><span class="k">def</span><span class="w"> </span><span class="nf">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-</span><span id="line-373">    <span class="k">if</span> <span class="ow">not</span> <span class="n">grouped</span><span class="p">:</span>
-</span><span id="line-374">        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
-</span><span id="line-375">    <span class="k">return</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">grouped</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"created_at"</span><span class="p">]}),</span> <span class="n">_when</span><span class="p">(</span>
-</span><span id="line-376">        <span class="p">{</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">grouped</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"updated_at"</span><span class="p">]}</span>
-</span><span id="line-377">    <span class="p">)</span>
-</span><span id="line-378">
-</span><span id="line-379">
-</span><span id="line-380"><span class="k">def</span><span class="w"> </span><span class="nf">_last_of</span><span class="p">(</span><span class="n">stamp</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-381">    <span class="k">return</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]})</span>
-</span><span id="line-382">
-</span><span id="line-383">
-</span><span id="line-384"><span class="k">def</span><span class="w"> </span><span class="nf">_not_newer</span><span class="p">(</span>
-</span><span id="line-385">    <span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">manifest</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
-</span><span id="line-386"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-387"><span class="w">    </span><span class="sd">"""The sessions to write: one a newer export already wrote with turns after this</span>
-</span><span id="line-388"><span class="sd">    export's end is left as it is (an older export never downgrades a session). A</span>
-</span><span id="line-389"><span class="sd">    session whose last turn the newer export deleted looks the same, and is kept too</span>
-</span><span id="line-390"><span class="sd">    (see the module's known limits)."""</span>
-</span><span id="line-391">    <span class="n">_</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
-</span><span id="line-392">    <span class="k">if</span> <span class="n">hi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-393">        <span class="k">return</span> <span class="n">grouped</span>
-</span><span id="line-394">    <span class="n">keep</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-395">    <span class="k">for</span> <span class="n">conv</span> <span class="ow">in</span> <span class="n">grouped</span><span class="p">:</span>
-</span><span id="line-396">        <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">],</span> <span class="s2">""</span><span class="p">))</span>
-</span><span id="line-397">        <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">hi</span><span class="p">:</span>
-</span><span id="line-398">            <span class="n">keep</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">conv</span><span class="p">)</span>
-</span><span id="line-399">    <span class="k">return</span> <span class="n">keep</span>
+</span><span id="line-384">
+</span><span id="line-385">
+</span><span id="line-386"><span class="k">def</span><span class="w"> </span><span class="nf">_stamp</span><span class="p">(</span><span class="n">conv</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-387"><span class="w">    </span><span class="sd">"""``&lt;last turn time&gt;#&lt;digest of the messages&gt;``: a turn deleted, changed or added</span>
+</span><span id="line-388"><span class="sd">    anywhere in the session changes it."""</span>
+</span><span id="line-389">    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"chat_messages"</span><span class="p">],</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-390">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conv</span><span class="p">[</span><span class="s1">'updated_at'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">body</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-391">
+</span><span id="line-392">
+</span><span id="line-393"><span class="k">def</span><span class="w"> </span><span class="nf">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span id="line-394">    <span class="k">if</span> <span class="ow">not</span> <span class="n">grouped</span><span class="p">:</span>
+</span><span id="line-395">        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+</span><span id="line-396">    <span class="k">return</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">grouped</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"created_at"</span><span class="p">]}),</span> <span class="n">_when</span><span class="p">(</span>
+</span><span id="line-397">        <span class="p">{</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">grouped</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"updated_at"</span><span class="p">]}</span>
+</span><span id="line-398">    <span class="p">)</span>
+</span><span id="line-399">
 </span><span id="line-400">
-</span><span id="line-401">
-</span><span id="line-402"><span class="k">def</span><span class="w"> </span><span class="nf">_replaced_within</span><span class="p">(</span><span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]):</span>
-</span><span id="line-403"><span class="w">    </span><span class="sd">"""``retire(uuid, old_stamp)``: an earlier session this export no longer produces</span>
-</span><span id="line-404"><span class="sd">    is retired when its time span overlaps the export's (the export covers that time,</span>
-</span><span id="line-405"><span class="sd">    so its turns now live in other sessions, or were deleted). Sessions outside the</span>
-</span><span id="line-406"><span class="sd">    export's span, older or newer, are left alone. One that straddles the export's start</span>
-</span><span id="line-407"><span class="sd">    is retired whole, its aged-out turns with it (see the module's known limits).</span>
-</span><span id="line-408">
-</span><span id="line-409"><span class="sd">    &gt;&gt;&gt; retire = _replaced_within([{"created_at": "2026-11-01T10:00:00Z",</span>
-</span><span id="line-410"><span class="sd">    ...                             "updated_at": "2026-11-01T12:00:00Z"}])</span>
-</span><span id="line-411"><span class="sd">    &gt;&gt;&gt; retire("gemini-20261101T110000000000", "2026-11-01T11:30:00Z#x")</span>
-</span><span id="line-412"><span class="sd">    True</span>
-</span><span id="line-413"><span class="sd">    &gt;&gt;&gt; retire("gemini-20251101T110000000000", "2025-11-01T11:30:00Z#x")</span>
-</span><span id="line-414"><span class="sd">    False</span>
-</span><span id="line-415"><span class="sd">    """</span>
-</span><span id="line-416">    <span class="k">if</span> <span class="ow">not</span> <span class="n">grouped</span><span class="p">:</span>
-</span><span id="line-417">        <span class="k">return</span> <span class="k">lambda</span> <span class="n">uuid</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="kc">False</span>
-</span><span id="line-418">    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
-</span><span id="line-419">
-</span><span id="line-420">    <span class="k">def</span><span class="w"> </span><span class="nf">retire</span><span class="p">(</span><span class="n">uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-421">        <span class="k">if</span> <span class="ow">not</span> <span class="n">uuid</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">SID_PREFIX</span><span class="p">)</span> <span class="ow">or</span> <span class="n">lo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">hi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-422">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-423">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-424">            <span class="n">first</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">uuid</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">SID_PREFIX</span><span class="p">)</span> <span class="p">:],</span> <span class="n">_SID_TIME</span><span class="p">)</span>
-</span><span id="line-425">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-426">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-427">        <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
-</span><span id="line-428">        <span class="c1"># covered by the export: it began before its end and ended within it (one that</span>
-</span><span id="line-429">        <span class="c1"># ends later holds turns this older export never had)</span>
-</span><span id="line-430">        <span class="k">return</span> <span class="p">(</span>
-</span><span id="line-431">            <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-432">            <span class="ow">and</span> <span class="n">first</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">hi</span>
-</span><span id="line-433">            <span class="ow">and</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">hi</span>
-</span><span id="line-434">        <span class="p">)</span>
-</span><span id="line-435">
-</span><span id="line-436">    <span class="k">return</span> <span class="n">retire</span>
-</span><span id="line-437">
-</span><span id="line-438">
+</span><span id="line-401"><span class="k">def</span><span class="w"> </span><span class="nf">_last_of</span><span class="p">(</span><span class="n">stamp</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-402">    <span class="k">return</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]})</span>
+</span><span id="line-403">
+</span><span id="line-404">
+</span><span id="line-405"><span class="k">def</span><span class="w"> </span><span class="nf">_not_newer</span><span class="p">(</span>
+</span><span id="line-406">    <span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">manifest</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+</span><span id="line-407"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-408"><span class="w">    </span><span class="sd">"""The sessions to write: one a newer export already wrote with turns after this</span>
+</span><span id="line-409"><span class="sd">    export's end is left as it is (an older export never downgrades a session). A</span>
+</span><span id="line-410"><span class="sd">    session whose last turn the newer export deleted looks the same, and is kept too</span>
+</span><span id="line-411"><span class="sd">    (see the module's known limits)."""</span>
+</span><span id="line-412">    <span class="n">_</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
+</span><span id="line-413">    <span class="k">if</span> <span class="n">hi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-414">        <span class="k">return</span> <span class="n">grouped</span>
+</span><span id="line-415">    <span class="n">keep</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-416">    <span class="k">for</span> <span class="n">conv</span> <span class="ow">in</span> <span class="n">grouped</span><span class="p">:</span>
+</span><span id="line-417">        <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">conv</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">],</span> <span class="s2">""</span><span class="p">))</span>
+</span><span id="line-418">        <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">hi</span><span class="p">:</span>
+</span><span id="line-419">            <span class="n">keep</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">conv</span><span class="p">)</span>
+</span><span id="line-420">    <span class="k">return</span> <span class="n">keep</span>
+</span><span id="line-421">
+</span><span id="line-422">
+</span><span id="line-423"><span class="k">def</span><span class="w"> </span><span class="nf">_replaced_within</span><span class="p">(</span><span class="n">grouped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]):</span>
+</span><span id="line-424"><span class="w">    </span><span class="sd">"""``retire(uuid, old_stamp)``: an earlier session this export no longer produces</span>
+</span><span id="line-425"><span class="sd">    is retired when its time span overlaps the export's (the export covers that time,</span>
+</span><span id="line-426"><span class="sd">    so its turns now live in other sessions, or were deleted). Sessions outside the</span>
+</span><span id="line-427"><span class="sd">    export's span, older or newer, are left alone. One that straddles the export's start</span>
+</span><span id="line-428"><span class="sd">    is retired whole, its aged-out turns with it (see the module's known limits).</span>
+</span><span id="line-429">
+</span><span id="line-430"><span class="sd">    &gt;&gt;&gt; retire = _replaced_within([{"created_at": "2026-11-01T10:00:00Z",</span>
+</span><span id="line-431"><span class="sd">    ...                             "updated_at": "2026-11-01T12:00:00Z"}])</span>
+</span><span id="line-432"><span class="sd">    &gt;&gt;&gt; retire("gemini-20261101T110000000000", "2026-11-01T11:30:00Z#x")</span>
+</span><span id="line-433"><span class="sd">    True</span>
+</span><span id="line-434"><span class="sd">    &gt;&gt;&gt; retire("gemini-20251101T110000000000", "2025-11-01T11:30:00Z#x")</span>
+</span><span id="line-435"><span class="sd">    False</span>
+</span><span id="line-436"><span class="sd">    """</span>
+</span><span id="line-437">    <span class="k">if</span> <span class="ow">not</span> <span class="n">grouped</span><span class="p">:</span>
+</span><span id="line-438">        <span class="k">return</span> <span class="k">lambda</span> <span class="n">uuid</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="kc">False</span>
+</span><span id="line-439">    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
+</span><span id="line-440">
+</span><span id="line-441">    <span class="k">def</span><span class="w"> </span><span class="nf">retire</span><span class="p">(</span><span class="n">uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-442">        <span class="k">if</span> <span class="ow">not</span> <span class="n">uuid</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">SID_PREFIX</span><span class="p">)</span> <span class="ow">or</span> <span class="n">lo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">hi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-443">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-444">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-445">            <span class="n">first</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">uuid</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">SID_PREFIX</span><span class="p">)</span> <span class="p">:],</span> <span class="n">_SID_TIME</span><span class="p">)</span>
+</span><span id="line-446">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-447">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-448">        <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
+</span><span id="line-449">        <span class="c1"># covered by the export: it began before its end and ended within it (one that</span>
+</span><span id="line-450">        <span class="c1"># ends later holds turns this older export never had)</span>
+</span><span id="line-451">        <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-452">            <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-453">            <span class="ow">and</span> <span class="n">first</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">hi</span>
+</span><span id="line-454">            <span class="ow">and</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">hi</span>
+</span><span id="line-455">        <span class="p">)</span>
+</span><span id="line-456">
+</span><span id="line-457">    <span class="k">return</span> <span class="n">retire</span>
+</span><span id="line-458">
+</span><span id="line-459">
+<div class="viewcode-block" id="export_time">
+<a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.export_time">[docs]</a>
+</span><span id="line-460"><span class="k">def</span><span class="w"> </span><span class="nf">export_time</span><span class="p">(</span><span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-461"><span class="w">    </span><span class="sd">"""When a Takeout ZIP was exported, from its name (``takeout-20261216T100000Z-001.zip``);</span>
+</span><span id="line-462"><span class="sd">    ``None`` for any other name, a folder or a loose file.</span>
+</span><span id="line-463">
+</span><span id="line-464"><span class="sd">    &gt;&gt;&gt; export_time("takeout-20261216T100000Z-001.zip").isoformat()</span>
+</span><span id="line-465"><span class="sd">    '2026-12-16T10:00:00+00:00'</span>
+</span><span id="line-466"><span class="sd">    &gt;&gt;&gt; export_time("MyActivity.json") is None</span>
+</span><span id="line-467"><span class="sd">    True</span>
+</span><span id="line-468"><span class="sd">    """</span>
+</span><span id="line-469">    <span class="n">m</span> <span class="o">=</span> <span class="n">_TAKEOUT_NAME</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-470">    <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-471">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-472">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-473">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">T%H%M%SZ"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+</span><span id="line-474">            <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
+</span><span id="line-475">        <span class="p">)</span>
+</span><span id="line-476">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-477">        <span class="k">return</span> <span class="kc">None</span></div>
+
+</span><span id="line-478">
+</span><span id="line-479">
+</span><span id="line-480"><span class="k">def</span><span class="w"> </span><span class="nf">_read_exports</span><span class="p">(</span><span class="n">home</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-481">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-482">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">home</span> <span class="o">/</span> <span class="n">_EXPORTS</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-483">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-484">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-485">    <span class="k">return</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-486">
+</span><span id="line-487">
+</span><span id="line-488"><span class="k">def</span><span class="w"> </span><span class="nf">_order</span><span class="p">(</span><span class="n">when</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-489"><span class="w">    </span><span class="sd">"""``newer``, ``older`` or ``unknown``: this export against the newest one recorded."""</span>
+</span><span id="line-490">    <span class="n">newest</span> <span class="o">=</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"exported_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">})</span>
+</span><span id="line-491">    <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">newest</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">when</span> <span class="o">==</span> <span class="n">newest</span><span class="p">:</span>
+</span><span id="line-492">        <span class="k">return</span> <span class="s2">"unknown"</span> <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">newest</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"same"</span>
+</span><span id="line-493">    <span class="k">return</span> <span class="s2">"newer"</span> <span class="k">if</span> <span class="n">when</span> <span class="o">&gt;</span> <span class="n">newest</span> <span class="k">else</span> <span class="s2">"older"</span>
+</span><span id="line-494">
+</span><span id="line-495">
 <div class="viewcode-block" id="ingest">
 <a class="viewcode-back" href="../../_autosummary/astern.gemini.html#astern.gemini.ingest">[docs]</a>
-</span><span id="line-439"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
-</span><span id="line-440">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-441">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-442">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
-</span><span id="line-443">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-444">    <span class="n">gap_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_GAP_MINUTES</span><span class="p">,</span>
-</span><span id="line-445">    <span class="n">prompt_prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">PROMPT_PREFIXES</span><span class="p">,</span>
-</span><span id="line-446"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-447"><span class="w">    </span><span class="sd">"""Render a Gemini Takeout export into the ``gemini`` home; rewrite only what changed.</span>
-</span><span id="line-448">
-</span><span id="line-449"><span class="sd">    ``export``: a Takeout ZIP, a folder, or ``MyActivity.json``; without one, the newest</span>
-</span><span id="line-450"><span class="sd">    Takeout ZIP holding Gemini activity in ``folder``. Returns counts and the home's path.</span>
-</span><span id="line-451"><span class="sd">    """</span>
-</span><span id="line-452">    <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-453">        <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-</span><span id="line-454">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span id="line-455">            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-</span><span id="line-456">                <span class="sa">f</span><span class="s2">"no Google Takeout ZIP with Gemini activity (</span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">) in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-457">            <span class="p">)</span>
-</span><span id="line-458">        <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-459">    <span class="n">grouped</span> <span class="o">=</span> <span class="n">sessions</span><span class="p">(</span>
-</span><span id="line-460">        <span class="n">iter_entries</span><span class="p">(</span><span class="n">export</span><span class="p">),</span> <span class="n">gap_minutes</span><span class="o">=</span><span class="n">gap_minutes</span><span class="p">,</span> <span class="n">prompt_prefixes</span><span class="o">=</span><span class="n">prompt_prefixes</span>
-</span><span id="line-461">    <span class="p">)</span>
-</span><span id="line-462">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
-</span><span id="line-463">    <span class="n">fresh</span> <span class="o">=</span> <span class="n">_not_newer</span><span class="p">(</span><span class="n">grouped</span><span class="p">,</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">read_manifest</span><span class="p">(</span><span class="n">home</span><span class="p">))</span>
-</span><span id="line-464">    <span class="n">result</span> <span class="o">=</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span>
-</span><span id="line-465">        <span class="n">conversations</span><span class="o">=</span><span class="n">fresh</span><span class="p">,</span>
-</span><span id="line-466">        <span class="n">dest</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
-</span><span id="line-467">        <span class="n">href</span><span class="o">=</span><span class="n">HREF</span><span class="p">,</span>
-</span><span id="line-468">        <span class="n">meta_type</span><span class="o">=</span><span class="n">META_TYPE</span><span class="p">,</span>
-</span><span id="line-469">        <span class="n">project_dir</span><span class="o">=</span><span class="n">PROJECT_DIR</span><span class="p">,</span>
-</span><span id="line-470">        <span class="n">stamp</span><span class="o">=</span><span class="n">_stamp</span><span class="p">,</span>
-</span><span id="line-471">        <span class="n">retire</span><span class="o">=</span><span class="n">_replaced_within</span><span class="p">(</span><span class="n">grouped</span><span class="p">),</span>
-</span><span id="line-472">    <span class="p">)</span>
-</span><span id="line-473">    <span class="n">result</span><span class="p">[</span><span class="s2">"kept_newer"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">fresh</span><span class="p">)</span>
-</span><span id="line-474">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">)}</span></div>
+</span><span id="line-496"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
+</span><span id="line-497">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-498">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-499">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
+</span><span id="line-500">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-501">    <span class="n">gap_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_GAP_MINUTES</span><span class="p">,</span>
+</span><span id="line-502">    <span class="n">prompt_prefixes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">PROMPT_PREFIXES</span><span class="p">,</span>
+</span><span id="line-503"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-504"><span class="w">    </span><span class="sd">"""Render a Gemini Takeout export into the ``gemini`` home; rewrite only what changed.</span>
+</span><span id="line-505">
+</span><span id="line-506"><span class="sd">    ``export``: a Takeout ZIP, a folder, or ``MyActivity.json``; without one, the newest</span>
+</span><span id="line-507"><span class="sd">    Takeout ZIP holding Gemini activity in ``folder``. Returns counts and the home's path.</span>
+</span><span id="line-508"><span class="sd">    """</span>
+</span><span id="line-509">    <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-510">        <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span id="line-511">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-512">            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+</span><span id="line-513">                <span class="sa">f</span><span class="s2">"no Google Takeout ZIP with Gemini activity (</span><span class="si">{</span><span class="n">_ACTIVITY_FILE</span><span class="si">}</span><span class="s2">) in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-514">            <span class="p">)</span>
+</span><span id="line-515">        <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-516">    <span class="n">grouped</span> <span class="o">=</span> <span class="n">sessions</span><span class="p">(</span>
+</span><span id="line-517">        <span class="n">iter_entries</span><span class="p">(</span><span class="n">export</span><span class="p">),</span> <span class="n">gap_minutes</span><span class="o">=</span><span class="n">gap_minutes</span><span class="p">,</span> <span class="n">prompt_prefixes</span><span class="o">=</span><span class="n">prompt_prefixes</span>
+</span><span id="line-518">    <span class="p">)</span>
+</span><span id="line-519">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">dest</span> <span class="k">else</span> <span class="n">default_dest</span><span class="p">()</span>
+</span><span id="line-520">    <span class="n">when</span> <span class="o">=</span> <span class="n">export_time</span><span class="p">(</span><span class="n">export</span><span class="p">)</span>
+</span><span id="line-521">    <span class="n">record</span> <span class="o">=</span> <span class="n">_read_exports</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
+</span><span id="line-522">    <span class="n">order</span> <span class="o">=</span> <span class="n">_order</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+</span><span id="line-523">    <span class="n">retire</span> <span class="o">=</span> <span class="n">_replaced_within</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
+</span><span id="line-524">    <span class="k">if</span> <span class="n">order</span> <span class="o">==</span> <span class="s2">"newer"</span><span class="p">:</span>  <span class="c1"># it knows of every turn deleted before it was made</span>
+</span><span id="line-525">        <span class="n">manifest</span> <span class="o">=</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">read_manifest</span><span class="p">(</span><span class="n">home</span><span class="p">)</span>
+</span><span id="line-526">
+</span><span id="line-527">        <span class="k">def</span><span class="w"> </span><span class="nf">before_it</span><span class="p">(</span>
+</span><span id="line-528">            <span class="n">stamp</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-529">        <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>  <span class="c1"># no stored turn from the moment it was made on</span>
+</span><span id="line-530">            <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span>
+</span><span id="line-531">            <span class="k">return</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">when</span>
+</span><span id="line-532">
+</span><span id="line-533">        <span class="c1"># a session with a turn from then on is newer than it: neither rewritten nor retired</span>
+</span><span id="line-534">        <span class="n">fresh</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">grouped</span> <span class="k">if</span> <span class="n">before_it</span><span class="p">(</span><span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">],</span> <span class="s2">""</span><span class="p">))]</span>
+</span><span id="line-535">        <span class="n">spanned</span> <span class="o">=</span> <span class="n">retire</span>
+</span><span id="line-536">
+</span><span id="line-537">        <span class="k">def</span><span class="w"> </span><span class="nf">retire</span><span class="p">(</span><span class="n">uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-538">            <span class="k">return</span> <span class="n">before_it</span><span class="p">(</span><span class="n">old</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spanned</span><span class="p">(</span><span class="n">uuid</span><span class="p">,</span> <span class="n">old</span><span class="p">)</span>
+</span><span id="line-539">
+</span><span id="line-540">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-541">        <span class="n">fresh</span> <span class="o">=</span> <span class="n">_not_newer</span><span class="p">(</span><span class="n">grouped</span><span class="p">,</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">read_manifest</span><span class="p">(</span><span class="n">home</span><span class="p">))</span>
+</span><span id="line-542">    <span class="k">if</span> <span class="n">order</span> <span class="o">==</span> <span class="s2">"older"</span><span class="p">:</span>  <span class="c1"># nothing from the newest export's first activity on changes</span>
+</span><span id="line-543">        <span class="n">first</span> <span class="o">=</span> <span class="n">_when</span><span class="p">({</span><span class="s2">"time"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"first"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">})</span>
+</span><span id="line-544">        <span class="k">if</span> <span class="n">first</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-545">            <span class="n">fresh</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">fresh</span> <span class="k">if</span> <span class="p">(</span><span class="n">_last_of</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">])</span> <span class="ow">or</span> <span class="n">first</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">first</span><span class="p">]</span>
+</span><span id="line-546">            <span class="n">within</span> <span class="o">=</span> <span class="n">retire</span>
+</span><span id="line-547">            <span class="n">produced</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">grouped</span><span class="p">}</span>  <span class="c1"># left out above: kept, never retired</span>
+</span><span id="line-548">
+</span><span id="line-549">            <span class="k">def</span><span class="w"> </span><span class="nf">retire</span><span class="p">(</span><span class="n">uuid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-550">                <span class="n">last</span> <span class="o">=</span> <span class="n">_last_of</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
+</span><span id="line-551">                <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-552">                    <span class="n">uuid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">produced</span>
+</span><span id="line-553">                    <span class="ow">and</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-554">                    <span class="ow">and</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">first</span>
+</span><span id="line-555">                    <span class="ow">and</span> <span class="n">within</span><span class="p">(</span><span class="n">uuid</span><span class="p">,</span> <span class="n">old</span><span class="p">)</span>
+</span><span id="line-556">                <span class="p">)</span>
+</span><span id="line-557">
+</span><span id="line-558">    <span class="n">result</span> <span class="o">=</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span>
+</span><span id="line-559">        <span class="n">conversations</span><span class="o">=</span><span class="n">fresh</span><span class="p">,</span>
+</span><span id="line-560">        <span class="n">dest</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
+</span><span id="line-561">        <span class="n">href</span><span class="o">=</span><span class="n">HREF</span><span class="p">,</span>
+</span><span id="line-562">        <span class="n">meta_type</span><span class="o">=</span><span class="n">META_TYPE</span><span class="p">,</span>
+</span><span id="line-563">        <span class="n">project_dir</span><span class="o">=</span><span class="n">PROJECT_DIR</span><span class="p">,</span>
+</span><span id="line-564">        <span class="n">stamp</span><span class="o">=</span><span class="n">_stamp</span><span class="p">,</span>
+</span><span id="line-565">        <span class="n">retire</span><span class="o">=</span><span class="n">retire</span><span class="p">,</span>
+</span><span id="line-566">    <span class="p">)</span>
+</span><span id="line-567">    <span class="n">result</span><span class="p">[</span><span class="s2">"kept_newer"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">fresh</span><span class="p">)</span>
+</span><span id="line-568">    <span class="k">if</span> <span class="n">order</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"newer"</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">):</span>  <span class="c1"># the newest named export, or none known</span>
+</span><span id="line-569">        <span class="n">lo</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_span</span><span class="p">(</span><span class="n">grouped</span><span class="p">)</span>
+</span><span id="line-570">        <span class="n">first</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-571">            <span class="n">_iso</span><span class="p">(</span><span class="n">lo</span><span class="p">)</span> <span class="k">if</span> <span class="n">lo</span> <span class="k">else</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"first"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-572">        <span class="p">)</span>  <span class="c1"># an empty one keeps the fence</span>
+</span><span id="line-573">        <span class="n">record</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"exported_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">when</span><span class="p">),</span> <span class="s2">"first"</span><span class="p">:</span> <span class="n">first</span><span class="p">}</span> <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-574">        <span class="p">(</span><span class="n">home</span> <span class="o">/</span> <span class="n">_EXPORTS</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span id="line-575">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">),</span> <span class="s2">"order"</span><span class="p">:</span> <span class="n">order</span><span class="p">}</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -699,7 +803,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=6eb1e6b8"></script>
+    <script src="../../_static/documentation_options.js?v=cac962a1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
