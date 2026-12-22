@@ -59,6 +59,7 @@ Three decisions:
 | [`MIN_TOKENS_PER_VIEW_CHAR`](#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR) |                                                                                                                                                                                                                              |
 | [`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
 | [`EXACT_SLOPE_TOLERANCE`](#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
+| [`WHOLE_TOKEN`](#astern.estimate.WHOLE_TOKEN)              | costs are whole tokens, and a fit leaves a rounding residue.                                                                                                                                                                 |
 | [`SAME_SIZE_FRACTION`](#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
 | [`FAR_CLUSTER_FRACTION`](#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
 | [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
@@ -95,7 +96,10 @@ Only a read comfortably above that block means the *conversation* was re-sent.
 leverage together (`1/n + (x - mean)² / sxx` summed over its re-runs) is set aside
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
-the far one exactly.
+the far one exactly. A far end ([`FAR_CLUSTER_FRACTION`](#astern.estimate.FAR_CLUSTER_FRACTION)) with more than half of
+the views is never set aside so, but the line must agree with the slope of the other
+views (re-runs of one averaged), as far as that slope is known: with three near sizes that
+is little, and a dear far end can pass.
 
 ### astern.estimate.MIN_POINTS_FOR_OLS *= 3*
 
@@ -135,6 +139,15 @@ View sizes closer than this fraction of the whole range of sizes lever as one si
 
 Two-sided 95% points of Student’s t for 1, 2, 3 degrees of freedom; from 4 on they are
 under [`MIN_SLOPE_T`](#astern.estimate.MIN_SLOPE_T).
+
+### astern.estimate.WHOLE_TOKEN *= 0.5*
+
+costs are
+whole tokens, and a fit leaves a rounding residue. No fit is surer than that: two sizes
+one char apart say nothing of the slope.
+
+* **Type:**
+  A line that misses its points by less than this many tokens fits them exactly
 
 ### astern.estimate.features(session, turns, view_text)
 

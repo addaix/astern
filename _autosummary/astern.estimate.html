@@ -216,13 +216,16 @@ explanation instead of a shrug, and a prediction says in its own output
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.EXACT_SLOPE_TOLERANCE" title="astern.estimate.EXACT_SLOPE_TOLERANCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXACT_SLOPE_TOLERANCE</span></code></a></p></td>
 <td><p>How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION" title="astern.estimate.SAME_SIZE_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.WHOLE_TOKEN" title="astern.estimate.WHOLE_TOKEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WHOLE_TOKEN</span></code></a></p></td>
+<td><p>costs are whole tokens, and a fit leaves a rounding residue.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION" title="astern.estimate.SAME_SIZE_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></p></td>
 <td><p>View sizes closer than this fraction of the whole range of sizes lever as one size (<a class="reference internal" href="#astern.estimate.MAX_LEVERAGE" title="astern.estimate.MAX_LEVERAGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LEVERAGE</span></code></a>): two far views a few chars apart are one far place, not two.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
 <td><p>A <em>non-zero</em> cache read does not mean a retry.</p></td>
 </tr>
 </tbody>
@@ -272,7 +275,10 @@ Only a read comfortably above that block means the <em>conversation</em> was re-
 leverage together (<code class="docutils literal notranslate"><span class="pre">1/n</span> <span class="pre">+</span> <span class="pre">(x</span> <span class="pre">-</span> <span class="pre">mean)²</span> <span class="pre">/</span> <span class="pre">sxx</span></code> summed over its re-runs) is set aside
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
-the far one exactly.</p>
+the far one exactly. A far end (<a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a>) with more than half of
+the views is never set aside so, but the line must agree with the slope of the other
+views (re-runs of one averaged), as far as that slope is known: with three near sizes that
+is little, and a dear far end can pass.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.MIN_POINTS_FOR_OLS">
@@ -320,6 +326,18 @@ only when nothing has been judged yet — a prior, replaced by the first real fi
 <span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">T_CRIT_95</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(12.71,</span> <span class="pre">4.3,</span> <span class="pre">3.18)</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.T_CRIT_95" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.T_CRIT_95'">¶</a></dt>
 <dd><p>Two-sided 95% points of Student’s t for 1, 2, 3 degrees of freedom; from 4 on they are
 under <a class="reference internal" href="#astern.estimate.MIN_SLOPE_T" title="astern.estimate.MIN_SLOPE_T"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_SLOPE_T</span></code></a>.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.estimate.WHOLE_TOKEN">
+<span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">WHOLE_TOKEN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.WHOLE_TOKEN" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.WHOLE_TOKEN'">¶</a></dt>
+<dd><p>costs are
+whole tokens, and a fit leaves a rounding residue. No fit is surer than that: two sizes
+one char apart say nothing of the slope.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A line that misses its points by less than this many tokens fits them exactly</p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.estimate.features">
@@ -419,6 +437,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 <li><a :data-current="activeSection === '#astern.estimate.PRIOR_INPUT_INTERCEPT'" class="reference internal" href="#astern.estimate.PRIOR_INPUT_INTERCEPT"><code class="docutils literal notranslate"><span class="pre">PRIOR_INPUT_INTERCEPT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.SAME_SIZE_FRACTION'" class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION"><code class="docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.T_CRIT_95'" class="reference internal" href="#astern.estimate.T_CRIT_95"><code class="docutils literal notranslate"><span class="pre">T_CRIT_95</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.estimate.WHOLE_TOKEN'" class="reference internal" href="#astern.estimate.WHOLE_TOKEN"><code class="docutils literal notranslate"><span class="pre">WHOLE_TOKEN</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.features'" class="reference internal" href="#astern.estimate.features"><code class="docutils literal notranslate"><span class="pre">features()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.fit'" class="reference internal" href="#astern.estimate.fit"><code class="docutils literal notranslate"><span class="pre">fit()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.predict'" class="reference internal" href="#astern.estimate.predict"><code class="docutils literal notranslate"><span class="pre">predict()</span></code></a></li>
@@ -436,7 +455,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d59c1f54"></script>
+<script src="../_static/documentation_options.js?v=71e49b4d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

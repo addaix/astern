@@ -1,4 +1,4 @@
-> built 2026-12-22 06:03 UTC from 8347eb3 (main) · astern 0.0.74. Details: build_info.json
+> built 2026-12-22 07:35 UTC from 9a43cf7 (main) · astern 0.0.75. Details: build_info.json
 
 # index.html.md
 
@@ -1033,6 +1033,7 @@ Three decisions:
 | [`MIN_TOKENS_PER_VIEW_CHAR`](_autosummary/astern.estimate.html.md#astern.estimate.MIN_TOKENS_PER_VIEW_CHAR) |                                                                                                                                                                                                                              |
 | [`MAX_LEVERAGE`](_autosummary/astern.estimate.html.md#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
 | [`EXACT_SLOPE_TOLERANCE`](_autosummary/astern.estimate.html.md#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
+| [`WHOLE_TOKEN`](_autosummary/astern.estimate.html.md#astern.estimate.WHOLE_TOKEN)              | costs are whole tokens, and a fit leaves a rounding residue.                                                                                                                                                                 |
 | [`SAME_SIZE_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](_autosummary/astern.estimate.html.md#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
 | [`FAR_CLUSTER_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
 | [`FIXED_CACHE_TOKENS`](_autosummary/astern.estimate.html.md#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
@@ -1069,7 +1070,10 @@ Only a read comfortably above that block means the *conversation* was re-sent.
 leverage together (`1/n + (x - mean)² / sxx` summed over its re-runs) is set aside
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
-the far one exactly.
+the far one exactly. A far end ([`FAR_CLUSTER_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.FAR_CLUSTER_FRACTION)) with more than half of
+the views is never set aside so, but the line must agree with the slope of the other
+views (re-runs of one averaged), as far as that slope is known: with three near sizes that
+is little, and a dear far end can pass.
 
 ### astern.estimate.MIN_POINTS_FOR_OLS *= 3*
 
@@ -1109,6 +1113,15 @@ View sizes closer than this fraction of the whole range of sizes lever as one si
 
 Two-sided 95% points of Student’s t for 1, 2, 3 degrees of freedom; from 4 on they are
 under [`MIN_SLOPE_T`](_autosummary/astern.estimate.html.md#astern.estimate.MIN_SLOPE_T).
+
+### astern.estimate.WHOLE_TOKEN *= 0.5*
+
+costs are
+whole tokens, and a fit leaves a rounding residue. No fit is surer than that: two sizes
+one char apart say nothing of the slope.
+
+* **Type:**
+  A line that misses its points by less than this many tokens fits them exactly
 
 ### astern.estimate.features(session, turns, view_text)
 
@@ -5144,7 +5157,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 06:03 UTC** from commit 8347eb3 on branch main, for **astern 0.0.74** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:35 UTC** from commit 9a43cf7 on branch main, for **astern 0.0.75** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5153,7 +5166,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8347eb35c7c5b074457720bf7973484fc17bafd2 |
+| Commit              | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5164,9 +5177,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50986259784                                                                   |
+| Run          | 51001419356                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8347eb35c7c5b074457720bf7973484fc17bafd2 (in the history of the built commit) |
+| Event commit | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 (in the history of the built commit) |
 
 ## Tools
 
@@ -5191,13 +5204,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.74, the same as the documented version.
+Latest release: 0.0.75, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 8347eb35c7c5b074457720bf7973484fc17bafd2
+git checkout 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

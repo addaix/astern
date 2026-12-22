@@ -458,65 +458,67 @@
 </span><span id="line-247">        <span class="n">updated</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"n</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">last</span><span class="si">}</span><span class="s2">"</span>
 </span><span id="line-248">    <span class="n">uuid</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
 </span><span id="line-249">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-250">        <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">uuid</span> <span class="k">if</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">_SAFE_ID_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">uuid</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>  <span class="c1"># a file name: no path in it</span>
-</span><span id="line-251">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-252">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">created</span><span class="p">,</span>
-</span><span id="line-253">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">updated</span><span class="p">,</span>
-</span><span id="line-254">        <span class="s2">"chat_messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
-</span><span id="line-255">    <span class="p">}</span></div>
+</span><span id="line-250">        <span class="s2">"uuid"</span><span class="p">:</span> <span class="n">uuid</span>
+</span><span id="line-251">        <span class="k">if</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">_SAFE_ID_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">uuid</span><span class="p">)</span>
+</span><span id="line-252">        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>  <span class="c1"># a file name: no path in it</span>
+</span><span id="line-253">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">conv</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-254">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">created</span><span class="p">,</span>
+</span><span id="line-255">        <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">updated</span><span class="p">,</span>
+</span><span id="line-256">        <span class="s2">"chat_messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span>
+</span><span id="line-257">    <span class="p">}</span></div>
 
-</span><span id="line-256">
-</span><span id="line-257">
+</span><span id="line-258">
+</span><span id="line-259">
 <div class="viewcode-block" id="read_threads">
 <a class="viewcode-back" href="../../_autosummary/astern.chatgpt.html#astern.chatgpt.read_threads">[docs]</a>
-</span><span id="line-258"><span class="k">def</span><span class="w"> </span><span class="nf">read_threads</span><span class="p">(</span><span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-259"><span class="w">    </span><span class="sd">"""Every conversation of an export, as :func:`to_claude_ai_shape` gives it."""</span>
-</span><span id="line-260">    <span class="k">return</span> <span class="nb">map</span><span class="p">(</span><span class="n">to_claude_ai_shape</span><span class="p">,</span> <span class="n">iter_conversations</span><span class="p">(</span><span class="n">export</span><span class="p">))</span></div>
+</span><span id="line-260"><span class="k">def</span><span class="w"> </span><span class="nf">read_threads</span><span class="p">(</span><span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-261"><span class="w">    </span><span class="sd">"""Every conversation of an export, as :func:`to_claude_ai_shape` gives it."""</span>
+</span><span id="line-262">    <span class="k">return</span> <span class="nb">map</span><span class="p">(</span><span class="n">to_claude_ai_shape</span><span class="p">,</span> <span class="n">iter_conversations</span><span class="p">(</span><span class="n">export</span><span class="p">))</span></div>
 
-</span><span id="line-261">
-</span><span id="line-262">
+</span><span id="line-263">
+</span><span id="line-264">
 <div class="viewcode-block" id="ingest">
 <a class="viewcode-back" href="../../_autosummary/astern.chatgpt.html#astern.chatgpt.ingest">[docs]</a>
-</span><span id="line-263"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
-</span><span id="line-264">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-265">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-266">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
-</span><span id="line-267">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-268">    <span class="n">complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-269"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-270"><span class="w">    </span><span class="sd">"""Render a ChatGPT export into the ``chatgpt`` home; rewrite only what changed.</span>
-</span><span id="line-271">
-</span><span id="line-272"><span class="sd">    ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the</span>
-</span><span id="line-273"><span class="sd">    newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds</span>
-</span><span id="line-274"><span class="sd">    every chat of the account, so that one it lacks was deleted and leaves the home</span>
-</span><span id="line-275"><span class="sd">    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).</span>
-</span><span id="line-276"><span class="sd">    Returns counts and the home's path.</span>
-</span><span id="line-277"><span class="sd">    """</span>
-</span><span id="line-278">    <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-279">        <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-</span><span id="line-280">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span id="line-281">            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-</span><span id="line-282">                <span class="sa">f</span><span class="s2">"no ChatGPT export (a ZIP holding </span><span class="si">{</span><span class="n">_MARKER</span><span class="si">}</span><span class="s2"> and conversations.json) in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-283">            <span class="p">)</span>
-</span><span id="line-284">        <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-285">    <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-286">        <span class="n">complete</span>
-</span><span id="line-287">        <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">".json"</span>
-</span><span id="line-288">        <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-\d"</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span>
-</span><span id="line-289">    <span class="p">):</span>
-</span><span id="line-290">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-291">            <span class="sa">f</span><span class="s2">"complete=True needs the whole export, and </span><span class="si">{</span><span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> is one part of "</span>
-</span><span id="line-292">            <span class="s2">"it: give the ZIP, or the folder that holds every part"</span>
-</span><span id="line-293">        <span class="p">)</span>
-</span><span id="line-294">    <span class="n">result</span> <span class="o">=</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span>
-</span><span id="line-295">        <span class="n">conversations</span><span class="o">=</span><span class="n">read_threads</span><span class="p">(</span><span class="n">export</span><span class="p">),</span>
-</span><span id="line-296">        <span class="n">dest</span><span class="o">=</span><span class="n">dest</span> <span class="ow">or</span> <span class="n">default_dest</span><span class="p">(),</span>
-</span><span id="line-297">        <span class="n">href</span><span class="o">=</span><span class="n">HREF</span><span class="p">,</span>
-</span><span id="line-298">        <span class="n">meta_type</span><span class="o">=</span><span class="n">META_TYPE</span><span class="p">,</span>
-</span><span id="line-299">        <span class="n">project_dir</span><span class="o">=</span><span class="n">PROJECT_DIR</span><span class="p">,</span>
-</span><span id="line-300">        <span class="n">complete</span><span class="o">=</span><span class="n">complete</span><span class="p">,</span>
-</span><span id="line-301">    <span class="p">)</span>
-</span><span id="line-302">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">)}</span></div>
+</span><span id="line-265"><span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span>
+</span><span id="line-266">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-267">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-268">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">DFLT_FOLDER</span><span class="p">,</span>
+</span><span id="line-269">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-270">    <span class="n">complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-271"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-272"><span class="w">    </span><span class="sd">"""Render a ChatGPT export into the ``chatgpt`` home; rewrite only what changed.</span>
+</span><span id="line-273">
+</span><span id="line-274"><span class="sd">    ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the</span>
+</span><span id="line-275"><span class="sd">    newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds</span>
+</span><span id="line-276"><span class="sd">    every chat of the account, so that one it lacks was deleted and leaves the home</span>
+</span><span id="line-277"><span class="sd">    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).</span>
+</span><span id="line-278"><span class="sd">    Returns counts and the home's path.</span>
+</span><span id="line-279"><span class="sd">    """</span>
+</span><span id="line-280">    <span class="k">if</span> <span class="n">export</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-281">        <span class="n">found</span> <span class="o">=</span> <span class="n">find_exports</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span id="line-282">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-283">            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+</span><span id="line-284">                <span class="sa">f</span><span class="s2">"no ChatGPT export (a ZIP holding </span><span class="si">{</span><span class="n">_MARKER</span><span class="si">}</span><span class="s2"> and conversations.json) in </span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-285">            <span class="p">)</span>
+</span><span id="line-286">        <span class="n">export</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-287">    <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-288">        <span class="n">complete</span>
+</span><span id="line-289">        <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">".json"</span>
+</span><span id="line-290">        <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-\d"</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span>
+</span><span id="line-291">    <span class="p">):</span>
+</span><span id="line-292">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-293">            <span class="sa">f</span><span class="s2">"complete=True needs the whole export, and </span><span class="si">{</span><span class="n">Path</span><span class="p">(</span><span class="n">export</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> is one part of "</span>
+</span><span id="line-294">            <span class="s2">"it: give the ZIP, or the folder that holds every part"</span>
+</span><span id="line-295">        <span class="p">)</span>
+</span><span id="line-296">    <span class="n">result</span> <span class="o">=</span> <span class="n">claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span>
+</span><span id="line-297">        <span class="n">conversations</span><span class="o">=</span><span class="n">read_threads</span><span class="p">(</span><span class="n">export</span><span class="p">),</span>
+</span><span id="line-298">        <span class="n">dest</span><span class="o">=</span><span class="n">dest</span> <span class="ow">or</span> <span class="n">default_dest</span><span class="p">(),</span>
+</span><span id="line-299">        <span class="n">href</span><span class="o">=</span><span class="n">HREF</span><span class="p">,</span>
+</span><span id="line-300">        <span class="n">meta_type</span><span class="o">=</span><span class="n">META_TYPE</span><span class="p">,</span>
+</span><span id="line-301">        <span class="n">project_dir</span><span class="o">=</span><span class="n">PROJECT_DIR</span><span class="p">,</span>
+</span><span id="line-302">        <span class="n">complete</span><span class="o">=</span><span class="n">complete</span><span class="p">,</span>
+</span><span id="line-303">    <span class="p">)</span>
+</span><span id="line-304">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"export"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">export</span><span class="p">)}</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -531,7 +533,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
+    <script src="../../_static/documentation_options.js?v=71e49b4d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

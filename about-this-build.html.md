@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-22 06:03 UTC** from commit 8347eb3 on branch main, for **astern 0.0.74** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:35 UTC** from commit 9a43cf7 on branch main, for **astern 0.0.75** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8347eb35c7c5b074457720bf7973484fc17bafd2 |
+| Commit              | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50986259784                                                                   |
+| Run          | 51001419356                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8347eb35c7c5b074457720bf7973484fc17bafd2 (in the history of the built commit) |
+| Event commit | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.74, the same as the documented version.
+Latest release: 0.0.75, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 8347eb35c7c5b074457720bf7973484fc17bafd2
+git checkout 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
