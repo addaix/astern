@@ -82,9 +82,10 @@ def _stored_spawned_by(store: Store, session_id: str) -> dict[str, str]:
     """What the stored session says spawned it; ``{}`` when it says nothing, or when its
     record is damaged (it is about to be written again)."""
     try:
-        return (store.sessions.get(session_id) or {}).get("spawned_by") or {}
-    except (ValueError, AttributeError):
+        spawn = (store.sessions.get(session_id) or {}).get("spawned_by")
+    except (ValueError, AttributeError, RecursionError):
         return {}
+    return spawn if isinstance(spawn, dict) else {}
 
 
 def _run_lens(

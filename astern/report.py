@@ -463,6 +463,14 @@ def _use_report(
             if r.get("source") == "notification" and r.get("agent_id"):
                 by_id.setdefault(r["agent_id"], []).append(r)
     spawned = _spawned(store)
+    # Per family, the agents already joined to a call. A fork's transcript may repeat the
+    # calls of its parent's, so the top-level transcript goes first and an agent is counted once.
+    taken: dict[str, set[str]] = {}
+    for _, _, root, f in uses:
+        for sp in (f.get("evidence") or {}).get("spawns") or []:
+            if sp.get("agent_id"):
+                taken.setdefault(root, set()).add(sp["agent_id"])
+    uses.sort(key=lambda u: not u[1])
     spawns_of: dict[str, list[dict[str, Any]]] = {}
     own_of: dict[str, int] = {}
     for sid, is_top, root, f in uses:
@@ -485,17 +493,17 @@ def _use_report(
             if r.get("source") == "notification"
         ]
         here = {_figures_key(r) for r in own_notes}
-        named = {sp.get("agent_id") for sp in ev.get("spawns") or []} - {None, ""}
+        joined = taken.setdefault(root, set())
         for sp in ev.get("spawns") or []:
             sp = {**sp}
             meta_id, meta_type = spawned.get((root, sp.get("tool_use_id")), ("", ""))
             known = sp.get("agent_id")  # what the transcript says goes first
-            # nor is an agent this transcript names for another call counted twice
-            if meta_id and (known == meta_id or not known and meta_id not in named):
+            if meta_id and (known == meta_id or not known and meta_id not in joined):
                 if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
                     sp["type"] = meta_type
                 if not known:
                     sp["agent_id"] = meta_id
+                    joined.add(meta_id)
                     # the notes that named only the agent: nothing joined them so far
                     for r in own_notes:
                         if r.get("agent_id") == meta_id and not r.get("tool_use_id"):

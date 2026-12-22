@@ -576,3 +576,23 @@ def test_an_agent_the_transcript_names_for_another_call_is_not_counted_twice(tmp
         return sum(r["runs"] for r in rows), sum(r["with_transcript"] for r in rows)
 
     assert totals(store) == totals(plain)
+
+
+def test_a_call_a_fork_repeats_from_its_parent_is_counted_once(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=SPAWNED_BY)
+    transcript = meta.parent / "agent-bg1.jsonl"
+    parent = [r for r in _records() if r.get("uuid") not in ("u3", "u4")]
+    copied = "\n".join(json.dumps(r) for r in parent) + "\n"
+    transcript.write_text(copied + transcript.read_text())
+    sync()
+    assert sum(r["with_transcript"] for r in _by_type(store).values()) == 1
+
+
+@pytest.mark.parametrize("stored", ["zz", [1], 3])
+def test_a_stored_spawn_that_is_no_mapping_is_not_carried_over(stored):
+    from types import SimpleNamespace
+
+    from astern.tools import _stored_spawned_by
+
+    store = SimpleNamespace(sessions={"agent-x": {"spawned_by": stored}})
+    assert _stored_spawned_by(store, "agent-x") == {}
