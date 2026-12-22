@@ -245,7 +245,9 @@ def test_one_numbered_part_is_not_a_complete_export(tmp_path):
     assert not (tmp_path / "h").exists()
 
 
-@pytest.mark.parametrize("numbers", [(0, 2), (3, 4), (1, 3), (2,), (1, 2), (1,), (0, 20261222)])
+@pytest.mark.parametrize(
+    "numbers", [(0, 2), (3, 4), (1, 3), (2,), (1, 2), (1,), (0, 20261222)]
+)
 @pytest.mark.parametrize("zipped", [False, True])
 def test_an_export_that_lacks_a_part_is_not_complete(tmp_path, numbers, zipped):
     parts = {f"conversations-{n:03}.json": [_conv(f"c{n}")] for n in numbers}
@@ -262,7 +264,15 @@ def test_an_export_that_lacks_a_part_is_not_complete(tmp_path, numbers, zipped):
     assert chatgpt.ingest(export, dest=tmp_path / "h")["written"] == len(numbers)
 
 
-@pytest.mark.parametrize("names", [["conversations.json"], ["conversations-000.json", "conversations-001.json"], ["conversations-1.json", "conversations-2.json"], ["conversations.json", "conversations-1.json"]])
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["conversations.json"],
+        ["conversations-000.json", "conversations-001.json"],
+        ["conversations-1.json", "conversations-2.json"],
+        ["conversations.json", "conversations-1.json"],
+    ],
+)
 def test_an_export_with_every_part_can_be_complete(tmp_path, names):
     export = _zip(tmp_path, {n: [_conv(f"c{i}")] for i, n in enumerate(names)})
     r = chatgpt.ingest(export, dest=tmp_path / "h", complete=True)
@@ -290,9 +300,22 @@ def test_the_command_the_texts_give_runs(tmp_path):
     for text in (pkg / "data/skills/astern-recall/SKILL.md", pkg.parent / "README.md"):
         if not text.exists():  # an installed package has no README beside it
             continue
-        (given,) = {c for c in re.findall(r"`astern (chat-import [^`]*<export>[^`]*)`", text.read_text("utf-8"))}
-        args = [str(export) if a == "<export>" else a for a in shlex.split(re.sub(r"[\[\]]", "", given))]
-        done = subprocess.run([sys.executable, "-m", "astern", *args], env=env, capture_output=True, text=True)
+        (given,) = {
+            c
+            for c in re.findall(
+                r"`astern (chat-import [^`]*<export>[^`]*)`", text.read_text("utf-8")
+            )
+        }
+        args = [
+            str(export) if a == "<export>" else a
+            for a in shlex.split(re.sub(r"[\[\]]", "", given))
+        ]
+        done = subprocess.run(
+            [sys.executable, "-m", "astern", *args],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
         assert done.returncode == 0, done.stderr
         assert "chatgpt" in done.stdout
 
