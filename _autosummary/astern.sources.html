@@ -199,6 +199,9 @@ that is <a class="reference internal" href="astern.turns.html#module-astern.turn
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.sources.pull_mirrors" title="astern.sources.pull_mirrors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pull_mirrors</span></code></a>(*[, force, timeout, min_interval])</p></td>
 <td><p>Refresh the mirrors of other machines' homes (<code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>), best effort.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.sources.spawned_by" title="astern.sources.spawned_by"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawned_by</span></code></a>(transcript)</p></td>
+<td><p>What spawned the subagent of <em>transcript</em> (<code class="docutils literal notranslate"><span class="pre">agent-&lt;id&gt;.jsonl</span></code>), from the <code class="docutils literal notranslate"><span class="pre">agent-&lt;id&gt;.meta.json</span></code> Claude Code writes beside it: the <code class="docutils literal notranslate"><span class="pre">tool_use_id</span></code> of the call, the <code class="docutils literal notranslate"><span class="pre">agent_type</span></code> and, for a nested one, the <code class="docutils literal notranslate"><span class="pre">parent_agent_id</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -411,6 +414,20 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.sources.spawned_by">
+<span class="sig-prename descclassname"><span class="pre">astern.sources.</span></span><span class="sig-name descname"><span class="pre">spawned_by</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">transcript</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/sources.html#spawned_by"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.sources.spawned_by" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.sources.spawned_by'">¶</a></dt>
+<dd><p>What spawned the subagent of <em>transcript</em> (<code class="docutils literal notranslate"><span class="pre">agent-&lt;id&gt;.jsonl</span></code>), from the
+<code class="docutils literal notranslate"><span class="pre">agent-&lt;id&gt;.meta.json</span></code> Claude Code writes beside it: the <code class="docutils literal notranslate"><span class="pre">tool_use_id</span></code> of the call,
+the <code class="docutils literal notranslate"><span class="pre">agent_type</span></code> and, for a nested one, the <code class="docutils literal notranslate"><span class="pre">parent_agent_id</span></code>. <code class="docutils literal notranslate"><span class="pre">{}</span></code> when there is
+no such file (an older Claude Code) or it cannot be read; a value that is no plain name
+(not text, too long, unprintable) is left out.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -429,6 +446,7 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 <li><a :data-current="activeSection === '#astern.sources.load_records'" class="reference internal" href="#astern.sources.load_records"><code class="docutils literal notranslate"><span class="pre">load_records()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.mirrors_dir'" class="reference internal" href="#astern.sources.mirrors_dir"><code class="docutils literal notranslate"><span class="pre">mirrors_dir()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.sources.pull_mirrors'" class="reference internal" href="#astern.sources.pull_mirrors"><code class="docutils literal notranslate"><span class="pre">pull_mirrors()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.sources.spawned_by'" class="reference internal" href="#astern.sources.spawned_by"><code class="docutils literal notranslate"><span class="pre">spawned_by()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -442,7 +460,7 @@ waiting, and <code class="docutils literal notranslate"><span class="pre">timeou
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8d9581ea"></script>
+<script src="../_static/documentation_options.js?v=1e158f99"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

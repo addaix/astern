@@ -23,15 +23,16 @@ that is [`astern.turns`](astern.turns.html.md#module-astern.turns) (turn pairs) 
 
 ### Functions
 
-| [`discover_homes`](#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                         |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| [`fast_loads`](#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                     |
-| [`homes`](#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](#astern.sources.Home). |
-| [`imported_homes_dir`](#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.             |
-| [`iter_session_files`](#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                 |
-| [`load_records`](#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                            |
-| [`mirrors_dir`](#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                 |
-| [`pull_mirrors`](#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                       |
+| [`discover_homes`](#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                                                                                                                                                        |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`fast_loads`](#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                                                                                                                                                    |
+| [`homes`](#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](#astern.sources.Home).                                                                                                                                |
+| [`imported_homes_dir`](#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
+| [`iter_session_files`](#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
+| [`load_records`](#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`mirrors_dir`](#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
+| [`pull_mirrors`](#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
+| [`spawned_by`](#astern.sources.spawned_by)(transcript)                           | What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the `agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call, the `agent_type` and, for a nested one, the `parent_agent_id`. |
 
 ### Classes
 
@@ -214,3 +215,14 @@ waiting, and `timeout` bounds an unreachable host.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.sources.spawned_by(transcript)
+
+What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the
+`agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call,
+the `agent_type` and, for a nested one, the `parent_agent_id`. `{}` when there is
+no such file (an older Claude Code) or it cannot be read; a value that is no plain name
+(not text, too long, unprintable) is left out.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

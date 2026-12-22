@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T03:14:32Z",
+  "built_at": "2026-12-22T03:55:02Z",
   "package": {
     "name": "astern",
-    "version": "0.0.71",
+    "version": "0.0.73",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "117c4001293b4566693ba1050b0e4e782efca7ae",
-    "short_commit": "117c400",
+    "commit": "992d2424d5025f71c20525018c286ffce6697078",
+    "short_commit": "992d242",
     "branch": "main",
-    "tags": [],
+    "tags": [
+      "0.0.73"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/117c4001293b4566693ba1050b0e4e782efca7ae",
+    "commit_url": "https://github.com/addaix/astern/commit/992d2424d5025f71c20525018c286ffce6697078",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "117c4001293b4566693ba1050b0e4e782efca7ae",
+    "sha": "fe6f29ca578a6a6bbe0088d4bd65a383036c53ed",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50960849300",
-    "run_url": "https://github.com/addaix/astern/actions/runs/50960849300",
+    "run_id": "50966787489",
+    "run_url": "https://github.com/addaix/astern/actions/runs/50966787489",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +58,15 @@
   },
   "site": {
     "modules_documented": 31,
-    "objects_documented": 301
+    "objects_documented": 302
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.71",
+    "latest": "0.0.73",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 117c4001293b4566693ba1050b0e4e782efca7ae\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 992d2424d5025f71c20525018c286ffce6697078\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

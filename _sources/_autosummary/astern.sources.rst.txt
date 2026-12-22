@@ -25,6 +25,7 @@ astern.sources
       load_records
       mirrors_dir
       pull_mirrors
+      spawned_by
    
    .. rubric:: Classes
 

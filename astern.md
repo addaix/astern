@@ -1,4 +1,4 @@
-> built 2026-12-22 03:14 UTC from 117c400 (main) · astern 0.0.71. Details: build_info.json
+> built 2026-12-22 03:55 UTC from 992d242 (main) · astern 0.0.73. Details: build_info.json
 
 # index.html.md
 
@@ -3326,15 +3326,16 @@ that is [`astern.turns`](_autosummary/astern.turns.html.md#module-astern.turns) 
 
 ### Functions
 
-| [`discover_homes`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                         |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| [`fast_loads`](_autosummary/astern.sources.html.md#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                     |
-| [`homes`](_autosummary/astern.sources.html.md#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home). |
-| [`imported_homes_dir`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.             |
-| [`iter_session_files`](_autosummary/astern.sources.html.md#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                 |
-| [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                            |
-| [`mirrors_dir`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                 |
-| [`pull_mirrors`](_autosummary/astern.sources.html.md#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                       |
+| [`discover_homes`](_autosummary/astern.sources.html.md#astern.sources.discover_homes)(\*[, root, mirrors, imported])    | Every home this machine can see: local accounts first, then mirrors.                                                                                                                                                        |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`fast_loads`](_autosummary/astern.sources.html.md#astern.sources.fast_loads)(line)                                 | Decode one JSON line: orjson where it provably agrees with `json.loads`.                                                                                                                                                    |
+| [`homes`](_autosummary/astern.sources.html.md#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home).                                                                                                                                |
+| [`imported_homes_dir`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
+| [`iter_session_files`](_autosummary/astern.sources.html.md#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
+| [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`mirrors_dir`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
+| [`pull_mirrors`](_autosummary/astern.sources.html.md#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
+| [`spawned_by`](_autosummary/astern.sources.html.md#astern.sources.spawned_by)(transcript)                           | What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the `agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call, the `agent_type` and, for a nested one, the `parent_agent_id`. |
 
 ### Classes
 
@@ -3517,6 +3518,17 @@ waiting, and `timeout` bounds an unreachable host.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.sources.spawned_by(transcript)
+
+What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the
+`agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call,
+the `agent_type` and, for a nested one, the `parent_agent_id`. `{}` when there is
+no such file (an older Claude Code) or it cannot be read; a value that is no plain name
+(not text, too long, unprintable) is left out.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/astern.spend.html.md
@@ -4995,7 +5007,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 03:14 UTC** from commit 117c400 on branch main, for **astern 0.0.71** (from pyproject.toml).
+This documentation was built on **2026-12-22 03:55 UTC** from commit 992d242 on branch main, for **astern 0.0.73** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5004,9 +5016,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 117c4001293b4566693ba1050b0e4e782efca7ae |
+| Commit              | 992d2424d5025f71c20525018c286ffce6697078 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.73                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/astern         |
 
@@ -5015,9 +5027,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50960849300                                                                   |
+| Run          | 50966787489                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 117c4001293b4566693ba1050b0e4e782efca7ae (in the history of the built commit) |
+| Event commit | fe6f29ca578a6a6bbe0088d4bd65a383036c53ed (in the history of the built commit) |
 
 ## Tools
 
@@ -5042,13 +5054,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.71, the same as the documented version.
+Latest release: 0.0.73, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 117c4001293b4566693ba1050b0e4e782efca7ae
+git checkout 992d2424d5025f71c20525018c286ffce6697078
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
