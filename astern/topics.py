@@ -19,7 +19,7 @@ title and first prompts.
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
   when every session shares terms with every other: a warning says so before a grouping
-  that will take long (:data:`SLOW_PRODUCTS`).
+  that will take long (:data:`SLOW_PRODUCTS`), not with ``embedder=``.
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
@@ -92,8 +92,8 @@ EXACT_UP_TO = 500
 #: average linkage, without every faint pair in memory.
 PAIR_FLOOR = 0.25
 #: A grouping that takes more products of term weights than this is announced as slow: about
-#: 1,900 sessions that all draw on one small vocabulary, half a minute.
-SLOW_PRODUCTS = 20_000_000
+#: 1,800 sessions that all draw on one small vocabulary, half a minute.
+SLOW_PRODUCTS = 8_000_000
 #: The page's format: a new one rewrites every page once.
 PAGE_FORMAT = 2
 #: How many first prompts stand for a session never judged...
@@ -314,6 +314,7 @@ def _match(
     (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays. Such a
     topic remembers the sessions it had (``anchor``): a group is matched against them too, so
     the name returns to them when they are together again, unless a name in use is on them.
+    It remembers them for as long as they are apart, whatever else it grows into meanwhile.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
