@@ -198,3 +198,61 @@ def test_a_near_bulk_is_not_set_aside_for_one_far_view():
     xs = [4000.0 + 500 * i / 29 for i in range(30)] + [24000.0]
     wobble = [40.0, -35.0, 20.0, -30.0, 10.0] * 7
     assert _line(xs, [1100 + 0.27 * x + w for x, w in zip(xs, wobble)]) is not None
+
+
+NEAR = [3500.0 + 110 * i for i in range(10)]  # ten views at 3500 to 4490
+FAR = [23750.0 + 25 * i for i in range(11)]  # eleven at 23750 to 24000
+WOBBLE = [5.0, -4.0, 3.0, -5.0, 4.0, -3.0, 2.0]
+
+
+def _costs(xs, slope=0.27):
+    return [1100 + slope * x + WOBBLE[i % len(WOBBLE)] for i, x in enumerate(xs)]
+
+
+def test_a_far_majority_that_costs_more_does_not_decide_the_slope():
+    # a far cluster was tested only when it held at most half of the views (#134)
+    far_costs = _costs(FAR, 0.27 * 1.6)
+    for near, far in ((10, 10), (10, 11), (9, 11), (5, 11)):
+        ys = _costs(NEAR[:near]) + far_costs[:far]
+        assert _line(NEAR[:near] + FAR[:far], ys) is None, (near, far)
+    # the same with the majority at the near end
+    assert _line(FAR[:9] + NEAR, _costs(FAR[:9], 0.27 * 1.6) + _costs(NEAR)) is None
+
+
+def test_a_far_majority_that_agrees_with_the_near_views_is_kept():
+    fitted = _line(NEAR + FAR, _costs(NEAR + FAR))
+    assert fitted is not None and fitted["coef"][1] == pytest.approx(0.27, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "near_cost",
+    [lambda x: 2200, lambda x: 1700 + 0.12 * x, lambda x: 3000 - 0.2 * x, lambda x: 0.7 * x - 600],
+    ids=["flat", "weak", "falling", "below zero at 0"],
+)  # fmt: skip
+def test_near_views_whose_slope_is_no_line_to_trust_still_contradict(near_cost):
+    near = [near_cost(x) + WOBBLE[i % len(WOBBLE)] for i, x in enumerate(NEAR)]
+    assert _line(NEAR + FAR, near + _costs(FAR, 0.27 * 1.6)) is None
+    assert _line(NEAR + FAR, near + _costs(FAR)) is None
+
+
+def test_re_runs_of_a_near_view_are_one_witness():
+    xs = [4000.0] * 4 + [4001.0] + FAR  # whole tokens: 2180 each, 2180 for one char more
+    assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
+
+
+@pytest.mark.parametrize("near", [[3000.0, 5000.0, 8000.0], [3000.0, 3000.0, 6000.0, 9000.0]])
+def test_near_views_that_fit_exactly_do_not_refuse_rounded_far_ones(near):
+    xs = [*near, *FAR]
+    assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
+
+
+def test_two_near_sizes_with_re_runs_are_heard():
+    xs = [3500.0] * 5 + [4490.0] * 5 + [23750.0 + 20 * k for k in range(13)]
+    off = [-5, 3, 0, 4, -2]
+    ys = [(1100 + 0.27 * x) * (1.6 if x > 9000 else 1) + off[i % 5] for i, x in enumerate(xs)]
+    assert _line(xs, ys) is None
+
+
+def test_near_views_with_no_line_of_their_own_contradict_nothing():
+    xs = [3000.0, 9000.0] + FAR
+    assert _line(xs, _costs(xs)) is not None

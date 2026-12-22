@@ -83,11 +83,18 @@ MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
 #: leverage together (``1/n + (x - mean)² / sxx`` summed over its re-runs) is set aside
 #: when that is above this, and the rest must fit a line of their own that the whole
 #: line agrees with: eleven re-runs at one size plus one far view fit any line through
-#: the far one exactly.
+#: the far one exactly. A far end (:data:`FAR_CLUSTER_FRACTION`) with more than half of
+#: the views is never set aside so, but the line must agree with the slope of the other
+#: views (re-runs of one averaged), as far as that slope is known: with three near sizes that
+#: is little, and a dear far end can pass.
 MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
 EXACT_SLOPE_TOLERANCE = 0.1
+#: A line that misses its points by less than this many tokens fits them exactly: costs are
+#: whole tokens, and a fit leaves a rounding residue. No fit is surer than that: two sizes
+#: one char apart say nothing of the slope.
+WHOLE_TOKEN = 0.5
 #: View sizes closer than this fraction of the whole range of sizes lever as one size
 #: (:data:`MAX_LEVERAGE`): two far views a few chars apart are one far place, not two.
 SAME_SIZE_FRACTION = 0.01
@@ -132,28 +139,32 @@ def _far_ends(sizes: list[float]) -> list[set[float]]:
     return ends
 
 
-def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
-    """The least-squares line if its slope is positive, significant and plausible and its
-    intercept is not negative; else ``None``. ``slope_t`` is ``None`` for an exact fit."""
+def _least_squares(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line, sure or not; ``None`` with too few points or one size."""
     if len(xs) < MIN_POINTS_FOR_OLS:
         return None
     xbar = mean(xs)
     sxx = sum((x - xbar) ** 2 for x in xs)
-    if sxx <= 0:
-        return None
-    fitted = _ols([[1.0, x] for x in xs], ys)
-    if not fitted:
+    fitted = _ols([[1.0, x] for x in xs], ys) if sxx > 0 else None
+    return {**fitted, "sxx": sxx, "xbar": xbar} if fitted else None
+
+
+def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
+    """The least-squares line if its slope is positive, significant and plausible and its
+    intercept is not negative; else ``None``. ``slope_t`` is ``None`` for an exact fit."""
+    fitted = _least_squares(xs, ys)
+    if fitted is None:
         return None
     b0, b1 = fitted["coef"]
     if b1 < MIN_TOKENS_PER_VIEW_CHAR or b0 < 0:
         return None
-    se = fitted["resid_std"] / sxx**0.5
+    se = fitted["resid_std"] / fitted["sxx"] ** 0.5
     t = b1 / se if se > 0 else None  # None: an exact fit, as sure as data get
     df = len(xs) - 2
     need = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
     if t is not None and t < need:
         return None
-    return {**fitted, "slope_t": t, "sxx": sxx, "xbar": xbar}
+    return {**fitted, "slope_t": t}
 
 
 def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -184,21 +195,47 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def leverage(place: set[float]) -> float:
         return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
 
-    # a far end is set aside, never the bulk of the views the rest stands far from
-    ends = [p for p in _far_ends(xs) if 2 * sum(x in p for x in xs) <= n]
-    lever = max(places + ends, key=leverage)
-    if leverage(lever) > MAX_LEVERAGE:
-        rest = [(x, y) for x, y in zip(xs, ys) if x not in lever]
-        alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
-        if alone is None:
-            return None
+    def without(place: set[float]) -> dict[str, Any] | None:
+        rest = [(x, y) for x, y in zip(xs, ys) if x not in place]
+        return _slope_check([x for x, _ in rest], [y for _, y in rest])
+
+    def agrees(alone: dict[str, Any], views: int) -> bool:
+        """Whether the whole line has the slope of *alone*, a line through *views*."""
         b_rest, b_all = alone["coef"][1], fitted["coef"][1]
-        se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
-        df = len(rest) - 2
+        se_rest = max(alone["resid_std"], WHOLE_TOKEN) / alone["sxx"] ** 0.5
+        df = views - 2
         crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
-        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * b_rest
-        if abs(b_all - b_rest) > allowed:
+        exact = alone["resid_std"] < WHOLE_TOKEN  # nothing but rounding to judge by
+        allowed = EXACT_SLOPE_TOLERANCE * abs(b_rest) if exact else 0.0
+        return abs(b_all - b_rest) <= max(allowed, crit * se_rest)
+
+    def size(place: set[float]) -> int:
+        return sum(x in place for x in xs)
+
+    # a far end is set aside, never the bulk of the views the rest stands far from
+    far = _far_ends(xs)
+    lever = max(places + [p for p in far if 2 * size(p) <= n], key=leverage)
+    if leverage(lever) > MAX_LEVERAGE:
+        alone = without(lever)
+        if alone is None or not agrees(alone, n - size(lever)):
             return None
+    # an end that holds more than half of the views is heard against the slope of the others,
+    # whatever it is (flat, falling, too weak to trust): the less sure it is, the more it
+    # allows, so a few near views that show no slope contradict nothing
+    for bulk in far:
+        if 2 * size(bulk) > n:
+            costs: dict[float, list[float]] = {}  # re-runs of one view are one witness
+            for x, y in zip(xs, ys):
+                if x not in bulk:
+                    costs.setdefault(x, []).append(y)
+            alone = _least_squares(list(costs), [mean(c) for c in costs.values()])
+            views = len(costs)
+            if alone is None:  # two sizes: only their re-runs say how sure the slope is
+                rest = [(x, y) for x, y in zip(xs, ys) if x not in bulk]
+                alone = _least_squares([x for x, _ in rest], [y for _, y in rest])
+                views = len(rest)
+            if alone is not None and not agrees(alone, views):
+                return None
     return fitted
 
 
