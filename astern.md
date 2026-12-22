@@ -1,4 +1,4 @@
-> built 2026-12-22 07:35 UTC from 9a43cf7 (main) · astern 0.0.75. Details: build_info.json
+> built 2026-12-22 07:39 UTC from cdfc146 (main) · astern 0.0.76. Details: build_info.json
 
 # index.html.md
 
@@ -100,7 +100,7 @@ Embedding is local and offline: ir’s `all-MiniLM-L6-v2` by default — **no AP
 
 ## Topic pages — one living page per theme
 
-`astern topics` groups past sessions (imported chats included) into topics and keeps one short markdown page per topic: its decisions, what may still be open (problems the `synopsis` lens found unsolved that no session of the topic solved), and its sources, newest first, each a link back to a session. Zero tokens: it reads what `synopsis` already judged, and a title and first prompts where nothing was judged. Grouping is average linkage over tf-idf with the terms most sessions share left out (a brief every worker gets is not a topic); a topic can keep its id only while a group holds at least half of its sessions (the closest match wins, so a big topic that absorbs a small one keeps its own, and a dropped topic that comes back whole gets its id back), so a name set with `astern topic-rename <id> "<name>"` stays across regenerations (a merge keeps one of two names). A page is rewritten, never appended to, and only when its sessions or their synopses changed; the nightly `astern refresh` does this after its sync, and skips the grouping when nothing it reads changed. `--since` or `--threshold` give a preview that stores nothing. A session never judged is read by its title and first prompts, so sessions started from one templated brief can group by the brief. Pages live in the store (`<data_dir>/pages/<id>.md`; `astern topic-page <id>` prints one); publishing them anywhere else is another tool’s job: the `write=` seam of `astern.topics.refresh_topics` is handed each page that changed in a run, and a publisher that needs every page reads them from the store.
+`astern topics` groups past sessions (imported chats included) into topics and keeps one short markdown page per topic: its decisions, what may still be open (problems the `synopsis` lens found unsolved that no session of the topic solved), and its sources, newest first, each a link back to a session. Zero tokens: it reads what `synopsis` already judged, and a title and first prompts where nothing was judged. Grouping is average linkage over tf-idf with the terms most sessions share left out (a brief every worker gets is not a topic); a topic can keep its id only while a group holds at least half of its sessions (0.3 of them when a renamed one splits) (the closest match wins, so a big topic that absorbs a small one keeps its own, and a dropped topic that comes back whole gets its id back; a renamed topic that splits stays with the part that is mostly its own, and goes back to the whole), so a name set with `astern topic-rename <id> "<name>"` stays across regenerations (a merge keeps one of two names). A page is rewritten, never appended to, and only when its sessions or their synopses changed; the nightly `astern refresh` does this after its sync, and skips the grouping when nothing it reads changed. `--since` or `--threshold` give a preview that stores nothing. A session never judged is read by its title and first prompts, so sessions started from one templated brief can group by the brief. Pages live in the store (`<data_dir>/pages/<id>.md`; `astern topic-page <id>` prints one); publishing them anywhere else is another tool’s job: the `write=` seam of `astern.topics.refresh_topics` is handed each page that changed in a run, and a publisher that needs every page reads them from the store.
 
 ## Never spending a token twice
 
@@ -4539,16 +4539,18 @@ reads what the `synopsis` lens already judged and, for a session never judged, i
 title and first prompts.
 
 - **Grouping**: average linkage over the tf-idf cosine of each session’s text (two
-  groups join while their sessions are, on average, at least `threshold` alike), with
-  the terms in more than [`MAX_DF`](_autosummary/astern.topics.html.md#astern.topics.MAX_DF) of the sessions left out: a brief every worker
-  gets, or a greeting, is not a topic (and a theme in more than that share of the
-  sessions loses its shared words too). Single linkage chains such sessions into one
-  giant group. Pairs are scored through an inverted index, so pairs that share no term
-  cost nothing; pairs under [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR) of `threshold` count as 0. Time and
-  memory still grow with the square of the sessions when every session shares terms
-  with every other. `embedder=` swaps in real
-  embeddings, with a threshold on their scale. A topic needs [`MIN_MEMBERS`](_autosummary/astern.topics.html.md#astern.topics.MIN_MEMBERS)
-  sessions.
+  groups join while their sessions are, on average, at least `threshold` alike). Single
+  linkage chains sessions into one giant group. `embedder=` swaps in real embeddings,
+  with a threshold on their scale. A topic needs [`MIN_MEMBERS`](_autosummary/astern.topics.html.md#astern.topics.MIN_MEMBERS) sessions.
+- **A brief is not a topic**: terms in more than [`MAX_DF`](_autosummary/astern.topics.html.md#astern.topics.MAX_DF) of the sessions are left out
+  (a brief every worker gets, a greeting, work words). So a theme in more than that share
+  of the sessions loses its shared words too, and can come out in pieces: by its words
+  alone it cannot be told from a brief in several wordings.
+- **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
+  nothing. Over [`EXACT_UP_TO`](_autosummary/astern.topics.html.md#astern.topics.EXACT_UP_TO) sessions, pairs under [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR) of
+  `threshold` count as 0. Time and memory still grow with the square of the sessions
+  when every session shares terms with every other: a warning says so before a grouping
+  that will take long ([`SLOW_PRODUCTS`](_autosummary/astern.topics.html.md#astern.topics.SLOW_PRODUCTS)), not with `embedder=`.
 - **Limits**: a session never judged is read by its title and first prompts, so
   sessions started by one templated brief can group by the brief rather than the
   subject; judged sessions group by what they were about.
@@ -4556,7 +4558,10 @@ title and first prompts.
   it keeps at least [`MATCH_KEPT`](_autosummary/astern.topics.html.md#astern.topics.MATCH_KEPT) of, so a topic that grows keeps both. Ids are
   handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
   that absorbs a small one keeps its own name and a dropped topic that returns whole
-  gets its id back. A group that matches none is a new topic, under an id no stored topic has.
+  gets its id back. A renamed topic left without a group then takes the free group that is
+  mostly its sessions, if there is one ([`NAME_KEPT`](_autosummary/astern.topics.html.md#astern.topics.NAME_KEPT)), and remembers the sessions it
+  had, so the name goes back to them when they come together again. A group that matches
+  none is a new topic, under an id no stored topic has.
 - **Renames survive** while the topic does: [`rename()`](_autosummary/astern.topics.html.md#astern.topics.rename) sets a topic’s `name`;
   regeneration keeps it with the id (see above) and only refreshes `auto_name` (the
   group’s commonest terms). When two topics merge, one name stays.
@@ -4589,8 +4594,12 @@ title and first prompts.
 | [`DFLT_THRESHOLD`](_autosummary/astern.topics.html.md#astern.topics.DFLT_THRESHOLD) | Mean tf-idf cosine at or above which two groups of sessions are one topic.                                                                                           |
 | [`MAX_DF`](_autosummary/astern.topics.html.md#astern.topics.MAX_DF)         | A term in more than this share of the sessions is left out of the grouping (a brief most sessions start from); a theme bigger than this loses its shared words...    |
 | [`MIN_DF_CUT`](_autosummary/astern.topics.html.md#astern.topics.MIN_DF_CUT)     |                                                                                                                                                                      |
+| [`GROUPING`](_autosummary/astern.topics.html.md#astern.topics.GROUPING)       | a new one groups every store again.                                                                                                                                  |
 | [`MATCH_KEPT`](_autosummary/astern.topics.html.md#astern.topics.MATCH_KEPT)     | A new group can take a stored topic's id only when it holds at least this share of the topic's sessions (so a topic that grows keeps its id and name); see `_match`. |
-| [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR)     | Pairs this fraction of `threshold` alike or more are kept for the averages (weaker ones count as 0): near-exact average linkage, without every faint pair in memory. |
+| [`NAME_KEPT`](_autosummary/astern.topics.html.md#astern.topics.NAME_KEPT)      | A renamed topic no group matched keeps its name on a free group that holds this share of its sessions, when they are at least half of the group.                     |
+| [`EXACT_UP_TO`](_autosummary/astern.topics.html.md#astern.topics.EXACT_UP_TO)    | Up to this many sessions every pair counts in the averages...                                                                                                        |
+| [`PAIR_FLOOR`](_autosummary/astern.topics.html.md#astern.topics.PAIR_FLOOR)     | near-exact average linkage, without every faint pair in memory.                                                                                                      |
+| [`SLOW_PRODUCTS`](_autosummary/astern.topics.html.md#astern.topics.SLOW_PRODUCTS)  | about 1,800 sessions that all draw on one small vocabulary, half a minute.                                                                                           |
 | [`PAGE_FORMAT`](_autosummary/astern.topics.html.md#astern.topics.PAGE_FORMAT)    | a new one rewrites every page once.                                                                                                                                  |
 | [`N_PROMPTS`](_autosummary/astern.topics.html.md#astern.topics.N_PROMPTS)      | How many first prompts stand for a session never judged...                                                                                                           |
 | [`PROMPT_CHARS`](_autosummary/astern.topics.html.md#astern.topics.PROMPT_CHARS)   |                                                                                                                                                                      |
@@ -4599,15 +4608,26 @@ title and first prompts.
 
 ### Functions
 
-| [`page`](_autosummary/astern.topics.html.md#astern.topics.page)(topic, members, \*[, items])              | The markdown page of a topic: what it is about, decisions, what may be open, sources.                                                                                                                                                  |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`refresh_topics`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics)(\*[, store, write, since, ...]) | Group sessions into topics and rewrite the page of every topic that changed.                                                                                                                                                           |
-| [`rename`](_autosummary/astern.topics.html.md#astern.topics.rename)(topic_id, name, \*[, store])            | Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). |
-| [`stored_topics`](_autosummary/astern.topics.html.md#astern.topics.stored_topics)(store)                           | The stored topics by id (the grouping's own state left out).                                                                                                                                                                           |
+| [`page`](_autosummary/astern.topics.html.md#astern.topics.page)(topic, members, \*[, items])              | The markdown page of a topic: what it is about, decisions, what may be open, sources.                                                                                                                                                                                                                                                                                                                                                                 |
+|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`refresh_topics`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics)(\*[, store, write, since, ...]) | Group sessions into topics and rewrite the page of every topic that changed.                                                                                                                                                                                                                                                                                                                                                                          |
+| [`rename`](_autosummary/astern.topics.html.md#astern.topics.rename)(topic_id, name, \*[, store])            | Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own ([`NAME_KEPT`](_autosummary/astern.topics.html.md#astern.topics.NAME_KEPT)) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). |
+| [`stored_topics`](_autosummary/astern.topics.html.md#astern.topics.stored_topics)(store)                           | The stored topics by id (the grouping's own state left out).                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### astern.topics.DFLT_THRESHOLD *= 0.2*
 
 Mean tf-idf cosine at or above which two groups of sessions are one topic.
+
+### astern.topics.EXACT_UP_TO *= 500*
+
+Up to this many sessions every pair counts in the averages…
+
+### astern.topics.GROUPING *= 2*
+
+a new one groups every store again.
+
+* **Type:**
+  The grouping’s version
 
 ### astern.topics.MATCH_KEPT *= 0.5*
 
@@ -4627,6 +4647,11 @@ most sessions start from); a theme bigger than this loses its shared words…
 
 Fewer sessions than this are not a topic.
 
+### astern.topics.NAME_KEPT *= 0.3*
+
+A renamed topic no group matched keeps its name on a free group that holds this share of
+its sessions, when they are at least half of the group.
+
 ### astern.topics.N_PROMPTS *= 3*
 
 How many first prompts stand for a session never judged…
@@ -4644,12 +4669,23 @@ How many items of each kind a page lists (newest sessions first).
 
 ### astern.topics.PAIR_FLOOR *= 0.25*
 
-Pairs this fraction of `threshold` alike or more are kept for the averages (weaker
-ones count as 0): near-exact average linkage, without every faint pair in memory.
+near-exact
+average linkage, without every faint pair in memory.
+
+* **Type:**
+  … and over it, pairs this fraction of `threshold` alike or more (weaker ones count as 0)
 
 ### astern.topics.PROMPT_CHARS *= 400*
 
 … and how much of each (a long brief should not outweigh the title).
+
+### astern.topics.SLOW_PRODUCTS *= 8000000*
+
+about
+1,800 sessions that all draw on one small vocabulary, half a minute.
+
+* **Type:**
+  A grouping that takes more products of term weights than this is announced as slow
 
 ### astern.topics.STATE_KEY *= '_state'*
 
@@ -4704,7 +4740,7 @@ since the last run (`skipped: True`), nothing is regrouped.
 
 ### astern.topics.rename(topic_id, name, `*`, store=None)
 
-Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). The page is rewritten at the next [`refresh_topics()`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics).
+Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own ([`NAME_KEPT`](_autosummary/astern.topics.html.md#astern.topics.NAME_KEPT)) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (`''` goes back to the automatic one). The page is rewritten at the next [`refresh_topics()`](_autosummary/astern.topics.html.md#astern.topics.refresh_topics).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -5157,16 +5193,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 07:35 UTC** from commit 9a43cf7 on branch main, for **astern 0.0.75** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:39 UTC** from commit cdfc146 on branch main, for **astern 0.0.76** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.76) is behind the latest release on PyPI (0.0.77): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 |
+| Commit              | cdfc146f5a713d45ed58053e8d0cd2afda535d3b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5177,9 +5215,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51001419356                                                                   |
+| Run          | 51001931176                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7 (in the history of the built commit) |
+| Event commit | cdfc146f5a713d45ed58053e8d0cd2afda535d3b (in the history of the built commit) |
 
 ## Tools
 
@@ -5204,13 +5242,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.75, the same as the documented version.
+Latest release: 0.0.77, newer than the documented version (0.0.76).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 9a43cf7b55072b03f3f9e7cad475a490ceeec1f7
+git checkout cdfc146f5a713d45ed58053e8d0cd2afda535d3b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

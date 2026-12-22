@@ -12,8 +12,12 @@ astern.topics
       DFLT_THRESHOLD
       MAX_DF
       MIN_DF_CUT
+      GROUPING
       MATCH_KEPT
+      NAME_KEPT
+      EXACT_UP_TO
       PAIR_FLOOR
+      SLOW_PRODUCTS
       PAGE_FORMAT
       N_PROMPTS
       PROMPT_CHARS

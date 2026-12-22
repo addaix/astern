@@ -155,16 +155,18 @@ reads what the <code class="docutils literal notranslate"><span class="pre">syno
 title and first prompts.</p>
 <ul class="simple">
 <li><p><strong>Grouping</strong>: average linkage over the tf-idf cosine of each session’s text (two
-groups join while their sessions are, on average, at least <code class="docutils literal notranslate"><span class="pre">threshold</span></code> alike), with
-the terms in more than <a class="reference internal" href="#astern.topics.MAX_DF" title="astern.topics.MAX_DF"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_DF</span></code></a> of the sessions left out: a brief every worker
-gets, or a greeting, is not a topic (and a theme in more than that share of the
-sessions loses its shared words too). Single linkage chains such sessions into one
-giant group. Pairs are scored through an inverted index, so pairs that share no term
-cost nothing; pairs under <a class="reference internal" href="#astern.topics.PAIR_FLOOR" title="astern.topics.PAIR_FLOOR"><code class="xref py py-data docutils literal notranslate"><span class="pre">PAIR_FLOOR</span></code></a> of <code class="docutils literal notranslate"><span class="pre">threshold</span></code> count as 0. Time and
-memory still grow with the square of the sessions when every session shares terms
-with every other. <code class="docutils literal notranslate"><span class="pre">embedder=</span></code> swaps in real
-embeddings, with a threshold on their scale. A topic needs <a class="reference internal" href="#astern.topics.MIN_MEMBERS" title="astern.topics.MIN_MEMBERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_MEMBERS</span></code></a>
-sessions.</p></li>
+groups join while their sessions are, on average, at least <code class="docutils literal notranslate"><span class="pre">threshold</span></code> alike). Single
+linkage chains sessions into one giant group. <code class="docutils literal notranslate"><span class="pre">embedder=</span></code> swaps in real embeddings,
+with a threshold on their scale. A topic needs <a class="reference internal" href="#astern.topics.MIN_MEMBERS" title="astern.topics.MIN_MEMBERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_MEMBERS</span></code></a> sessions.</p></li>
+<li><p><strong>A brief is not a topic</strong>: terms in more than <a class="reference internal" href="#astern.topics.MAX_DF" title="astern.topics.MAX_DF"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_DF</span></code></a> of the sessions are left out
+(a brief every worker gets, a greeting, work words). So a theme in more than that share
+of the sessions loses its shared words too, and can come out in pieces: by its words
+alone it cannot be told from a brief in several wordings.</p></li>
+<li><p><strong>Cost</strong>: pairs are scored through an inverted index, so pairs that share no term cost
+nothing. Over <a class="reference internal" href="#astern.topics.EXACT_UP_TO" title="astern.topics.EXACT_UP_TO"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXACT_UP_TO</span></code></a> sessions, pairs under <a class="reference internal" href="#astern.topics.PAIR_FLOOR" title="astern.topics.PAIR_FLOOR"><code class="xref py py-data docutils literal notranslate"><span class="pre">PAIR_FLOOR</span></code></a> of
+<code class="docutils literal notranslate"><span class="pre">threshold</span></code> count as 0. Time and memory still grow with the square of the sessions
+when every session shares terms with every other: a warning says so before a grouping
+that will take long (<a class="reference internal" href="#astern.topics.SLOW_PRODUCTS" title="astern.topics.SLOW_PRODUCTS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SLOW_PRODUCTS</span></code></a>), not with <code class="docutils literal notranslate"><span class="pre">embedder=</span></code>.</p></li>
 <li><p><strong>Limits</strong>: a session never judged is read by its title and first prompts, so
 sessions started by one templated brief can group by the brief rather than the
 subject; judged sessions group by what they were about.</p></li>
@@ -172,7 +174,10 @@ subject; judged sessions group by what they were about.</p></li>
 it keeps at least <a class="reference internal" href="#astern.topics.MATCH_KEPT" title="astern.topics.MATCH_KEPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">MATCH_KEPT</span></code></a> of, so a topic that grows keeps both. Ids are
 handed out over all such pairs at once, the closest (Jaccard) first, so a big topic
 that absorbs a small one keeps its own name and a dropped topic that returns whole
-gets its id back. A group that matches none is a new topic, under an id no stored topic has.</p></li>
+gets its id back. A renamed topic left without a group then takes the free group that is
+mostly its sessions, if there is one (<a class="reference internal" href="#astern.topics.NAME_KEPT" title="astern.topics.NAME_KEPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAME_KEPT</span></code></a>), and remembers the sessions it
+had, so the name goes back to them when they come together again. A group that matches
+none is a new topic, under an id no stored topic has.</p></li>
 <li><p><strong>Renames survive</strong> while the topic does: <a class="reference internal" href="#astern.topics.rename" title="astern.topics.rename"><code class="xref py py-func docutils literal notranslate"><span class="pre">rename()</span></code></a> sets a topic’s <code class="docutils literal notranslate"><span class="pre">name</span></code>;
 regeneration keeps it with the id (see above) and only refreshes <code class="docutils literal notranslate"><span class="pre">auto_name</span></code> (the
 group’s commonest terms). When two topics merge, one name stays.</p></li>
@@ -212,11 +217,23 @@ passes it through <code class="docutils literal notranslate"><span class="pre">o
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.MIN_DF_CUT" title="astern.topics.MIN_DF_CUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_DF_CUT</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.MATCH_KEPT" title="astern.topics.MATCH_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MATCH_KEPT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.GROUPING" title="astern.topics.GROUPING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GROUPING</span></code></a></p></td>
+<td><p>a new one groups every store again.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.MATCH_KEPT" title="astern.topics.MATCH_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MATCH_KEPT</span></code></a></p></td>
 <td><p>A new group can take a stored topic's id only when it holds at least this share of the topic's sessions (so a topic that grows keeps its id and name); see <code class="docutils literal notranslate"><span class="pre">_match</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.PAIR_FLOOR" title="astern.topics.PAIR_FLOOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PAIR_FLOOR</span></code></a></p></td>
-<td><p>Pairs this fraction of <code class="docutils literal notranslate"><span class="pre">threshold</span></code> alike or more are kept for the averages (weaker ones count as 0): near-exact average linkage, without every faint pair in memory.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.NAME_KEPT" title="astern.topics.NAME_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_KEPT</span></code></a></p></td>
+<td><p>A renamed topic no group matched keeps its name on a free group that holds this share of its sessions, when they are at least half of the group.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.EXACT_UP_TO" title="astern.topics.EXACT_UP_TO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXACT_UP_TO</span></code></a></p></td>
+<td><p>Up to this many sessions every pair counts in the averages...</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.PAIR_FLOOR" title="astern.topics.PAIR_FLOOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PAIR_FLOOR</span></code></a></p></td>
+<td><p>near-exact average linkage, without every faint pair in memory.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.SLOW_PRODUCTS" title="astern.topics.SLOW_PRODUCTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLOW_PRODUCTS</span></code></a></p></td>
+<td><p>about 1,800 sessions that all draw on one small vocabulary, half a minute.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.PAGE_FORMAT" title="astern.topics.PAGE_FORMAT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PAGE_FORMAT</span></code></a></p></td>
 <td><p>a new one rewrites every page once.</p></td>
@@ -245,7 +262,7 @@ passes it through <code class="docutils literal notranslate"><span class="pre">o
 <td><p>Group sessions into topics and rewrite the page of every topic that changed.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.topics.rename" title="astern.topics.rename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rename</span></code></a>(topic_id, name, *[, store])</p></td>
-<td><p>Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (<code class="docutils literal notranslate"><span class="pre">''</span></code> goes back to the automatic one).</p></td>
+<td><p>Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own (<a class="reference internal" href="#astern.topics.NAME_KEPT" title="astern.topics.NAME_KEPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAME_KEPT</span></code></a>) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (<code class="docutils literal notranslate"><span class="pre">''</span></code> goes back to the automatic one).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.topics.stored_topics" title="astern.topics.stored_topics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stored_topics</span></code></a>(store)</p></td>
 <td><p>The stored topics by id (the grouping's own state left out).</p></td>
@@ -256,6 +273,21 @@ passes it through <code class="docutils literal notranslate"><span class="pre">o
 <dt class="sig sig-object py" id="astern.topics.DFLT_THRESHOLD">
 <span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">DFLT_THRESHOLD</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.2</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.DFLT_THRESHOLD" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.DFLT_THRESHOLD'">¶</a></dt>
 <dd><p>Mean tf-idf cosine at or above which two groups of sessions are one topic.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.topics.EXACT_UP_TO">
+<span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">EXACT_UP_TO</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">500</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.EXACT_UP_TO" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.EXACT_UP_TO'">¶</a></dt>
+<dd><p>Up to this many sessions every pair counts in the averages…</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.topics.GROUPING">
+<span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">GROUPING</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.GROUPING" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.GROUPING'">¶</a></dt>
+<dd><p>a new one groups every store again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The grouping’s version</p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.topics.MATCH_KEPT">
@@ -280,6 +312,12 @@ most sessions start from); a theme bigger than this loses its shared words…</p
 <dd><p>Fewer sessions than this are not a topic.</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="astern.topics.NAME_KEPT">
+<span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">NAME_KEPT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.NAME_KEPT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.NAME_KEPT'">¶</a></dt>
+<dd><p>A renamed topic no group matched keeps its name on a free group that holds this share of
+its sessions, when they are at least half of the group.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="astern.topics.N_PROMPTS">
 <span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">N_PROMPTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.N_PROMPTS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.N_PROMPTS'">¶</a></dt>
 <dd><p>How many first prompts stand for a session never judged…</p>
@@ -302,13 +340,29 @@ most sessions start from); a theme bigger than this loses its shared words…</p
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.topics.PAIR_FLOOR">
 <span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">PAIR_FLOOR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.25</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.PAIR_FLOOR" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.PAIR_FLOOR'">¶</a></dt>
-<dd><p>Pairs this fraction of <code class="docutils literal notranslate"><span class="pre">threshold</span></code> alike or more are kept for the averages (weaker
-ones count as 0): near-exact average linkage, without every faint pair in memory.</p>
+<dd><p>near-exact
+average linkage, without every faint pair in memory.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>… and over it, pairs this fraction of <code class="docutils literal notranslate"><span class="pre">threshold</span></code> alike or more (weaker ones count as 0)</p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.topics.PROMPT_CHARS">
 <span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">PROMPT_CHARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">400</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.PROMPT_CHARS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.PROMPT_CHARS'">¶</a></dt>
 <dd><p>… and how much of each (a long brief should not outweigh the title).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.topics.SLOW_PRODUCTS">
+<span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">SLOW_PRODUCTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8000000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.SLOW_PRODUCTS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.SLOW_PRODUCTS'">¶</a></dt>
+<dd><p>about
+1,800 sessions that all draw on one small vocabulary, half a minute.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A grouping that takes more products of term weights than this is announced as slow</p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.topics.STATE_KEY">
@@ -369,7 +423,7 @@ since the last run (<code class="docutils literal notranslate"><span class="pre"
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.topics.rename">
 <span class="sig-prename descclassname"><span class="pre">astern.topics.</span></span><span class="sig-name descname"><span class="pre">rename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">topic_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/topics.html#rename"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.topics.rename" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.topics.rename'">¶</a></dt>
-<dd><p>Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (<code class="docutils literal notranslate"><span class="pre">''</span></code> goes back to the automatic one). The page is rewritten at the next <a class="reference internal" href="#astern.topics.refresh_topics" title="astern.topics.refresh_topics"><code class="xref py py-func docutils literal notranslate"><span class="pre">refresh_topics()</span></code></a>.</p>
+<dd><p>Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own (<a class="reference internal" href="#astern.topics.NAME_KEPT" title="astern.topics.NAME_KEPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">NAME_KEPT</span></code></a>) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (<code class="docutils literal notranslate"><span class="pre">''</span></code> goes back to the automatic one). The page is rewritten at the next <a class="reference internal" href="#astern.topics.refresh_topics" title="astern.topics.refresh_topics"><code class="xref py py-func docutils literal notranslate"><span class="pre">refresh_topics()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -391,15 +445,19 @@ since the last run (<code class="docutils literal notranslate"><span class="pre"
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#astern.topics.DFLT_THRESHOLD'" class="reference internal" href="#astern.topics.DFLT_THRESHOLD"><code class="docutils literal notranslate"><span class="pre">DFLT_THRESHOLD</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.topics.EXACT_UP_TO'" class="reference internal" href="#astern.topics.EXACT_UP_TO"><code class="docutils literal notranslate"><span class="pre">EXACT_UP_TO</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.topics.GROUPING'" class="reference internal" href="#astern.topics.GROUPING"><code class="docutils literal notranslate"><span class="pre">GROUPING</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.MATCH_KEPT'" class="reference internal" href="#astern.topics.MATCH_KEPT"><code class="docutils literal notranslate"><span class="pre">MATCH_KEPT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.MAX_DF'" class="reference internal" href="#astern.topics.MAX_DF"><code class="docutils literal notranslate"><span class="pre">MAX_DF</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.MIN_DF_CUT'" class="reference internal" href="#astern.topics.MIN_DF_CUT"><code class="docutils literal notranslate"><span class="pre">MIN_DF_CUT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.MIN_MEMBERS'" class="reference internal" href="#astern.topics.MIN_MEMBERS"><code class="docutils literal notranslate"><span class="pre">MIN_MEMBERS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.topics.NAME_KEPT'" class="reference internal" href="#astern.topics.NAME_KEPT"><code class="docutils literal notranslate"><span class="pre">NAME_KEPT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.N_PROMPTS'" class="reference internal" href="#astern.topics.N_PROMPTS"><code class="docutils literal notranslate"><span class="pre">N_PROMPTS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.PAGE_FORMAT'" class="reference internal" href="#astern.topics.PAGE_FORMAT"><code class="docutils literal notranslate"><span class="pre">PAGE_FORMAT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.PAGE_ITEMS'" class="reference internal" href="#astern.topics.PAGE_ITEMS"><code class="docutils literal notranslate"><span class="pre">PAGE_ITEMS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.PAIR_FLOOR'" class="reference internal" href="#astern.topics.PAIR_FLOOR"><code class="docutils literal notranslate"><span class="pre">PAIR_FLOOR</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.PROMPT_CHARS'" class="reference internal" href="#astern.topics.PROMPT_CHARS"><code class="docutils literal notranslate"><span class="pre">PROMPT_CHARS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.topics.SLOW_PRODUCTS'" class="reference internal" href="#astern.topics.SLOW_PRODUCTS"><code class="docutils literal notranslate"><span class="pre">SLOW_PRODUCTS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.STATE_KEY'" class="reference internal" href="#astern.topics.STATE_KEY"><code class="docutils literal notranslate"><span class="pre">STATE_KEY</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.page'" class="reference internal" href="#astern.topics.page"><code class="docutils literal notranslate"><span class="pre">page()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.topics.refresh_topics'" class="reference internal" href="#astern.topics.refresh_topics"><code class="docutils literal notranslate"><span class="pre">refresh_topics()</span></code></a></li>
@@ -418,7 +476,7 @@ since the last run (<code class="docutils literal notranslate"><span class="pre"
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=71e49b4d"></script>
+<script src="../_static/documentation_options.js?v=461c1127"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
