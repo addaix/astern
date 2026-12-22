@@ -675,3 +675,43 @@ def test_a_write_error_that_is_not_a_directory_is_raised_not_lost(tmp_path, monk
     assert (
         list(st.levels) == []
     )  # nothing claims the crossing was kept: the next run retries
+
+
+def test_an_event_kept_before_a_later_write_fails_is_still_told(tmp_path, monkeypatch):
+    import errno
+
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    for sid in ("a", "b"):
+        st.sessions[sid] = {"project": "p", "started_at": ts, "ended_at": ts}
+        st.turns[sid] = [
+            {"timestamp": ts, "models": ["m"], "usage": {"input_tokens": 1100}}
+        ]
+    write = type(st.events).__setitem__
+    written, failed = [], []
+
+    def full_on_the_second(self, key, value):
+        if key.startswith(f"{sp.SECTION}/2") and written:  # the second event of the run
+            failed.append(key)
+            raise KeyError(OSError(errno.ENOSPC, "No space left on device"))
+        if key.startswith(f"{sp.SECTION}/2"):
+            written.append(value["id"])
+        write(self, key, value)
+
+    monkeypatch.setattr(type(st.events), "__setitem__", full_on_the_second)
+    told = []
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    with pytest.raises(KeyError, match="No space"):
+        sp.check(store=st, settings=cfg, now=NOW, notify=told.append)
+    first, second = written[0], ({"a", "b"} - set(written)).pop()
+    assert failed and [e["id"] for e in told] == [
+        first
+    ]  # kept, so told before the failure
+    monkeypatch.setattr(type(st.events), "__setitem__", write)
+    out = sp.check(store=st, settings=cfg, now=NOW, notify=told.append)
+    assert [e["id"] for e in out["events"]] == [
+        second
+    ]  # the failed one comes again, once
+    assert [e["id"] for e in told] == [first, second]
