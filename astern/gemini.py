@@ -31,10 +31,13 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   (``takeout-<UTC stamp>-NNN.zip``, :func:`export_time`); the home keeps the newest
   such time and that export's first activity (``.exports.json``). A ZIP exported later
   rewrites its sessions even where they end after its own last activity (a deleted last
-  turn shortens its session). One exported earlier changes nothing from the newest
-  export's first activity on, and fills in only what came before it (activity the newer
-  export aged out). A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps
-  the rule below, and resets the record: the next named ZIP is compared to nothing.
+  turn shortens its session), but never one whose last turn is later than the moment it
+  was exported (another import knew of more). One exported earlier changes nothing from
+  the newest export's first activity on: it adds or rewrites only sessions that end
+  before it (activity the newer export aged out; one that straddles it is left out
+  whole). A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule
+  below, and resets the record, so the next named ZIP is compared to nothing and keeps
+  the rule below too.
 - **Known limits of re-importing** (for an export whose time is not known, these
   cannot be told apart from an older export's import): a session whose last turn was
   deleted is kept as it was (``kept_newer``) when that turn was later than anything the
@@ -212,8 +215,8 @@ HTML_HINT = (
 
 
 def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
-    """Takeout archives in ``folder`` holding Gemini activity, newest first. Only the
-    archive's list of names is read."""
+    """Takeout archives in ``folder`` holding Gemini activity, newest first (by the time
+    in a Takeout name, else the file's own). Only the archive's list of names is read."""
     found = []
     for p in Path(folder).expanduser().glob("*.zip"):
         try:
@@ -222,7 +225,12 @@ def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
                     found.append(p)
         except (OSError, zipfile.BadZipFile):
             continue
-    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def newest(p: Path) -> float:  # the time in its name, else when the file was written
+        when = export_time(p)
+        return when.timestamp() if when is not None else p.stat().st_mtime
+
+    return sorted(found, key=newest, reverse=True)
 
 
 def _entries_of(data: Any) -> Iterator[dict[str, Any]]:
@@ -512,10 +520,11 @@ def ingest(
     record = _read_exports(home)
     order = _order(when, record)
     retire = _replaced_within(grouped)
-    if (
-        order == "newer"
-    ):  # it knows of every turn deleted since: a shorter session is right
-        fresh = grouped
+    if order == "newer":  # it knows of every turn deleted before it was made
+        manifest = claude_ai.read_manifest(home)
+        fresh = [  # a session with a turn after the export was made is newer than it
+            c for c in grouped if (_last_of(manifest.get(c["uuid"], "")) or when) <= when
+        ]
     else:
         fresh = _not_newer(grouped, claude_ai.read_manifest(home))
     if order == "older":  # nothing from the newest export's first activity on changes
@@ -540,10 +549,9 @@ def ingest(
     result["kept_newer"] = len(grouped) - len(fresh)
     if order in ("newer", "unknown"):  # the newest named export, or none known
         lo, _ = _span(grouped)
-        record = (
-            {"exported_at": _iso(when), "first": _iso(lo) if lo else ""}
-            if when is not None
-            else {}
-        )
+        first = (
+            _iso(lo) if lo else record.get("first") or ""
+        )  # an empty one keeps the fence
+        record = {"exported_at": _iso(when), "first": first} if when is not None else {}
         (home / _EXPORTS).write_text(json.dumps(record), encoding="utf-8")
     return {**result, "export": str(export), "order": order}

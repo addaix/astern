@@ -615,3 +615,36 @@ def test_an_export_of_unknown_time_keeps_today_s_rule_and_resets_the_record(tmp_
     assert (r["order"], r["kept_newer"]) == ("unknown", 1)
     (f,) = _files(home)
     assert "late" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_a_newer_export_never_shortens_a_session_with_a_turn_after_it_was_made(tmp_path):
+    home = tmp_path / "home"
+    x1 = _entry("2026-12-15T09:50:00Z", "Prompted x1", "<p>1</p>")
+    after = _entry("2026-12-15T10:15:00Z", "Prompted after the export", "<p>2</p>")
+    loose = tmp_path / "MyActivity.json"
+    loose.write_text(json.dumps([after, x1]))
+    gemini.ingest(loose, dest=home)  # a later activity file, of unknown time
+    _ingest(tmp_path, [x1], home, "takeout-20261205T100000Z-001.zip")
+    r = _ingest(tmp_path, [x1], home, "takeout-20261215T100000Z-001.zip")
+    assert (r["order"], r["kept_newer"]) == ("newer", 1)
+    (f,) = _files(home)
+    assert "after the export" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_a_newer_export_with_no_gemini_turn_keeps_the_older_fence(tmp_path):
+    home = tmp_path / "home"
+    b_new = _entry("2026-11-01T10:00:00Z", "Prompted b", "<p>new answer</p>")
+    b_old = _entry("2026-11-01T10:00:00Z", "Prompted b", "<p>old answer</p>")
+    other = _entry("2026-11-02T10:00:00Z", "Searched for x", product="Search")
+    _ingest(tmp_path, [b_new], home, _NEW)
+    _ingest(tmp_path, [other], home, "takeout-20261212T100000Z-001.zip")
+    r = _ingest(tmp_path, [b_old], home, _OLD)
+    assert r["order"] == "older"
+    (f,) = _files(home)
+    assert "new answer" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_the_newest_export_is_found_by_the_time_in_its_name(tmp_path):
+    new = _takeout(tmp_path, name=_NEW)
+    old = _takeout(tmp_path, name=_OLD)  # written last, exported first
+    assert gemini.find_exports(tmp_path)[:2] == [new, old]
