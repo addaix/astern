@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.68] - 2026-12-22
+
+- spend: an event is notified as soon as it and its level are kept, so a later failing write cannot leave it stored and never told ([#124](https://github.com/addaix/astern/pull/124))
+
 ## [0.0.67] - 2026-12-22
 
 - spend: an event file blocked by a directory is passed over or named; a blocked level stays in at_level ([#122](https://github.com/addaix/astern/pull/122))
