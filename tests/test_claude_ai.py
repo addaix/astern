@@ -3,6 +3,8 @@
 import json
 import zipfile
 
+import pytest
+
 from astern import claude_ai, tools
 from astern.sources import discover_homes
 
@@ -115,6 +117,17 @@ def test_a_chat_missing_from_an_export_is_counted_and_retired_only_when_it_is_co
     assert (home / "retired" / "deleted.jsonl").is_file()
     r = claude_ai.ingest(conversations=[kept], dest=home, complete=True)
     assert (r["absent"], r["retired"]) == (0, 0)
+
+
+@pytest.mark.parametrize("odd", [None, "text", 3, ["x"]])
+def test_an_entry_that_is_no_conversation_is_skipped_and_retires_nothing(tmp_path, odd):
+    home, f = tmp_path / "home", tmp_path / "conversations.json"
+    claude_ai.ingest(conversations=[_conv("kept", 9), _conv("other", 2)], dest=home)
+    f.write_text(json.dumps([_conv("kept", 9), odd]))
+    r = claude_ai.ingest(f, dest=home, complete=True)
+    assert (r["skipped"], r["retired"], r["absent"]) == (1, 0, 1)
+    f.write_text(json.dumps(odd))  # a file that holds no list
+    assert claude_ai.read_conversations(f) in ([], [{}])
 
 
 def test_an_older_complete_export_retires_no_chat_newer_than_it(tmp_path):

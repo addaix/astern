@@ -120,6 +120,37 @@ def _parts_in_order(names: list[str]) -> list[str]:
     return sorted((n for n in names if _PART_RE.search(n)), key=number)
 
 
+def _missing_part(names: list[str]) -> str | None:
+    """What the numbers of an export's parts say is missing, or ``None``. They run from 0 (or
+    1) without a gap; that the last ones are missing, no number tells.
+
+    >>> _missing_part(["conversations-000.json", "conversations-002.json"])
+    'part 1'
+    >>> _missing_part(["conversations-003.json"])
+    'part 0'
+    >>> _missing_part(["conversations-000.json", "conversations-001.json", "chat.html"])
+    """
+    parts = (n.rsplit("/", 1)[-1] for n in names if _PART_RE.search(n))
+    numbers = {int(m.group(1)) for n in parts if (m := _NUMBER_RE.search(n))}
+    first = 0 if min(numbers, default=0) != 1 else 1
+    gone = (
+        sorted(set(range(first, max(numbers, default=0) + 1)) - numbers)
+        if numbers
+        else []
+    )
+    return f"part {gone[0]}" if gone else None
+
+
+def _names_in(export: Path) -> list[str]:
+    """The file names an export holds: a ZIP's members, or a folder's files."""
+    if export.is_dir():
+        return [f.name for f in export.iterdir()]
+    if export.suffix.lower() == ".zip":
+        with zipfile.ZipFile(export) as z:
+            return z.namelist()
+    return []
+
+
 def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
@@ -274,7 +305,8 @@ def ingest(
     ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the
     newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds
     every chat of the account, so that one it lacks was deleted and leaves the home
-    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).
+    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``). It is
+    refused when the numbers of the export's parts show that one is missing.
     Returns counts and the home's path.
     """
     if export is None:
@@ -292,6 +324,11 @@ def ingest(
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
+        )
+    if complete and (gone := _missing_part(_names_in(Path(export).expanduser()))):
+        raise ValueError(
+            f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
+            "its conversations: the chats in there would be taken for deleted"
         )
     result = claude_ai.ingest(
         conversations=read_threads(export),

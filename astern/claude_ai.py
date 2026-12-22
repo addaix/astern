@@ -84,7 +84,9 @@ def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
 
 
 def read_conversations(export: str | Path) -> list[dict[str, Any]]:
-    """The conversation list of an export: a ZIP, a folder, or ``conversations.json`` itself."""
+    """The conversation list of an export: a ZIP, a folder, or ``conversations.json`` itself.
+    An entry that is no conversation comes back as ``{}``: one without an id, which
+    :func:`ingest` counts as skipped."""
     p = Path(export).expanduser()
     if p.is_dir():
         p = p / _MEMBER
@@ -100,7 +102,9 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
         data = json.loads(p.read_text(encoding="utf-8"))
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
-    return data
+    return (
+        [c if isinstance(c, dict) else {} for c in data] if isinstance(data, list) else []
+    )
 
 
 def _message_text(msg: dict[str, Any]) -> str:
