@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T03:55:02Z",
+  "built_at": "2026-12-22T05:28:46Z",
   "package": {
     "name": "astern",
     "version": "0.0.73",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "992d2424d5025f71c20525018c286ffce6697078",
-    "short_commit": "992d242",
+    "commit": "016d680577db3395e0f5e16395fb72077549fdd3",
+    "short_commit": "016d680",
     "branch": "main",
-    "tags": [
-      "0.0.73"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/992d2424d5025f71c20525018c286ffce6697078",
+    "commit_url": "https://github.com/addaix/astern/commit/016d680577db3395e0f5e16395fb72077549fdd3",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "fe6f29ca578a6a6bbe0088d4bd65a383036c53ed",
+    "sha": "016d680577db3395e0f5e16395fb72077549fdd3",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50966787489",
-    "run_url": "https://github.com/addaix/astern/actions/runs/50966787489",
+    "run_id": "50981045613",
+    "run_url": "https://github.com/addaix/astern/actions/runs/50981045613",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,7 +56,7 @@
   },
   "site": {
     "modules_documented": 31,
-    "objects_documented": 302
+    "objects_documented": 303
   },
   "pypi": {
     "checked": true,
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 992d2424d5025f71c20525018c286ffce6697078\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 016d680577db3395e0f5e16395fb72077549fdd3\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -60,6 +60,7 @@ Three decisions:
 | [`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
 | [`EXACT_SLOPE_TOLERANCE`](#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
 | [`SAME_SIZE_FRACTION`](#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
+| [`FAR_CLUSTER_FRACTION`](#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
 | [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
@@ -74,6 +75,12 @@ Three decisions:
 
 How far the whole slope may sit from the rest’s when the rest fit exactly (no
 standard error to judge by), as a fraction of the rest’s slope.
+
+### astern.estimate.FAR_CLUSTER_FRACTION *= 0.03*
+
+… and so do the sizes at one end of the range when they span less than this fraction
+of the gap to the next size: a far cluster is one far place however its sizes fall into
+groups. Evenly spread sizes never do (the gap there is no wider than the span).
 
 ### astern.estimate.FIXED_CACHE_TOKENS *= 2000*
 

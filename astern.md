@@ -1,4 +1,4 @@
-> built 2026-12-22 03:55 UTC from 992d242 (main) · astern 0.0.73. Details: build_info.json
+> built 2026-12-22 05:28 UTC from 016d680 (main) · astern 0.0.73. Details: build_info.json
 
 # index.html.md
 
@@ -931,6 +931,7 @@ Three decisions:
 | [`MAX_LEVERAGE`](_autosummary/astern.estimate.html.md#astern.estimate.MAX_LEVERAGE)             |                                                                                                                                                                                                                              |
 | [`EXACT_SLOPE_TOLERANCE`](_autosummary/astern.estimate.html.md#astern.estimate.EXACT_SLOPE_TOLERANCE)    | How far the whole slope may sit from the rest's when the rest fit exactly (no standard error to judge by), as a fraction of the rest's slope.                                                                                |
 | [`SAME_SIZE_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](_autosummary/astern.estimate.html.md#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
+| [`FAR_CLUSTER_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
 | [`FIXED_CACHE_TOKENS`](_autosummary/astern.estimate.html.md#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
@@ -945,6 +946,12 @@ Three decisions:
 
 How far the whole slope may sit from the rest’s when the rest fit exactly (no
 standard error to judge by), as a fraction of the rest’s slope.
+
+### astern.estimate.FAR_CLUSTER_FRACTION *= 0.03*
+
+… and so do the sizes at one end of the range when they span less than this fraction
+of the gap to the next size: a far cluster is one far place however its sizes fall into
+groups. Evenly spread sizes never do (the gap there is no wider than the span).
 
 ### astern.estimate.FIXED_CACHE_TOKENS *= 2000*
 
@@ -5007,7 +5014,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 03:55 UTC** from commit 992d242 on branch main, for **astern 0.0.73** (from pyproject.toml).
+This documentation was built on **2026-12-22 05:28 UTC** from commit 016d680 on branch main, for **astern 0.0.73** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5016,9 +5023,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 992d2424d5025f71c20525018c286ffce6697078 |
+| Commit              | 016d680577db3395e0f5e16395fb72077549fdd3 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.73                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/astern         |
 
@@ -5027,9 +5034,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50966787489                                                                   |
+| Run          | 50981045613                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fe6f29ca578a6a6bbe0088d4bd65a383036c53ed (in the history of the built commit) |
+| Event commit | 016d680577db3395e0f5e16395fb72077549fdd3 (in the history of the built commit) |
 
 ## Tools
 
@@ -5060,7 +5067,7 @@ Latest release: 0.0.73, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 992d2424d5025f71c20525018c286ffce6697078
+git checkout 016d680577db3395e0f5e16395fb72077549fdd3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

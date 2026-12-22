@@ -218,7 +218,10 @@ explanation instead of a shrug, and a prediction says in its own output
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.SAME_SIZE_FRACTION" title="astern.estimate.SAME_SIZE_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAME_SIZE_FRACTION</span></code></a></p></td>
 <td><p>View sizes closer than this fraction of the whole range of sizes lever as one size (<a class="reference internal" href="#astern.estimate.MAX_LEVERAGE" title="astern.estimate.MAX_LEVERAGE"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LEVERAGE</span></code></a>): two far views a few chars apart are one far place, not two.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
 <td><p>A <em>non-zero</em> cache read does not mean a retry.</p></td>
 </tr>
 </tbody>
@@ -245,6 +248,13 @@ explanation instead of a shrug, and a prediction says in its own output
 <span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">EXACT_SLOPE_TOLERANCE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.1</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.EXACT_SLOPE_TOLERANCE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.EXACT_SLOPE_TOLERANCE'">¶</a></dt>
 <dd><p>How far the whole slope may sit from the rest’s when the rest fit exactly (no
 standard error to judge by), as a fraction of the rest’s slope.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.estimate.FAR_CLUSTER_FRACTION">
+<span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">FAR_CLUSTER_FRACTION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.03</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.FAR_CLUSTER_FRACTION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.FAR_CLUSTER_FRACTION'">¶</a></dt>
+<dd><p>… and so do the sizes at one end of the range when they span less than this fraction
+of the gap to the next size: a far cluster is one far place however its sizes fall into
+groups. Evenly spread sizes never do (the gap there is no wider than the span).</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.FIXED_CACHE_TOKENS">
@@ -399,6 +409,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#astern.estimate.EXACT_SLOPE_TOLERANCE'" class="reference internal" href="#astern.estimate.EXACT_SLOPE_TOLERANCE"><code class="docutils literal notranslate"><span class="pre">EXACT_SLOPE_TOLERANCE</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.estimate.FAR_CLUSTER_FRACTION'" class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION"><code class="docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.FIXED_CACHE_TOKENS'" class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS"><code class="docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.MAX_LEVERAGE'" class="reference internal" href="#astern.estimate.MAX_LEVERAGE"><code class="docutils literal notranslate"><span class="pre">MAX_LEVERAGE</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.MIN_POINTS_FOR_OLS'" class="reference internal" href="#astern.estimate.MIN_POINTS_FOR_OLS"><code class="docutils literal notranslate"><span class="pre">MIN_POINTS_FOR_OLS</span></code></a></li>
