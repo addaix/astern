@@ -649,10 +649,23 @@ def test_a_nested_call_is_joined_in_the_fork_when_its_parent_is_not_in_the_store
     assert row["digger"]["with_transcript"] == 1
 
 
-def test_without_a_named_parent_the_order_of_the_store_changes_nothing():
-    store, found = _nested_call_store(holders=["pp", "fork"], parent=None)
+@pytest.mark.parametrize("fork", ["fork", "zfork"])
+@pytest.mark.parametrize("parent", [None, "elsewhere"])
+def test_without_a_named_parent_the_call_is_joined_where_its_note_is(fork, parent):
+    store, found = _nested_call_store(holders=["pp", fork], parent=parent)
     there, back = dict(found.items()), dict(reversed(found.items()))
-    assert aggregate("use", there, store=store) == aggregate("use", back, store=store)
+    report = aggregate("use", there, store=store)
+    assert report == aggregate("use", back, store=store)
+    assert {r["type"]: r["runs"] for r in report["agents"]}["digger"] == 1
+
+
+@pytest.mark.parametrize("change", [{"tool_use_id": "other"}, {"agent_id": "other"}])
+def test_a_parent_that_does_not_hold_the_call_leaves_it_to_the_fork(change):
+    store, found = _nested_call_store(holders=["pp", "fork"])
+    found["agent-pp"][0]["evidence"]["spawns"][0].update(change)
+    store.turns["agent-nest1"] = [{"usage": {"input_tokens": 500, "output_tokens": 40}}]
+    rows = aggregate("use", found, store=store)["agents"]
+    assert {r["type"]: r["with_transcript"] for r in rows}["digger"] == 1
 
 
 @pytest.mark.parametrize("stored", ["zz", [1], 3])

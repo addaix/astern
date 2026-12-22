@@ -405,7 +405,8 @@ def _median(xs: list[float]) -> float | None:
 def _spawned(store: Store) -> dict[tuple[str, str], tuple[str, str, str]]:
     """``{(top-level session, tool-use id): (agent id, agent type, parent agent id)}``, from
     what each stored subagent's meta file says spawned it
-    (:func:`astern.sources.spawned_by`); a direct subagent's parent is ``""``. It holds where
+    (:func:`astern.sources.spawned_by`); the parent is ``""`` where the file names none, as
+    a direct subagent's does. It holds where
     the spawning transcript never names the agent; without the file, that is all there is.
     A call that several subagents claim is nobody's (a direct subagent goes before a
     workflow's), so the join never depends on the order of the store."""
@@ -443,6 +444,44 @@ def _top_level(store: Store, sid: str) -> tuple[bool, str]:
     return (meta.get("kind", "session") == "session" and not parent), (parent or sid)
 
 
+def _call_homes(
+    uses: list[tuple[str, bool, str, dict[str, Any]]],
+    spawned: dict[tuple[str, str], tuple[str, str, str]],
+    store: Store,
+) -> dict[tuple[str, str], str]:
+    """``{(top-level session, tool-use id): session id}``: the one transcript of *uses* in
+    which each call of *spawned* is joined to its agent, of those that hold the call and name
+    no agent for it. That is the parent the meta file names; else the top-level session; else
+    one with a note about the agent (a fork that repeats the call has none, so the run's
+    figures would be lost there); else the first by id, never by the order of the store."""
+
+    def has_note(sid: str, agent_id: str) -> bool:
+        results = (store.sessions.get(sid) or {}).get("agent_results") or []
+        return any(
+            r.get("source") == "notification" and r.get("agent_id") == agent_id
+            for r in results
+        )
+
+    holders: dict[tuple[str, str], dict[str, bool]] = {}
+    for sid, is_top, root, f in uses:
+        for sp in (f.get("evidence") or {}).get("spawns") or []:
+            key = (root, sp.get("tool_use_id"))
+            if key in spawned and not sp.get("agent_id"):
+                holders.setdefault(key, {})[sid] = is_top
+    homes = {}
+    for key, tops in holders.items():
+        agent_id, _, parent = spawned[key]
+        named = SUBAGENT_KEY.format(agent_id=parent)
+        homes[key] = min(
+            tops,
+            key=lambda sid: (
+                *(sid != named, not tops[sid], not has_note(sid, agent_id)),
+                sid,
+            ),
+        )
+    return homes
+
+
 def _use_report(
     fbs: dict[str, Any], store: Store, top: int
 ) -> tuple[dict[str, Any], str]:
@@ -468,19 +507,14 @@ def _use_report(
                 by_id.setdefault(r["agent_id"], []).append(r)
     spawned = _spawned(store)
     # Per family, the agents already joined to a call. A fork's transcript may repeat the
-    # calls of its parent's, so the top-level transcript goes first, an agent is counted once,
-    # and in its parent's transcript where that one holds the call: only there is the note
-    # with the run's figures.
+    # calls of its parent's, so the top-level transcript goes first and an agent is counted
+    # once, in the one transcript that _call_homes picks.
     taken: dict[str, set[str]] = {}
     for _, _, root, f in uses:
         for sp in (f.get("evidence") or {}).get("spawns") or []:
             if sp.get("agent_id"):
                 taken.setdefault(root, set()).add(sp["agent_id"])
-    holds = {
-        (sid, sp.get("tool_use_id"))
-        for sid, _, _, f in uses
-        for sp in (f.get("evidence") or {}).get("spawns") or []
-    }
+    homes = _call_homes(uses, spawned, store)
     uses.sort(key=lambda u: (not u[1], u[0]))  # never the order of the store
     spawns_of: dict[str, list[dict[str, Any]]] = {}
     own_of: dict[str, int] = {}
@@ -508,14 +542,13 @@ def _use_report(
         for sp in ev.get("spawns") or []:
             sp = {**sp}
             call = sp.get("tool_use_id")
-            meta_id, meta_type, by = spawned.get((root, call), ("", "", ""))
-            parent = SUBAGENT_KEY.format(agent_id=by) if by else sid
+            meta_id, meta_type, _ = spawned.get((root, call), ("", "", ""))
             known = sp.get("agent_id")  # what the transcript says goes first
             if meta_id and (not known or known == meta_id):
                 if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
                     sp["type"] = meta_type  # a repeated call's too
-                in_parent = sid == parent or (parent, call) not in holds
-                if not known and meta_id not in joined and in_parent:
+                at_home = homes.get((root, call)) == sid
+                if not known and meta_id not in joined and at_home:
                     sp["agent_id"] = meta_id
                     joined.add(meta_id)
                     # the notes that named only the agent: nothing joined them so far
