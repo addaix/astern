@@ -273,12 +273,18 @@ def iter_entries(export: str | Path) -> Iterator[dict[str, Any]]:
 
 
 def _when(entry: dict[str, Any]) -> datetime | None:
-    """The entry's time in UTC (a time without a zone is read as UTC).
+    """The entry's time in UTC."""
+    return parse_time(entry.get("time"))
 
-    >>> _when({"time": "2026-11-01T11:00:00.5+01:00"}) == _when({"time": "2026-11-01T10:00:00.500Z"})
+
+def parse_time(value: Any) -> datetime | None:
+    """An ISO 8601 time, with any number of decimals, in UTC (one without a zone is read as
+    UTC); ``None`` when it is not one.
+
+    >>> parse_time("2026-11-01T11:00:00.5+01:00") == parse_time("2026-11-01T10:00:00.500Z")
     True
     """
-    raw = str(entry.get("time") or "").strip().replace("Z", "+00:00")
+    raw = str(value or "").strip().replace("Z", "+00:00")
     raw = re.sub(r"\.(\d+)", lambda m: "." + (m.group(1) + "000000")[:6], raw)
     try:
         when = datetime.fromisoformat(raw)
@@ -381,6 +387,11 @@ def sessions(
     if group:
         out.append(_session(group))
     return out
+
+
+def read_sessions(export: str | Path, **options: Any) -> list[dict[str, Any]]:
+    """The :func:`sessions` of an export's entries (:func:`iter_entries`)."""
+    return sessions(iter_entries(export), **options)
 
 
 def _stamp(conv: dict[str, Any]) -> str:
@@ -513,8 +524,8 @@ def ingest(
                 f"no Google Takeout ZIP with Gemini activity ({_ACTIVITY_FILE}) in {folder}"
             )
         export = found[0]
-    grouped = sessions(
-        iter_entries(export), gap_minutes=gap_minutes, prompt_prefixes=prompt_prefixes
+    grouped = read_sessions(
+        export, gap_minutes=gap_minutes, prompt_prefixes=prompt_prefixes
     )
     home = Path(dest).expanduser() if dest else default_dest()
     when = export_time(export)

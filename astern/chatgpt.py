@@ -246,6 +246,11 @@ def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def read_threads(export: str | Path) -> Iterator[dict[str, Any]]:
+    """Every conversation of an export, as :func:`to_claude_ai_shape` gives it."""
+    return map(to_claude_ai_shape, iter_conversations(export))
+
+
 def ingest(
     export: str | Path | None = None,
     *,
@@ -277,9 +282,8 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    conversations = (to_claude_ai_shape(c) for c in iter_conversations(export))
     result = claude_ai.ingest(
-        conversations=conversations,
+        conversations=read_threads(export),
         dest=dest or default_dest(),
         href=HREF,
         meta_type=META_TYPE,

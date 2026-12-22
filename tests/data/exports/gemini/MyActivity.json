@@ -1,0 +1,49 @@
+[
+ {
+  "header": "Gemini Apps",
+  "title": "Prompted Et à Paris ?",
+  "time": "2026-11-01T12:00:00.5Z",
+  "products": [
+   "Gemini Apps"
+  ],
+  "safeHtmlItem": [
+   {
+    "html": "<p>Un bistrot.</p>"
+   }
+  ]
+ },
+ {
+  "header": "Gemini Apps",
+  "title": "Gave feedback: Good response",
+  "time": "2026-11-01T10:06:00.000Z",
+  "products": [
+   "Gemini Apps"
+  ]
+ },
+ {
+  "header": "Gemini Apps",
+  "title": "Prompted And for lunch?",
+  "time": "2026-11-01T10:05:00.000Z",
+  "products": [
+   "Gemini Apps"
+  ],
+  "safeHtmlItem": [
+   {
+    "html": "<p>A market.</p>"
+   }
+  ]
+ },
+ {
+  "header": "Gemini Apps",
+  "title": "Prompted Where to eat in Lyon?",
+  "time": "2026-11-01T10:00:00.000Z",
+  "products": [
+   "Gemini Apps"
+  ],
+  "safeHtmlItem": [
+   {
+    "html": "<p>Try a <b>bouchon</b>.</p>"
+   }
+  ]
+ }
+]

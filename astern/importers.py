@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,9 @@ class Importer:
     #: ``ingest`` takes ``complete``: an export can hold every chat there is (a Google Takeout
     #: holds a span of time, and :mod:`astern.gemini` retires what it replaces by itself)
     can_be_complete: bool = False
+    #: The conversations of one export, in the shape :mod:`astern.claude_ai` writes from
+    #: (:func:`astern.conversations.iter_conversations` makes plain records of them)
+    read: Callable[..., Iterable[dict[str, Any]]] | None = None
 
 
 def _zip_names(p: Path) -> list[str]:
@@ -130,12 +133,13 @@ def _is_claude_ai(p: Path) -> bool:
 IMPORTERS: Sequence[Importer] = (
     Importer("claude-ai", claude_ai.HOME_NAME, _is_claude_ai, claude_ai.find_exports,
              claude_ai.ingest, "claude.ai: Settings → Privacy → Export data",
-             can_be_complete=True),
+             can_be_complete=True, read=claude_ai.read_conversations),
     Importer("chatgpt", chatgpt.HOME_NAME, _is_chatgpt, chatgpt.find_exports,
              chatgpt.ingest, "ChatGPT: Settings → Data controls → Export data",
-             can_be_complete=True),
+             can_be_complete=True, read=chatgpt.read_threads),
     Importer("gemini", gemini.HOME_NAME, _is_gemini, gemini.find_exports,
-             gemini.ingest, "Gemini: Google Takeout → My Activity → Gemini Apps"),
+             gemini.ingest, "Gemini: Google Takeout → My Activity → Gemini Apps",
+             read=gemini.read_sessions),
 )  # fmt: skip
 
 

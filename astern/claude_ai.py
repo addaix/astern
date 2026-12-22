@@ -113,6 +113,18 @@ def _message_text(msg: dict[str, Any]) -> str:
     return "\n\n".join(p for p in parts if p.strip())
 
 
+def iter_messages(
+    conv: dict[str, Any],
+) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    """``(who, text, message)`` of each message of *conv* that says something, in order;
+    ``who`` is ``user`` or ``assistant``."""
+    for msg in conv.get("chat_messages") or conv.get("messages") or []:
+        text = _message_text(msg)
+        if text.strip():
+            human = msg.get("sender", msg.get("role")) in ("human", "user")
+            yield "user" if human else "assistant", text, msg
+
+
 def conversation_records(
     conv: dict[str, Any], *, href: str = HREF, meta_type: str = "claude-ai-meta"
 ) -> Iterator[dict[str, Any]]:
@@ -132,18 +144,14 @@ def conversation_records(
     }
     if conv.get("name"):
         yield {"type": "ai-title", "sessionId": sid, "aiTitle": conv["name"]}
-    for msg in conv.get("chat_messages") or conv.get("messages") or []:
-        text = _message_text(msg)
-        if not text.strip():
-            continue
-        human = msg.get("sender", msg.get("role")) in ("human", "user")
+    for who, text, msg in iter_messages(conv):
         base = {
             "uuid": msg.get("uuid") or "",
             "sessionId": sid,
             "cwd": "",
             "timestamp": msg.get("created_at") or conv.get("created_at") or "",
         }
-        if human:
+        if who == "user":
             yield {**base, "type": "user", "message": {"role": "user", "content": text}}
         else:
             yield {
