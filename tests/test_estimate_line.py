@@ -240,6 +240,12 @@ def test_re_runs_of_a_near_view_are_one_witness():
     assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
 
 
+@pytest.mark.parametrize("near", [[3000.0, 5000.0, 8000.0], [3000.0, 3000.0, 6000.0, 9000.0]])
+def test_near_views_that_fit_exactly_do_not_refuse_rounded_far_ones(near):
+    xs = [*near, *FAR]
+    assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
+
+
 def test_near_views_with_no_line_of_their_own_contradict_nothing():
     xs = [3000.0, 9000.0] + FAR
     assert _line(xs, _costs(xs)) is not None

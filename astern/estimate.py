@@ -90,6 +90,9 @@ MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
 EXACT_SLOPE_TOLERANCE = 0.1
+#: A line that misses its points by less than this many tokens fits them exactly: costs are
+#: whole tokens, and a fit leaves a rounding residue.
+WHOLE_TOKEN = 0.5
 #: View sizes closer than this fraction of the whole range of sizes lever as one size
 #: (:data:`MAX_LEVERAGE`): two far views a few chars apart are one far place, not two.
 SAME_SIZE_FRACTION = 0.01
@@ -200,8 +203,9 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
         se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
         df = views - 2
         crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
-        allowed = crit * se_rest if se_rest > 0 else EXACT_SLOPE_TOLERANCE * abs(b_rest)
-        return abs(b_all - b_rest) <= allowed
+        exact = alone["resid_std"] < WHOLE_TOKEN  # nothing but rounding to judge by
+        allowed = EXACT_SLOPE_TOLERANCE * abs(b_rest) if exact else 0.0
+        return abs(b_all - b_rest) <= max(allowed, crit * se_rest)
 
     def size(place: set[float]) -> int:
         return sum(x in place for x in xs)
