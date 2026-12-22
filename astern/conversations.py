@@ -8,9 +8,12 @@ Nothing is stored.
 - claude.ai and ChatGPT: one record per conversation, on the branch the user ended on
   (:mod:`astern.claude_ai`, :mod:`astern.chatgpt`).
 - Gemini: Google Takeout has no conversations, so turns are grouped into sessions by time
-  (:mod:`astern.gemini`); ``gap_minutes=0`` gives one record per prompt, and
-  ``prompt_prefixes`` names the title prefixes of the account's language.
-- A conversation that comes twice (the same id in two parts) is given once.
+  (:mod:`astern.gemini`); ``gap_minutes=0`` gives one record per prompt (two sent at the
+  very same time stay together), and ``prompt_prefixes`` names the title prefixes of the account's language.
+- A conversation that comes twice (the same id in two parts) is given once, as it first
+  comes. A record that says nothing at all is left out.
+- ChatGPT's numbered parts are read one at a time; the other two exports are one file each,
+  read whole.
 
 A copy of this parsing that must live elsewhere (a stdlib-only script vendored into a
 skill, say) can be checked against it on the exports and the expected records in
@@ -29,7 +32,7 @@ skill, say) can be checked against it on the exports and the expected records in
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -48,7 +51,7 @@ class Conversation:
     source: str
     #: the conversation's id in its export; ``""`` when it has none
     id: str
-    #: when it started, with its time zone; ``None`` when the export does not say
+    #: when it started, in UTC; ``None`` when the export does not say
     created: datetime | None
     title: str
     #: what the user wrote, one text per message, oldest first
@@ -77,7 +80,8 @@ def iter_conversations(
 
     ``source`` names the importer; without it, the one that recognises the export.
     ``options`` go to that importer's reader (:attr:`astern.importers.Importer.read`):
-    ``gap_minutes`` and ``prompt_prefixes`` for Gemini.
+    ``gap_minutes`` and ``prompt_prefixes`` for Gemini. An unknown ``source`` or a path no
+    importer recognises raises here, not at the first conversation.
     """
     imp = (
         importer_for(source, importers=importers)
@@ -86,12 +90,20 @@ def iter_conversations(
     )
     if imp.read is None:
         raise ValueError(f"importer {imp.name!r} has no reader of conversations")
+    return _each_once(imp.read(export, **options), source=imp.name)
+
+
+def _each_once(
+    conversations: Iterable[dict[str, Any]], *, source: str
+) -> Iterator[Conversation]:
     seen: set[str] = set()
-    for conv in imp.read(export, **options):
+    for conv in conversations:
         if not isinstance(conv, dict):
             continue
-        plain = _plain(conv, source=imp.name)
+        plain = _plain(conv, source=source)
         if plain.id and plain.id in seen:
+            continue
+        if not (plain.id or plain.created or plain.title or plain.user_texts):
             continue
         seen.add(plain.id)
         yield plain

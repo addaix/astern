@@ -100,8 +100,9 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
 
 
 def _message_text(msg: dict[str, Any]) -> str:
-    if (msg.get("text") or "").strip():
-        return msg["text"]
+    text = msg.get("text")
+    if isinstance(text, str) and text.strip():
+        return text
     blocks = msg.get("content")
     if isinstance(blocks, str):
         return blocks
@@ -110,7 +111,7 @@ def _message_text(msg: dict[str, Any]) -> str:
         for b in blocks or []
         if isinstance(b, dict) and b.get("type", "text") == "text"
     ]
-    return "\n\n".join(p for p in parts if p.strip())
+    return "\n\n".join(p for p in parts if isinstance(p, str) and p.strip())
 
 
 def iter_messages(
@@ -119,6 +120,8 @@ def iter_messages(
     """``(who, text, message)`` of each message of *conv* that says something, in order;
     ``who`` is ``user`` or ``assistant``."""
     for msg in conv.get("chat_messages") or conv.get("messages") or []:
+        if not isinstance(msg, dict):
+            continue
         text = _message_text(msg)
         if text.strip():
             human = msg.get("sender", msg.get("role")) in ("human", "user")

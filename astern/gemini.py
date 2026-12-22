@@ -366,7 +366,9 @@ def sessions(
         raise ValueError(
             f"gap_minutes is a number of minutes, 0 or more, not {gap_minutes!r}"
         )
-    prefixes = tuple(prompt_prefixes)
+    prefixes = (
+        (prompt_prefixes,) if isinstance(prompt_prefixes, str) else tuple(prompt_prefixes)
+    )
     turns = []
     for e in entries:
         when, prompt = _when(e), _prompt(e, prefixes)

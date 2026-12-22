@@ -59,6 +59,7 @@ def test_gemini_prefixes_are_an_option(tmp_path):
     assert list(iter_conversations(export)) == []
     (c,) = iter_conversations(export, prompt_prefixes=["Pregunta: "])
     assert c.user_texts == ("Hola",)
+    assert [c] == list(iter_conversations(export, prompt_prefixes="Pregunta: "))
 
 
 def test_a_chat_with_no_id_is_kept_and_what_is_no_chat_is_not(tmp_path):
@@ -66,9 +67,29 @@ def test_a_chat_with_no_id_is_kept_and_what_is_no_chat_is_not(tmp_path):
     (tmp_path / "conversations.json").write_text(json.dumps([chat, None, "x", chat]))
     found = list(iter_conversations(tmp_path, source="claude-ai"))
     assert [(c.id, c.created, c.user_texts) for c in found] == [("", None, ("hi",))] * 2
+    (tmp_path / "conversations.json").write_text(json.dumps([None, "x", 3]))
+    assert list(iter_conversations(tmp_path, source="chatgpt")) == []
+
+
+def test_a_malformed_message_does_not_lose_the_chats_after_it(tmp_path):
+    odd = [None, "x", {"sender": "human", "text": 3}]
+    odd += [{"sender": "human", "content": [{"type": "text", "text": None}]}]
+    good = {"sender": "human", "text": "hi"}
+    chats = [{"uuid": "a", "chat_messages": [*odd, good]}]
+    chats += [{"uuid": "b", "chat_messages": [good]}]
+    (tmp_path / "conversations.json").write_text(json.dumps(chats))
+    found = list(iter_conversations(tmp_path))
+    assert [(c.id, c.user_texts) for c in found] == [("a", ("hi",)), ("b", ("hi",))]
+
+
+def test_a_wrong_source_or_path_is_refused_at_the_call(tmp_path):
+    with pytest.raises(KeyError, match="no importer"):
+        iter_conversations(EXPORTS / "chatgpt", source="nope")
+    with pytest.raises(ValueError, match="not an export"):
+        iter_conversations(tmp_path)
 
 
 def test_an_importer_without_a_reader_says_so():
     bare = [dataclasses.replace(i, read=None) for i in IMPORTERS]
     with pytest.raises(ValueError, match="no reader"):
-        list(iter_conversations(EXPORTS / "chatgpt", importers=bare))
+        iter_conversations(EXPORTS / "chatgpt", importers=bare)
