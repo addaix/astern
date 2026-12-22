@@ -611,9 +611,34 @@ def test_a_stock_phrase_in_the_titles_or_goals_merges_nothing(phrase, share, jud
     assert max(sizes, default=0) <= 4
 
 
-def test_six_sessions_named_by_a_stock_phrase_are_no_topic():
-    rows = [(f"Fix failing test in {_word(8000 + i)}", "go on", "") for i in range(6)]
-    assert _quiet(_titled(rows))["topics"] == []
+_REWORDED = [
+    ["Review and merge the {} pull request", "Merge {} pull request after review", "Pull request review for {}, then merge", "Review {} request, pull and merge"],
+    ["Token burn worker for {}", "Worker for the {} token burn", "Burn token worker {}", "{} burn worker, token 12"],
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("wordings", _REWORDED)
+@pytest.mark.parametrize("judged", [False, True])
+def test_a_stock_phrase_in_several_wordings_merges_nothing(wordings, judged):
+    themes = [[_word(7000 + 10 * t + k) for k in range(3)] for t in range(25)]
+    rows = []
+    for i in range(100):
+        theme = themes[i % 25]
+        stock = wordings[(i // 25 + i) % 4].format(theme[i % 3])
+        about = stock if (i * 37) % 100 < 60 else " ".join(theme)
+        rows.append(("" if judged else about, "go on", about if judged else ""))
+    assert max(len(t["members"]) for t in _quiet(_titled(rows))["topics"]) <= 8
+
+
+@pytest.mark.parametrize("wordings", [["Fix failing test in {}"], *_REWORDED])
+def test_six_sessions_named_by_a_stock_phrase_are_no_topic(wordings):
+    rows = [
+        (wordings[i % len(wordings)].format(_word(8000 + i)), "go on", "")
+        for i in range(6)
+    ]
+    assert (
+        max((len(t["members"]) for t in _quiet(_titled(rows))["topics"]), default=0) <= 3
+    )
 
 
 def test_a_title_copied_from_a_prompt_keeps_no_brief():

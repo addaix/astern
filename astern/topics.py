@@ -17,10 +17,13 @@ title and first prompts.
   several wordings. Where they stand tells them apart: a brief is in the prompts, a subject
   is in the title the session was given or the goal a judge read. So a common term is kept
   when it is in one of those in :data:`SUBJECT_SHARE` of the sessions that have it, unless
-  it nearly always stands beside the same word there (:data:`TEMPLATE_SHARE`): that is a
+  it nearly always comes with the same word there (:data:`TEMPLATE_SHARE` beside it,
+  :data:`TOGETHER_SHARE` anywhere): that is a
   stock phrase ("Fix the failing test in ..."). A theme of sessions with neither, or one
-  always named by the same phrase, can still come out in pieces; and only English small
-  words are left out, so those of another language count as terms.
+  always named by the same phrase, can still come out in pieces. Two limits the other way:
+  a few work words in ever new combinations ("X: fix test", "X: review fix") can group
+  sessions that say little else, and only English small words are left out, so those of
+  another language count as terms.
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
@@ -70,7 +73,7 @@ import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
-from itertools import pairwise
+from itertools import combinations, pairwise
 from typing import Any
 
 from astern import corrections as _c
@@ -91,6 +94,9 @@ SUBJECT_SHARE = 0.5
 #: ... unless one and the same word stands next to it in this share of those titles and goals:
 #: then it belongs to a stock phrase.
 TEMPLATE_SHARE = 0.8
+#: ... or unless one and the same other common word is anywhere in this share of them: a stock
+#: phrase in several wordings.
+TOGETHER_SHARE = 0.9
 #: The grouping's version: a new one groups every store again.
 GROUPING = 3
 #: A new group can take a stored topic's id only when it holds at least this share of
@@ -221,16 +227,19 @@ def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]
     df = Counter(w for t in terms for w in set(t))
     subjects = [_c._terms(d["subject"]) for d in docs]
     about = Counter(w for s in subjects for w in set(s))
-    beside = Counter(pair for s in subjects for pair in set(pairwise(s)))
-    template = {
-        w for pair, n in beside.items() for w in pair if n >= TEMPLATE_SHARE * about[w]
-    }
     cut = max(max_df * len(terms), MIN_DF_CUT)
-    kept = {
+    common = {w for w, n in df.items() if n > cut}
+    named = {w for w in common if about[w] >= SUBJECT_SHARE * df[w]}
+    beside = Counter(pair for s in subjects for pair in set(pairwise(s)))
+    along = Counter(p for s in subjects for p in combinations(sorted(named & set(s)), 2))
+    template = {
         w
-        for w, n in df.items()
-        if n <= cut or (about[w] >= SUBJECT_SHARE * n and w not in template)
+        for pairs, share in ((beside, TEMPLATE_SHARE), (along, TOGETHER_SHARE))
+        for pair, n in pairs.items()
+        for w in pair
+        if n >= share * about[w]
     }
+    kept = set(df) - common | named - template
     return [[w for w in t if w in kept] for t in terms]
 
 
