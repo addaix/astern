@@ -41,6 +41,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
@@ -48,6 +49,9 @@ from pathlib import Path
 from typing import Any
 
 from astern.sources import Home
+
+#: A conversation's id is its file's name: no path in it.
+_SAFE_ID_RE = re.compile(r"[\w-]+")
 
 #: The home's directory name under ``<data_dir>/homes/``, and so the ``home`` of every hit.
 HOME_NAME = "claude-ai"
@@ -207,8 +211,8 @@ def _absent_from(newest: float | None) -> Callable[[str, str], bool]:
 
 def _epoch(iso: str | None) -> float | None:
     try:
-        return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).timestamp()
-    except ValueError:
+        return datetime.fromisoformat(str(iso or "").replace("Z", "+00:00")).timestamp()
+    except (ValueError, OverflowError, OSError):
         return None
 
 
@@ -258,8 +262,9 @@ def ingest(
     newest: float | None = None  # when this export's latest conversation changed
     seen: set[str] = set()
     for conv in conversations:
-        if not conv.get("uuid"):
-            skipped += 1
+        uuid = conv.get("uuid") if isinstance(conv, dict) else None
+        if not (isinstance(uuid, str) and _SAFE_ID_RE.fullmatch(uuid)):
+            skipped += 1  # no id, or one that is no file name
             continue
         seen.add(conv["uuid"])
         ts = _epoch(conv.get("updated_at"))
@@ -280,6 +285,7 @@ def ingest(
             )
             + "\n",
             encoding="utf-8",
+            errors="replace",  # a text cut inside an emoji
         )
         if ts is not None:
             os.utime(path, (ts, ts))

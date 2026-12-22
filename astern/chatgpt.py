@@ -77,7 +77,6 @@ _TEXT_TYPES = ("text", "multimodal_text")
 _NUMBER_RE = re.compile(r"-(\d+)\.json$")
 #: web search's citation markers (private-use characters) in the assistant's text
 _CITATION_RE = re.compile("\ue200[^\ue201]*\ue201")
-_SAFE_ID_RE = re.compile(r"^[\w-]+$")
 
 
 def default_dest() -> Path:
@@ -125,7 +124,8 @@ def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
     # one that is no conversation counts as one without an id: skipped, not unseen
-    yield from (c if isinstance(c, dict) else {} for c in data)
+    for c in data if isinstance(data, list) else ():
+        yield c if isinstance(c, dict) else {}
 
 
 def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
@@ -247,7 +247,7 @@ def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
         updated = f"n{len(messages)}-{last}"
     uuid = str(conv.get("id") or conv.get("conversation_id") or "")
     return {
-        "uuid": uuid if _SAFE_ID_RE.match(uuid) else "",  # a file name: no path in it
+        "uuid": uuid if claude_ai._SAFE_ID_RE.fullmatch(uuid) else "",  # a file name: no path in it
         "name": conv.get("title") or "",
         "created_at": created,
         "updated_at": updated,

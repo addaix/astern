@@ -138,3 +138,42 @@ def test_what_is_no_list_is_empty(messages, tmp_path):
     (tmp_path / "conversations.json").write_text(json.dumps(chats))
     found = iter_conversations(tmp_path, source="claude-ai")
     assert [(c.id, c.user_texts) for c in found] == [("a", ()), ("b", ())]
+
+
+def _claude(uuid, **more):
+    message = {"uuid": "m", "sender": "human", "text": "hi"}
+    return {"uuid": uuid, "name": "t", "chat_messages": [message], **more}
+
+
+@pytest.mark.parametrize(
+    ("odd", "written"),
+    [
+        (None, 2),
+        ({"uuid": ["x"]}, 2),
+        (_claude("../../../esc"), 2),
+        (_claude("a/b"), 2),
+        (_claude("bad", updated_at=3), 3),
+        (_claude("bad", updated_at=["x"]), 3),
+        (_claude("bad", name="cut \ud83d", chat_messages=[{"text": "cut \ud83d"}]), 3),
+    ],
+)
+def test_an_import_goes_on_after_a_malformed_conversation(odd, written, tmp_path):
+    from astern import claude_ai
+
+    export = tmp_path / "in" / "conversations.json"
+    export.parent.mkdir()
+    export.write_text(json.dumps([_claude("first"), odd, _claude("after")]))
+    home = tmp_path / "a" / "b" / "home"
+    done = claude_ai.ingest(export, dest=home)
+    assert (done["written"], done["skipped"]) == (written, 3 - written)
+    outside = [p for p in tmp_path.rglob("*.jsonl") if home not in p.parents]
+    assert not outside
+    assert claude_ai.ingest(export, dest=home)["unchanged"] == written
+
+
+@pytest.mark.parametrize("data", [None, 3, {"conversations": None}])
+def test_a_part_that_holds_no_list_does_not_lose_the_parts_after_it(data, tmp_path):
+    (tmp_path / "conversations-000.json").write_text(json.dumps(data))
+    (tmp_path / "conversations-001.json").write_text(json.dumps([_chatgpt("after")]))
+    found = iter_conversations(tmp_path, source="chatgpt")
+    assert [c.id for c in found] == ["after"]
