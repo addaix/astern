@@ -26,9 +26,9 @@ True
 from __future__ import annotations
 
 import statistics
-from functools import lru_cache
 from collections import Counter
 from collections.abc import Callable
+from functools import cache
 from typing import Any
 
 from astern.lenses.use import merge_result
@@ -456,7 +456,7 @@ def _call_homes(
     one with a note about the agent (a fork that repeats the call has none, so the run's
     figures would be lost there); else the first by id, never by the order of the store."""
 
-    @lru_cache(maxsize=None)  # a record is read once, however many calls it holds
+    @cache  # a record is read once, however many calls it holds
     def noted(sid: str) -> frozenset[str]:
         """The agents that notes of *sid* give figures for and name by their id alone."""
         results = (store.sessions.get(sid) or {}).get("agent_results") or []
