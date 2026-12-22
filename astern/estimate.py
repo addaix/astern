@@ -184,7 +184,9 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def leverage(place: set[float]) -> float:
         return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
 
-    lever = max(places + _far_ends(xs), key=leverage)
+    # a far end is set aside, never the bulk of the views the rest stands far from
+    ends = [p for p in _far_ends(xs) if 2 * sum(x in p for x in xs) <= n]
+    lever = max(places + ends, key=leverage)
     if leverage(lever) > MAX_LEVERAGE:
         rest = [(x, y) for x, y in zip(xs, ys) if x not in lever]
         alone = _slope_check([x for x, _ in rest], [y for _, y in rest])

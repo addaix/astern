@@ -190,3 +190,11 @@ def test_retries_are_still_paid_for_by_the_views_they_resend():
 def test_when_every_call_retried_the_fallback_uses_them_all():
     model = fit([_retried(4000, 2200), _retried(4000, 2200)])
     assert predict(model, {"view_chars": 4000})["input_tokens"] == round(2200 * 2.1)
+
+
+def test_a_near_bulk_is_not_set_aside_for_one_far_view():
+    # 30 honest views in 4000-4500 and one at the cap: the bulk spans little of the gap,
+    # but it is what the line is checked against, not what is set aside
+    xs = [4000.0 + 500 * i / 29 for i in range(30)] + [24000.0]
+    wobble = [40.0, -35.0, 20.0, -30.0, 10.0] * 7
+    assert _line(xs, [1100 + 0.27 * x + w for x, w in zip(xs, wobble)]) is not None
