@@ -552,13 +552,45 @@ def _event_key(at: datetime, scope: str, ident: str, level: str) -> str:
     return f"{SECTION}/{stamp}-{scope}-{_key(ident)}-{level}"
 
 
-def _write_event(store: Store, event: dict[str, Any], at: datetime) -> None:
-    key = base = _event_key(at, event["scope"], event["id"], event["level"])
-    n = 1
-    while key in store.events:  # two crossings in one second keep both
-        n += 1
-        key = f"{base}-{n}"
-    store.events[key] = event
+#: How many keys an event tries when its own is blocked (a directory in its place),
+#: before it is named unreadable instead.
+EVENT_WRITE_TRIES = 3
+#: The most suffixes an event looks through for a free key (crossings in one second).
+EVENT_MAX_SUFFIX = 1000
+
+
+def _write_event(store: Store, event: dict[str, Any], at: datetime) -> str | None:
+    """Write ``event`` under its key, or the next free suffix (``-2``, ``-3``: two crossings
+    in one second keep both, and a key a directory blocks is passed over). ``None`` when
+    :data:`EVENT_WRITE_TRIES` keys were blocked or :data:`EVENT_MAX_SUFFIX` were tried;
+    else the key. Any other write error (a full disk, a permission) is raised: the event
+    must not be lost without a word."""
+    base = _event_key(at, event["scope"], event["id"], event["level"])
+    blocked = 0
+    for n in range(1, EVENT_MAX_SUFFIX + 1):
+        key = base if n == 1 else f"{base}-{n}"
+        if key in store.events:
+            continue
+        try:
+            store.events[key] = event
+        except _UNREADABLE:
+            if not _is_dir_on_disk(store, "events", key):
+                raise
+            blocked += 1
+            if blocked >= EVENT_WRITE_TRIES:
+                return None
+            continue
+        return key
+    return None
+
+
+def _is_dir_on_disk(store: Store, kind: str, key: str) -> bool:
+    """Whether a directory sits where the on-disk store keeps ``<kind>/<key>`` (as
+    :func:`_not_files` names them); never for a store of dicts."""
+    root = getattr(store, "root", None)
+    if type(store)._open is not Store._open or root is None:
+        return False
+    return (Path(root) / kind / f"{key}.json").is_dir()
 
 
 def _raw(store: Store, key: str) -> tuple[Any, bool]:
@@ -632,7 +664,10 @@ def check(
     ``events`` written by this call. ``notify(event)`` is called once per new event,
     after it is written; its failure is reported in ``notify_errors`` and does not undo
     the event. ``unreadable`` lists stored entries that are not objects: a session's
-    is left out, a level entry is read as no level and rewritten. ``dry_run`` computes everything and writes nothing.
+    is left out, a level entry is read as no level and rewritten; an event no key can be
+    written under (a directory in its place) is named ``events/<key>``, still returned and
+    notified. ``dry_run`` computes everything and writes nothing (so it cannot tell an event
+    that would be blocked).
     """
     section, given = _read_settings(settings)
     store = mk_store(store)
@@ -657,6 +692,7 @@ def check(
     unreadable: list[str] = [
         *_not_files(store, "sessions"),
         *_not_files(store, "turns"),
+        *_not_files(store, "events", SECTION),  # an event key a directory blocks
         *sorted(blocked),
     ]
     figures = totals(
@@ -674,12 +710,12 @@ def check(
             levels = _levels_for(section, scope, fig.get("project") or "")
             level, why = level_of(fig, levels) if levels else (None, {})
             state_key = f"{SECTION}/{scope}/{_key(ident)}"
+            if level:  # listed even when its level entry is blocked (#121)
+                at_level.append({"scope": scope, "id": ident, "level": level, **why})
             if f"levels/{state_key}" in blocked:
                 continue  # no level can be kept here: an event would repeat every run
             readable = _raw(store, state_key)[1]
             prior = _state(store, state_key, unreadable).get("level")
-            if level:
-                at_level.append({"scope": scope, "id": ident, "level": level, **why})
             if _rank(level) == _rank(prior) and readable:
                 continue  # an unreadable entry falls through and is rewritten
             if _rank(level) > _rank(prior):
@@ -698,8 +734,10 @@ def check(
                     "at": _iso(at),
                 }
                 events.append(event)
-                if not dry_run:
-                    _write_event(store, event, at)
+                if not dry_run and _write_event(store, event, at) is None:
+                    # still notified, and its level kept: named, not raised (#121)
+                    key = _event_key(at, scope, ident, level)
+                    unreadable.append(f"events/{key}")
             if not dry_run:
                 store.levels[state_key] = {"id": ident, "level": level, "since": _iso(at)}
     if notify is not None and not dry_run:

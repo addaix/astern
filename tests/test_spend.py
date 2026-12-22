@@ -599,3 +599,79 @@ def test_a_directory_in_place_of_a_level_that_crosses_is_named_not_fatal(tmp_pat
     assert (
         sp.check(store=st, settings={"prices": {}})["configured"] is False
     )  # clear: no crash
+
+
+def test_a_directory_in_place_of_an_event_file_is_passed_over_or_named(tmp_path):
+    from astern.store import mk_store
+
+    def store_with_a_crossing(root):
+        st = mk_store(root)
+        ts = "2026-09-02T10:00:00Z"
+        st.sessions["a"] = {"project": "p", "started_at": ts, "ended_at": ts}
+        st.turns["a"] = [
+            {"timestamp": ts, "models": ["m"], "usage": {"input_tokens": 1100}}
+        ]
+        return st
+
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    key = sp._event_key(sp._when(NOW), "session", "a", "warn")
+    events_dir = tmp_path / "one" / "events"
+    (events_dir / f"{key}.json").mkdir(parents=True)  # its own key is a directory
+    st = store_with_a_crossing(tmp_path / "one")
+    out = sp.check(store=st, settings=cfg, now=NOW)
+    assert [e["id"] for e in out["events"]] == ["a"]
+    assert out["unreadable"] == [f"events/{key}"]  # the directory is named, every run
+    assert (events_dir / f"{key}-2.json").is_file()  # the next suffix took it
+
+    events_dir = tmp_path / "all" / "events"
+    for suffix in ["", *(f"-{n}" for n in range(2, sp.EVENT_WRITE_TRIES + 1))]:
+        (events_dir / f"{key}{suffix}.json").mkdir(parents=True)
+    st = store_with_a_crossing(tmp_path / "all")
+    out = sp.check(store=st, settings=cfg, now=NOW)  # no crash
+    assert [e["id"] for e in out["events"]] == ["a"]
+    assert f"events/{key}" in out["unreadable"]
+    assert sp.check(store=st, settings=cfg, now=NOW)["events"] == []  # not repeated
+
+
+def test_a_session_whose_level_entry_is_blocked_is_still_listed_at_its_level(tmp_path):
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    st.sessions["a"] = {"project": "p", "started_at": ts, "ended_at": ts}
+    st.turns["a"] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": 1100}}]
+    cfg = {"session": {"warn": {"tokens": 1000}}}
+    sp.check(store=st, settings=cfg, now=NOW)
+    (level,) = (tmp_path / "st" / "levels").rglob("*.json")
+    level.unlink()
+    level.mkdir()
+    out = sp.check(store=st, settings=cfg, now=NOW)
+    assert [(a["scope"], a["id"], a["level"]) for a in out["at_level"]] == [
+        ("session", "a", "warn")
+    ]
+
+
+def test_a_write_error_that_is_not_a_directory_is_raised_not_lost(tmp_path, monkeypatch):
+    import errno
+
+    from astern.store import mk_store
+
+    st = mk_store(tmp_path / "st")
+    ts = "2026-09-02T10:00:00Z"
+    st.sessions["a"] = {"project": "p", "started_at": ts, "ended_at": ts}
+    st.turns["a"] = [{"timestamp": ts, "models": ["m"], "usage": {"input_tokens": 1100}}]
+    events = st.events
+
+    write = type(events).__setitem__
+
+    def full(self, key, value):  # only an event write fails: levels and the rest are fine
+        if key.startswith(f"{sp.SECTION}/2"):
+            raise KeyError(OSError(errno.ENOSPC, "No space left on device"))
+        write(self, key, value)
+
+    monkeypatch.setattr(type(events), "__setitem__", full)
+    with pytest.raises(KeyError, match="No space"):
+        sp.check(store=st, settings={"session": {"warn": {"tokens": 1000}}}, now=NOW)
+    assert (
+        list(st.levels) == []
+    )  # nothing claims the crossing was kept: the next run retries
