@@ -417,9 +417,10 @@ def test_a_quoted_pair_of_tags_is_not_taken_for_the_next_note(text, want):
     assert [(r["agent_id"], r["tool_use_id"], r["tool_uses"]) for r in got] == want
 
 
-def test_many_cut_off_notes_in_one_record_are_read_without_recursion():
+def test_cut_off_notes_in_one_record_run_together_as_documented():
     from astern.turns import _notifications
 
     one = ("<task-notification><task-id>a1234567890abcdef</task-id><result>cut "
            + _FIGS + "</task-notification> ")  # fmt: skip
-    assert len(_notifications(one * 3000)) == 3000
+    # a cut-off note runs into the next (the docstring's limit, #111): one note, no error
+    assert len(_notifications(one * 3000)) == 1
