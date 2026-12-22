@@ -591,6 +591,70 @@ def test_a_call_a_fork_repeats_from_its_parent_is_counted_once(tmp_path):
     assert set(after) == set(before)  # the repeated call has the type the file gives
 
 
+def _nested_call_store(*, holders, parent="pp"):
+    """A store where subagent ``nest1`` was spawned by a call ``tn`` of subagent ``pp``
+    (*parent*, as its meta file says), and each of *holders* holds that call; only ``pp`` has
+    the note with the run's figures. Returns ``(store, findings by session)``."""
+    session, top = _finding()
+    note = (
+        NOTE.replace("bg1", "nest1")
+        .replace("<tool-use-id>t3</tool-use-id>", "")
+        .replace("400", "900")
+    )
+    call = [
+        _user("v1", "go"),
+        _asst("b1", "n1", [_tool("tn", "Agent", {"prompt": "dig", "subagent_type": "digger"})]),
+    ]  # fmt: skip
+    store, found = MemoryStore(), {"s": [top]}
+    store.sessions["s"] = {**session, "kind": "session"}
+    for agent in holders:
+        records = [*call, _user("v2", note)] if agent == "pp" else call
+        meta = {
+            **session_meta(records),
+            "session_id": f"agent-{agent}",
+            "kind": "subagent",
+            "parent_id": "s",
+        }
+        store.sessions[f"agent-{agent}"] = meta
+        found[f"agent-{agent}"] = use(meta, list(iter_turns(records)))
+    spawn = {"tool_use_id": "tn", "agent_type": "digger"}
+    if parent:
+        spawn["parent_agent_id"] = parent
+    store.sessions["agent-nest1"] = {
+        "kind": "subagent",
+        "parent_id": "s",
+        "spawned_by": spawn,
+    }
+    return store, found
+
+
+@pytest.mark.parametrize("fork", ["fork", "zfork"])  # read before and after the parent
+def test_a_nested_call_a_fork_holds_too_is_joined_in_its_parent(fork):
+    """astern#132: only the parent's transcript has the note with the run's figures."""
+    store, found = _nested_call_store(holders=["pp", fork])
+    reports = [
+        aggregate("use", dict(order), store=store)
+        for order in (found.items(), reversed(found.items()))
+    ]
+    assert reports[0] == reports[1]
+    row = {r["type"]: r for r in reports[0]["agents"]}["digger"]
+    assert (row["runs"], row["finished"]) == (1, 1)
+    assert row["median_final_context_tokens"] == 900
+
+
+def test_a_nested_call_is_joined_in_the_fork_when_its_parent_is_not_in_the_store():
+    store, found = _nested_call_store(holders=["fork"])
+    store.turns["agent-nest1"] = [{"usage": {"input_tokens": 500, "output_tokens": 40}}]
+    row = {r["type"]: r for r in aggregate("use", found, store=store)["agents"]}
+    assert row["digger"]["with_transcript"] == 1
+
+
+def test_without_a_named_parent_the_order_of_the_store_changes_nothing():
+    store, found = _nested_call_store(holders=["pp", "fork"], parent=None)
+    there, back = dict(found.items()), dict(reversed(found.items()))
+    assert aggregate("use", there, store=store) == aggregate("use", back, store=store)
+
+
 @pytest.mark.parametrize("stored", ["zz", [1], 3])
 def test_a_stored_spawn_that_is_no_mapping_is_not_carried_over(stored):
     from types import SimpleNamespace
