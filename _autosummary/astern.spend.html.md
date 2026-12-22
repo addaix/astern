@@ -98,7 +98,7 @@ cleared only when the settings hold a `spend` section, so a run that cannot see
 the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), the
 `window`, every session and project currently at a level (`at_level`), and the
 `events` written by this call. `notify(event)` is called once per new event,
-after it is written; its failure is reported in `notify_errors` and does not undo
+as soon as it and its level are written; its failure is reported in `notify_errors` and does not undo
 the event. `unreadable` lists stored entries that are not objects: a session’s
 is left out, a level entry is read as no level and rewritten; an event no key can be
 written under (a directory in its place) is named `events/<key>`, still returned and

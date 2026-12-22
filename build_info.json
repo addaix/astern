@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T00:07:38Z",
+  "built_at": "2026-12-22T00:11:11Z",
   "package": {
     "name": "astern",
-    "version": "0.0.66",
+    "version": "0.0.67",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b2329f6a10490f4e7f1ea8c5417753547176a94f",
-    "short_commit": "b2329f6",
+    "commit": "7f0c0faf2b9dd82ce456742fda822944c96ed359",
+    "short_commit": "7f0c0fa",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/b2329f6a10490f4e7f1ea8c5417753547176a94f",
+    "commit_url": "https://github.com/addaix/astern/commit/7f0c0faf2b9dd82ce456742fda822944c96ed359",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "b2329f6a10490f4e7f1ea8c5417753547176a94f",
+    "sha": "7f0c0faf2b9dd82ce456742fda822944c96ed359",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50931596582",
-    "run_url": "https://github.com/addaix/astern/actions/runs/50931596582",
+    "run_id": "50932151854",
+    "run_url": "https://github.com/addaix/astern/actions/runs/50932151854",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,13 +61,15 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.66",
-    "relation": "same",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout b2329f6a10490f4e7f1ea8c5417753547176a94f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 7f0c0faf2b9dd82ce456742fda822944c96ed359\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.67) is ahead of the latest release on PyPI (0.0.66): these docs describe unreleased code."
+    ]
   }
 }

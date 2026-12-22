@@ -261,7 +261,7 @@ cleared only when the settings hold a <code class="docutils literal notranslate"
 the settings, such as a scheduled one without <code class="docutils literal notranslate"><span class="pre">$ASTERN_SETTINGS</span></code>, leaves them), the
 <code class="docutils literal notranslate"><span class="pre">window</span></code>, every session and project currently at a level (<code class="docutils literal notranslate"><span class="pre">at_level</span></code>), and the
 <code class="docutils literal notranslate"><span class="pre">events</span></code> written by this call. <code class="docutils literal notranslate"><span class="pre">notify(event)</span></code> is called once per new event,
-after it is written; its failure is reported in <code class="docutils literal notranslate"><span class="pre">notify_errors</span></code> and does not undo
+as soon as it and its level are written; its failure is reported in <code class="docutils literal notranslate"><span class="pre">notify_errors</span></code> and does not undo
 the event. <code class="docutils literal notranslate"><span class="pre">unreadable</span></code> lists stored entries that are not objects: a session’s
 is left out, a level entry is read as no level and rewritten; an event no key can be
 written under (a directory in its place) is named <code class="docutils literal notranslate"><span class="pre">events/&lt;key&gt;</span></code>, still returned and
@@ -385,7 +385,7 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=22d3c163"></script>
+<script src="../_static/documentation_options.js?v=86ab457a"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

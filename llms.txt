@@ -38,7 +38,7 @@
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 00:07 UTC from commit b2329f6 on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 00:11 UTC from commit 7f0c0fa on branch main, for astern ...
 
 ## Optional
 

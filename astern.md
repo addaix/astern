@@ -1,4 +1,4 @@
-> built 2026-12-22 00:07 UTC from b2329f6 (main) · astern 0.0.66. Details: build_info.json
+> built 2026-12-22 00:11 UTC from 7f0c0fa (main) · astern 0.0.67. Details: build_info.json
 
 # index.html.md
 
@@ -3574,7 +3574,7 @@ cleared only when the settings hold a `spend` section, so a run that cannot see
 the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), the
 `window`, every session and project currently at a level (`at_level`), and the
 `events` written by this call. `notify(event)` is called once per new event,
-after it is written; its failure is reported in `notify_errors` and does not undo
+as soon as it and its level are written; its failure is reported in `notify_errors` and does not undo
 the event. `unreadable` lists stored entries that are not objects: a session’s
 is left out, a level entry is read as no level and rewritten; an event no key can be
 written under (a directory in its place) is named `events/<key>`, still returned and
@@ -4941,16 +4941,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:07 UTC** from commit b2329f6 on branch main, for **astern 0.0.66** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:11 UTC** from commit 7f0c0fa on branch main, for **astern 0.0.67** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.67) is ahead of the latest release on PyPI (0.0.66): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b2329f6a10490f4e7f1ea8c5417753547176a94f |
+| Commit              | 7f0c0faf2b9dd82ce456742fda822944c96ed359 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4961,9 +4963,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50931596582                                                                   |
+| Run          | 50932151854                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b2329f6a10490f4e7f1ea8c5417753547176a94f (in the history of the built commit) |
+| Event commit | 7f0c0faf2b9dd82ce456742fda822944c96ed359 (in the history of the built commit) |
 
 ## Tools
 
@@ -4988,13 +4990,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.66, the same as the documented version.
+Latest release: 0.0.66, older than the documented version (0.0.67).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout b2329f6a10490f4e7f1ea8c5417753547176a94f
+git checkout 7f0c0faf2b9dd82ce456742fda822944c96ed359
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
