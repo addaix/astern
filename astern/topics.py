@@ -11,11 +11,10 @@ title and first prompts.
   groups join while their sessions are, on average, at least ``threshold`` alike). Single
   linkage chains sessions into one giant group. ``embedder=`` swaps in real embeddings,
   with a threshold on their scale. A topic needs :data:`MIN_MEMBERS` sessions.
-- **A brief is not a topic, a main project is**: terms in more than :data:`MAX_DF` of the
-  sessions are left out (a brief every worker gets, a greeting, work words). Where that
-  leaves a big share of the sessions in fragments although they share a vocabulary of their
-  own, each in its own words, they are grouped again with it: the theme most of the work is
-  about (:func:`_themed_vocabulary`).
+- **A brief is not a topic**: terms in more than :data:`MAX_DF` of the sessions are left out
+  (a brief every worker gets, a greeting, work words). So a theme in more than that share
+  of the sessions loses its shared words too, and can come out in pieces: by its words
+  alone it cannot be told from a brief in several wordings.
 - **Cost**: pairs are scored through an inverted index, so pairs that share no term cost
   nothing. Over :data:`EXACT_UP_TO` sessions, pairs under :data:`PAIR_FLOOR` of
   ``threshold`` count as 0. Time and memory still grow with the square of the sessions
@@ -75,17 +74,10 @@ MIN_MEMBERS = 2
 #: Mean tf-idf cosine at or above which two groups of sessions are one topic.
 DFLT_THRESHOLD = 0.2
 #: A term in more than this share of the sessions is left out of the grouping (a brief
-#: most sessions start from), unless it is a big theme's (:func:`_themed_vocabulary`)...
+#: most sessions start from); a theme bigger than this loses its shared words...
 MAX_DF = 0.4
 #: ... once it is in more sessions than this (a small corpus keeps every term).
 MIN_DF_CUT = 5
-#: How many terms in a row make the same words a repeated text, not a theme's vocabulary.
-RUN = 4
-#: A share this high is nearly all: a term in that many of the sessions that share common
-#: terms is a template's, and common terms in that many of all sessions tell nothing apart.
-NEARLY_ALL = 0.9
-#: Without its common terms a theme is in fragments: less than half of it in groups this big.
-FRAGMENT = 3
 #: The grouping's version: a new one groups every store again.
 GROUPING = 2
 #: A new group can take a stored topic's id only when it holds at least this share of
@@ -202,65 +194,12 @@ def _docs(store: Store, *, since: str | None) -> list[dict[str, Any]]:
     return out
 
 
-def _vocabulary(terms: list[list[str]], *, max_df: float) -> list[list[str]]:
+def _vocabulary(docs: list[dict[str, Any]], *, max_df: float) -> list[list[str]]:
     """Each session's terms, without those too common to tell topics apart."""
+    terms = [_c._terms(d["text"]) for d in docs]
     df = Counter(w for t in terms for w in set(t))
     cut = max(max_df * len(terms), MIN_DF_CUT)
     return [[w for w in t if df[w] <= cut] for t in terms]
-
-
-def _themed_vocabulary(
-    terms: list[list[str]], *, max_df: float
-) -> tuple[list[list[str]], set[int]]:
-    """Each session's terms with the common ones that look like a big theme's kept, and the
-    sessions (by position) that share them; no session when there is no such theme.
-
-    A theme's sessions draw on its vocabulary, each in its own words. A brief says the same
-    in every session: word for word (:data:`RUN` terms in a row), or with blanks filled in
-    (terms in :data:`NEARLY_ALL` of the sessions that have common terms).
-
-    >>> words = "lockfile drift windows resolver wheel".split()
-    >>> theme = [[w for k, w in enumerate(words) if k != i % 5] for i in range(20)]
-    >>> _themed_vocabulary([*theme, *([f"own{i}"] for i in range(10))], max_df=0.4)[1] == set(range(20))
-    True
-    >>> brief = [["you", "worker", f"job{i}", "read", "rules", f"on{i}", "reply"] for i in range(20)]
-    >>> _themed_vocabulary([*brief, *([f"own{i}"] for i in range(10))], max_df=0.4)[1]
-    set()
-    """
-    cut = max(max_df * len(terms), MIN_DF_CUT)
-
-    def runs(t: list[str]) -> list[tuple[str, ...]]:
-        return [tuple(t[i : i + RUN]) for i in range(len(t) - RUN + 1)]
-
-    in_sessions = Counter(r for t in terms for r in set(runs(t)))
-    kept = []
-    for t in terms:
-        said = {
-            i + k
-            for i, r in enumerate(runs(t))
-            if in_sessions[r] > cut
-            for k in range(RUN)
-        }
-        kept.append([w for i, w in enumerate(t) if i not in said])
-
-    def sharing(common: set[str]) -> set[int]:
-        return {i for i, t in enumerate(kept) if len(common & set(t)) > 1}
-
-    df = Counter(w for t in kept for w in set(t))
-    common = {w for w, n in df.items() if n > cut}
-    theme = sharing(common)
-    within = Counter(w for i in theme for w in common & set(kept[i]))
-    own = {w for w in common if cut < within[w] < NEARLY_ALL * len(theme)}
-    theme = sharing(own)
-    if not cut < len(theme) < NEARLY_ALL * len(terms):
-        return kept, set()
-    return [[w for w in t if w in own or w not in common] for t in kept], theme
-
-
-def _in_fragments(theme: set[int], groups: list[list[int]]) -> bool:
-    """Whether *groups* hold less than half of *theme* in pieces of :data:`FRAGMENT` or more."""
-    held = [n for g in groups if (n := len(theme & set(g))) >= FRAGMENT]
-    return 2 * sum(held) < len(theme)
 
 
 def _warn_if_slow(vecs: list[dict[str, float]]) -> None:
@@ -374,7 +313,7 @@ def _match(
     renamed topic without a group takes the free one its sessions are at least half of
     (:data:`NAME_KEPT`): when what it had absorbed splits out again, its name stays. Such a
     topic remembers the sessions it had (``anchor``): a group is matched against them too, so
-    the name returns to them when they are together again.
+    the name returns to them when they are together again, unless a name in use is on them.
 
     >>> _match([['a', 'b', 'c', 'x'], ['y']], {'t1': {'members': ['a', 'b', 'c']}, 't2': {'members': ['x']}})
     {0: 't1'}
@@ -386,9 +325,18 @@ def _match(
     candidates = []
     for n, sids in enumerate(groups):
         group = set(sids)
+        taken = {  # a name in use keeps its group from a name that would return to it
+            k
+            for sid in group
+            for k in holders.get(sid, ())
+            if stored[k].get("name")
+            and stored[k].get("active", True)
+            and _kept(group, stored[k].get("members") or ()) >= MATCH_KEPT
+        }
         for k in sorted({k for sid in group for k in holders.get(sid, ())}):
             dropped = not stored[k].get("active", True)
-            for held in (stored[k].get("members"), stored[k].get("anchor")):
+            anchor = None if taken - {k} else stored[k].get("anchor")
+            for held in (stored[k].get("members"), anchor):
                 if _kept(group, held or ()) >= MATCH_KEPT:
                     shared = len(group & set(held))
                     closest = -shared / len(group | set(held))
@@ -552,17 +500,11 @@ def refresh_topics(
     def grouped(pairs: Iterable[tuple[int, int, float]]) -> list[list[int]]:
         return _average_linkage(len(docs), pairs, threshold=float(threshold))
 
-    terms = [_c._terms(d["text"]) for d in docs]
-    vocab = _vocabulary(terms, max_df=float(max_df))
+    vocab = _vocabulary(docs, max_df=float(max_df))
     vecs, idf = _c._tfidf(vocab)
     if embedder is None:
         _warn_if_slow(vecs)
         groups = grouped(_close_pairs(vecs, threshold=floor))
-        themed, theme = _themed_vocabulary(terms, max_df=float(max_df))
-        if theme and _in_fragments(theme, groups):
-            vocab = themed
-            vecs, idf = _c._tfidf(vocab)
-            groups = grouped(_close_pairs(vecs, threshold=floor))
     else:
         sim = _c.pairwise_similarity([d["text"] for d in docs], embedder=embedder)
         groups = grouped(_all_pairs(len(docs), sim, threshold=floor))
@@ -624,11 +566,12 @@ def refresh_topics(
 def rename(
     topic_id: str, name: str, *, store: str | Store | None = None
 ) -> dict[str, Any]:
-    """Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns (``''`` goes back to the automatic one). The page is rewritten at the next :func:`refresh_topics`."""
+    """Name a topic, the sessions it has now; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; when the topic splits, it stays on the part that is mostly its own (:data:`NAME_KEPT`) and returns to the whole when that is together again; a dropped topic keeps it, and gets it back when it returns (``''`` goes back to the automatic one). The page is rewritten at the next :func:`refresh_topics`."""
     store = mk_store(store)
     known = stored_topics(store)
     if topic_id not in known:
         raise KeyError(f"no topic {topic_id!r}; known: {sorted(known)[:20]}")
     t = {**known[topic_id], "name": str(name), "digest": ""}
+    t.pop("anchor", None)  # the sessions an earlier name was given to
     store.topics[topic_id] = t
     return t
