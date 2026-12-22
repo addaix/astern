@@ -552,3 +552,27 @@ def test_what_a_meta_file_said_stays_when_a_later_copy_has_none(tmp_path):
     transcript.write_text(transcript.read_text() + json.dumps(_user("v9", "more")) + "\n")
     assert sync()["read"] == 1
     assert store.sessions["agent-bg1"]["spawned_by"]["tool_use_id"] == "t3"
+
+
+def test_a_damaged_stored_record_is_written_again(tmp_path):
+    from astern.tools import _stored_spawned_by
+
+    class Damaged:
+        class sessions:
+            @staticmethod
+            def get(key):
+                raise json.JSONDecodeError("cut short", "", 0)
+
+    assert _stored_spawned_by(Damaged, "agent-bg1") == {}
+
+
+def test_an_agent_the_transcript_names_for_another_call_is_not_counted_twice(tmp_path):
+    named_by = SPAWNED_BY.replace("t3", "t1")  # t3's launch names bg1, its file says t1
+    store, _, _ = _synced(tmp_path, meta_file=named_by, records=_records())
+    plain, _, _ = _synced(tmp_path / "2", meta_file=None, records=_records())
+
+    def totals(st):
+        rows = _by_type(st).values()
+        return sum(r["runs"] for r in rows), sum(r["with_transcript"] for r in rows)
+
+    assert totals(store) == totals(plain)

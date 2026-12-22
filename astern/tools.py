@@ -78,6 +78,15 @@ def _session_record(sf: SessionFile, records: list[dict[str, Any]]) -> dict[str,
     return meta
 
 
+def _stored_spawned_by(store: Store, session_id: str) -> dict[str, str]:
+    """What the stored session says spawned it; ``{}`` when it says nothing, or when its
+    record is damaged (it is about to be written again)."""
+    try:
+        return (store.sessions.get(session_id) or {}).get("spawned_by") or {}
+    except (ValueError, AttributeError):
+        return {}
+
+
 def _run_lens(
     store: Store,
     lens_name: str,
@@ -227,10 +236,12 @@ def sync(
         else:
             records = load_records(sf.path)
             session = _session_record(sf, records)
-            before = store.sessions.get(sf.session_id) or {}
-            if sf.kind != "session" and before.get("spawned_by"):
-                # another home's copy may have no meta file: what was read stays
-                session.setdefault("spawned_by", before["spawned_by"])
+            if (  # another home's copy may have no meta file: what was read stays
+                sf.kind != "session"
+                and "spawned_by" not in session
+                and (spawn := _stored_spawned_by(store, sf.session_id))
+            ):
+                session["spawned_by"] = spawn
             turns = list(iter_turns(records))
             store.sessions[sf.session_id] = session
             store.turns[sf.session_id] = turns

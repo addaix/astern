@@ -485,11 +485,13 @@ def _use_report(
             if r.get("source") == "notification"
         ]
         here = {_figures_key(r) for r in own_notes}
+        named = {sp.get("agent_id") for sp in ev.get("spawns") or []} - {None, ""}
         for sp in ev.get("spawns") or []:
             sp = {**sp}
             meta_id, meta_type = spawned.get((root, sp.get("tool_use_id")), ("", ""))
             known = sp.get("agent_id")  # what the transcript says goes first
-            if meta_id and known in (None, "", meta_id):
+            # nor is an agent this transcript names for another call counted twice
+            if meta_id and (known == meta_id or not known and meta_id not in named):
                 if meta_type and sp.get("type") == DFLT_AGENT_TYPE:
                     sp["type"] = meta_type
                 if not known:
