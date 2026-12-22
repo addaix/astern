@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.77] - 2026-12-22
+
+- Topic pages: exact averages for small corpora, a warning before a slow run, names that survive a split ([#104](https://github.com/addaix/astern/issues/104)) ([#137](https://github.com/addaix/astern/pull/137))
+
 ## [0.0.76] - 2026-12-22
 
 - A far majority of views no longer decides the cost line unchecked ([#134](https://github.com/addaix/astern/issues/134)) ([#136](https://github.com/addaix/astern/pull/136))

@@ -376,7 +376,9 @@ def test_a_brief_with_a_different_job_each_time_is_no_topic():
     s = MemoryStore()
     for i in range(26):
         job = " ".join(f"job{k}{chr(97 + i)}" for k in "abc")
-        _session(s, f"s{i}", f"worker {job} read your rules file ledger reply lines hello")
+        _session(
+            s, f"s{i}", f"worker {job} read your rules file ledger reply lines hello"
+        )
     assert _quiet(s)["topics"] == []
 
 
@@ -420,7 +422,9 @@ def test_work_words_in_any_order_do_not_merge_the_themes(share):
 
     rng, work = random.Random(5), [_word(3000 + k) for k in range(30)]
     titles = [
-        " ".join([*(rng.sample(work, 20) if i % 10 < 10 * share else []), *THEMES[i % 12]])
+        " ".join(
+            [*(rng.sample(work, 20) if i % 10 < 10 * share else []), *THEMES[i % 12]]
+        )
         for i in range(120)
     ]
     sizes = [len(t["members"]) for t in _quiet(_titles(titles))["topics"]]
@@ -513,16 +517,29 @@ def test_a_new_version_of_the_grouping_groups_a_store_again(monkeypatch):
 
 def test_a_new_name_is_for_the_sessions_it_is_given_to():
     names = ["CI", "Drift", "Ops"]
-    held = {"members": list("fgh"), "anchor": list("abcdefgh"), "active": True, "name": names[0]}
+    held = {
+        "members": list("fgh"),
+        "anchor": list("abcdefgh"),
+        "active": True,
+        "name": names[0],
+    }
     s = MemoryStore()
     s.topics["t1"] = held
     renamed = topics.rename("t1", names[1], store=s)
     assert "anchor" not in renamed
-    stored = {"t1": renamed, "t2": {"members": list("abcd"), "active": True, "name": names[2]}}
+    stored = {
+        "t1": renamed,
+        "t2": {"members": list("abcd"), "active": True, "name": names[2]},
+    }
     assert topics._match([list("abcdef"), list("gh")], stored) == {0: "t2", 1: "t1"}
 
 
 def test_a_name_in_use_is_not_replaced_by_one_that_returns():
-    old = {"members": list("abc"), "anchor": list("abcdefgh"), "active": True, "name": "CI"}
+    old = {
+        "members": list("abc"),
+        "anchor": list("abcdefgh"),
+        "active": True,
+        "name": "CI",
+    }
     live = {"members": list("defgh"), "active": True, "name": "Drift"}
     assert topics._match([list("cdefgh"), list("ab")], {"t1": old, "t2": live}) == {0: "t2", 1: "t1"}  # fmt: skip
