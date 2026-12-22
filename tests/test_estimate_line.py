@@ -235,6 +235,11 @@ def test_near_views_whose_slope_is_no_line_to_trust_still_contradict(near_cost):
     assert _line(NEAR + FAR, near + _costs(FAR)) is None
 
 
+def test_re_runs_of_a_near_view_are_one_witness():
+    xs = [4000.0] * 4 + [4001.0] + FAR  # whole tokens: 2180 each, 2180 for one char more
+    assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
+
+
 def test_near_views_with_no_line_of_their_own_contradict_nothing():
     xs = [3000.0, 9000.0] + FAR
     assert _line(xs, _costs(xs)) is not None

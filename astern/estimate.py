@@ -48,7 +48,7 @@ Three decisions:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from statistics import mean, pstdev
 from typing import Any
 
@@ -84,8 +84,8 @@ MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
 #: when that is above this, and the rest must fit a line of their own that the whole
 #: line agrees with: eleven re-runs at one size plus one far view fit any line through
 #: the far one exactly. A far end (:data:`FAR_CLUSTER_FRACTION`) with more than half of
-#: the views is never set aside so, but the line must agree with the line the other views
-#: make, when they make a sure one.
+#: the views is never set aside so, but the line must agree with the slope of the other
+#: views (re-runs of one averaged), as far as that slope is known.
 MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
@@ -190,9 +190,9 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def leverage(place: set[float]) -> float:
         return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
 
-    def without(place: set[float], line: Callable = _slope_check):
+    def without(place: set[float]) -> dict[str, Any] | None:
         rest = [(x, y) for x, y in zip(xs, ys) if x not in place]
-        return line([x for x, _ in rest], [y for _, y in rest])
+        return _slope_check([x for x, _ in rest], [y for _, y in rest])
 
     def agrees(alone: dict[str, Any], views: int) -> bool:
         """Whether the whole line has the slope of *alone*, a line through *views*."""
@@ -218,8 +218,12 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     # allows, so a few near views that show no slope contradict nothing
     for bulk in far:
         if 2 * size(bulk) > n:
-            alone = without(bulk, _least_squares)
-            if alone is not None and not agrees(alone, n - size(bulk)):
+            costs: dict[float, list[float]] = {}  # re-runs of one view are one witness
+            for x, y in zip(xs, ys):
+                if x not in bulk:
+                    costs.setdefault(x, []).append(y)
+            alone = _least_squares(list(costs), [mean(c) for c in costs.values()])
+            if alone is not None and not agrees(alone, len(costs)):
                 return None
     return fitted
 
