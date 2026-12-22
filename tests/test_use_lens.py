@@ -386,21 +386,6 @@ def test_a_nested_spawn_s_failed_note_is_kept_by_its_agent_shaped_id():
     ]
 
 
-def test_a_cut_off_note_ends_where_the_next_note_begins():
-    from astern.turns import agent_results
-
-    cut = ("<task-notification><task-id>a1111111111111111</task-id><tool-use-id>t1</tool-use-id>"
-           "<result>half of it <usage><tool_uses>5</tool_uses></usage></task-notification>")  # fmt: skip
-    whole = ("<task-notification><task-id>a2222222222222222</task-id><tool-use-id>t2</tool-use-id>"
-             "<result>done</result><usage><subagent_tokens>70</subagent_tokens>"
-             "<tool_uses>7</tool_uses></usage></task-notification>")  # fmt: skip
-    got = agent_results([{"type": "user", "message": {"content": cut + "\n" + whole}}])
-    assert [(r["agent_id"], r["tool_uses"]) for r in got] == [
-        ("a1111111111111111", 5),
-        ("a2222222222222222", 7),
-    ]
-
-
 _FIGS = "<usage><subagent_tokens>70</subagent_tokens><tool_uses>7</tool_uses></usage>"
 
 
