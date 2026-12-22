@@ -33,8 +33,8 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   (`takeout-<UTC stamp>-NNN.zip`, [`export_time()`](#astern.gemini.export_time)); the home keeps the newest
   such time and that export’s first activity (`.exports.json`). A ZIP exported later
   rewrites its sessions even where they end after its own last activity (a deleted last
-  turn shortens its session), but never one whose last turn is later than the moment it
-  was exported (another import knew of more). One exported earlier changes nothing from
+  turn shortens its session), but never one whose last turn is later than both the
+  moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export’s first activity on: it adds or rewrites only sessions that end
   before it (activity the newer export aged out; one that straddles it is left out
   whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule

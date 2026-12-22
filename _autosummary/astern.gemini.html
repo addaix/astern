@@ -177,8 +177,8 @@ next <code class="docutils literal notranslate"><span class="pre">sync</span></c
 (<code class="docutils literal notranslate"><span class="pre">takeout-&lt;UTC</span> <span class="pre">stamp&gt;-NNN.zip</span></code>, <a class="reference internal" href="#astern.gemini.export_time" title="astern.gemini.export_time"><code class="xref py py-func docutils literal notranslate"><span class="pre">export_time()</span></code></a>); the home keeps the newest
 such time and that export’s first activity (<code class="docutils literal notranslate"><span class="pre">.exports.json</span></code>). A ZIP exported later
 rewrites its sessions even where they end after its own last activity (a deleted last
-turn shortens its session), but never one whose last turn is later than the moment it
-was exported (another import knew of more). One exported earlier changes nothing from
+turn shortens its session), but never one whose last turn is later than both the
+moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
 the newest export’s first activity on: it adds or rewrites only sessions that end
 before it (activity the newer export aged out; one that straddles it is left out
 whole). A folder, a loose <code class="docutils literal notranslate"><span class="pre">MyActivity.json</span></code> or a ZIP renamed since keeps the rule
@@ -463,7 +463,7 @@ oldest first, each in the shape <a class="reference internal" href="astern.claud
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=cac962a1"></script>
+<script src="../_static/documentation_options.js?v=29ed05f3"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

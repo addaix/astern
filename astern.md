@@ -1,4 +1,4 @@
-> built 2026-12-22 00:42 UTC from 112697c (main) · astern 0.0.69. Details: build_info.json
+> built 2026-12-22 00:47 UTC from 8f81209 (main) · astern 0.0.70. Details: build_info.json
 
 # index.html.md
 
@@ -1108,8 +1108,8 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   (`takeout-<UTC stamp>-NNN.zip`, [`export_time()`](_autosummary/astern.gemini.html.md#astern.gemini.export_time)); the home keeps the newest
   such time and that export’s first activity (`.exports.json`). A ZIP exported later
   rewrites its sessions even where they end after its own last activity (a deleted last
-  turn shortens its session), but never one whose last turn is later than the moment it
-  was exported (another import knew of more). One exported earlier changes nothing from
+  turn shortens its session), but never one whose last turn is later than both the
+  moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export’s first activity on: it adds or rewrites only sessions that end
   before it (activity the newer export aged out; one that straddles it is left out
   whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
@@ -4970,7 +4970,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:42 UTC** from commit 112697c on branch main, for **astern 0.0.69** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:47 UTC** from commit 8f81209 on branch main, for **astern 0.0.70** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4979,7 +4979,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 112697cd70f4c636b72d685fb6b064a4bb0e0da6 |
+| Commit              | 8f81209f78b2a463eaaf90cc4594098c44a83208 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4990,9 +4990,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50937300232                                                                   |
+| Run          | 50938133216                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 112697cd70f4c636b72d685fb6b064a4bb0e0da6 (in the history of the built commit) |
+| Event commit | 8f81209f78b2a463eaaf90cc4594098c44a83208 (in the history of the built commit) |
 
 ## Tools
 
@@ -5017,13 +5017,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.69, the same as the documented version.
+Latest release: 0.0.70, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 112697cd70f4c636b72d685fb6b064a4bb0e0da6
+git checkout 8f81209f78b2a463eaaf90cc4594098c44a83208
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
