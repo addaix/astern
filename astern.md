@@ -1,4 +1,4 @@
-> built 2026-12-21 21:56 UTC from 497b1ce (main) · astern 0.0.65. Details: build_info.json
+> built 2026-12-22 00:07 UTC from b2329f6 (main) · astern 0.0.66. Details: build_info.json
 
 # index.html.md
 
@@ -3537,6 +3537,8 @@ window clears its level.
 
 | [`MAX_TOKEN_COUNT`](_autosummary/astern.spend.html.md#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| [`EVENT_WRITE_TRIES`](_autosummary/astern.spend.html.md#astern.spend.EVENT_WRITE_TRIES) | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                  |
+| [`EVENT_MAX_SUFFIX`](_autosummary/astern.spend.html.md#astern.spend.EVENT_MAX_SUFFIX)  | The most suffixes an event looks through for a free key (crossings in one second).                                                       |
 
 ### Functions
 
@@ -3548,6 +3550,15 @@ window clears its level.
 | [`load_settings`](_autosummary/astern.spend.html.md#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](_autosummary/astern.spend.html.md#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
 | [`totals`](_autosummary/astern.spend.html.md#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
+
+### astern.spend.EVENT_MAX_SUFFIX *= 1000*
+
+The most suffixes an event looks through for a free key (crossings in one second).
+
+### astern.spend.EVENT_WRITE_TRIES *= 3*
+
+How many keys an event tries when its own is blocked (a directory in its place),
+before it is named unreadable instead.
 
 ### astern.spend.MAX_TOKEN_COUNT *= 1000000000000000*
 
@@ -3565,7 +3576,10 @@ the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), 
 `events` written by this call. `notify(event)` is called once per new event,
 after it is written; its failure is reported in `notify_errors` and does not undo
 the event. `unreadable` lists stored entries that are not objects: a session’s
-is left out, a level entry is read as no level and rewritten. `dry_run` computes everything and writes nothing.
+is left out, a level entry is read as no level and rewritten; an event no key can be
+written under (a directory in its place) is named `events/<key>`, still returned and
+notified. `dry_run` computes everything and writes nothing (so it cannot tell an event
+that would be blocked).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4927,7 +4941,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 21:56 UTC** from commit 497b1ce on branch main, for **astern 0.0.65** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:07 UTC** from commit b2329f6 on branch main, for **astern 0.0.66** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4936,7 +4950,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 497b1ce393e5fc4d3483f2347525e8ce5930f1b3 |
+| Commit              | b2329f6a10490f4e7f1ea8c5417753547176a94f |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4947,9 +4961,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50908331049                                                                   |
+| Run          | 50931596582                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 497b1ce393e5fc4d3483f2347525e8ce5930f1b3 (in the history of the built commit) |
+| Event commit | b2329f6a10490f4e7f1ea8c5417753547176a94f (in the history of the built commit) |
 
 ## Tools
 
@@ -4974,13 +4988,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.65, the same as the documented version.
+Latest release: 0.0.66, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 497b1ce393e5fc4d3483f2347525e8ce5930f1b3
+git checkout b2329f6a10490f4e7f1ea8c5417753547176a94f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

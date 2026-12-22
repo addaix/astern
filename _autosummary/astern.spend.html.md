@@ -61,6 +61,8 @@ window clears its level.
 
 | [`MAX_TOKEN_COUNT`](#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| [`EVENT_WRITE_TRIES`](#astern.spend.EVENT_WRITE_TRIES) | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                  |
+| [`EVENT_MAX_SUFFIX`](#astern.spend.EVENT_MAX_SUFFIX)  | The most suffixes an event looks through for a free key (crossings in one second).                                                       |
 
 ### Functions
 
@@ -72,6 +74,15 @@ window clears its level.
 | [`load_settings`](#astern.spend.load_settings)([settings])                            | The validated `spend` section; `{}` when nothing is configured.                  |
 | [`settings_path`](#astern.spend.settings_path)()                                      | `$ASTERN_SETTINGS` → `$XDG_CONFIG_HOME/astern/settings.json` → `~/.config/...`.  |
 | [`totals`](#astern.spend.totals)(store, \*, since[, until, token_keys, ...])   | Running figures of recent sessions and of each project's window.                 |
+
+### astern.spend.EVENT_MAX_SUFFIX *= 1000*
+
+The most suffixes an event looks through for a free key (crossings in one second).
+
+### astern.spend.EVENT_WRITE_TRIES *= 3*
+
+How many keys an event tries when its own is blocked (a directory in its place),
+before it is named unreadable instead.
 
 ### astern.spend.MAX_TOKEN_COUNT *= 1000000000000000*
 
@@ -89,7 +100,10 @@ the settings, such as a scheduled one without `$ASTERN_SETTINGS`, leaves them), 
 `events` written by this call. `notify(event)` is called once per new event,
 after it is written; its failure is reported in `notify_errors` and does not undo
 the event. `unreadable` lists stored entries that are not objects: a session’s
-is left out, a level entry is read as no level and rewritten. `dry_run` computes everything and writes nothing.
+is left out, a level entry is read as no level and rewritten; an event no key can be
+written under (a directory in its place) is named `events/<key>`, still returned and
+notified. `dry_run` computes everything and writes nothing (so it cannot tell an event
+that would be blocked).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

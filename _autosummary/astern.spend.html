@@ -201,6 +201,12 @@ window clears its level.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.MAX_TOKEN_COUNT" title="astern.spend.MAX_TOKEN_COUNT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_TOKEN_COUNT</span></code></a></p></td>
 <td><p>A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.spend.EVENT_WRITE_TRIES" title="astern.spend.EVENT_WRITE_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_WRITE_TRIES</span></code></a></p></td>
+<td><p>How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.EVENT_MAX_SUFFIX" title="astern.spend.EVENT_MAX_SUFFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_MAX_SUFFIX</span></code></a></p></td>
+<td><p>The most suffixes an event looks through for a free key (crossings in one second).</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -230,6 +236,17 @@ window clears its level.</p>
 </tbody>
 </table>
 <dl class="py data">
+<dt class="sig sig-object py" id="astern.spend.EVENT_MAX_SUFFIX">
+<span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">EVENT_MAX_SUFFIX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.EVENT_MAX_SUFFIX" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.EVENT_MAX_SUFFIX'">¶</a></dt>
+<dd><p>The most suffixes an event looks through for a free key (crossings in one second).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.spend.EVENT_WRITE_TRIES">
+<span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">EVENT_WRITE_TRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.EVENT_WRITE_TRIES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.EVENT_WRITE_TRIES'">¶</a></dt>
+<dd><p>How many keys an event tries when its own is blocked (a directory in its place),
+before it is named unreadable instead.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="astern.spend.MAX_TOKEN_COUNT">
 <span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">MAX_TOKEN_COUNT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000000000000000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.MAX_TOKEN_COUNT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.MAX_TOKEN_COUNT'">¶</a></dt>
 <dd><p>A stored token count above this is damage, not use, and counts as 0 (a far larger one
@@ -246,7 +263,10 @@ the settings, such as a scheduled one without <code class="docutils literal notr
 <code class="docutils literal notranslate"><span class="pre">events</span></code> written by this call. <code class="docutils literal notranslate"><span class="pre">notify(event)</span></code> is called once per new event,
 after it is written; its failure is reported in <code class="docutils literal notranslate"><span class="pre">notify_errors</span></code> and does not undo
 the event. <code class="docutils literal notranslate"><span class="pre">unreadable</span></code> lists stored entries that are not objects: a session’s
-is left out, a level entry is read as no level and rewritten. <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> computes everything and writes nothing.</p>
+is left out, a level entry is read as no level and rewritten; an event no key can be
+written under (a directory in its place) is named <code class="docutils literal notranslate"><span class="pre">events/&lt;key&gt;</span></code>, still returned and
+notified. <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> computes everything and writes nothing (so it cannot tell an event
+that would be blocked).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -342,6 +362,8 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.spend.EVENT_MAX_SUFFIX'" class="reference internal" href="#astern.spend.EVENT_MAX_SUFFIX"><code class="docutils literal notranslate"><span class="pre">EVENT_MAX_SUFFIX</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.spend.EVENT_WRITE_TRIES'" class="reference internal" href="#astern.spend.EVENT_WRITE_TRIES"><code class="docutils literal notranslate"><span class="pre">EVENT_WRITE_TRIES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.MAX_TOKEN_COUNT'" class="reference internal" href="#astern.spend.MAX_TOKEN_COUNT"><code class="docutils literal notranslate"><span class="pre">MAX_TOKEN_COUNT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.check'" class="reference internal" href="#astern.spend.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.configured'" class="reference internal" href="#astern.spend.configured"><code class="docutils literal notranslate"><span class="pre">configured()</span></code></a></li>
@@ -363,7 +385,7 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=152b4b09"></script>
+<script src="../_static/documentation_options.js?v=22d3c163"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

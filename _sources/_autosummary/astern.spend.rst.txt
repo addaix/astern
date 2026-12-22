@@ -9,6 +9,8 @@ astern.spend
    .. autosummary::
    
       MAX_TOKEN_COUNT
+      EVENT_WRITE_TRIES
+      EVENT_MAX_SUFFIX
    
    .. rubric:: Functions
 
