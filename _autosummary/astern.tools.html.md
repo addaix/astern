@@ -11,7 +11,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`chat_import`](#astern.tools.chat_import)([export, source, folder])              | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
+| [`chat_import`](#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`chatgpt_import`](#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                                                                                                                                                           |
 | [`claude_ai_import`](#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                                                                                                                                                       |
@@ -39,7 +39,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`topics`](#astern.tools.topics)(\*[, refresh, since, threshold, store])     | The topics past sessions (imported chats included) fall into, each with a living page: decisions, what may be open, sources.                                                                                                       |
 | [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.                                                                                                                                                   |
 
-### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads')
+### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads', complete=False)
 
 Make an assistant’s chat export searchable as its home (`claude-ai`,
 `chatgpt` or `gemini`).
@@ -50,6 +50,12 @@ ZIP, ChatGPT’s with `chat.html`, Google Takeout’s with Gemini’s
 finds in `folder` (`~/Downloads`). Idempotent: only what changed is rewritten.
 Then `astern grep ... --home all` and `astern sync` see the chats. Gemini’s
 export has no conversations, so its turns are grouped into sessions by time.
+
+A chat you deleted from claude.ai or ChatGPT stays here until you say an export is
+`complete` (one ZIP, of all time, and of the only account you import here: another
+account’s chats would look deleted): an export can also cover a time range or come in
+several ZIPs, so a chat missing from it is only counted (`absent`). With `complete`,
+those chats move to `<home>/retired/` and the next `astern sync` forgets them.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

@@ -1,4 +1,4 @@
-> built 2026-12-22 00:47 UTC from 8f81209 (main) · astern 0.0.70. Details: build_info.json
+> built 2026-12-22 03:14 UTC from 117c400 (main) · astern 0.0.71. Details: build_info.json
 
 # index.html.md
 
@@ -73,7 +73,7 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 ## Every home: both accounts and the other machines
 
-`sync` and `grep` read **every home this machine can see** by default (`home='all'`): each local `~/.claude*` account home (`~/.claude`, `~/.claude-iq`) and each mirror of another machine’s home under xa’s cache (`~/.cache/xa/remotes/<host>/`, one per SSH host in `~/.config/xa/config.toml`). Before reading, they refresh those mirrors with `xa sync` (skip with `--offline`; a no-op without `xa`). Every result names its `home`, so you know which machine and account a session came from. `$ASTERN_HOME` pins the homes, `$ASTERN_MIRRORS` moves the mirror directory, and `--home <dir>` reads one home only. Chats from the assistants’ apps join as imported homes from their official data exports: `astern chat-import [<export>]` tells claude.ai’s export (home `claude-ai`), ChatGPT’s (home `chatgpt`, the branch each conversation ended on, the user’s and the assistant’s words only) and Google Takeout’s Gemini activity (home `gemini`; Takeout keeps single turns, so turns less than 30 minutes apart make one session) apart, or takes `--source`; without an export it imports the newest one in `~/Downloads`. Each rewrites only what changed since the last import. `astern claude-ai-import` and `astern chatgpt-import` still work. A new assistant is one entry in `astern.importers.IMPORTERS`.
+`sync` and `grep` read **every home this machine can see** by default (`home='all'`): each local `~/.claude*` account home (`~/.claude`, `~/.claude-iq`) and each mirror of another machine’s home under xa’s cache (`~/.cache/xa/remotes/<host>/`, one per SSH host in `~/.config/xa/config.toml`). Before reading, they refresh those mirrors with `xa sync` (skip with `--offline`; a no-op without `xa`). Every result names its `home`, so you know which machine and account a session came from. `$ASTERN_HOME` pins the homes, `$ASTERN_MIRRORS` moves the mirror directory, and `--home <dir>` reads one home only. Chats from the assistants’ apps join as imported homes from their official data exports: `astern chat-import [<export>]` tells claude.ai’s export (home `claude-ai`), ChatGPT’s (home `chatgpt`, the branch each conversation ended on, the user’s and the assistant’s words only) and Google Takeout’s Gemini activity (home `gemini`; Takeout keeps single turns, so turns less than 30 minutes apart make one session) apart, or takes `--source`; without an export it imports the newest one in `~/Downloads`. Each rewrites only what changed since the last import. A claude.ai or ChatGPT chat that an export lacks is counted (`absent`) and kept, because an export can cover a time range or come in several ZIPs; `--complete` says that this one holds every chat, of the only account imported here (another account’s chats would look deleted), so those were deleted in the app and leave the home (to `<home>/retired/`) and, at the next `astern sync`, the store. `astern claude-ai-import` and `astern chatgpt-import` still work. A new assistant is one entry in `astern.importers.IMPORTERS`.
 
 ## Grep — exact things, no index
 
@@ -319,14 +319,14 @@ Not this: scraping the web app, its cookies or internal endpoints.
 
 ### Functions
 
-| [`default_dest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.default_dest)()                 | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                 |
-|---------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`find_exports`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.find_exports)([folder])         | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).              |
-| [`ingest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.ingest)([export, folder, dest]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
-| [`iter_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)(export)     | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
-| [`read_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_conversations)(export)     | Every conversation of an export, as a list ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)).                          |
-| [`thread`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.thread)(conv)                   | The messages of the branch the user ended on, oldest first.                                                                                  |
-| [`to_claude_ai_shape`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape)(conv)       | One ChatGPT conversation in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
+| [`default_dest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.default_dest)()                           | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                 |
+|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_exports`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.find_exports)([folder])                   | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).              |
+| [`ingest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.ingest)([export, folder, dest, complete]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
+| [`iter_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)(export)               | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
+| [`read_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_conversations)(export)               | Every conversation of an export, as a list ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)).                          |
+| [`thread`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.thread)(conv)                             | The messages of the branch the user ended on, oldest first.                                                                                  |
+| [`to_claude_ai_shape`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape)(conv)                 | One ChatGPT conversation in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
 
 ### astern.chatgpt.DFLT_FOLDER *= '~/Downloads'*
 
@@ -364,12 +364,15 @@ names is read.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### astern.chatgpt.ingest(export=None, `*`, folder='~/Downloads', dest=None)
+### astern.chatgpt.ingest(export=None, `*`, folder='~/Downloads', dest=None, complete=False)
 
 Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.
 
 `export`: a ZIP, a folder, or a `conversations*.json` file; without one, the
-newest ChatGPT export ZIP in `folder`. Returns counts and the home’s path.
+newest ChatGPT export ZIP in `folder`. `complete=True` says that the export holds
+every chat of the account, so that one it lacks was deleted and leaves the home
+([`astern.claude_ai.ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)); without it they are only counted (`absent`).
+Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -421,8 +424,11 @@ transcripts use Claude Code’s record shapes. Everything astern already does ov
 homes (`grep`, `sync`, `recall` through the store) then works on it unchanged;
 [`astern.sources.discover_homes()`](_autosummary/astern.sources.html.md#astern.sources.discover_homes) lists it as home `claude-ai`.
 
-- Every export is a full snapshot, so ingesting is idempotent: a conversation is
-  rewritten only when its `(uuid, updated_at)` changed (a manifest in the home).
+- Ingesting is idempotent: a conversation is rewritten only when its
+  `(uuid, updated_at)` changed (a manifest in the home).
+- An export need not hold every chat (it can be asked for a time range, and newer chats
+  may come in a separate ZIP), so a chat missing from one is counted (`absent`), never
+  taken for deleted, unless you say the export is `complete`.
 - Each session gets `cwd=''`, `title=name` and `href=https://claude.ai/chat/<uuid>`
   (a `claude-ai-meta` record), and its file mtime is the conversation’s `updated_at`.
 - Tolerant: a message’s text is `text`, else the text blocks of `content[]`;
@@ -515,7 +521,7 @@ The `claude-ai` [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home
 * **Return type:**
   [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None)
+### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None, complete=False)
 
 Render an export into the `claude-ai` home; rewrite only what changed.
 
@@ -527,7 +533,11 @@ directory. `stamp(conv)` is what says a conversation changed (default its
 `updated_at`). `retire(uuid, old_stamp)` is asked about each conversation of an
 earlier import that this one did not produce; a `True` moves its file out of the
 home’s projects, to `<home>/retired/` (an importer whose session ids can change
-between imports passes one). Returns counts and the home’s path.
+between imports passes one). Without one, `absent` counts the conversations of
+earlier imports that this export would hold if it were complete; `complete=True` says
+that it is (one ZIP, of all time, of the only account imported here), and retires
+them: they were deleted from the account. An export with a conversation that has no id
+retires nothing: that one may be any of them. Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1410,45 +1420,54 @@ newest export any of them finds.
 
 ### Functions
 
-| [`chat_import`](_autosummary/astern.importers.html.md#astern.importers.chat_import)([export, source, folder, importers])   | Make an assistant's chat export searchable as its home.   |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [`detect`](_autosummary/astern.importers.html.md#astern.importers.detect)(export, \*[, importers])                    | The importer whose export `export` is.                    |
-| [`importer_for`](_autosummary/astern.importers.html.md#astern.importers.importer_for)(source, \*[, importers])              | The importer named `source` (its name or its home).       |
+| [`chat_import`](_autosummary/astern.importers.html.md#astern.importers.chat_import)([export, source, folder, ...])   | Make an assistant's chat export searchable as its home.   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| [`detect`](_autosummary/astern.importers.html.md#astern.importers.detect)(export, \*[, importers])              | The importer whose export `export` is.                    |
+| [`importer_for`](_autosummary/astern.importers.html.md#astern.importers.importer_for)(source, \*[, importers])        | The importer named `source` (its name or its home).       |
 
 ### Classes
 
-| [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)(name, home, is_export, ...[, doc])   | One assistant's export: its home, how to recognise and find it, how to read it.   |
-|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)(name, home, is_export, ...[, doc, ...])   | One assistant's export: its home, how to recognise and find it, how to read it.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 
 ### astern.importers.HEAD_BYTES *= 65536*
 
 How much of a loose `conversations.json` is read to tell its maker.
 
-### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='')
+### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='', can_be_complete=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One assistant’s export: its home, how to recognise and find it, how to read it.
 
-### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+#### can_be_complete *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+an export can hold every chat there is (a Google Takeout
+holds a span of time, and [`astern.gemini`](_autosummary/astern.gemini.html.md#module-astern.gemini) retires what it replaces by itself)
+
+* **Type:**
+  `ingest` takes `complete`
+
+### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', complete=False, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 Make an assistant’s chat export searchable as its home.
 
 `source` names the importer (`claude-ai`, `chatgpt`, `gemini`); without it,
 the importer that recognises `export`; without `export` either, the newest
-export any importer finds in `folder`.
+export any importer finds in `folder`. `complete=True`: the export holds every chat
+of the account, so a stored one it lacks was deleted there and is retired.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 The importer whose export `export` is.
 
 * **Return type:**
   [`Importer`](_autosummary/astern.importers.html.md#astern.importers.Importer)
 
-### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 The importer named `source` (its name or its home).
 
@@ -3954,7 +3973,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder])              | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
+| [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`chatgpt_import`](_autosummary/astern.tools.html.md#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                                                                                                                                                           |
 | [`claude_ai_import`](_autosummary/astern.tools.html.md#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                                                                                                                                                       |
@@ -3982,7 +4001,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`topics`](_autosummary/astern.tools.html.md#astern.tools.topics)(\*[, refresh, since, threshold, store])     | The topics past sessions (imported chats included) fall into, each with a living page: decisions, what may be open, sources.                                                                                                       |
 | [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.                                                                                                                                                   |
 
-### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads')
+### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads', complete=False)
 
 Make an assistant’s chat export searchable as its home (`claude-ai`,
 `chatgpt` or `gemini`).
@@ -3993,6 +4012,12 @@ ZIP, ChatGPT’s with `chat.html`, Google Takeout’s with Gemini’s
 finds in `folder` (`~/Downloads`). Idempotent: only what changed is rewritten.
 Then `astern grep ... --home all` and `astern sync` see the chats. Gemini’s
 export has no conversations, so its turns are grouped into sessions by time.
+
+A chat you deleted from claude.ai or ChatGPT stays here until you say an export is
+`complete` (one ZIP, of all time, and of the only account you import here: another
+account’s chats would look deleted): an export can also cover a time range or come in
+several ZIPs, so a chat missing from it is only counted (`absent`). With `complete`,
+those chats move to `<home>/retired/` and the next `astern sync` forgets them.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4970,7 +4995,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:47 UTC** from commit 8f81209 on branch main, for **astern 0.0.70** (from pyproject.toml).
+This documentation was built on **2026-12-22 03:14 UTC** from commit 117c400 on branch main, for **astern 0.0.71** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4979,7 +5004,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8f81209f78b2a463eaaf90cc4594098c44a83208 |
+| Commit              | 117c4001293b4566693ba1050b0e4e782efca7ae |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4990,9 +5015,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 50938133216                                                                   |
+| Run          | 50960849300                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8f81209f78b2a463eaaf90cc4594098c44a83208 (in the history of the built commit) |
+| Event commit | 117c4001293b4566693ba1050b0e4e782efca7ae (in the history of the built commit) |
 
 ## Tools
 
@@ -5017,13 +5042,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.70, the same as the documented version.
+Latest release: 0.0.71, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 8f81209f78b2a463eaaf90cc4594098c44a83208
+git checkout 117c4001293b4566693ba1050b0e4e782efca7ae
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

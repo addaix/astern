@@ -10,8 +10,11 @@ transcripts use Claude Code’s record shapes. Everything astern already does ov
 homes (`grep`, `sync`, `recall` through the store) then works on it unchanged;
 [`astern.sources.discover_homes()`](astern.sources.html.md#astern.sources.discover_homes) lists it as home `claude-ai`.
 
-- Every export is a full snapshot, so ingesting is idempotent: a conversation is
-  rewritten only when its `(uuid, updated_at)` changed (a manifest in the home).
+- Ingesting is idempotent: a conversation is rewritten only when its
+  `(uuid, updated_at)` changed (a manifest in the home).
+- An export need not hold every chat (it can be asked for a time range, and newer chats
+  may come in a separate ZIP), so a chat missing from one is counted (`absent`), never
+  taken for deleted, unless you say the export is `complete`.
 - Each session gets `cwd=''`, `title=name` and `href=https://claude.ai/chat/<uuid>`
   (a `claude-ai-meta` record), and its file mtime is the conversation’s `updated_at`.
 - Tolerant: a message’s text is `text`, else the text blocks of `content[]`;
@@ -104,7 +107,7 @@ The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an expor
 * **Return type:**
   [`Home`](astern.sources.html.md#astern.sources.Home) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None)
+### astern.claude_ai.ingest(export=None, `*`, folder='~/Downloads', dest=None, conversations=None, href='https://claude.ai/chat/{uuid}', meta_type='claude-ai-meta', project_dir='claude-ai', stamp=None, retire=None, complete=False)
 
 Render an export into the `claude-ai` home; rewrite only what changed.
 
@@ -116,7 +119,11 @@ directory. `stamp(conv)` is what says a conversation changed (default its
 `updated_at`). `retire(uuid, old_stamp)` is asked about each conversation of an
 earlier import that this one did not produce; a `True` moves its file out of the
 home’s projects, to `<home>/retired/` (an importer whose session ids can change
-between imports passes one). Returns counts and the home’s path.
+between imports passes one). Without one, `absent` counts the conversations of
+earlier imports that this export would hold if it were complete; `complete=True` says
+that it is (one ZIP, of all time, of the only account imported here), and retires
+them: they were deleted from the account. An export with a conversation that has no id
+retires nothing: that one may be any of them. Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

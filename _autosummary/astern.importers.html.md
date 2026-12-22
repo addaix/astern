@@ -23,45 +23,54 @@ newest export any of them finds.
 
 ### Functions
 
-| [`chat_import`](#astern.importers.chat_import)([export, source, folder, importers])   | Make an assistant's chat export searchable as its home.   |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [`detect`](#astern.importers.detect)(export, \*[, importers])                    | The importer whose export `export` is.                    |
-| [`importer_for`](#astern.importers.importer_for)(source, \*[, importers])              | The importer named `source` (its name or its home).       |
+| [`chat_import`](#astern.importers.chat_import)([export, source, folder, ...])   | Make an assistant's chat export searchable as its home.   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| [`detect`](#astern.importers.detect)(export, \*[, importers])              | The importer whose export `export` is.                    |
+| [`importer_for`](#astern.importers.importer_for)(source, \*[, importers])        | The importer named `source` (its name or its home).       |
 
 ### Classes
 
-| [`Importer`](#astern.importers.Importer)(name, home, is_export, ...[, doc])   | One assistant's export: its home, how to recognise and find it, how to read it.   |
-|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`Importer`](#astern.importers.Importer)(name, home, is_export, ...[, doc, ...])   | One assistant's export: its home, how to recognise and find it, how to read it.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 
 ### astern.importers.HEAD_BYTES *= 65536*
 
 How much of a loose `conversations.json` is read to tell its maker.
 
-### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='')
+### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='', can_be_complete=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One assistant’s export: its home, how to recognise and find it, how to read it.
 
-### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+#### can_be_complete *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+an export can hold every chat there is (a Google Takeout
+holds a span of time, and [`astern.gemini`](astern.gemini.html.md#module-astern.gemini) retires what it replaces by itself)
+
+* **Type:**
+  `ingest` takes `complete`
+
+### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', complete=False, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 Make an assistant’s chat export searchable as its home.
 
 `source` names the importer (`claude-ai`, `chatgpt`, `gemini`); without it,
 the importer that recognises `export`; without `export` either, the newest
-export any importer finds in `folder`.
+export any importer finds in `folder`. `complete=True`: the export holds every chat
+of the account, so a stored one it lacks was deleted there and is retired.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 The importer whose export `export` is.
 
 * **Return type:**
   [`Importer`](#astern.importers.Importer)
 
-### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data'), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data'), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps')))
+### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
 
 The importer named `source` (its name or its home).
 

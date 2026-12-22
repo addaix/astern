@@ -56,14 +56,14 @@ Not this: scraping the web app, its cookies or internal endpoints.
 
 ### Functions
 
-| [`default_dest`](#astern.chatgpt.default_dest)()                 | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                 |
-|---------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`find_exports`](#astern.chatgpt.find_exports)([folder])         | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).              |
-| [`ingest`](#astern.chatgpt.ingest)([export, folder, dest]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
-| [`iter_conversations`](#astern.chatgpt.iter_conversations)(export)     | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
-| [`read_conversations`](#astern.chatgpt.read_conversations)(export)     | Every conversation of an export, as a list ([`iter_conversations()`](#astern.chatgpt.iter_conversations)).                          |
-| [`thread`](#astern.chatgpt.thread)(conv)                   | The messages of the branch the user ended on, oldest first.                                                                                  |
-| [`to_claude_ai_shape`](#astern.chatgpt.to_claude_ai_shape)(conv)       | One ChatGPT conversation in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
+| [`default_dest`](#astern.chatgpt.default_dest)()                           | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                 |
+|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_exports`](#astern.chatgpt.find_exports)([folder])                   | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).              |
+| [`ingest`](#astern.chatgpt.ingest)([export, folder, dest, complete]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
+| [`iter_conversations`](#astern.chatgpt.iter_conversations)(export)               | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
+| [`read_conversations`](#astern.chatgpt.read_conversations)(export)               | Every conversation of an export, as a list ([`iter_conversations()`](#astern.chatgpt.iter_conversations)).                          |
+| [`thread`](#astern.chatgpt.thread)(conv)                             | The messages of the branch the user ended on, oldest first.                                                                                  |
+| [`to_claude_ai_shape`](#astern.chatgpt.to_claude_ai_shape)(conv)                 | One ChatGPT conversation in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
 
 ### astern.chatgpt.DFLT_FOLDER *= '~/Downloads'*
 
@@ -101,12 +101,15 @@ names is read.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### astern.chatgpt.ingest(export=None, `*`, folder='~/Downloads', dest=None)
+### astern.chatgpt.ingest(export=None, `*`, folder='~/Downloads', dest=None, complete=False)
 
 Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.
 
 `export`: a ZIP, a folder, or a `conversations*.json` file; without one, the
-newest ChatGPT export ZIP in `folder`. Returns counts and the home’s path.
+newest ChatGPT export ZIP in `folder`. `complete=True` says that the export holds
+every chat of the account, so that one it lacks was deleted and leaves the home
+([`astern.claude_ai.ingest()`](astern.claude_ai.html.md#astern.claude_ai.ingest)); without it they are only counted (`absent`).
+Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
