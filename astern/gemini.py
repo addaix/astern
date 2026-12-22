@@ -35,8 +35,9 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export's first activity on: it adds or rewrites only sessions that end
   before it (activity the newer export aged out). A session that straddles it is added
-  up to it, unless the home holds a session of that time already, so its earlier turns
-  are searchable and no turn is in two sessions. A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule
+  up to it, so its earlier turns are searchable, unless the home holds a session of that
+  time already: then it is left out whole. Two exports older than the newest are not told
+  apart: import them oldest first too. A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps the rule
   below, and resets the record, so the next named ZIP is compared to nothing and keeps
   the rule below too.
 - **Known limits of re-importing** (for an export whose time is not known, these
@@ -447,19 +448,12 @@ def _not_newer(
     return keep
 
 
-def _held(
-    conv: dict[str, Any], stored: dict[str, str], *, fence: datetime, retire: Any
-) -> bool:
-    """Whether a stored session that stays holds the time of ``conv``: the same one with
-    turns from ``fence`` on, or another that overlaps it."""
+def _held(conv: dict[str, Any], stays: dict[str, str]) -> bool:
+    """Whether one of the sessions that stay in the home (``{id: stamp}``) overlaps the time
+    of ``conv``: its turns, or later answers to them, are there."""
     lo, hi = _span([conv])
-    for uuid, stamp in stored.items():
-        first, last = _first_of(uuid), _last_of(stamp)
-        if first is None or last is None or first > hi or last < lo:
-            continue
-        if last >= fence if uuid == conv["uuid"] else not retire(uuid, stamp):
-            return True
-    return False
+    spans = ((_first_of(uuid), _last_of(stamp)) for uuid, stamp in stays.items())
+    return any(a and b and a <= hi and b >= lo for a, b in spans)
 
 
 def _replaced_within(grouped: list[dict[str, Any]]):
@@ -547,8 +541,11 @@ def ingest(
                 f"no Google Takeout ZIP with Gemini activity ({_ACTIVITY_FILE}) in {folder}"
             )
         export = found[0]
+    if not isinstance(prompt_prefixes, str):
+        prompt_prefixes = tuple(prompt_prefixes)  # read twice for an older export
     options = {"gap_minutes": gap_minutes, "prompt_prefixes": prompt_prefixes}
-    grouped = read_sessions(export, **options)
+    entries = list(iter_entries(export))
+    grouped = sessions(entries, **options)
     home = Path(dest).expanduser() if dest else default_dest()
     when = export_time(export)
     record = _read_exports(home)
@@ -592,12 +589,16 @@ def ingest(
 
             # the one session that runs past that time is added up to it
             ends = {c["uuid"]: _last_of(c["updated_at"]) for c in grouped}
-            stored = claude_ai.read_manifest(home)
+            rewritten = {c["uuid"] for c in fresh}
+            stays = {
+                uuid: stamp
+                for uuid, stamp in claude_ai.read_manifest(home).items()
+                if uuid not in rewritten and not retire(uuid, stamp)
+            }
             fresh += [
                 c
-                for c in read_sessions(export, **options, before=first)
-                if (ends[c["uuid"]] or first) >= first
-                and not _held(c, stored, fence=first, retire=retire)
+                for c in sessions(entries, **options, before=first)
+                if (ends[c["uuid"]] or first) >= first and not _held(c, stays)
             ]
 
     result = claude_ai.ingest(

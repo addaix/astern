@@ -554,8 +554,8 @@ def lenses() -> dict[str, Any]:
     }
 
 
-def _parse_ts(iso: str) -> float | None:
-    if not iso:
+def _parse_ts(iso: Any) -> float | None:
+    if not iso or not isinstance(iso, str):
         return None
     try:
         return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
@@ -583,7 +583,7 @@ def _family_ends(store: Store) -> dict[str, float]:
     own, parent = {}, {}
     for sid in store.sessions:
         s = store.sessions[sid]
-        ts = _parse_ts(s.get("ended_at") or "")
+        ts = _parse_ts(s.get("ended_at"))
         if ts is not None:
             own[sid] = ts
         parent[sid] = s.get("parent_id") or ""

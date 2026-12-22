@@ -751,6 +751,54 @@ def test_an_older_export_adds_no_turn_that_a_kept_session_holds(tmp_path):
     assert _texts(home) == before
 
 
+def _older(day):
+    return f"takeout-202612{day:02d}T100000Z-001.zip"
+
+
+def test_a_session_the_same_import_shortens_does_not_hold_the_next_one_back(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("09:30", "09:50", "10:10"), home, _older(4))
+    less = _day("09:30", "10:10", "10:20")  # 09:50 was deleted: two sessions now
+    _ingest(tmp_path, less, home, _older(5))
+    after = _texts(home)
+    for t in ("09:30", "10:10", "10:20", "10:30"):
+        assert sum(f"at {t}" in text for text in after.values()) == 1, t
+    assert _ingest(tmp_path, less, home, _older(5))["written"] == 0
+    assert _texts(home) == after
+
+
+def test_a_session_the_import_retires_does_not_hold_the_next_one_back(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("10:10", "10:15"), home, _older(4))
+    r = _ingest(tmp_path, _day("10:00", "10:10", "10:15", "10:20"), home, _older(5))
+    assert (r["written"], r["retired"]) == (1, 1)
+    for t in ("10:00", "10:10", "10:15", "10:20", "10:30"):
+        assert sum(f"at {t}" in text for text in _texts(home).values()) == 1, t
+
+
+def test_an_older_export_never_replaces_the_answers_of_a_session_that_straddled(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:00", "10:10", "10:41"), home, _older(5))
+    _ingest(tmp_path, _day("10:41", "10:50"), home, _NEW)
+    before = _texts(home)
+    old = _day("10:00", "10:10", "10:25", "10:41")
+    for e in old:
+        e["safeHtmlItem"] = [{"html": "<p>an older answer</p>"}]
+    _ingest(tmp_path, old, home, _older(2))
+    assert _texts(home) == before
+
+
+def test_prompt_prefixes_may_be_read_only_once(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    z = _takeout(tmp_path, _day("10:00", "10:10", "10:20"), name=_OLD)
+    r = gemini.ingest(z, dest=home, prompt_prefixes=(p for p in ["Prompted "]))
+    assert r["written"] == 1
+    assert not any("Prompted" in text for text in _texts(home).values())
+
+
 def test_complete_is_refused_for_an_export_that_covers_a_span_of_time(tmp_path):
     with pytest.raises(ValueError, match="span of time"):
         importers.chat_import(_takeout(tmp_path), complete=True)

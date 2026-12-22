@@ -386,6 +386,7 @@ def test_since_keeps_a_session_whose_subagent_ended_just_after_it(late_minutes, 
     ends = {
         "s": cut - timedelta(minutes=2),
         "agent-late": cut + timedelta(minutes=late_minutes),
+        "agent-later": cut - timedelta(minutes=1),
         "agent-early": cut - timedelta(minutes=30),
         "old": cut - timedelta(minutes=2),
     }
@@ -396,8 +397,11 @@ def test_since_keeps_a_session_whose_subagent_ended_just_after_it(late_minutes, 
             "ended_at": end.isoformat(),
         }
         store.findings[f"use/{sid}"] = [{"kind": "use"}]
+    store.sessions["damaged"] = {"ended_at": 7}  # it has no findings to list
     got = _findings_by_session(store, "use", project=None, since_days=1)
-    assert sorted(got) == (["agent-early", "agent-late", "s"] if kept else [])
+    assert sorted(got) == (
+        ["agent-early", "agent-late", "agent-later", "s"] if kept else []
+    )
 
 
 def test_a_nested_spawn_s_failed_note_is_kept_by_its_agent_shaped_id():
