@@ -267,6 +267,11 @@ def ingest(
                 f"no ChatGPT export (a ZIP holding {_MARKER} and conversations.json) in {folder}"
             )
         export = found[0]
+    if full and Path(export).suffix == ".json" and _NUMBER_RE.search(Path(export).name):
+        raise ValueError(
+            f"full=True needs the whole export, and {Path(export).name} is one part of "
+            "it: give the ZIP, or the folder that holds every part"
+        )
     conversations = (to_claude_ai_shape(c) for c in iter_conversations(export))
     result = claude_ai.ingest(
         conversations=conversations,

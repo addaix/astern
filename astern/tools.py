@@ -1557,7 +1557,8 @@ def chat_import(
     export has no conversations, so its turns are grouped into sessions by time.
 
     A chat you deleted from claude.ai or ChatGPT stays here until you say an export is
-    ``full`` (one ZIP, of all time): an export can also cover a time range or come in
+    ``full`` (one ZIP, of all time, and of the only account you import here: another
+    account's chats would look deleted): an export can also cover a time range or come in
     several ZIPs, so a chat missing from it is only counted (``absent``). With ``full``,
     those chats move to ``<home>/retired/`` and the next ``astern sync`` forgets them.
     """

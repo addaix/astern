@@ -234,3 +234,11 @@ def test_a_full_export_retires_the_chats_it_lacks(tmp_path):
     assert chatgpt.ingest(one, dest=dest)["absent"] == 1
     assert chatgpt.ingest(one, dest=dest, full=True)["retired"] == 1
     assert [p.stem for p in (dest / "projects" / "chatgpt").iterdir()] == ["c1"]
+
+
+def test_one_numbered_part_is_not_a_full_export(tmp_path):
+    part = tmp_path / "conversations-000.json"
+    part.write_text("[]")
+    with pytest.raises(ValueError, match="one part"):
+        chatgpt.ingest(part, dest=tmp_path / "h", full=True)
+    assert not (tmp_path / "h").exists()

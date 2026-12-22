@@ -143,3 +143,12 @@ def test_a_chat_retired_by_a_full_import_leaves_the_store(tmp_path, monkeypatch)
     dropped = tools.sync(home, offline=True)["dropped"]
     assert len(dropped) == 1 and "deleted" in dropped[0]
     assert [s for s in tools.mk_store(None).sessions if "kept" in s]
+
+
+def test_a_full_export_with_a_chat_without_an_id_retires_nothing(tmp_path):
+    kept, gone = _conv("u-1", 9), _conv("u-2", 2)
+    home = tmp_path / "h"
+    claude_ai.ingest(conversations=[kept, gone], dest=home)
+    nameless = {k: v for k, v in gone.items() if k != "uuid"}
+    r = claude_ai.ingest(conversations=[kept, nameless], dest=home, full=True)
+    assert (r["skipped"], r["retired"], r["absent"]) == (1, 0, 1)

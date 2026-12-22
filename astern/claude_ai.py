@@ -225,8 +225,9 @@ def ingest(
     home's projects, to ``<home>/retired/`` (an importer whose session ids can change
     between imports passes one). Without one, ``absent`` counts the conversations of
     earlier imports that this export would hold if it were complete; ``full=True`` says
-    that it is (one ZIP, of all time), and retires them: they were deleted from the
-    account. Returns counts and the home's path.
+    that it is (one ZIP, of all time, of the only account imported here), and retires
+    them: they were deleted from the account. An export with a conversation that has no id
+    retires nothing: that one may be any of them. Returns counts and the home's path.
     """
     if conversations is None:
         if export is None:
@@ -276,7 +277,7 @@ def ingest(
     for uuid in [u for u in manifest if u not in seen]:
         if not gone(uuid, manifest[uuid]):
             continue
-        if retire is None and not full:
+        if retire is None and (not full or skipped):
             absent += 1
             continue
         old = pdir / f"{uuid}.jsonl"
