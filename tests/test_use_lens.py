@@ -381,7 +381,9 @@ def test_a_nested_spawn_s_failed_note_is_kept_by_its_agent_shaped_id():
     shell = ("<task-notification><task-id>b7k2m9x1q</task-id>"
              "<tool-use-id>toolu_sh</tool-use-id><status>completed</status></task-notification>")  # fmt: skip
     got = agent_results([{"type": "user", "message": {"content": failed + shell}}])
-    assert [(r["agent_id"], r["status"]) for r in got] == [("a0123456789abcdef", "failed")]
+    assert [(r["agent_id"], r["status"]) for r in got] == [
+        ("a0123456789abcdef", "failed")
+    ]
 
 
 def test_a_cut_off_note_ends_where_the_next_note_begins():
@@ -397,3 +399,42 @@ def test_a_cut_off_note_ends_where_the_next_note_begins():
         ("a1111111111111111", 5),
         ("a2222222222222222", 7),
     ]
+
+
+_FIGS = "<usage><subagent_tokens>70</subagent_tokens><tool_uses>7</tool_uses></usage>"
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        (  # a cut-off result that quotes a closing tag and an opening one, without figures
+            "<task-notification><task-id>a1111111111111111</task-id><tool-use-id>t1</tool-use-id>"
+            "<result>I saw </task-notification>\n<task-notification><task-id>a9999999999999999</task-id>"
+            "<tool-use-id>tq</tool-use-id> in the log, then it was cut "
+            + _FIGS
+            + "</task-notification>",
+            [("a1111111111111111", "t1", 7)],
+        ),
+        (  # a whole note whose result quotes an unmatched <result> and such a pair
+            "<task-notification><task-id>a2222222222222222</task-id><tool-use-id>t2</tool-use-id>"
+            "<result>it reads <result> tags, e.g. </task-notification><task-notification>"
+            "<task-id>a3333333333333333</task-id><tool-use-id>t3</tool-use-id></result>"
+            + _FIGS
+            + "</task-notification>",
+            [("a2222222222222222", "t2", 7)],
+        ),
+    ],
+)
+def test_a_quoted_pair_of_tags_is_not_taken_for_the_next_note(text, want):
+    from astern.turns import agent_results
+
+    got = agent_results([{"type": "user", "message": {"content": text}}])
+    assert [(r["agent_id"], r["tool_use_id"], r["tool_uses"]) for r in got] == want
+
+
+def test_many_cut_off_notes_in_one_record_are_read_without_recursion():
+    from astern.turns import _notifications
+
+    one = ("<task-notification><task-id>a1234567890abcdef</task-id><result>cut "
+           + _FIGS + "</task-notification> ")  # fmt: skip
+    assert len(_notifications(one * 3000)) == 3000
