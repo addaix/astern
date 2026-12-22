@@ -246,6 +246,13 @@ def test_near_views_that_fit_exactly_do_not_refuse_rounded_far_ones(near):
     assert _line(xs, [float(round(1100 + 0.27 * x)) for x in xs]) is not None
 
 
+def test_two_near_sizes_with_re_runs_are_heard():
+    xs = [3500.0] * 5 + [4490.0] * 5 + [23750.0 + 20 * k for k in range(13)]
+    off = [-5, 3, 0, 4, -2]
+    ys = [(1100 + 0.27 * x) * (1.6 if x > 9000 else 1) + off[i % 5] for i, x in enumerate(xs)]
+    assert _line(xs, ys) is None
+
+
 def test_near_views_with_no_line_of_their_own_contradict_nothing():
     xs = [3000.0, 9000.0] + FAR
     assert _line(xs, _costs(xs)) is not None

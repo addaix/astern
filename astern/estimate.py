@@ -85,13 +85,15 @@ MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
 #: line agrees with: eleven re-runs at one size plus one far view fit any line through
 #: the far one exactly. A far end (:data:`FAR_CLUSTER_FRACTION`) with more than half of
 #: the views is never set aside so, but the line must agree with the slope of the other
-#: views (re-runs of one averaged), as far as that slope is known.
+#: views (re-runs of one averaged), as far as that slope is known: with three near sizes that
+#: is little, and a dear far end can pass.
 MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
 EXACT_SLOPE_TOLERANCE = 0.1
 #: A line that misses its points by less than this many tokens fits them exactly: costs are
-#: whole tokens, and a fit leaves a rounding residue.
+#: whole tokens, and a fit leaves a rounding residue. No fit is surer than that: two sizes
+#: one char apart say nothing of the slope.
 WHOLE_TOKEN = 0.5
 #: View sizes closer than this fraction of the whole range of sizes lever as one size
 #: (:data:`MAX_LEVERAGE`): two far views a few chars apart are one far place, not two.
@@ -200,7 +202,7 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
     def agrees(alone: dict[str, Any], views: int) -> bool:
         """Whether the whole line has the slope of *alone*, a line through *views*."""
         b_rest, b_all = alone["coef"][1], fitted["coef"][1]
-        se_rest = alone["resid_std"] / alone["sxx"] ** 0.5
+        se_rest = max(alone["resid_std"], WHOLE_TOKEN) / alone["sxx"] ** 0.5
         df = views - 2
         crit = max(MIN_SLOPE_T, T_CRIT_95[df - 1] if df <= len(T_CRIT_95) else 0.0)
         exact = alone["resid_std"] < WHOLE_TOKEN  # nothing but rounding to judge by
@@ -227,7 +229,12 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
                 if x not in bulk:
                     costs.setdefault(x, []).append(y)
             alone = _least_squares(list(costs), [mean(c) for c in costs.values()])
-            if alone is not None and not agrees(alone, len(costs)):
+            views = len(costs)
+            if alone is None:  # two sizes: only their re-runs say how sure the slope is
+                rest = [(x, y) for x, y in zip(xs, ys) if x not in bulk]
+                alone = _least_squares([x for x, _ in rest], [y for _, y in rest])
+                views = len(rest)
+            if alone is not None and not agrees(alone, views):
                 return None
     return fitted
 
