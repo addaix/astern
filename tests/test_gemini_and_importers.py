@@ -648,3 +648,23 @@ def test_the_newest_export_is_found_by_the_time_in_its_name(tmp_path):
     new = _takeout(tmp_path, name=_NEW)
     old = _takeout(tmp_path, name=_OLD)  # written last, exported first
     assert gemini.find_exports(tmp_path)[:2] == [new, old]
+
+
+@pytest.mark.parametrize("at", ["2026-12-15T10:00:00Z", "2026-12-15T10:15:00Z"])
+def test_a_session_newer_than_the_export_is_neither_rewritten_nor_retired(tmp_path, at):
+    home = tmp_path / "home"
+    x1 = _entry("2026-12-15T09:50:00Z", "Prompted x1", "<p>1</p>")
+    late = _entry(at, "Prompted at or after the export", "<p>2</p>")
+    loose = tmp_path / "MyActivity.json"
+    loose.write_text(json.dumps([late, x1]))
+    gemini.ingest(loose, dest=home)
+    _ingest(tmp_path, [x1], home, "takeout-20261205T100000Z-001.zip")
+    # the newer export was gathered after its name's time, and regroups the turns
+    r = gemini.ingest(
+        _takeout(tmp_path, [late, x1], name="takeout-20261215T100000Z-001.zip"),
+        dest=home,
+        gap_minutes=1,
+    )
+    assert (r["order"], r["retired"]) == ("newer", 0)
+    texts = [(home / "projects" / "gemini" / f).read_text() for f in _files(home)]
+    assert any("at or after the export" in t for t in texts)

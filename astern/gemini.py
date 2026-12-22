@@ -522,9 +522,20 @@ def ingest(
     retire = _replaced_within(grouped)
     if order == "newer":  # it knows of every turn deleted before it was made
         manifest = claude_ai.read_manifest(home)
-        fresh = [  # a session with a turn after the export was made is newer than it
-            c for c in grouped if (_last_of(manifest.get(c["uuid"], "")) or when) <= when
-        ]
+
+        def before_it(
+            stamp: str,
+        ) -> bool:  # no stored turn from the moment it was made on
+            last = _last_of(stamp)
+            return last is None or last < when
+
+        # a session with a turn from then on is newer than it: neither rewritten nor retired
+        fresh = [c for c in grouped if before_it(manifest.get(c["uuid"], ""))]
+        spanned = retire
+
+        def retire(uuid: str, old: str) -> bool:
+            return before_it(old) and spanned(uuid, old)
+
     else:
         fresh = _not_newer(grouped, claude_ai.read_manifest(home))
     if order == "older":  # nothing from the newest export's first activity on changes
