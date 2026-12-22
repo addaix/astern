@@ -124,7 +124,8 @@ def _parts_in_order(names: list[str]) -> list[str]:
 def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
-    yield from (c for c in data if isinstance(c, dict))
+    # one that is no conversation counts as one without an id: skipped, not unseen
+    yield from (c if isinstance(c, dict) else {} for c in data)
 
 
 def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
@@ -250,12 +251,12 @@ def ingest(
     *,
     folder: str | Path = DFLT_FOLDER,
     dest: str | Path | None = None,
-    full: bool = False,
+    complete: bool = False,
 ) -> dict[str, Any]:
     """Render a ChatGPT export into the ``chatgpt`` home; rewrite only what changed.
 
     ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the
-    newest ChatGPT export ZIP in ``folder``. ``full=True`` says that the export holds
+    newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds
     every chat of the account, so that one it lacks was deleted and leaves the home
     (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).
     Returns counts and the home's path.
@@ -267,9 +268,13 @@ def ingest(
                 f"no ChatGPT export (a ZIP holding {_MARKER} and conversations.json) in {folder}"
             )
         export = found[0]
-    if full and Path(export).suffix == ".json" and _NUMBER_RE.search(Path(export).name):
+    if (
+        complete
+        and Path(export).suffix.lower() == ".json"
+        and re.search(r"-\d", Path(export).stem)
+    ):
         raise ValueError(
-            f"full=True needs the whole export, and {Path(export).name} is one part of "
+            f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
     conversations = (to_claude_ai_shape(c) for c in iter_conversations(export))
@@ -279,6 +284,6 @@ def ingest(
         href=HREF,
         meta_type=META_TYPE,
         project_dir=PROJECT_DIR,
-        full=full,
+        complete=complete,
     )
     return {**result, "export": str(export)}

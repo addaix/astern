@@ -12,7 +12,7 @@ homes (``grep``, ``sync``, ``recall`` through the store) then works on it unchan
   ``(uuid, updated_at)`` changed (a manifest in the home).
 - An export need not hold every chat (it can be asked for a time range, and newer chats
   may come in a separate ZIP), so a chat missing from one is counted (``absent``), never
-  taken for deleted, unless you say the export is ``full``.
+  taken for deleted, unless you say the export is ``complete``.
 - Each session gets ``cwd=''``, ``title=name`` and ``href=https://claude.ai/chat/<uuid>``
   (a ``claude-ai-meta`` record), and its file mtime is the conversation's ``updated_at``.
 - Tolerant: a message's text is ``text``, else the text blocks of ``content[]``;
@@ -176,7 +176,7 @@ def read_manifest(home: str | Path) -> dict[str, str]:
 
 
 def _absent_from(newest: float | None) -> Callable[[str, str], bool]:
-    """``retire(uuid, old_stamp)`` for a full export whose latest conversation changed at
+    """``retire(uuid, old_stamp)`` for a complete export whose latest conversation changed at
     *newest*: a conversation it lacks was deleted when it last changed no later than that,
     since the export would hold it. One that changed later may be newer than the export (an
     older export imported after a newer one), so it stays; so does one with no time.
@@ -211,7 +211,7 @@ def ingest(
     project_dir: str = PROJECT_DIR,
     stamp: Callable[[dict[str, Any]], str] | None = None,
     retire: Callable[[str, str], bool] | None = None,
-    full: bool = False,
+    complete: bool = False,
 ) -> dict[str, Any]:
     """Render an export into the ``claude-ai`` home; rewrite only what changed.
 
@@ -224,7 +224,7 @@ def ingest(
     earlier import that this one did not produce; a ``True`` moves its file out of the
     home's projects, to ``<home>/retired/`` (an importer whose session ids can change
     between imports passes one). Without one, ``absent`` counts the conversations of
-    earlier imports that this export would hold if it were complete; ``full=True`` says
+    earlier imports that this export would hold if it were complete; ``complete=True`` says
     that it is (one ZIP, of all time, of the only account imported here), and retires
     them: they were deleted from the account. An export with a conversation that has no id
     retires nothing: that one may be any of them. Returns counts and the home's path.
@@ -277,7 +277,7 @@ def ingest(
     for uuid in [u for u in manifest if u not in seen]:
         if not gone(uuid, manifest[uuid]):
             continue
-        if retire is None and (not full or skipped):
+        if retire is None and (not complete or skipped):
             absent += 1
             continue
         old = pdir / f"{uuid}.jsonl"

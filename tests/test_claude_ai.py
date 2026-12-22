@@ -101,7 +101,7 @@ def _stored(home):
     return sorted(p.stem for p in (home / "projects" / "claude-ai").glob("*.jsonl"))
 
 
-def test_a_chat_missing_from_an_export_is_counted_and_retired_only_when_it_is_full(
+def test_a_chat_missing_from_an_export_is_counted_and_retired_only_when_it_is_complete(
     tmp_path,
 ):
     """astern#108: an export can cover a time range, so a missing chat may still exist."""
@@ -110,31 +110,33 @@ def test_a_chat_missing_from_an_export_is_counted_and_retired_only_when_it_is_fu
     claude_ai.ingest(conversations=[kept, deleted], dest=home)
     r = claude_ai.ingest(conversations=[kept], dest=home)
     assert (r["absent"], r["retired"]) == (1, 0) and _stored(home) == ["deleted", "kept"]
-    r = claude_ai.ingest(conversations=[kept], dest=home, full=True)
+    r = claude_ai.ingest(conversations=[kept], dest=home, complete=True)
     assert (r["absent"], r["retired"]) == (0, 1) and _stored(home) == ["kept"]
     assert (home / "retired" / "deleted.jsonl").is_file()
-    r = claude_ai.ingest(conversations=[kept], dest=home, full=True)
+    r = claude_ai.ingest(conversations=[kept], dest=home, complete=True)
     assert (r["absent"], r["retired"]) == (0, 0)
 
 
-def test_an_older_full_export_retires_no_chat_newer_than_it(tmp_path):
+def test_an_older_complete_export_retires_no_chat_newer_than_it(tmp_path):
     home = tmp_path / "home"
     old, new = _conv("old", 2), _conv("new", 9)
     claude_ai.ingest(conversations=[old, new], dest=home)
-    r = claude_ai.ingest(conversations=[old], dest=home, full=True)
+    r = claude_ai.ingest(conversations=[old], dest=home, complete=True)
     assert (r["absent"], r["retired"]) == (0, 0) and _stored(home) == ["new", "old"]
-    claude_ai.ingest(conversations=[], dest=home, full=True)  # nothing says how old it is
+    claude_ai.ingest(
+        conversations=[], dest=home, complete=True
+    )  # nothing says how old it is
     assert _stored(home) == ["new", "old"]
 
 
-def test_a_chat_retired_by_a_full_import_leaves_the_store(tmp_path, monkeypatch):
+def test_a_chat_retired_by_a_complete_import_leaves_the_store(tmp_path, monkeypatch):
     monkeypatch.setenv("ASTERN_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("ASTERN_HOME", raising=False)
 
     def chat_import(*convs):
         f = tmp_path / "conversations.json"
         f.write_text(json.dumps(list(convs)))
-        return tools.chat_import(str(f), full=True)
+        return tools.chat_import(str(f), complete=True)
 
     kept, deleted = _conv("kept", 9), _conv("deleted", 2)
     home = chat_import(kept, deleted)["home"]
@@ -145,10 +147,10 @@ def test_a_chat_retired_by_a_full_import_leaves_the_store(tmp_path, monkeypatch)
     assert [s for s in tools.mk_store(None).sessions if "kept" in s]
 
 
-def test_a_full_export_with_a_chat_without_an_id_retires_nothing(tmp_path):
+def test_a_complete_export_with_a_chat_without_an_id_retires_nothing(tmp_path):
     kept, gone = _conv("u-1", 9), _conv("u-2", 2)
     home = tmp_path / "h"
     claude_ai.ingest(conversations=[kept, gone], dest=home)
     nameless = {k: v for k, v in gone.items() if k != "uuid"}
-    r = claude_ai.ingest(conversations=[kept, nameless], dest=home, full=True)
+    r = claude_ai.ingest(conversations=[kept, nameless], dest=home, complete=True)
     assert (r["skipped"], r["retired"], r["absent"]) == (1, 0, 1)
