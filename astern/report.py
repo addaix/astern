@@ -26,6 +26,7 @@ True
 from __future__ import annotations
 
 import statistics
+from functools import lru_cache
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
@@ -455,11 +456,20 @@ def _call_homes(
     one with a note about the agent (a fork that repeats the call has none, so the run's
     figures would be lost there); else the first by id, never by the order of the store."""
 
-    def has_note(sid: str, agent_id: str) -> bool:
+    @lru_cache(maxsize=None)  # a record is read once, however many calls it holds
+    def noted(sid: str) -> frozenset[str]:
+        """The agents that notes of *sid* give figures for and name by their id alone."""
         results = (store.sessions.get(sid) or {}).get("agent_results") or []
-        return any(
-            r.get("source") == "notification" and r.get("agent_id") == agent_id
+        return frozenset(
+            r["agent_id"]
             for r in results
+            if r.get("source") == "notification"
+            and r.get("agent_id")
+            and not r.get("tool_use_id")
+            and any(
+                r.get(k) is not None
+                for k in ("final_context_tokens", "tool_uses", "duration_ms")
+            )
         )
 
     holders: dict[tuple[str, str], dict[str, bool]] = {}
@@ -475,7 +485,7 @@ def _call_homes(
         homes[key] = min(
             tops,
             key=lambda sid: (
-                *(sid != named, not tops[sid], not has_note(sid, agent_id)),
+                *(sid != named, not tops[sid], agent_id not in noted(sid)),
                 sid,
             ),
         )
