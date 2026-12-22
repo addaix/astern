@@ -701,3 +701,8 @@ def test_a_newer_export_gathered_past_its_name_rewrites_what_it_holds(tmp_path):
     )  # on the first import, not the second
     (f,) = _files(home)
     assert "only in E" in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_complete_is_refused_for_an_export_that_covers_a_span_of_time(tmp_path):
+    with pytest.raises(ValueError, match="span of time"):
+        importers.chat_import(_takeout(tmp_path), complete=True)

@@ -224,3 +224,40 @@ def test_an_id_that_is_not_a_plain_name_is_skipped(tmp_path):
         dest=tmp_path / "home",
     )
     assert (r["written"], r["skipped"]) == (0, 1)
+
+
+def test_a_complete_export_retires_the_chats_it_lacks(tmp_path):
+    dest = tmp_path / "home"
+    both = {"conversations.json": [_conv("c1"), _conv("c2", "Second")]}
+    chatgpt.ingest(_zip(tmp_path, both), dest=dest)
+    one = _zip(tmp_path, {"conversations.json": [_conv("c1")]}, name="later.zip")
+    assert chatgpt.ingest(one, dest=dest)["absent"] == 1
+    assert chatgpt.ingest(one, dest=dest, complete=True)["retired"] == 1
+    assert [p.stem for p in (dest / "projects" / "chatgpt").iterdir()] == ["c1"]
+
+
+def test_one_numbered_part_is_not_a_complete_export(tmp_path):
+    part = tmp_path / "conversations-000.json"
+    part.write_text("[]")
+    with pytest.raises(ValueError, match="one part"):
+        chatgpt.ingest(part, dest=tmp_path / "h", complete=True)
+    assert not (tmp_path / "h").exists()
+
+
+def test_an_entry_that_is_no_conversation_stops_a_complete_import(tmp_path):
+    dest = tmp_path / "home"
+    both = {"conversations.json": [_conv("c1"), _conv("c2", "Second")]}
+    chatgpt.ingest(_zip(tmp_path, both), dest=dest)
+    odd = _zip(tmp_path, {"conversations.json": [_conv("c1"), None]}, name="odd.zip")
+    r = chatgpt.ingest(odd, dest=dest, complete=True)
+    assert (r["skipped"], r["retired"], r["absent"]) == (1, 0, 1)
+
+
+def test_the_short_flag_of_folder_is_still_f():
+    import inspect
+
+    from astern import tools
+
+    # the CLI drops a short flag two options claim
+    names = inspect.signature(tools.chat_import).parameters
+    assert [n for n in names if n.startswith("f")] == ["folder"]

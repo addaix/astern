@@ -1544,6 +1544,7 @@ def chat_import(
     *,
     source: str | None = None,
     folder: str = _claude_ai.DFLT_FOLDER,
+    complete: bool = False,
 ) -> dict[str, Any]:
     """Make an assistant's chat export searchable as its home (``claude-ai``,
     ``chatgpt`` or ``gemini``).
@@ -1554,8 +1555,14 @@ def chat_import(
     finds in ``folder`` (``~/Downloads``). Idempotent: only what changed is rewritten.
     Then ``astern grep ... --home all`` and ``astern sync`` see the chats. Gemini's
     export has no conversations, so its turns are grouped into sessions by time.
+
+    A chat you deleted from claude.ai or ChatGPT stays here until you say an export is
+    ``complete`` (one ZIP, of all time, and of the only account you import here: another
+    account's chats would look deleted): an export can also cover a time range or come in
+    several ZIPs, so a chat missing from it is only counted (``absent``). With ``complete``,
+    those chats move to ``<home>/retired/`` and the next ``astern sync`` forgets them.
     """
-    return _importers.chat_import(export, source=source, folder=folder)
+    return _importers.chat_import(export, source=source, folder=folder, complete=complete)
 
 
 def topics(
