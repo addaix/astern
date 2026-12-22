@@ -27,7 +27,15 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   own home (``dest=``). Sessions that only an older export holds stay in the home
   (auto-deleted activity is not removed). A retired session leaves the store at the
   next ``sync`` and the recall index at the next ``index``.
-- **Known limits of re-importing** (nothing in an export says how new it is, so these
+- **Newer and older exports.** A Takeout ZIP's name says when it was exported
+  (``takeout-<UTC stamp>-NNN.zip``, :func:`export_time`); the home keeps the newest
+  such time and that export's first activity (``.exports.json``). A ZIP exported later
+  rewrites its sessions even where they end after its own last activity (a deleted last
+  turn shortens its session). One exported earlier changes nothing from the newest
+  export's first activity on, and fills in only what came before it (activity the newer
+  export aged out). A folder, a loose ``MyActivity.json`` or a ZIP renamed since keeps
+  the rule below, and resets the record: the next named ZIP is compared to nothing.
+- **Known limits of re-importing** (for an export whose time is not known, these
   cannot be told apart from an older export's import): a session whose last turn was
   deleted is kept as it was (``kept_newer``) when that turn was later than anything the
   newer export still holds, until a later export has activity after it; a session that straddles
@@ -93,6 +101,10 @@ PROMPT_PREFIXES = (
 
 #: A session's id: this prefix and its first turn's UTC time.
 SID_PREFIX = "gemini-"
+#: A Takeout ZIP's name: when Google made it (UTC), then its part number.
+_TAKEOUT_NAME = re.compile(r"takeout-(\d{8}T\d{6}Z)-\d+\.zip", re.IGNORECASE)
+#: The home's record of the newest named export imported (its time, its first activity).
+_EXPORTS = ".exports.json"
 _SID_TIME = "%Y%m%dT%H%M%S%f"
 
 #: How much of the first prompt names its session.
@@ -436,6 +448,42 @@ def _replaced_within(grouped: list[dict[str, Any]]):
     return retire
 
 
+def export_time(export: str | Path) -> datetime | None:
+    """When a Takeout ZIP was exported, from its name (``takeout-20261216T100000Z-001.zip``);
+    ``None`` for any other name, a folder or a loose file.
+
+    >>> export_time("takeout-20261216T100000Z-001.zip").isoformat()
+    '2026-12-16T10:00:00+00:00'
+    >>> export_time("MyActivity.json") is None
+    True
+    """
+    m = _TAKEOUT_NAME.fullmatch(Path(export).name)
+    if m is None:
+        return None
+    try:
+        return datetime.strptime(m.group(1), "%Y%m%dT%H%M%SZ").replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def _read_exports(home: Path) -> dict[str, Any]:
+    try:
+        data = json.loads((home / _EXPORTS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _order(when: datetime | None, record: dict[str, Any]) -> str:
+    """``newer``, ``older`` or ``unknown``: this export against the newest one recorded."""
+    newest = _when({"time": record.get("exported_at") or ""})
+    if when is None or newest is None or when == newest:
+        return "unknown" if when is None or newest is None else "same"
+    return "newer" if when > newest else "older"
+
+
 def ingest(
     export: str | Path | None = None,
     *,
@@ -460,7 +508,26 @@ def ingest(
         iter_entries(export), gap_minutes=gap_minutes, prompt_prefixes=prompt_prefixes
     )
     home = Path(dest).expanduser() if dest else default_dest()
-    fresh = _not_newer(grouped, claude_ai.read_manifest(home))
+    when = export_time(export)
+    record = _read_exports(home)
+    order = _order(when, record)
+    retire = _replaced_within(grouped)
+    if (
+        order == "newer"
+    ):  # it knows of every turn deleted since: a shorter session is right
+        fresh = grouped
+    else:
+        fresh = _not_newer(grouped, claude_ai.read_manifest(home))
+    if order == "older":  # nothing from the newest export's first activity on changes
+        first = _when({"time": record.get("first") or ""})
+        if first is not None:
+            fresh = [c for c in fresh if (_last_of(c["updated_at"]) or first) < first]
+            within = retire
+
+            def retire(uuid: str, old: str) -> bool:
+                last = _last_of(old)
+                return last is not None and last < first and within(uuid, old)
+
     result = claude_ai.ingest(
         conversations=fresh,
         dest=home,
@@ -468,7 +535,15 @@ def ingest(
         meta_type=META_TYPE,
         project_dir=PROJECT_DIR,
         stamp=_stamp,
-        retire=_replaced_within(grouped),
+        retire=retire,
     )
     result["kept_newer"] = len(grouped) - len(fresh)
-    return {**result, "export": str(export)}
+    if order in ("newer", "unknown"):  # the newest named export, or none known
+        lo, _ = _span(grouped)
+        record = (
+            {"exported_at": _iso(when), "first": _iso(lo) if lo else ""}
+            if when is not None
+            else {}
+        )
+        (home / _EXPORTS).write_text(json.dumps(record), encoding="utf-8")
+    return {**result, "export": str(export), "order": order}

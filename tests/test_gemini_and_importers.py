@@ -561,3 +561,57 @@ def test_a_relative_dot_inside_the_gemini_folder_is_still_gemini(tmp_path, monke
     (gem / "sub").mkdir()
     monkeypatch.chdir(gem / "sub")
     assert importers.detect("..").name == "gemini"
+
+
+# ------------------------------------------------------------------ #113: the export's own time
+
+_NEW = "takeout-20261210T100000Z-001.zip"
+_OLD = "takeout-20261201T100000Z-001.zip"
+
+
+def test_a_newer_export_whose_last_turn_was_deleted_shortens_that_session(tmp_path):
+    home = tmp_path / "home"
+    x1 = _entry("2026-11-01T10:00:00Z", "Prompted x1", "<p>1</p>")
+    x2 = _entry("2026-11-01T10:05:00Z", "Prompted x2", "<p>2</p>")
+    late = _entry("2026-11-01T10:20:00Z", "Prompted late secret", "<p>3</p>")
+    assert (
+        _ingest(tmp_path, [x1, x2, late], home, _OLD)["order"] == "unknown"
+    )  # the first
+    r = _ingest(tmp_path, [x1, x2], home, _NEW)
+    assert (r["order"], r["written"], r["kept_newer"]) == ("newer", 1, 0)
+    (f,) = _files(home)
+    assert "late secret" not in (home / "projects" / "gemini" / f).read_text()
+
+
+def test_an_older_export_after_a_newer_one_changes_nothing_inside_the_newer_span(
+    tmp_path,
+):
+    home = tmp_path / "home"
+    aged = _entry("2026-10-01T10:00:00Z", "Prompted aged out", "<p>A</p>")
+    b_old = _entry("2026-11-01T10:00:00Z", "Prompted b", "<p>old answer</p>")
+    b_new = _entry("2026-11-01T10:00:00Z", "Prompted b", "<p>new answer</p>")
+    c = _entry("2026-11-01T10:20:00Z", "Prompted c", "<p>C</p>")
+    _ingest(tmp_path, [b_new, c], home, _NEW)
+    before = {f: (home / "projects" / "gemini" / f).read_text() for f in _files(home)}
+    r = _ingest(tmp_path, [aged, b_old], home, _OLD)
+    assert (r["order"], r["written"], r["retired"]) == (
+        "older",
+        1,
+        0,
+    )  # only what it aged out
+    after = {f: (home / "projects" / "gemini" / f).read_text() for f in _files(home)}
+    assert {f: t for f, t in after.items() if f in before} == before
+    assert len(after) == len(before) + 1 and any("aged out" in t for t in after.values())
+
+
+def test_an_export_of_unknown_time_keeps_today_s_rule_and_resets_the_record(tmp_path):
+    home = tmp_path / "home"
+    x1 = _entry("2026-11-01T10:00:00Z", "Prompted x1", "<p>1</p>")
+    late = _entry("2026-11-01T10:20:00Z", "Prompted late", "<p>3</p>")
+    _ingest(tmp_path, [x1, late], home, _OLD)
+    r = _ingest(tmp_path, [x1], home, "renamed.zip")
+    assert (r["order"], r["kept_newer"]) == ("unknown", 1)  # never downgraded
+    r = _ingest(tmp_path, [x1], home, _NEW)  # compared to nothing: today's rule again
+    assert (r["order"], r["kept_newer"]) == ("unknown", 1)
+    (f,) = _files(home)
+    assert "late" in (home / "projects" / "gemini" / f).read_text()
