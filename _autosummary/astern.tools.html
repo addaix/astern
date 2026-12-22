@@ -152,6 +152,14 @@ server (<code class="docutils literal notranslate"><span class="pre">py2mcp</spa
 functions and nothing else. Nothing here prints or exits; nothing here knows what
 called it.</p>
 <p>The one-command test of v1: <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">sync</span> <span class="pre">&amp;&amp;</span> <span class="pre">astern</span> <span class="pre">report</span> <span class="pre">friction</span></code>.</p>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.tools.LATE_SUBAGENT_SECONDS" title="astern.tools.LATE_SUBAGENT_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LATE_SUBAGENT_SECONDS</span></code></a></p></td>
+<td><p>A subagent that ends at most this long after its session keeps its family in a <code class="docutils literal notranslate"><span class="pre">--since</span></code> cut (it was still at work when the session's last turn was written).</p></td>
+</tr>
+</tbody>
+</table>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -235,6 +243,12 @@ called it.</p>
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.tools.LATE_SUBAGENT_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">LATE_SUBAGENT_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3600</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.LATE_SUBAGENT_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.LATE_SUBAGENT_SECONDS'">¶</a></dt>
+<dd><p>A subagent that ends at most this long after its session keeps its family in a
+<code class="docutils literal notranslate"><span class="pre">--since</span></code> cut (it was still at work when the session’s last turn was written).</p>
+</dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.tools.chat_import">
 <span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">chat_import</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">export</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'~/Downloads'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">complete</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#chat_import"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.chat_import" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.chat_import'">¶</a></dt>
@@ -645,6 +659,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.tools.LATE_SUBAGENT_SECONDS'" class="reference internal" href="#astern.tools.LATE_SUBAGENT_SECONDS"><code class="docutils literal notranslate"><span class="pre">LATE_SUBAGENT_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.chat_import'" class="reference internal" href="#astern.tools.chat_import"><code class="docutils literal notranslate"><span class="pre">chat_import()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.chatgpt_import'" class="reference internal" href="#astern.tools.chatgpt_import"><code class="docutils literal notranslate"><span class="pre">chatgpt_import()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.tools.claude_ai_import'" class="reference internal" href="#astern.tools.claude_ai_import"><code class="docutils literal notranslate"><span class="pre">claude_ai_import()</span></code></a></li>
@@ -684,7 +699,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=0a7e36fc"></script>
+<script src="../_static/documentation_options.js?v=ae06b2e5"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

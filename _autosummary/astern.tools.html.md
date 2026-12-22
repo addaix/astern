@@ -9,6 +9,11 @@ called it.
 
 The one-command test of v1: `astern sync && astern report friction`.
 
+### Module Attributes
+
+| [`LATE_SUBAGENT_SECONDS`](#astern.tools.LATE_SUBAGENT_SECONDS)   | A subagent that ends at most this long after its session keeps its family in a `--since` cut (it was still at work when the session's last turn was written).   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`chat_import`](#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
@@ -38,6 +43,11 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`topic_rename`](#astern.tools.topic_rename)(topic_id, name, \*[, store])          | Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). |
 | [`topics`](#astern.tools.topics)(\*[, refresh, since, threshold, store])     | The topics past sessions (imported chats included) fall into, each with a living page: decisions, what may be open, sources.                                                                                                       |
 | [`why`](#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.                                                                                                                                                   |
+
+### astern.tools.LATE_SUBAGENT_SECONDS *= 3600*
+
+A subagent that ends at most this long after its session keeps its family in a
+`--since` cut (it was still at work when the session’s last turn was written).
 
 ### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads', complete=False)
 

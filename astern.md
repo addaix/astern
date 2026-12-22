@@ -1,4 +1,4 @@
-> built 2026-12-22 16:08 UTC from d6db331 (main) · astern 0.0.78. Details: build_info.json
+> built 2026-12-22 16:40 UTC from 7835793 (main) · astern 0.0.79. Details: build_info.json
 
 # index.html.md
 
@@ -1252,8 +1252,10 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   turn shortens its session), but never one whose last turn is later than both the
   moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export’s first activity on: it adds or rewrites only sessions that end
-  before it (activity the newer export aged out; one that straddles it is left out
-  whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
+  before it (activity the newer export aged out). A session that straddles it is added
+  up to it, so its earlier turns are searchable, unless the home holds a session of that
+  time already: then it is left out whole. Two exports older than the newest are not told
+  apart: import them oldest first too. A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
   below, and resets the record, so the next named ZIP is compared to nothing and keeps
   the rule below too.
 - **Known limits of re-importing** (for an export whose time is not known, these
@@ -1445,10 +1447,11 @@ The [`sessions()`](_autosummary/astern.gemini.html.md#astern.gemini.sessions) of
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '))
+### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '), before=None)
 
 Group single-turn entries into sessions (a pause over `gap_minutes` splits),
-oldest first, each in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from.
+oldest first, each in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from. `before` leaves
+out the turns from that time on.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -4141,6 +4144,11 @@ called it.
 
 The one-command test of v1: `astern sync && astern report friction`.
 
+### Module Attributes
+
+| [`LATE_SUBAGENT_SECONDS`](_autosummary/astern.tools.html.md#astern.tools.LATE_SUBAGENT_SECONDS)   | A subagent that ends at most this long after its session keeps its family in a `--since` cut (it was still at work when the session's last turn was written).   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`chat_import`](_autosummary/astern.tools.html.md#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
@@ -4170,6 +4178,11 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`topic_rename`](_autosummary/astern.tools.html.md#astern.tools.topic_rename)(topic_id, name, \*[, store])          | Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). |
 | [`topics`](_autosummary/astern.tools.html.md#astern.tools.topics)(\*[, refresh, since, threshold, store])     | The topics past sessions (imported chats included) fall into, each with a living page: decisions, what may be open, sources.                                                                                                       |
 | [`why`](_autosummary/astern.tools.html.md#astern.tools.why)(target, \*[, line, commit, store, repo, ...])  | Why does this line exist? — the commit, the session, and the turn that wrote it.                                                                                                                                                   |
+
+### astern.tools.LATE_SUBAGENT_SECONDS *= 3600*
+
+A subagent that ends at most this long after its session keeps its family in a
+`--since` cut (it was still at work when the session’s last turn was written).
 
 ### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads', complete=False)
 
@@ -5201,7 +5214,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:08 UTC** from commit d6db331 on branch main, for **astern 0.0.78** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:40 UTC** from commit 7835793 on branch main, for **astern 0.0.79** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5210,7 +5223,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d6db33179f9c7fd9c51a7033a82e589cfea06559 |
+| Commit              | 78357934ca7f5982fede5628bdd6aeb2b65e04a9 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5221,9 +5234,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51104704077                                                                   |
+| Run          | 51112124977                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d6db33179f9c7fd9c51a7033a82e589cfea06559 (in the history of the built commit) |
+| Event commit | 78357934ca7f5982fede5628bdd6aeb2b65e04a9 (in the history of the built commit) |
 
 ## Tools
 
@@ -5248,13 +5261,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.78, the same as the documented version.
+Latest release: 0.0.79, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d6db33179f9c7fd9c51a7033a82e589cfea06559
+git checkout 78357934ca7f5982fede5628bdd6aeb2b65e04a9
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

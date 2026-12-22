@@ -4,6 +4,12 @@ astern.tools
 .. automodule:: astern.tools
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LATE_SUBAGENT_SECONDS
+   
    .. rubric:: Functions
 
    .. autosummary::

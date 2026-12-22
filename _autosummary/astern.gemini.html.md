@@ -36,8 +36,10 @@ an export into a home `gemini` (`<data_dir>/homes/gemini/`), the same way
   turn shortens its session), but never one whose last turn is later than both the
   moment it was exported and its own last activity (another import knew of more). One exported earlier changes nothing from
   the newest export’s first activity on: it adds or rewrites only sessions that end
-  before it (activity the newer export aged out; one that straddles it is left out
-  whole). A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
+  before it (activity the newer export aged out). A session that straddles it is added
+  up to it, so its earlier turns are searchable, unless the home holds a session of that
+  time already: then it is left out whole. Two exports older than the newest are not told
+  apart: import them oldest first too. A folder, a loose `MyActivity.json` or a ZIP renamed since keeps the rule
   below, and resets the record, so the next named ZIP is compared to nothing and keeps
   the rule below too.
 - **Known limits of re-importing** (for an export whose time is not known, these
@@ -229,10 +231,11 @@ The [`sessions()`](#astern.gemini.sessions) of an export’s entries ([`iter_ent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '))
+### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '), before=None)
 
 Group single-turn entries into sessions (a pause over `gap_minutes` splits),
-oldest first, each in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from.
+oldest first, each in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from. `before` leaves
+out the turns from that time on.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
