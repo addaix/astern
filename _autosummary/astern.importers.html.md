@@ -37,7 +37,7 @@ newest export any of them finds.
 
 How much of a loose `conversations.json` is read to tell its maker.
 
-### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='', can_be_complete=False)
+### *class* astern.importers.Importer(name, home, is_export, find_exports, ingest, doc='', can_be_complete=False, read=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -51,7 +51,12 @@ holds a span of time, and [`astern.gemini`](astern.gemini.html.md#module-astern.
 * **Type:**
   `ingest` takes `complete`
 
-### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', complete=False, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
+#### read *: [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Iterable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+The conversations of one export, in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from
+([`astern.conversations.iter_conversations()`](astern.conversations.html.md#astern.conversations.iter_conversations) makes plain records of them)
+
+### astern.importers.chat_import(export=None, \*, source=None, folder='~/Downloads', complete=False, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True, read=<function read_conversations>), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True, read=<function read_threads>), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False, read=<function read_sessions>)))
 
 Make an assistant’s chat export searchable as its home.
 
@@ -63,14 +68,14 @@ of the account, so a stored one it lacks was deleted there and is retired.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
+### astern.importers.detect(export, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True, read=<function read_conversations>), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True, read=<function read_threads>), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False, read=<function read_sessions>)))
 
 The importer whose export `export` is.
 
 * **Return type:**
   [`Importer`](#astern.importers.Importer)
 
-### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False)))
+### astern.importers.importer_for(source, \*, importers=(Importer(name='claude-ai', home='claude-ai', is_export=<function \_is_claude_ai>, find_exports=<function find_exports>, ingest=<function ingest>, doc='claude.ai: Settings → Privacy → Export data', can_be_complete=True, read=<function read_conversations>), Importer(name='chatgpt', home='chatgpt', is_export=<function \_is_chatgpt>, find_exports=<function find_exports>, ingest=<function ingest>, doc='ChatGPT: Settings → Data controls → Export data', can_be_complete=True, read=<function read_threads>), Importer(name='gemini', home='gemini', is_export=<function \_is_gemini>, find_exports=<function find_exports>, ingest=<function ingest>, doc='Gemini: Google Takeout → My Activity → Gemini Apps', can_be_complete=False, read=<function read_sessions>)))
 
 The importer named `source` (its name or its home).
 

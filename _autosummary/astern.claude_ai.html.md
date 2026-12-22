@@ -56,6 +56,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`home`](#astern.claude_ai.home)([dest])                                        | The `claude-ai` [`Home`](astern.sources.html.md#astern.sources.Home) if an export was ingested.                                                                                                                                                                          |
 | [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                                                                                                                                                                                                        |
 | [`is_imported_home`](#astern.claude_ai.is_imported_home)(home)                              | `home` was written by an importer ([`ingest()`](#astern.claude_ai.ingest) keeps its manifest there), so its files are the only copy of the chats it holds: a session no imported home holds any more is gone from the source (retired by a re-import, or removed by hand). |
+| [`iter_messages`](#astern.claude_ai.iter_messages)(conv)                                 | `(who, text, message)` of each message of *conv* that says something, in order; `who` is `user` or `assistant`.                                                                                                                                                                               |
 | [`read_conversations`](#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
 | [`read_manifest`](#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
 
@@ -136,6 +137,14 @@ more is gone from the source (retired by a re-import, or removed by hand).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### astern.claude_ai.iter_messages(conv)
+
+`(who, text, message)` of each message of *conv* that says something, in order;
+`who` is `user` or `assistant`.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
 ### astern.claude_ai.read_conversations(export)
 

@@ -30,5 +30,7 @@ astern.gemini
       html_text
       ingest
       iter_entries
+      parse_time
+      read_sessions
       sessions
    

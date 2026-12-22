@@ -1,0 +1,18 @@
+astern.conversations
+====================
+
+.. automodule:: astern.conversations
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      iter_conversations
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Conversation
+   

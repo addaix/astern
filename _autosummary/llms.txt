@@ -7,6 +7,7 @@
 - [astern](astern.html.md): astern — look astern: mine your past Claude Code sessions.
 - [astern.chatgpt](astern.chatgpt.html.md): ChatGPT chats as a searchable home, from the official data export.
 - [astern.claude_ai](astern.claude_ai.html.md): claude.ai chats as a searchable home, from the official data export.
+- [astern.conversations](astern.conversations.html.md): The chats of an assistant’s data export as plain records, without the Claude Code shape.
 - [astern.corrections](astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
 - [astern.effect](astern.effect.html.md): effect: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.

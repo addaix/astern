@@ -12,6 +12,7 @@
 
    chatgpt
    claude_ai
+   conversations
    corrections
    effect
    entire

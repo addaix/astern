@@ -23,6 +23,7 @@ astern.claude\_ai
       home
       ingest
       is_imported_home
+      iter_messages
       read_conversations
       read_manifest
    

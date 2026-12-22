@@ -23,6 +23,7 @@ astern.chatgpt
       ingest
       iter_conversations
       read_conversations
+      read_threads
       thread
       to_claude_ai_shape
    

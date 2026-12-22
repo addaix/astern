@@ -116,6 +116,7 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/astern.html">astern</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.chatgpt.html">astern.chatgpt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.claude_ai.html">astern.claude_ai</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.conversations.html">astern.conversations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.corrections.html">astern.corrections</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.effect.html">astern.effect</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.entire.html">astern.entire</a></li>
@@ -225,6 +226,13 @@
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/astern.claude_ai.html#module-astern.claude_ai">module</a>
+</li>
+      </ul></li>
+      <li>
+    astern.conversations
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/astern.conversations.html#module-astern.conversations">module</a>
 </li>
       </ul></li>
       <li>
@@ -468,10 +476,10 @@
 </li>
       <li><a href="_autosummary/astern.skills.html#astern.skills.claude_home">claude_home() (in module astern.skills)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.judge.html#astern.judge.claude_judge">claude_judge() (in module astern.judge)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.turns.html#astern.turns.clean_prompt">clean_prompt() (in module astern.turns)</a>
 </li>
       <li><a href="_autosummary/astern.timeledger.html#astern.timeledger.commit_kind">commit_kind() (in module astern.timeledger)</a>
@@ -481,6 +489,8 @@
       <li><a href="_autosummary/astern.timeledger.html#astern.timeledger.commits">commits() (in module astern.timeledger)</a>
 </li>
       <li><a href="_autosummary/astern.spend.html#astern.spend.configured">configured() (in module astern.spend)</a>
+</li>
+      <li><a href="_autosummary/astern.conversations.html#astern.conversations.Conversation">Conversation (class in astern.conversations)</a>
 </li>
       <li><a href="_autosummary/astern.claude_ai.html#astern.claude_ai.conversation_records">conversation_records() (in module astern.claude_ai)</a>
 </li>
@@ -492,6 +502,8 @@
         <li><a href="_autosummary/astern.tools.html#astern.tools.corrections">(in module astern.tools)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/astern.conversations.html#astern.conversations.Conversation.created">created (astern.conversations.Conversation attribute)</a>
+</li>
       <li><a href="_autosummary/astern.corrections.html#astern.corrections.CUES">CUES (in module astern.corrections)</a>
 </li>
   </ul></td>
@@ -728,6 +740,8 @@
   <h2 id="I">I</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/astern.conversations.html#astern.conversations.Conversation.id">id (astern.conversations.Conversation attribute)</a>
+</li>
       <li><a href="_autosummary/astern.sources.html#astern.sources.imported_homes_dir">imported_homes_dir() (in module astern.sources)</a>
 </li>
       <li><a href="_autosummary/astern.importers.html#astern.importers.Importer">Importer (class in astern.importers)</a>
@@ -789,10 +803,16 @@
       <li><a href="_autosummary/astern.tools.html#astern.tools.items">items() (in module astern.tools)</a>
 </li>
       <li><a href="_autosummary/astern.chatgpt.html#astern.chatgpt.iter_conversations">iter_conversations() (in module astern.chatgpt)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/astern.conversations.html#astern.conversations.iter_conversations">(in module astern.conversations)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/astern.gemini.html#astern.gemini.iter_entries">iter_entries() (in module astern.gemini)</a>
 </li>
       <li><a href="_autosummary/astern.provenance.html#astern.provenance.iter_hits">iter_hits() (in module astern.provenance)</a>
+</li>
+      <li><a href="_autosummary/astern.claude_ai.html#astern.claude_ai.iter_messages">iter_messages() (in module astern.claude_ai)</a>
 </li>
       <li><a href="_autosummary/astern.sources.html#astern.sources.iter_session_files">iter_session_files() (in module astern.sources)</a>
 </li>
@@ -936,6 +956,8 @@
 </li>
         <li><a href="_autosummary/astern.claude_ai.html#module-astern.claude_ai">astern.claude_ai</a>
 </li>
+        <li><a href="_autosummary/astern.conversations.html#module-astern.conversations">astern.conversations</a>
+</li>
         <li><a href="_autosummary/astern.corrections.html#module-astern.corrections">astern.corrections</a>
 </li>
         <li><a href="_autosummary/astern.effect.html#module-astern.effect">astern.effect</a>
@@ -1042,6 +1064,8 @@
 </li>
       <li><a href="_autosummary/astern.corrections.html#astern.corrections.pairwise_similarity">pairwise_similarity() (in module astern.corrections)</a>
 </li>
+      <li><a href="_autosummary/astern.gemini.html#astern.gemini.parse_time">parse_time() (in module astern.gemini)</a>
+</li>
       <li><a href="_autosummary/astern.ledger.html#astern.ledger.Plan">Plan (class in astern.ledger)</a>
 </li>
       <li><a href="_autosummary/astern.ledger.html#astern.ledger.plan">plan() (in module astern.ledger)</a>
@@ -1087,6 +1111,8 @@
 </li>
       <li><a href="_autosummary/astern.grep.html#astern.grep.raw_prefilter_pattern">raw_prefilter_pattern() (in module astern.grep)</a>
 </li>
+      <li><a href="_autosummary/astern.importers.html#astern.importers.Importer.read">read (astern.importers.Importer attribute)</a>
+</li>
       <li><a href="_autosummary/astern.chatgpt.html#astern.chatgpt.read_conversations">read_conversations() (in module astern.chatgpt)</a>
 
       <ul style="list-style-type:none">
@@ -1094,6 +1120,10 @@
 </li>
       </ul></li>
       <li><a href="_autosummary/astern.claude_ai.html#astern.claude_ai.read_manifest">read_manifest() (in module astern.claude_ai)</a>
+</li>
+      <li><a href="_autosummary/astern.gemini.html#astern.gemini.read_sessions">read_sessions() (in module astern.gemini)</a>
+</li>
+      <li><a href="_autosummary/astern.chatgpt.html#astern.chatgpt.read_threads">read_threads() (in module astern.chatgpt)</a>
 </li>
       <li><a href="_autosummary/astern.recall.html#astern.recall.recall">recall() (in module astern.recall)</a>
 
@@ -1105,12 +1135,12 @@
 </li>
       <li><a href="_autosummary/astern.recurring.html#astern.recurring.recurring">recurring() (in module astern.recurring)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.refresh.html#astern.refresh.refresh">refresh() (in module astern.refresh)</a>
 </li>
       <li><a href="_autosummary/astern.topics.html#astern.topics.refresh_topics">refresh_topics() (in module astern.topics)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.recall.html#astern.recall.REGISTRY_SETTINGS">REGISTRY_SETTINGS (in module astern.recall)</a>
 </li>
       <li><a href="_autosummary/astern.topics.html#astern.topics.rename">rename() (in module astern.topics)</a>
@@ -1178,6 +1208,8 @@
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/astern.conversations.html#astern.conversations.Conversation.source">source (astern.conversations.Conversation attribute)</a>
+</li>
       <li><a href="_autosummary/astern.ledger.html#astern.ledger.source_changed">source_changed() (in module astern.ledger)</a>
 </li>
       <li><a href="_autosummary/astern.sources.html#astern.sources.spawned_by">spawned_by() (in module astern.sources)</a>
@@ -1272,11 +1304,13 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.packages.html#astern.packages.Universe.unique_map">unique_map() (astern.packages.Universe method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.packages.html#astern.packages.Universe">Universe (class in astern.packages)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/astern.timeledger.html#astern.timeledger.UNMAPPED">UNMAPPED (in module astern.timeledger)</a>
+</li>
+      <li><a href="_autosummary/astern.conversations.html#astern.conversations.Conversation.user_texts">user_texts (astern.conversations.Conversation attribute)</a>
 </li>
   </ul></td>
   </tr>
@@ -1328,7 +1362,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=1e158f99"></script>
+    <script src="_static/documentation_options.js?v=d59c1f54"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

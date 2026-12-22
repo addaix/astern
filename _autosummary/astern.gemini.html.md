@@ -89,6 +89,8 @@ Not this: scraping gemini.google.com, its cookies or internal endpoints.
 | [`html_text`](#astern.gemini.html_text)(html)                                  | The text of an answer's HTML: tags dropped, blocks on their own lines, code in `<pre>` as written, table cells separated, scripts and styles left out.                                                              |
 | [`ingest`](#astern.gemini.ingest)([export, folder, dest, gap_minutes, ...]) | Render a Gemini Takeout export into the `gemini` home; rewrite only what changed.                                                                                                                                   |
 | [`iter_entries`](#astern.gemini.iter_entries)(export)                             | Every Gemini activity entry of an export: a Takeout ZIP, a folder holding `MyActivity.json` (searched below it), or that file.                                                                                      |
+| [`parse_time`](#astern.gemini.parse_time)(value)                                | An ISO 8601 time, with any number of decimals, in UTC (one without a zone is read as UTC); `None` when it is not one.                                                                                               |
+| [`read_sessions`](#astern.gemini.read_sessions)(export, \*\*options)               | The [`sessions()`](#astern.gemini.sessions) of an export's entries ([`iter_entries()`](#astern.gemini.iter_entries)).                                                           |
 | [`sessions`](#astern.gemini.sessions)(entries, \*[, gap_minutes, ...])        | Group single-turn entries into sessions (a pause over `gap_minutes` splits), oldest first, each in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
 
 ### astern.gemini.DFLT_FOLDER *= '~/Downloads'*
@@ -206,6 +208,26 @@ Every Gemini activity entry of an export: a Takeout ZIP, a folder holding
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.gemini.parse_time(value)
+
+An ISO 8601 time, with any number of decimals, in UTC (one without a zone is read as
+UTC); `None` when it is not one.
+
+```pycon
+>>> parse_time("2026-11-01T11:00:00.5+01:00") == parse_time("2026-11-01T10:00:00.500Z")
+True
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.gemini.read_sessions(export, \*\*options)
+
+The [`sessions()`](#astern.gemini.sessions) of an export’s entries ([`iter_entries()`](#astern.gemini.iter_entries)).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.gemini.sessions(entries, `*`, gap_minutes=30.0, prompt_prefixes=('Prompted ', 'Eingegebener Prompt: '))
 

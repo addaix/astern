@@ -62,6 +62,7 @@ Not this: scraping the web app, its cookies or internal endpoints.
 | [`ingest`](#astern.chatgpt.ingest)([export, folder, dest, complete]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
 | [`iter_conversations`](#astern.chatgpt.iter_conversations)(export)               | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
 | [`read_conversations`](#astern.chatgpt.read_conversations)(export)               | Every conversation of an export, as a list ([`iter_conversations()`](#astern.chatgpt.iter_conversations)).                          |
+| [`read_threads`](#astern.chatgpt.read_threads)(export)                     | Every conversation of an export, as [`to_claude_ai_shape()`](#astern.chatgpt.to_claude_ai_shape) gives it.                          |
 | [`thread`](#astern.chatgpt.thread)(conv)                             | The messages of the branch the user ended on, oldest first.                                                                                  |
 | [`to_claude_ai_shape`](#astern.chatgpt.to_claude_ai_shape)(conv)                 | One ChatGPT conversation in the shape [`astern.claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
 
@@ -128,6 +129,13 @@ Every conversation of an export, as a list ([`iter_conversations()`](#astern.cha
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.chatgpt.read_threads(export)
+
+Every conversation of an export, as [`to_claude_ai_shape()`](#astern.chatgpt.to_claude_ai_shape) gives it.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### astern.chatgpt.thread(conv)
 
