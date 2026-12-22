@@ -261,3 +261,23 @@ def test_two_near_sizes_with_re_runs_are_heard():
 def test_near_views_with_no_line_of_their_own_contradict_nothing():
     xs = [3000.0, 9000.0] + FAR
     assert _line(xs, _costs(xs)) is not None
+
+
+@pytest.mark.parametrize(
+    "far",
+    [
+        [23750.0 + 25 * k for k in range(10)] + [23000.0],
+        [23000.0 + 100 * k for k in range(11)],
+        [23000.0, 23750.0, 23800.0, 23900.0, 24000.0],
+    ],
+)
+def test_a_far_cluster_with_a_nearer_view_does_not_decide_the_line(far):
+    near = [3500.0 + 110 * k for k in range(10)]
+    off = [-5, 3, 0, 4, -2]
+
+    def line(dearer):
+        ys = [1100 + 0.27 * x * (dearer if x > 9000 else 1) for x in near + far]
+        return _line(near + far, [y + off[i % 5] for i, y in enumerate(ys)])
+
+    assert line(1.6) is None
+    assert line(1.0)["coef"][1] == pytest.approx(0.27, abs=0.001)
