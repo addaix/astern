@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.70] - 2026-12-22
+
+- gemini: a Takeout ZIP's export time settles re-import order ([#126](https://github.com/addaix/astern/pull/126))
+
 ## [0.0.69] - 2026-12-22
 
 - use report: keep a nested spawn's failed note by its agent-shaped id; end a cut-off note at the next note (part of [#111](https://github.com/addaix/astern/issues/111)) ([#125](https://github.com/addaix/astern/pull/125))
