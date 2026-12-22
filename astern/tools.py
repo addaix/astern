@@ -554,8 +554,8 @@ def lenses() -> dict[str, Any]:
     }
 
 
-def _parse_ts(iso: str) -> float | None:
-    if not iso:
+def _parse_ts(iso: Any) -> float | None:
+    if not iso or not isinstance(iso, str):
         return None
     try:
         return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
@@ -570,6 +570,35 @@ def _iso(ts: str) -> datetime | None:
         return None
 
 
+#: A subagent that ends at most this long after its session keeps its family in a
+#: ``--since`` cut (it was still at work when the session's last turn was written).
+LATE_SUBAGENT_SECONDS = 3600
+
+
+def _family_ends(store: Store) -> dict[str, float]:
+    """``{session id: when its family ended}``, for a cut that keeps or drops a session and
+    its subagents together: the session's own end, or that of a subagent up to
+    :data:`LATE_SUBAGENT_SECONDS` later. A transcript whose session is not in the store, or
+    has no end, goes by its own."""
+    own, parent = {}, {}
+    for sid in store.sessions:
+        s = store.sessions[sid]
+        ts = _parse_ts(s.get("ended_at"))
+        if ts is not None:
+            own[sid] = ts
+        parent[sid] = s.get("parent_id") or ""
+    family = dict(own)
+    for sid, root in parent.items():
+        late = own[sid] - own[root] if sid in own and root in own else 0
+        if 0 < late <= LATE_SUBAGENT_SECONDS:
+            family[root] = max(family[root], own[sid])
+    return {
+        sid: family[root if root in own else sid]
+        for sid, root in parent.items()
+        if root in own or sid in own
+    }
+
+
 def _findings_by_session(
     store: Store, lens_name: str, *, project: str | None, since_days: float | None
 ) -> dict[str, Any]:
@@ -578,6 +607,7 @@ def _findings_by_session(
         if since_days is not None
         else None
     )
+    ends = _family_ends(store) if cutoff is not None else {}
     out: dict[str, list[dict[str, Any]]] = {}
     for sid in store.sessions:
         s = store.sessions[sid]
@@ -587,11 +617,8 @@ def _findings_by_session(
             and project not in (s.get("project_slug") or "")
         ):
             continue
-        if cutoff is not None:  # a subagent goes with its session: one family, one cut
-            root = store.sessions.get(s.get("parent_id") or "") or s
-            ts = _parse_ts(root.get("ended_at") or s.get("ended_at") or "")
-            if ts is not None and ts < cutoff:
-                continue
+        if cutoff is not None and ends.get(sid, cutoff) < cutoff:
+            continue
         key = f"{lens_name}/{sid}"
         if key in store.findings:
             out[sid] = list(store.findings[key])

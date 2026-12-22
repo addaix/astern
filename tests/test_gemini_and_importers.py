@@ -703,6 +703,113 @@ def test_a_newer_export_gathered_past_its_name_rewrites_what_it_holds(tmp_path):
     assert "only in E" in (home / "projects" / "gemini" / f).read_text()
 
 
+def _texts(home):
+    folder = home / "projects" / "gemini"
+    return {f: (folder / f).read_text() for f in _files(home)}
+
+
+def _day(*times):
+    return [_entry(f"2026-11-01T{t}:00Z", f"Prompted at {t}", f"<p>A{t}</p>") for t in times]  # fmt: skip
+
+
+@pytest.mark.parametrize("oldest_first", [False, True])
+def test_an_older_export_adds_the_turns_before_the_newest_one_s_first(
+    tmp_path, oldest_first
+):
+    """The session both hold is split at the newest export's first turn (#127)."""
+    home = tmp_path / "home"
+    old, new = _day("10:00", "10:10", "10:20"), _day("10:20", "10:30")
+    if oldest_first:  # the newer import then retires the whole session
+        _ingest(tmp_path, old, home, _OLD)
+    _ingest(tmp_path, new, home, _NEW)
+    before = _texts(home)
+    r = _ingest(tmp_path, old, home, _OLD)
+    assert (r["order"], r["written"], r["retired"]) == ("older", 1, 0)
+    after = _texts(home)
+    assert {f: after[f] for f in before} == before
+    (added,) = set(after) - set(before)
+    assert "at 10:00" in after[added] and "at 10:10" in after[added]
+    for t in ("10:00", "10:10", "10:20", "10:30"):  # each turn in one session
+        assert sum(f"at {t}" in text for text in after.values()) == 1
+    r = _ingest(tmp_path, old, home, _OLD)
+    assert (r["written"], r["retired"]) == (0, 0) and _texts(home) == after
+
+
+def test_an_older_export_adds_no_turn_that_a_kept_session_holds(tmp_path):
+    home = tmp_path / "home"
+    loose = tmp_path / "MyActivity.json"
+    whole = _day("10:00", "10:10", "10:20", "10:30")
+    loose.write_text(json.dumps(whole))
+    gemini.ingest(loose, dest=home)  # of unknown time: it holds the session whole
+    record = {"exported_at": "2026-12-10T10:00:00Z", "first": "2026-11-01T10:20:00Z"}
+    (home / gemini._EXPORTS).write_text(json.dumps(record))
+    before = _texts(home)
+    r = _ingest(tmp_path, whole[:3], home, _OLD)  # the same first turn
+    assert (r["order"], r["written"], r["retired"]) == ("older", 0, 0)
+    r = _ingest(tmp_path, whole[1:3], home, _OLD)  # another first turn
+    assert (r["order"], r["written"], r["retired"]) == ("older", 0, 0)
+    assert _texts(home) == before
+
+
+def _older(day):
+    return f"takeout-202612{day:02d}T100000Z-001.zip"
+
+
+def test_a_session_the_same_import_shortens_does_not_hold_the_next_one_back(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("09:30", "09:50", "10:10"), home, _older(4))
+    less = _day("09:30", "10:10", "10:20")  # 09:50 was deleted: two sessions now
+    _ingest(tmp_path, less, home, _older(5))
+    after = _texts(home)
+    for t in ("09:30", "10:10", "10:20", "10:30"):
+        assert sum(f"at {t}" in text for text in after.values()) == 1, t
+    assert _ingest(tmp_path, less, home, _older(5))["written"] == 0
+    assert _texts(home) == after
+
+
+def test_a_session_left_out_retires_nothing_at_its_own_time(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("09:30", "10:10", "10:20"), home, _older(5))
+    before = _texts(home)
+    r = _ingest(tmp_path, _day("09:30", "09:50", "10:10", "10:20"), home, _older(4))
+    assert (r["written"], r["retired"]) == (0, 0)
+    assert _texts(home) == before
+    assert any("at 10:10" in text for text in before.values())
+
+
+def test_a_session_the_import_retires_does_not_hold_the_next_one_back(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("10:10", "10:15"), home, _older(4))
+    r = _ingest(tmp_path, _day("10:00", "10:10", "10:15", "10:20"), home, _older(5))
+    assert (r["written"], r["retired"]) == (1, 1)
+    for t in ("10:00", "10:10", "10:15", "10:20", "10:30"):
+        assert sum(f"at {t}" in text for text in _texts(home).values()) == 1, t
+
+
+def test_an_older_export_never_replaces_the_answers_of_a_session_that_straddled(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:00", "10:10", "10:41"), home, _older(5))
+    _ingest(tmp_path, _day("10:41", "10:50"), home, _NEW)
+    before = _texts(home)
+    old = _day("10:00", "10:10", "10:25", "10:41")
+    for e in old:
+        e["safeHtmlItem"] = [{"html": "<p>an older answer</p>"}]
+    _ingest(tmp_path, old, home, _older(2))
+    assert _texts(home) == before
+
+
+def test_prompt_prefixes_may_be_read_only_once(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    z = _takeout(tmp_path, _day("10:00", "10:10", "10:20"), name=_OLD)
+    r = gemini.ingest(z, dest=home, prompt_prefixes=(p for p in ["Prompted "]))
+    assert r["written"] == 1
+    assert not any("Prompted" in text for text in _texts(home).values())
+
+
 def test_complete_is_refused_for_an_export_that_covers_a_span_of_time(tmp_path):
     with pytest.raises(ValueError, match="span of time"):
         importers.chat_import(_takeout(tmp_path), complete=True)
