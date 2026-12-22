@@ -16,7 +16,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 
 ### Functions
 
-| [`chat_import`](#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`).                                                                                                                                       |
+| [`chat_import`](#astern.tools.chat_import)([export, source, folder, complete])    | Make an assistant's chat export searchable as its home (`claude-ai`, `chatgpt` or `gemini`): `astern chat-import -e <export>`.                                                                                                     |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`chatgpt_import`](#astern.tools.chatgpt_import)([export, folder])                   | Make a ChatGPT data export searchable as home `chatgpt`.                                                                                                                                                                           |
 | [`claude_ai_import`](#astern.tools.claude_ai_import)([export, folder])                 | Make a claude.ai data export searchable as home `claude-ai`.                                                                                                                                                                       |
@@ -52,7 +52,7 @@ A subagent that ends at most this long after its session keeps its family in a
 ### astern.tools.chat_import(export=None, `*`, source=None, folder='~/Downloads', complete=False)
 
 Make an assistant’s chat export searchable as its home (`claude-ai`,
-`chatgpt` or `gemini`).
+`chatgpt` or `gemini`): `astern chat-import -e <export>`.
 
 `source` names the assistant; without it, the export says which (claude.ai’s
 ZIP, ChatGPT’s with `chat.html`, Google Takeout’s with Gemini’s

@@ -109,7 +109,8 @@ Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.
 `export`: a ZIP, a folder, or a `conversations*.json` file; without one, the
 newest ChatGPT export ZIP in `folder`. `complete=True` says that the export holds
 every chat of the account, so that one it lacks was deleted and leaves the home
-([`astern.claude_ai.ingest()`](astern.claude_ai.html.md#astern.claude_ai.ingest)); without it they are only counted (`absent`).
+([`astern.claude_ai.ingest()`](astern.claude_ai.html.md#astern.claude_ai.ingest)); without it they are only counted (`absent`). It is
+refused when the numbers of the export’s parts show that one is missing.
 Returns counts and the home’s path.
 
 * **Return type:**

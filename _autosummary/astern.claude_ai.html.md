@@ -149,6 +149,8 @@ more is gone from the source (retired by a re-import, or removed by hand).
 ### astern.claude_ai.read_conversations(export)
 
 The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.
+An entry that is no conversation comes back as `{}`: one without an id, which
+[`ingest()`](#astern.claude_ai.ingest) counts as skipped.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

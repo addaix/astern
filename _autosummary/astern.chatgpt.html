@@ -291,7 +291,8 @@ names is read.</p>
 <p><code class="docutils literal notranslate"><span class="pre">export</span></code>: a ZIP, a folder, or a <code class="docutils literal notranslate"><span class="pre">conversations*.json</span></code> file; without one, the
 newest ChatGPT export ZIP in <code class="docutils literal notranslate"><span class="pre">folder</span></code>. <code class="docutils literal notranslate"><span class="pre">complete=True</span></code> says that the export holds
 every chat of the account, so that one it lacks was deleted and leaves the home
-(<a class="reference internal" href="astern.claude_ai.html#astern.claude_ai.ingest" title="astern.claude_ai.ingest"><code class="xref py py-func docutils literal notranslate"><span class="pre">astern.claude_ai.ingest()</span></code></a>); without it they are only counted (<code class="docutils literal notranslate"><span class="pre">absent</span></code>).
+(<a class="reference internal" href="astern.claude_ai.html#astern.claude_ai.ingest" title="astern.claude_ai.ingest"><code class="xref py py-func docutils literal notranslate"><span class="pre">astern.claude_ai.ingest()</span></code></a>); without it they are only counted (<code class="docutils literal notranslate"><span class="pre">absent</span></code>). It is
+refused when the numbers of the export’s parts show that one is missing.
 Returns counts and the home’s path.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -382,7 +383,7 @@ Returns counts and the home’s path.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=5c6fbccc"></script>
+<script src="../_static/documentation_options.js?v=f81738d5"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
