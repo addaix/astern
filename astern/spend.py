@@ -552,29 +552,45 @@ def _event_key(at: datetime, scope: str, ident: str, level: str) -> str:
     return f"{SECTION}/{stamp}-{scope}-{_key(ident)}-{level}"
 
 
-#: How many keys an event tries when its own cannot be written (a directory in its
-#: place), before it is named unreadable instead.
+#: How many keys an event tries when its own is blocked (a directory in its place),
+#: before it is named unreadable instead.
 EVENT_WRITE_TRIES = 3
+#: The most suffixes an event looks through for a free key (crossings in one second).
+EVENT_MAX_SUFFIX = 1000
 
 
 def _write_event(store: Store, event: dict[str, Any], at: datetime) -> str | None:
     """Write ``event`` under its key, or the next free suffix (``-2``, ``-3``: two crossings
-    in one second keep both, and a key the store cannot write is passed over). ``None``
-    when :data:`EVENT_WRITE_TRIES` keys could not be written; else the key."""
+    in one second keep both, and a key a directory blocks is passed over). ``None`` when
+    :data:`EVENT_WRITE_TRIES` keys were blocked or :data:`EVENT_MAX_SUFFIX` were tried;
+    else the key. Any other write error (a full disk, a permission) is raised: the event
+    must not be lost without a word."""
     base = _event_key(at, event["scope"], event["id"], event["level"])
-    n, failed = 0, 0
-    while failed < EVENT_WRITE_TRIES:
-        n += 1
+    blocked = 0
+    for n in range(1, EVENT_MAX_SUFFIX + 1):
         key = base if n == 1 else f"{base}-{n}"
         if key in store.events:
             continue
         try:
             store.events[key] = event
         except _UNREADABLE:
-            failed += 1
+            if not _is_dir_on_disk(store, "events", key):
+                raise
+            blocked += 1
+            if blocked >= EVENT_WRITE_TRIES:
+                return None
             continue
         return key
     return None
+
+
+def _is_dir_on_disk(store: Store, kind: str, key: str) -> bool:
+    """Whether a directory sits where the on-disk store keeps ``<kind>/<key>`` (as
+    :func:`_not_files` names them); never for a store of dicts."""
+    root = getattr(store, "root", None)
+    if type(store)._open is not Store._open or root is None:
+        return False
+    return (Path(root) / kind / f"{key}.json").is_dir()
 
 
 def _raw(store: Store, key: str) -> tuple[Any, bool]:
@@ -650,7 +666,8 @@ def check(
     the event. ``unreadable`` lists stored entries that are not objects: a session's
     is left out, a level entry is read as no level and rewritten; an event no key can be
     written under (a directory in its place) is named ``events/<key>``, still returned and
-    notified. ``dry_run`` computes everything and writes nothing.
+    notified. ``dry_run`` computes everything and writes nothing (so it cannot tell an event
+    that would be blocked).
     """
     section, given = _read_settings(settings)
     store = mk_store(store)
@@ -675,6 +692,7 @@ def check(
     unreadable: list[str] = [
         *_not_files(store, "sessions"),
         *_not_files(store, "turns"),
+        *_not_files(store, "events", SECTION),  # an event key a directory blocks
         *sorted(blocked),
     ]
     figures = totals(
