@@ -42,7 +42,8 @@ an export into a home ``gemini`` (``<data_dir>/homes/gemini/``), the same way
   cannot be told apart from an older export's import): a session whose last turn was
   deleted is kept as it was (``kept_newer``) when that turn was later than anything the
   newer export still holds, until a later export has activity after it; a session that straddles
-  the export's start (its first turn aged out) is retired whole, so its aged-out turns
+  the export's start (its first turn aged out) is retired whole (a newer named export
+  does this too), so its aged-out turns
   move to ``retired/`` with it rather than staying searchable; and re-importing an
   older export after a newer one can put a turn in two sessions or bring back an
   answer as the older export had it, inside the older export's span. Import exports
@@ -543,10 +544,16 @@ def ingest(
         if first is not None:
             fresh = [c for c in fresh if (_last_of(c["updated_at"]) or first) < first]
             within = retire
+            produced = {c["uuid"] for c in grouped}  # left out above: kept, never retired
 
             def retire(uuid: str, old: str) -> bool:
                 last = _last_of(old)
-                return last is not None and last < first and within(uuid, old)
+                return (
+                    uuid not in produced
+                    and last is not None
+                    and last < first
+                    and within(uuid, old)
+                )
 
     result = claude_ai.ingest(
         conversations=fresh,

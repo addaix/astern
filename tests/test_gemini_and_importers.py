@@ -668,3 +668,21 @@ def test_a_session_newer_than_the_export_is_neither_rewritten_nor_retired(tmp_pa
     assert (r["order"], r["retired"]) == ("newer", 0)
     texts = [(home / "projects" / "gemini" / f).read_text() for f in _files(home)]
     assert any("at or after the export" in t for t in texts)
+
+
+def test_an_older_export_never_retires_a_session_it_leaves_out(tmp_path):
+    home = tmp_path / "home"
+    t0 = _entry("2026-11-01T10:00:00Z", "Prompted T0", "<p>T0</p>")
+    t1 = _entry("2026-11-01T10:10:00Z", "Prompted T1", "<p>T1</p>")
+    t4 = _entry("2026-11-01T10:20:00Z", "Prompted T4", "<p>T4</p>")
+    x = _entry("2026-11-01T10:25:00Z", "Prompted X", "<p>X</p>")
+    later = _entry("2026-12-01T10:00:00Z", "Prompted later", "<p>L</p>")
+    _ingest(tmp_path, [x, later], home, "takeout-20261210T100000Z-001.zip")
+    _ingest(
+        tmp_path, [t0, t1], home, "takeout-20261101T101500Z-001.zip"
+    )  # older: a prefix
+    # older still, holding the whole session, which runs past the newest export's first turn
+    r = _ingest(tmp_path, [t0, t1, t4, x], home, "takeout-20261101T104000Z-001.zip")
+    assert (r["order"], r["retired"]) == ("older", 0)
+    texts = " ".join((home / "projects" / "gemini" / f).read_text() for f in _files(home))
+    assert "T0" in texts and "T1" in texts  # left out, so kept as it was
