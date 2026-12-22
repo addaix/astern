@@ -224,3 +224,13 @@ def test_an_id_that_is_not_a_plain_name_is_skipped(tmp_path):
         dest=tmp_path / "home",
     )
     assert (r["written"], r["skipped"]) == (0, 1)
+
+
+def test_a_full_export_retires_the_chats_it_lacks(tmp_path):
+    dest = tmp_path / "home"
+    both = {"conversations.json": [_conv("c1"), _conv("c2", "Second")]}
+    chatgpt.ingest(_zip(tmp_path, both), dest=dest)
+    one = _zip(tmp_path, {"conversations.json": [_conv("c1")]}, name="later.zip")
+    assert chatgpt.ingest(one, dest=dest)["absent"] == 1
+    assert chatgpt.ingest(one, dest=dest, full=True)["retired"] == 1
+    assert [p.stem for p in (dest / "projects" / "chatgpt").iterdir()] == ["c1"]

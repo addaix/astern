@@ -250,11 +250,15 @@ def ingest(
     *,
     folder: str | Path = DFLT_FOLDER,
     dest: str | Path | None = None,
+    full: bool = False,
 ) -> dict[str, Any]:
     """Render a ChatGPT export into the ``chatgpt`` home; rewrite only what changed.
 
     ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the
-    newest ChatGPT export ZIP in ``folder``. Returns counts and the home's path.
+    newest ChatGPT export ZIP in ``folder``. ``full=True`` says that the export holds
+    every chat of the account, so that one it lacks was deleted and leaves the home
+    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).
+    Returns counts and the home's path.
     """
     if export is None:
         found = find_exports(folder)
@@ -270,5 +274,6 @@ def ingest(
         href=HREF,
         meta_type=META_TYPE,
         project_dir=PROJECT_DIR,
+        full=full,
     )
     return {**result, "export": str(export)}

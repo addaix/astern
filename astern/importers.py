@@ -35,6 +35,9 @@ class Importer:
     find_exports: Callable[..., list[Path]]
     ingest: Callable[..., dict[str, Any]]
     doc: str = ""
+    #: ``ingest`` takes ``full``: an export can hold every chat there is (a Google Takeout
+    #: holds a span of time, and :mod:`astern.gemini` retires what it replaces by itself)
+    can_be_full: bool = False
 
 
 def _zip_names(p: Path) -> list[str]:
@@ -126,9 +129,11 @@ def _is_claude_ai(p: Path) -> bool:
 
 IMPORTERS: Sequence[Importer] = (
     Importer("claude-ai", claude_ai.HOME_NAME, _is_claude_ai, claude_ai.find_exports,
-             claude_ai.ingest, "claude.ai: Settings → Privacy → Export data"),
+             claude_ai.ingest, "claude.ai: Settings → Privacy → Export data",
+             can_be_full=True),
     Importer("chatgpt", chatgpt.HOME_NAME, _is_chatgpt, chatgpt.find_exports,
-             chatgpt.ingest, "ChatGPT: Settings → Data controls → Export data"),
+             chatgpt.ingest, "ChatGPT: Settings → Data controls → Export data",
+             can_be_full=True),
     Importer("gemini", gemini.HOME_NAME, _is_gemini, gemini.find_exports,
              gemini.ingest, "Gemini: Google Takeout → My Activity → Gemini Apps"),
 )  # fmt: skip
@@ -164,20 +169,30 @@ def chat_import(
     *,
     source: str | None = None,
     folder: str | Path = claude_ai.DFLT_FOLDER,
+    full: bool = False,
     importers: Sequence[Importer] = IMPORTERS,
 ) -> dict[str, Any]:
     """Make an assistant's chat export searchable as its home.
 
     ``source`` names the importer (``claude-ai``, ``chatgpt``, ``gemini``); without it,
     the importer that recognises ``export``; without ``export`` either, the newest
-    export any importer finds in ``folder``.
+    export any importer finds in ``folder``. ``full=True``: the export holds every chat
+    of the account, so a stored one it lacks was deleted there and is retired.
     """
+
+    def ingest(imp: Importer, export) -> dict[str, Any]:
+        if full and not imp.can_be_full:
+            raise ValueError(
+                f"full=True does not apply to {imp.name}: its export covers a span of "
+                "time, and what a newer one replaces is retired without it"
+            )
+        options = {"full": True} if full else {}
+        return {**imp.ingest(export, folder=folder, **options), "source": imp.name}
+
     if source is not None:
-        imp = importer_for(source, importers=importers)
-        return {**imp.ingest(export, folder=folder), "source": imp.name}
+        return ingest(importer_for(source, importers=importers), export)
     if export is not None:
-        imp = detect(export, importers=importers)
-        return {**imp.ingest(export, folder=folder), "source": imp.name}
+        return ingest(detect(export, importers=importers), export)
     # a finder may match by name only (claude.ai's data-*.zip): keep what is an export
     found = [(p, i) for i in importers for p in i.find_exports(folder) if i.is_export(p)]
     if not found:
@@ -186,4 +201,4 @@ def chat_import(
             + "; ".join(i.doc or i.name for i in importers)
         )
     path, imp = max(found, key=lambda pi: pi[0].stat().st_mtime)
-    return {**imp.ingest(path, folder=folder), "source": imp.name}
+    return ingest(imp, path)
