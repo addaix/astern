@@ -1601,7 +1601,7 @@ def chat_import(
     complete: bool = False,
 ) -> dict[str, Any]:
     """Make an assistant's chat export searchable as its home (``claude-ai``,
-    ``chatgpt`` or ``gemini``).
+    ``chatgpt`` or ``gemini``): ``astern chat-import -e <export>``.
 
     ``source`` names the assistant; without it, the export says which (claude.ai's
     ZIP, ChatGPT's with ``chat.html``, Google Takeout's with Gemini's

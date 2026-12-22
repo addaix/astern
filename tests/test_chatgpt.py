@@ -1,6 +1,7 @@
 """A ChatGPT export becomes a home that grep, sync and discovery already understand."""
 
 import json
+import os
 import zipfile
 
 import pytest
@@ -242,6 +243,58 @@ def test_one_numbered_part_is_not_a_complete_export(tmp_path):
     with pytest.raises(ValueError, match="one part"):
         chatgpt.ingest(part, dest=tmp_path / "h", complete=True)
     assert not (tmp_path / "h").exists()
+
+
+@pytest.mark.parametrize("numbers", [(0, 2), (3, 4), (1, 3), (2,), (1, 2), (1,), (0, 20261222)])
+@pytest.mark.parametrize("zipped", [False, True])
+def test_an_export_that_lacks_a_part_is_not_complete(tmp_path, numbers, zipped):
+    parts = {f"conversations-{n:03}.json": [_conv(f"c{n}")] for n in numbers}
+    if zipped:
+        export = _zip(tmp_path, parts)
+    else:
+        export = tmp_path / "parts"
+        export.mkdir()
+        for name, data in parts.items():
+            (export / name).write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="lacks part"):
+        chatgpt.ingest(export, dest=tmp_path / "h", complete=True)
+    assert not (tmp_path / "h").exists()
+    assert chatgpt.ingest(export, dest=tmp_path / "h")["written"] == len(numbers)
+
+
+@pytest.mark.parametrize("names", [["conversations.json"], ["conversations-000.json", "conversations-001.json"], ["conversations-1.json", "conversations-2.json"], ["conversations.json", "conversations-1.json"]])
+def test_an_export_with_every_part_can_be_complete(tmp_path, names):
+    export = _zip(tmp_path, {n: [_conv(f"c{i}")] for i, n in enumerate(names)})
+    r = chatgpt.ingest(export, dest=tmp_path / "h", complete=True)
+    assert r["written"] == len(names)
+
+
+def test_the_suffix_of_an_export_may_be_in_capitals(tmp_path):
+    export = _zip(tmp_path, {"conversations.json": [_conv("c1")]}, name="EXPORT.ZIP")
+    assert chatgpt.ingest(export, dest=tmp_path / "h", complete=True)["written"] == 1
+
+
+def test_the_command_the_texts_give_runs(tmp_path):
+    """README and skill name the export as the command line takes it (astern#131)."""
+    import re
+    import shlex
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import astern
+
+    pkg = Path(astern.__file__).parent
+    export = _zip(tmp_path, {"conversations.json": [_conv("c1")]})
+    env = {**os.environ, "ASTERN_DATA_DIR": str(tmp_path / "data")}
+    for text in (pkg / "data/skills/astern-recall/SKILL.md", pkg.parent / "README.md"):
+        if not text.exists():  # an installed package has no README beside it
+            continue
+        (given,) = {c for c in re.findall(r"`astern (chat-import [^`]*<export>[^`]*)`", text.read_text("utf-8"))}
+        args = [str(export) if a == "<export>" else a for a in shlex.split(re.sub(r"[\[\]]", "", given))]
+        done = subprocess.run([sys.executable, "-m", "astern", *args], env=env, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        assert "chatgpt" in done.stdout
 
 
 def test_an_entry_that_is_no_conversation_stops_a_complete_import(tmp_path):

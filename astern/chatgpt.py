@@ -50,6 +50,7 @@ import re
 import zipfile
 from collections.abc import Iterator
 from datetime import datetime, timezone
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +121,37 @@ def _parts_in_order(names: list[str]) -> list[str]:
     return sorted((n for n in names if _PART_RE.search(n)), key=number)
 
 
+def _missing_part(names: list[str]) -> str | None:
+    """What the numbers of an export's parts say is missing, or ``None``. They run from 0
+    without a gap; from 1 where ``conversations.json`` itself comes first, or where the
+    numbers are not padded. That the last ones are missing, no number tells.
+
+    >>> _missing_part(["conversations-000.json", "conversations-002.json"])
+    'part 1'
+    >>> _missing_part(["conversations-001.json", "conversations-002.json"])
+    'part 0'
+    >>> _missing_part(["conversations.json", "conversations-1.json", "chat.html"])
+    """
+    parts = {n.rsplit("/", 1)[-1] for n in names if _PART_RE.search(n)}
+    written = {m.group(1) for n in parts if (m := _NUMBER_RE.search(n))}
+    if not written:
+        return None
+    numbers = {int(w) for w in written}
+    from_one = 0 not in numbers and ("1" in written or "conversations.json" in parts)
+    gone = next(n for n in count(int(from_one)) if n not in numbers)
+    return f"part {gone}" if gone < max(numbers) else None
+
+
+def _names_in(export: Path) -> list[str]:
+    """The file names an export holds: a ZIP's members, or a folder's files."""
+    if export.is_dir():
+        return [f.name for f in export.iterdir()]
+    if export.suffix.lower() == ".zip":
+        with zipfile.ZipFile(export) as z:
+            return z.namelist()
+    return []
+
+
 def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
@@ -132,7 +164,7 @@ def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
     """Every conversation of an export, one part at a time: a ZIP, a folder, or a
     ``conversations*.json`` file. Numbered parts are read in order."""
     p = Path(export).expanduser()
-    if p.suffix == ".zip":
+    if p.suffix.lower() == ".zip":
         with zipfile.ZipFile(p) as z:
             names = _parts_in_order(z.namelist())
             if not names:
@@ -274,7 +306,8 @@ def ingest(
     ``export``: a ZIP, a folder, or a ``conversations*.json`` file; without one, the
     newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds
     every chat of the account, so that one it lacks was deleted and leaves the home
-    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``).
+    (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``). It is
+    refused when the numbers of the export's parts show that one is missing.
     Returns counts and the home's path.
     """
     if export is None:
@@ -292,6 +325,12 @@ def ingest(
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
+        )
+    if complete and (gone := _missing_part(_names_in(Path(export).expanduser()))):
+        raise ValueError(
+            f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
+            "its conversations: the chats in there would be taken for deleted (a single "
+            "file that holds them all is named conversations.json)"
         )
     result = claude_ai.ingest(
         conversations=read_threads(export),
