@@ -84,9 +84,9 @@ MIN_TOKENS_PER_VIEW_CHAR = 1 / 6
 #: when that is above this, and the rest must fit a line of their own that the whole
 #: line agrees with: eleven re-runs at one size plus one far view fit any line through
 #: the far one exactly. A far end (:data:`FAR_CLUSTER_FRACTION`) with more than half of
-#: the views is never set aside so, but the line must agree with the slope of the other
-#: views (re-runs of one averaged), as far as that slope is known: with three near sizes that
-#: is little, and a dear far end can pass.
+#: the views, or one a little wider (:data:`APART_GAP`), is never set aside so, but the line
+#: must agree with the slope of the other views (re-runs of one averaged), as far as that
+#: slope is known: with three near sizes that is little, and a dear far end can pass.
 MAX_LEVERAGE = 0.5
 #: How far the whole slope may sit from the rest's when the rest fit exactly (no
 #: standard error to judge by), as a fraction of the rest's slope.
@@ -102,6 +102,11 @@ SAME_SIZE_FRACTION = 0.01
 #: of the gap to the next size: a far cluster is one far place however its sizes fall into
 #: groups. Evenly spread sizes never do (the gap there is no wider than the span).
 FAR_CLUSTER_FRACTION = 0.03
+#: A wider cluster stands apart when the gap to the next size is more than this many times
+#: its span. It is never set aside (that would ask the few views left for a sure line of their
+#: own): the line must only agree with their slope, as far as that slope is known, as with a
+#: far end that holds more than half of the views.
+APART_GAP = 7.0
 
 
 def _size_groups(xs: list[float]) -> dict[float, float]:
@@ -123,9 +128,11 @@ def _size_groups(xs: list[float]) -> dict[float, float]:
     return group
 
 
-def _far_ends(sizes: list[float]) -> list[set[float]]:
+def _far_ends(
+    sizes: list[float], *, fraction: float = FAR_CLUSTER_FRACTION
+) -> list[set[float]]:
     """The sets of sizes at either end of *sizes* that stand far from the rest: narrower
-    than :data:`FAR_CLUSTER_FRACTION` of the gap to the next size.
+    than *fraction* of the gap to the next size.
 
     >>> [sorted(place) for place in _far_ends([4000.0, 9000.0, 23700.0, 23950.0, 24000.0])]
     [[4000.0], [24000.0], [23700.0, 23950.0, 24000.0]]
@@ -134,7 +141,7 @@ def _far_ends(sizes: list[float]) -> list[set[float]]:
     ends = []
     for run in (sizes, sizes[::-1]):
         for i in range(1, len(run)):
-            if abs(run[i - 1] - run[0]) < FAR_CLUSTER_FRACTION * abs(run[i] - run[i - 1]):
+            if abs(run[i - 1] - run[0]) < fraction * abs(run[i] - run[i - 1]):
                 ends.append(set(run[:i]))
     return ends
 
@@ -219,11 +226,12 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
         alone = without(lever)
         if alone is None or not agrees(alone, n - size(lever)):
             return None
-    # an end that holds more than half of the views is heard against the slope of the others,
+    # an end that holds more than half of the views, or that stands apart without being tight
+    # (one view of a far cluster a little nearer), is heard against the slope of the others,
     # whatever it is (flat, falling, too weak to trust): the less sure it is, the more it
     # allows, so a few near views that show no slope contradict nothing
-    for bulk in far:
-        if 2 * size(bulk) > n:
+    for bulk in _far_ends(xs, fraction=1 / APART_GAP):
+        if bulk not in far or 2 * size(bulk) > n:
             costs: dict[float, list[float]] = {}  # re-runs of one view are one witness
             for x, y in zip(xs, ys):
                 if x not in bulk:
