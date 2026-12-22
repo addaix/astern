@@ -686,3 +686,18 @@ def test_an_older_export_never_retires_a_session_it_leaves_out(tmp_path):
     assert (r["order"], r["retired"]) == ("older", 0)
     texts = " ".join((home / "projects" / "gemini" / f).read_text() for f in _files(home))
     assert "T0" in texts and "T1" in texts  # left out, so kept as it was
+
+
+def test_a_newer_export_gathered_past_its_name_rewrites_what_it_holds(tmp_path):
+    home = tmp_path / "home"
+    a = _entry("2026-12-15T09:50:00Z", "Prompted a", "<p>A</p>")
+    b = _entry("2026-12-15T10:10:00Z", "Prompted b", "<p>B</p>")  # after Q's name time
+    c = _entry("2026-12-15T10:20:00Z", "Prompted only in E", "<p>C</p>")
+    _ingest(tmp_path, [a, b], home, "takeout-20261215T100000Z-001.zip")
+    r = _ingest(tmp_path, [a, b, c], home, "takeout-20261215T100500Z-001.zip")
+    assert (r["order"], r["written"]) == (
+        "newer",
+        1,
+    )  # on the first import, not the second
+    (f,) = _files(home)
+    assert "only in E" in (home / "projects" / "gemini" / f).read_text()
