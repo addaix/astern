@@ -91,6 +91,10 @@ EXACT_SLOPE_TOLERANCE = 0.1
 #: View sizes closer than this fraction of the whole range of sizes lever as one size
 #: (:data:`MAX_LEVERAGE`): two far views a few chars apart are one far place, not two.
 SAME_SIZE_FRACTION = 0.01
+#: ... and so do the sizes at one end of the range when they span less than this fraction
+#: of the gap to the next size: a far cluster is one far place however its sizes fall into
+#: groups. Evenly spread sizes never do (the gap there is no wider than the span).
+FAR_CLUSTER_FRACTION = 0.03
 
 
 def _size_groups(xs: list[float]) -> dict[float, float]:
@@ -110,6 +114,22 @@ def _size_groups(xs: list[float]) -> dict[float, float]:
             first = x
         group[x] = first
     return group
+
+
+def _far_ends(sizes: list[float]) -> list[set[float]]:
+    """The sets of sizes at either end of *sizes* that stand far from the rest: narrower
+    than :data:`FAR_CLUSTER_FRACTION` of the gap to the next size.
+
+    >>> [sorted(place) for place in _far_ends([4000.0, 9000.0, 23700.0, 23950.0, 24000.0])]
+    [[4000.0], [24000.0], [23700.0, 23950.0, 24000.0]]
+    """
+    sizes = sorted(set(sizes))
+    ends = []
+    for run in (sizes, sizes[::-1]):
+        for i in range(1, len(run)):
+            if abs(run[i - 1] - run[0]) < FAR_CLUSTER_FRACTION * abs(run[i] - run[i - 1]):
+                ends.append(set(run[:i]))
+    return ends
 
 
 def _slope_check(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -158,13 +178,17 @@ def _line(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
         return None
     n, xbar, sxx = len(xs), fitted.pop("xbar"), fitted.pop("sxx")
     group = _size_groups(xs)
-    leverage: dict[float, float] = {}
-    for x in xs:  # re-runs at one size, or at nearly one, lever together
-        g = group[x]
-        leverage[g] = leverage.get(g, 0.0) + 1 / n + (x - xbar) ** 2 / sxx
-    lever = max(leverage, key=leverage.__getitem__)
-    if leverage[lever] > MAX_LEVERAGE:
-        rest = [(x, y) for x, y in zip(xs, ys) if group[x] != lever]
+    # re-runs at one size, or at nearly one, lever together, and so does a far cluster
+    places = [{x for x in group if group[x] == g} for g in set(group.values())]
+
+    def leverage(place: set[float]) -> float:
+        return sum(1 / n + (x - xbar) ** 2 / sxx for x in xs if x in place)
+
+    # a far end is set aside, never the bulk of the views the rest stands far from
+    ends = [p for p in _far_ends(xs) if 2 * sum(x in p for x in xs) <= n]
+    lever = max(places + ends, key=leverage)
+    if leverage(lever) > MAX_LEVERAGE:
+        rest = [(x, y) for x, y in zip(xs, ys) if x not in lever]
         alone = _slope_check([x for x, _ in rest], [y for _, y in rest])
         if alone is None:
             return None
@@ -182,9 +206,9 @@ def _anchor_slope(xs: list[float], ys: list[float]) -> float:
     """The slope :func:`_ratio` anchors its intercept with: with two view sizes or more,
     the data's own least-squares slope (not sure enough to trust as a line, but theirs),
     raised to :data:`MIN_TOKENS_PER_VIEW_CHAR` when weaker, flat or falling; with one
-    size, the prior's :data:`PRIOR_INPUT_PER_CHAR`. When the smallest view retried (its
-    cost inflated by a resent view), the slope comes out flat and the fallback
-    over-prices small views: the safe direction."""
+    size, the prior's :data:`PRIOR_INPUT_PER_CHAR`. A smallest view that retried would flatten
+    the slope and over-price small views, so :func:`_ratio` gives it the calls that took
+    one round trip."""
     if len(set(xs)) >= 2:
         xbar, ybar = mean(xs), mean(ys)
         sxx = sum((x - xbar) ** 2 for x in xs)
@@ -193,16 +217,22 @@ def _anchor_slope(xs: list[float], ys: list[float]) -> float:
     return PRIOR_INPUT_PER_CHAR
 
 
-def _ratio(xs: list[float], ys: list[float]) -> tuple[float, float]:
+def _ratio(
+    xs: list[float], ys: list[float], *, trips: list[float] | None = None
+) -> tuple[float, float]:
     """The fallback line: an intercept anchored in the data, the smallest cost less what
     the anchor slope (:func:`_anchor_slope`: the data's own when they have one, else the
     prior's) says the smallest view adds, then the slope as a ratio of sums through it,
     so one tiny view does not set the slope for all of them. (The intercept used to be
     the most under *every* point's cost less its view's share: the minimum of noisy
     points, which under-priced small views by half on a few noisy calls.) With views
-    cheaper than the anchor slope implies, the intercept is 0. Retries resend the whole
-    view, so on calls that retried the intercept takes up some of what is really
-    per-char cost: the fallback then under-prices big views.
+    cheaper than the anchor slope implies, the intercept is 0.
+
+    *trips*, the round trips of each call (:func:`round_trips`), keeps retries out of the
+    anchor: a retry resends the whole view, which made a small view that retried look as
+    dear as a big one. The intercept then comes from the calls that took one round trip,
+    when any did, and what the retries cost goes to the per-char part, with the views
+    they resent.
 
     >>> b0, b1 = _ratio([4000.0], [2200.0])
     >>> b0, round(b1, 2)
@@ -211,8 +241,10 @@ def _ratio(xs: list[float], ys: list[float]) -> tuple[float, float]:
     >>> round(b0), round(b1, 3)  # not the prior's slope, which gave (0, 0.23)
     (1167, 0.16)
     """
-    slope = _anchor_slope(xs, ys)
-    b0 = max(0.0, min(ys) - slope * min(xs)) if xs else 0.0
+    once = [(x, y) for x, y, t in zip(xs, ys, trips or [1.0] * len(xs)) if t <= 1]
+    ax, ay = map(list, zip(*once)) if once else (xs, ys)
+    slope = _anchor_slope(ax, ay)
+    b0 = max(0.0, min(ay) - slope * min(ax)) if ax else 0.0
     b1 = max(0.0, (sum(ys) - b0 * len(ys)) / sum(xs)) if sum(xs) else 0.0
     return b0, b1
 
@@ -369,6 +401,15 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     ins = [float(input_tokens(u)) for _, u in pts]
     outs = [float(u.get("output_tokens") or 0) for _, u in pts]
     tots = [i + o for i, o in zip(ins, outs)]
+    ok = [
+        j
+        for j in judgments
+        if isinstance(j, dict)
+        and not j.get("error")
+        and (j.get("features") or {}).get("view_chars")
+        and total_tokens(j.get("usage") or {})
+    ]
+    trips = [float(round_trips(j)) for j in ok]
     costs = [
         float(j.get("cost_usd") or 0.0)
         for j in judgments
@@ -390,7 +431,7 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         r2 = None
     elif (simple := _line(xs, ins)) is None:  # too few points, or no slope to fit
         model["method"] = "ratio"
-        b0, b1 = _ratio(xs, ins)
+        b0, b1 = _ratio(xs, ins, trips=trips)
         resid = pstdev(ins) if n > 1 else 0.25 * mean(ins)
         r2 = None
     else:
@@ -427,16 +468,7 @@ def fit(judgments: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     # is retried with the whole conversation resent, so one session's input can be four
     # times the view it was built from. Reported separately, so a low overall R² has an
     # explanation rather than a shrug — and so the fix (fewer retries) is measurable.
-    ok = [
-        j
-        for j in judgments
-        if isinstance(j, dict)
-        and not j.get("error")
-        and (j.get("features") or {}).get("view_chars")
-        and total_tokens(j.get("usage") or {})
-    ]
     if ok:
-        trips = [float(round_trips(j)) for j in ok]
         model["iterations"] = _spread(trips)
         model["retry_rate"] = sum(1 for t in trips if t > 1) / len(trips)
         one = [(f, u) for (f, u), t in zip(pts, trips) if t <= 1]
