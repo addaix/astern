@@ -48,6 +48,7 @@ from astern.sources import (
     iter_session_files,
     load_records,
     pull_mirrors,
+    spawned_by,
 )
 from astern.store import Store, mk_store
 from astern.turns import iter_turns, session_meta
@@ -69,6 +70,8 @@ def _session_record(sf: SessionFile, records: list[dict[str, Any]]) -> dict[str,
     meta["home"] = sf.home
     meta["kind"] = sf.kind
     meta["parent_id"] = sf.parent_id
+    if sf.kind != "session" and (spawn := spawned_by(sf.path)):
+        meta["spawned_by"] = spawn
     meta["project_slug"] = sf.project_slug
     meta["source"] = {"path": str(sf.path), "size": sf.size, "mtime": sf.mtime}
     meta["synced_at"] = _now()
@@ -213,6 +216,14 @@ def sync(
         ):
             skipped += 1
             session, turns = store.sessions[sf.session_id], store.turns[sf.session_id]
+            # stored before this was read, or before the file was written
+            if (
+                sf.kind != "session"
+                and "spawned_by" not in session
+                and (spawn := spawned_by(sf.path))
+            ):
+                session = {**session, "spawned_by": spawn}
+                store.sessions[sf.session_id] = session
         else:
             records = load_records(sf.path)
             session = _session_record(sf, records)

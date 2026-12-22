@@ -1,5 +1,7 @@
 """The ``use`` lens and its report: skills loaded, sub-agents spawned, their cost."""
 
+import json
+
 import pytest
 
 from astern.lenses import load_builtin_lenses
@@ -424,3 +426,80 @@ def test_cut_off_notes_in_one_record_run_together_as_documented():
            + _FIGS + "</task-notification> ")  # fmt: skip
     # a cut-off note runs into the next (the docstring's limit, #111): one note, no error
     assert len(_notifications(one * 3000)) == 1
+
+
+def _synced(tmp_path, *, meta_file, records=None):
+    """A home with one session and the transcript of the subagent it spawned as ``t3``,
+    synced; the session's records never name the subagent. Returns ``(store, sync, meta path)``."""
+    from astern import tools
+
+    parent = records or [r for r in _records() if r.get("uuid") not in ("u3", "u4")]
+    project = tmp_path / ".claude" / "projects" / "p"
+    subs = project / "s" / "subagents"
+    subs.mkdir(parents=True)
+    own = [_user("v1", "review"),
+           _asst("b1", "n1", [{"type": "text", "text": "fine"}], {"input_tokens": 300, "output_tokens": 20})]  # fmt: skip
+    for path, recs in ((project / "s.jsonl", parent), (subs / "agent-bg1.jsonl", own)):
+        path.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+    meta = subs / "agent-bg1.meta.json"
+    if meta_file is not None:
+        meta.write_text(meta_file)
+    store = MemoryStore()
+
+    def sync():
+        return tools.sync(str(tmp_path / ".claude"), kinds="session,subagent", offline=True, store=store)  # fmt: skip
+
+    sync()
+    return store, sync, meta
+
+
+def _by_type(store):
+    rows = aggregate("use", {s: store.findings[f"use/{s}"] for s in store.sessions}, store=store)  # fmt: skip
+    return {r["type"]: r for r in rows["agents"]}
+
+
+SPAWNED_BY = json.dumps(
+    {"toolUseId": "t3", "agentType": "reviewer", "parentAgentId": "fg1", "model": "x"}
+)
+
+
+def test_a_spawn_is_joined_to_its_transcript_by_the_subagents_meta_file(tmp_path):
+    """astern#107: the session's records name no agent id for the spawn."""
+    store, _, _ = _synced(tmp_path, meta_file=SPAWNED_BY)
+    assert store.sessions["agent-bg1"]["spawned_by"] == {
+        "tool_use_id": "t3",
+        "agent_type": "reviewer",
+        "parent_agent_id": "fg1",
+    }
+    row = _by_type(store)["reviewer"]
+    assert (row["with_transcript"], row["tokens_in"], row["tokens_out"]) == (1, 300, 20)
+
+
+@pytest.mark.parametrize("meta_file", [None, "{not json", "[]", '{"toolUseId": 3}'])
+def test_without_a_readable_meta_file_the_join_is_the_transcripts(tmp_path, meta_file):
+    store, _, _ = _synced(tmp_path, meta_file=meta_file)
+    assert "spawned_by" not in store.sessions["agent-bg1"]
+    assert _by_type(store)["general-purpose"]["with_transcript"] == 0
+    # the launch result names the agent: joined as before
+    store, _, _ = _synced(tmp_path / "2", meta_file=meta_file, records=_records())
+    row = _by_type(store)["general-purpose"]
+    assert (row["with_transcript"], row["runs"]) == (1, 1)
+
+
+def test_a_meta_file_is_read_for_a_transcript_already_in_the_store(tmp_path):
+    store, sync, meta = _synced(tmp_path, meta_file=None)
+    meta.write_text(SPAWNED_BY)
+    assert sync()["read"] == 0
+    assert _by_type(store)["reviewer"]["with_transcript"] == 1
+
+
+def test_a_note_that_names_only_the_agent_counts_once_the_meta_file_names_it(tmp_path):
+    bare = NOTE.replace("<tool-use-id>t3</tool-use-id>", "")
+    records = [r for r in _records() if r.get("uuid") != "u3"]
+    next(r for r in records if r.get("uuid") == "u4")["message"]["content"] = bare
+    store, _, _ = _synced(tmp_path, meta_file=SPAWNED_BY, records=records)
+    row = _by_type(store)["reviewer"]
+    assert (row["runs"], row["median_final_context_tokens"]) == (1, 400)
+    # and once only when the launch names the agent too
+    store, _, _ = _synced(tmp_path / "2", meta_file=SPAWNED_BY, records=_records())
+    assert _by_type(store)["reviewer"]["runs"] == 1
