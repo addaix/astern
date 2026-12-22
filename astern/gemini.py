@@ -524,13 +524,15 @@ def ingest(
     if order == "newer":  # it knows of every turn deleted before it was made
         manifest = claude_ai.read_manifest(home)
 
-        def before_it(
-            stamp: str,
-        ) -> bool:  # no stored turn from the moment it was made on
-            last = _last_of(stamp)
-            return last is None or last < when
+        _, hi = _span(grouped)
 
-        # a session with a turn from then on is newer than it: neither rewritten nor retired
+        def before_it(stamp: str) -> bool:
+            """No stored turn it could not know of: none from the moment it was made on,
+            beyond its own last activity (Takeout gathers past its name's time, #127)."""
+            last = _last_of(stamp)
+            return last is None or last < when or (hi is not None and last <= hi)
+
+        # a session with a turn it could not know of: neither rewritten nor retired
         fresh = [c for c in grouped if before_it(manifest.get(c["uuid"], ""))]
         spanned = retire
 
