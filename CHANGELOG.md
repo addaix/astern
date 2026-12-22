@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.73] - 2026-12-22
+
+- sync reads a subagent's meta.json: a spawn is joined to its transcript by the tool call ([#130](https://github.com/addaix/astern/pull/130))
+
 ## [0.0.72] - 2026-12-22
 
 - chat-import --complete: chats deleted in the app leave the home ([#108](https://github.com/addaix/astern/issues/108)) ([#129](https://github.com/addaix/astern/pull/129))
