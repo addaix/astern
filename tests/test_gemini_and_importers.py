@@ -768,6 +768,17 @@ def test_a_session_the_same_import_shortens_does_not_hold_the_next_one_back(tmp_
     assert _texts(home) == after
 
 
+def test_a_session_left_out_retires_nothing_at_its_own_time(tmp_path):
+    home = tmp_path / "home"
+    _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)
+    _ingest(tmp_path, _day("09:30", "10:10", "10:20"), home, _older(5))
+    before = _texts(home)
+    r = _ingest(tmp_path, _day("09:30", "09:50", "10:10", "10:20"), home, _older(4))
+    assert (r["written"], r["retired"]) == (0, 0)
+    assert _texts(home) == before
+    assert any("at 10:10" in text for text in before.values())
+
+
 def test_a_session_the_import_retires_does_not_hold_the_next_one_back(tmp_path):
     home = tmp_path / "home"
     _ingest(tmp_path, _day("10:20", "10:30"), home, _NEW)

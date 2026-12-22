@@ -595,11 +595,20 @@ def ingest(
                 for uuid, stamp in claude_ai.read_manifest(home).items()
                 if uuid not in rewritten and not retire(uuid, stamp)
             }
-            fresh += [
+            cut = [
                 c
                 for c in sessions(entries, **options, before=first)
-                if (ends[c["uuid"]] or first) >= first and not _held(c, stays)
+                if (ends[c["uuid"]] or first) >= first
             ]
+            left_out = [c for c in cut if _held(c, stays)]
+            fresh += [c for c in cut if c not in left_out]
+            replaced = retire
+
+            def retire(uuid: str, old: str) -> bool:
+                """As before, but a session left out replaces nothing at its own time."""
+                return replaced(uuid, old) and not any(
+                    _held(c, {uuid: old}) for c in left_out
+                )
 
     result = claude_ai.ingest(
         conversations=fresh,
