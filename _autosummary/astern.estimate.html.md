@@ -62,6 +62,7 @@ Three decisions:
 | [`WHOLE_TOKEN`](#astern.estimate.WHOLE_TOKEN)              | costs are whole tokens, and a fit leaves a rounding residue.                                                                                                                                                                 |
 | [`SAME_SIZE_FRACTION`](#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
 | [`FAR_CLUSTER_FRACTION`](#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
+| [`APART_GAP`](#astern.estimate.APART_GAP)                | A wider cluster stands apart when the gap to the next size is more than this many times its span.                                                                                                                            |
 | [`FIXED_CACHE_TOKENS`](#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
@@ -71,6 +72,13 @@ Three decisions:
 | [`fit`](#astern.estimate.fit)(judgments)                        | Fit input tokens on view size; summarise output tokens, totals and cost.         |
 | [`predict`](#astern.estimate.predict)(model, features)              | Predicted tokens (and cost) of judging one session, with a ±1σ band.             |
 | [`round_trips`](#astern.estimate.round_trips)(judgment)                 | How many API calls one judge call took — recorded, else inferred from the cache. |
+
+### astern.estimate.APART_GAP *= 7.0*
+
+A wider cluster stands apart when the gap to the next size is more than this many times
+its span. It is never set aside (that would ask the few views left for a sure line of their
+own): the line must only agree with their slope, as far as that slope is known, as with a
+far end that holds more than half of the views.
 
 ### astern.estimate.EXACT_SLOPE_TOLERANCE *= 0.1*
 
@@ -97,9 +105,9 @@ leverage together (`1/n + (x - mean)² / sxx` summed over its re-runs) is set as
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
 the far one exactly. A far end ([`FAR_CLUSTER_FRACTION`](#astern.estimate.FAR_CLUSTER_FRACTION)) with more than half of
-the views is never set aside so, but the line must agree with the slope of the other
-views (re-runs of one averaged), as far as that slope is known: with three near sizes that
-is little, and a dear far end can pass.
+the views, or one a little wider ([`APART_GAP`](#astern.estimate.APART_GAP)), is never set aside so, but the line
+must agree with the slope of the other views (re-runs of one averaged), as far as that
+slope is known: with three near sizes that is little, and a dear far end can pass.
 
 ### astern.estimate.MIN_POINTS_FOR_OLS *= 3*
 

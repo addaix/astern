@@ -1,4 +1,4 @@
-> built 2026-12-22 07:39 UTC from cdfc146 (main) · astern 0.0.76. Details: build_info.json
+> built 2026-12-22 08:59 UTC from 9a81eb6 (main) · astern 0.0.77. Details: build_info.json
 
 # index.html.md
 
@@ -1036,6 +1036,7 @@ Three decisions:
 | [`WHOLE_TOKEN`](_autosummary/astern.estimate.html.md#astern.estimate.WHOLE_TOKEN)              | costs are whole tokens, and a fit leaves a rounding residue.                                                                                                                                                                 |
 | [`SAME_SIZE_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.SAME_SIZE_FRACTION)       | View sizes closer than this fraction of the whole range of sizes lever as one size ([`MAX_LEVERAGE`](_autosummary/astern.estimate.html.md#astern.estimate.MAX_LEVERAGE)): two far views a few chars apart are one far place, not two.              |
 | [`FAR_CLUSTER_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.FAR_CLUSTER_FRACTION)     |                                                                                                                                                                                                                              |
+| [`APART_GAP`](_autosummary/astern.estimate.html.md#astern.estimate.APART_GAP)                | A wider cluster stands apart when the gap to the next size is more than this many times its span.                                                                                                                            |
 | [`FIXED_CACHE_TOKENS`](_autosummary/astern.estimate.html.md#astern.estimate.FIXED_CACHE_TOKENS)       | A *non-zero* cache read does not mean a retry.                                                                                                                                                                               |
 
 ### Functions
@@ -1045,6 +1046,13 @@ Three decisions:
 | [`fit`](_autosummary/astern.estimate.html.md#astern.estimate.fit)(judgments)                        | Fit input tokens on view size; summarise output tokens, totals and cost.         |
 | [`predict`](_autosummary/astern.estimate.html.md#astern.estimate.predict)(model, features)              | Predicted tokens (and cost) of judging one session, with a ±1σ band.             |
 | [`round_trips`](_autosummary/astern.estimate.html.md#astern.estimate.round_trips)(judgment)                 | How many API calls one judge call took — recorded, else inferred from the cache. |
+
+### astern.estimate.APART_GAP *= 7.0*
+
+A wider cluster stands apart when the gap to the next size is more than this many times
+its span. It is never set aside (that would ask the few views left for a sure line of their
+own): the line must only agree with their slope, as far as that slope is known, as with a
+far end that holds more than half of the views.
 
 ### astern.estimate.EXACT_SLOPE_TOLERANCE *= 0.1*
 
@@ -1071,9 +1079,9 @@ leverage together (`1/n + (x - mean)² / sxx` summed over its re-runs) is set as
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
 the far one exactly. A far end ([`FAR_CLUSTER_FRACTION`](_autosummary/astern.estimate.html.md#astern.estimate.FAR_CLUSTER_FRACTION)) with more than half of
-the views is never set aside so, but the line must agree with the slope of the other
-views (re-runs of one averaged), as far as that slope is known: with three near sizes that
-is little, and a dear far end can pass.
+the views, or one a little wider ([`APART_GAP`](_autosummary/astern.estimate.html.md#astern.estimate.APART_GAP)), is never set aside so, but the line
+must agree with the slope of the other views (re-runs of one averaged), as far as that
+slope is known: with three near sizes that is little, and a dear far end can pass.
 
 ### astern.estimate.MIN_POINTS_FOR_OLS *= 3*
 
@@ -5193,18 +5201,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 07:39 UTC** from commit cdfc146 on branch main, for **astern 0.0.76** (from pyproject.toml).
+This documentation was built on **2026-12-22 08:59 UTC** from commit 9a81eb6 on branch main, for **astern 0.0.77** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.76) is behind the latest release on PyPI (0.0.77): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.77) is behind the latest release on PyPI (0.0.78): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cdfc146f5a713d45ed58053e8d0cd2afda535d3b |
+| Commit              | 9a81eb6bfced0a1d38987ae36f17bcb2ecb5d2b4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5215,9 +5223,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51001931176                                                                   |
+| Run          | 51015999865                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cdfc146f5a713d45ed58053e8d0cd2afda535d3b (in the history of the built commit) |
+| Event commit | 9a81eb6bfced0a1d38987ae36f17bcb2ecb5d2b4 (in the history of the built commit) |
 
 ## Tools
 
@@ -5242,13 +5250,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.77, newer than the documented version (0.0.76).
+Latest release: 0.0.78, newer than the documented version (0.0.77).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout cdfc146f5a713d45ed58053e8d0cd2afda535d3b
+git checkout 9a81eb6bfced0a1d38987ae36f17bcb2ecb5d2b4
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

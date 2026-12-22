@@ -225,7 +225,10 @@ explanation instead of a shrug, and a prediction says in its own output
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.estimate.APART_GAP" title="astern.estimate.APART_GAP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">APART_GAP</span></code></a></p></td>
+<td><p>A wider cluster stands apart when the gap to the next size is more than this many times its span.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS" title="astern.estimate.FIXED_CACHE_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></p></td>
 <td><p>A <em>non-zero</em> cache read does not mean a retry.</p></td>
 </tr>
 </tbody>
@@ -247,6 +250,14 @@ explanation instead of a shrug, and a prediction says in its own output
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.estimate.APART_GAP">
+<span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">APART_GAP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">7.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.APART_GAP" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.APART_GAP'">¶</a></dt>
+<dd><p>A wider cluster stands apart when the gap to the next size is more than this many times
+its span. It is never set aside (that would ask the few views left for a sure line of their
+own): the line must only agree with their slope, as far as that slope is known, as with a
+far end that holds more than half of the views.</p>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.EXACT_SLOPE_TOLERANCE">
 <span class="sig-prename descclassname"><span class="pre">astern.estimate.</span></span><span class="sig-name descname"><span class="pre">EXACT_SLOPE_TOLERANCE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.1</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.estimate.EXACT_SLOPE_TOLERANCE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.estimate.EXACT_SLOPE_TOLERANCE'">¶</a></dt>
@@ -276,9 +287,9 @@ leverage together (<code class="docutils literal notranslate"><span class="pre">
 when that is above this, and the rest must fit a line of their own that the whole
 line agrees with: eleven re-runs at one size plus one far view fit any line through
 the far one exactly. A far end (<a class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION" title="astern.estimate.FAR_CLUSTER_FRACTION"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a>) with more than half of
-the views is never set aside so, but the line must agree with the slope of the other
-views (re-runs of one averaged), as far as that slope is known: with three near sizes that
-is little, and a dear far end can pass.</p>
+the views, or one a little wider (<a class="reference internal" href="#astern.estimate.APART_GAP" title="astern.estimate.APART_GAP"><code class="xref py py-data docutils literal notranslate"><span class="pre">APART_GAP</span></code></a>), is never set aside so, but the line
+must agree with the slope of the other views (re-runs of one averaged), as far as that
+slope is known: with three near sizes that is little, and a dear far end can pass.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.estimate.MIN_POINTS_FOR_OLS">
@@ -427,6 +438,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.estimate.APART_GAP'" class="reference internal" href="#astern.estimate.APART_GAP"><code class="docutils literal notranslate"><span class="pre">APART_GAP</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.EXACT_SLOPE_TOLERANCE'" class="reference internal" href="#astern.estimate.EXACT_SLOPE_TOLERANCE"><code class="docutils literal notranslate"><span class="pre">EXACT_SLOPE_TOLERANCE</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.FAR_CLUSTER_FRACTION'" class="reference internal" href="#astern.estimate.FAR_CLUSTER_FRACTION"><code class="docutils literal notranslate"><span class="pre">FAR_CLUSTER_FRACTION</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.estimate.FIXED_CACHE_TOKENS'" class="reference internal" href="#astern.estimate.FIXED_CACHE_TOKENS"><code class="docutils literal notranslate"><span class="pre">FIXED_CACHE_TOKENS</span></code></a></li>
@@ -455,7 +467,7 @@ it is compared against is <a class="reference internal" href="#astern.estimate.F
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=461c1127"></script>
+<script src="../_static/documentation_options.js?v=e264953e"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -18,6 +18,7 @@ astern.estimate
       WHOLE_TOKEN
       SAME_SIZE_FRACTION
       FAR_CLUSTER_FRACTION
+      APART_GAP
       FIXED_CACHE_TOKENS
    
    .. rubric:: Functions
