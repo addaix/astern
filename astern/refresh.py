@@ -7,7 +7,8 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (``astern.tools`` re-exports them):
 
 - :func:`refresh` — ``sync`` over every home, then the incremental index build, then
-  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured), then
+  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured; the
+  subagent transcripts of its window are synced for it), then
   the topic pages (:mod:`astern.topics`, rewriting only the topics that changed), then
   :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
   the scheduler's failure handling sees a non-zero exit).
@@ -35,6 +36,7 @@ import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
@@ -140,7 +142,9 @@ def refresh(
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
     ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings
     (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
-    threshold; its crossings become events, see ``astern spend-events``. It runs after
+    threshold; its crossings become events, see ``astern spend-events``. A session's spend
+    includes its subagents, so their transcripts written inside the spend window are
+    synced just before it (no lenses run on them). It runs after
     the sync and the index and cannot stop them: a bad settings file is raised only
     after the status has been checked. ``topics`` regroups the sessions into topics and
     rewrites the page of each topic whose sessions changed (zero tokens).
@@ -154,6 +158,8 @@ def refresh(
     spend_error = None
     if spend:
         try:
+            if nested := _sync_nested(_spend.load_settings(settings), store=store):
+                out["sync_nested"] = nested
             checked = _spend.check(store=store, settings=settings)
         except (ValueError, OSError, OverflowError) as e:
             spend_error = e
@@ -179,6 +185,32 @@ def refresh(
     if topics_error is not None:
         raise topics_error
     return out
+
+
+def _sync_nested(
+    section: Mapping[str, Any], *, store: str | Store | None
+) -> dict[str, Any] | None:
+    """Sync the subagent and workflow transcripts written inside the spend window, which
+    the spend check counts; ``None`` when no threshold is set.
+
+    Only those: every nested transcript of a machine is many times its sessions. So an
+    older one of a session still running is counted only if an earlier run, or a plain
+    ``astern sync --kinds session,subagent``, has read it. The mirrors were pulled by the
+    sync before this one.
+    """
+    from astern import spend, tools
+
+    if not spend.configured(section):
+        return None
+    hours = float(section.get("window_hours", spend.DFLT_WINDOW_HOURS))
+    synced = tools.sync(
+        kinds="subagent,workflow",
+        since_days=hours / 24,
+        lenses="none",
+        offline=True,
+        store=store,
+    )
+    return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
 
 
 def _summarize(sync_result: dict[str, Any]) -> dict[str, Any]:
