@@ -10,7 +10,8 @@ from astern.tools import _dispatch_config, _dispatch_funcs
 def _print_any_character():
     """Escape what the console's encoding lacks (cp1252 has no arrow) instead of crashing."""
     for stream in (sys.stdout, sys.stderr):
-        if reconfigure := getattr(stream, "reconfigure", None):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure and stream.errors == "strict":  # a handler the user chose stays
             reconfigure(errors="backslashreplace")
 
 

@@ -109,9 +109,10 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
 
 
 def _names_in(export: Path) -> list[str]:
-    """The file names an export holds: a ZIP's members, or a folder's files."""
+    """The file names an export holds, at any depth: a ZIP's members, or a folder's files
+    (as ``/`` paths under it)."""
     if export.is_dir():
-        return [f.name for f in export.iterdir()]
+        return [f.relative_to(export).as_posix() for f in export.rglob("*") if f.is_file()]
     if export.suffix.lower() == ".zip":
         with zipfile.ZipFile(export) as z:
             return z.namelist()
@@ -127,11 +128,11 @@ def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
     >>> refuse_unread_conversations(["Conversations-001.JSON"], [])
     Traceback (most recent call last):
     ...
-    ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON
+    ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON (remove duplicates, or import without complete=True)
     """
 
     def is_conversations(name: str) -> bool:
-        base = name.rsplit("/", 1)[-1].lower()
+        base = re.split(r"[\\/]", name)[-1].lower()
         return base.startswith("conversations") and base.endswith(".json")
 
     unread = Counter(filter(is_conversations, names)) - Counter(read)
@@ -139,6 +140,7 @@ def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
         raise ValueError(
             "complete=True needs every chat to be read, and these were not: "
             + ", ".join(sorted(unread.elements()))
+            + " (remove duplicates, or import without complete=True)"
         )
 
 
@@ -292,7 +294,12 @@ def ingest(
             export = found[0]
         if complete:
             names = _names_in(Path(export).expanduser())
-            first = next((n for n in names if n.rsplit("/", 1)[-1] == _MEMBER), None)
+            # a folder is read at its top only; a ZIP at the first member of that name
+            first = next(
+                (n for n in names
+                 if (n == _MEMBER if Path(export).expanduser().is_dir() else n.rsplit("/", 1)[-1] == _MEMBER)),
+                None,
+            )
             refuse_unread_conversations(names, [first] if first else [])
         conversations = read_conversations(export)
     home = Path(dest).expanduser() if dest else default_dest()

@@ -316,10 +316,20 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    names = claude_ai._names_in(Path(export).expanduser()) if complete else []
+    names: list[str] = []
+    read: list[str] = []
     if complete:
-        claude_ai.refuse_unread_conversations(names, _parts_in_order(names))
-    if complete and (gone := _missing_part(names)):
+        path = Path(export).expanduser()
+        # a loose file is one of the conversations files beside it: they must all be it
+        names = [path.name, *(f.name for f in path.parent.glob("conversations-*.json"))] if path.is_file() and path.suffix.lower() == ".json" else claude_ai._names_in(path)
+        if path.is_dir():  # read at its top only
+            read = _parts_in_order([n for n in names if "/" not in n])
+        elif path.suffix.lower() == ".json":
+            read = [path.name]
+        else:  # a ZIP: a member written twice is opened by name, so one copy is never read
+            read = list(dict.fromkeys(_parts_in_order(names)))
+        claude_ai.refuse_unread_conversations(names, read)
+    if complete and (gone := _missing_part(read)):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
             "its conversations: the chats in there would be taken for deleted (a single "

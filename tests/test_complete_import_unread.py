@@ -42,3 +42,51 @@ def test_claude_refuses_a_second_conversations_file(tmp_path, second):
 def test_claude_accepts_one_conversations_file_among_other_files(tmp_path):
     export = _zip(tmp_path / "data.zip", "conversations.json", "users.json", "__MACOSX/._conversations.json")
     assert claude_ai.ingest(export, dest=tmp_path / "home", complete=True)["written"] == 1
+
+
+def _seeded(tmp_path, ingest):
+    """A home holding chat ``c0``, older than anything the tests import."""
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps([{"uuid": "c0", "updated_at": "2026-10-01T00:00:00Z", "chat_messages": []}]))
+    claude_ai.ingest(old, dest=tmp_path / "home")
+    return tmp_path / "home"
+
+
+def _write(root, *names):
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(json.dumps(CHAT) if name == "conversations.json" else "[]")
+    return root
+
+
+@pytest.mark.parametrize(
+    "ingest, names",
+    [
+        (claude_ai.ingest, ["conversations.json", "older/conversations.json"]),
+        (chatgpt.ingest, ["conversations-000.json", "more/conversations-001.json"]),
+        (chatgpt.ingest, ["conversations.json", "older/conversations.json"]),
+    ],
+)
+def test_a_nested_conversations_file_in_a_folder_retires_nothing(tmp_path, ingest, names):
+    home = _seeded(tmp_path, ingest)
+    with pytest.raises(ValueError, match="were not"):
+        ingest(_write(tmp_path / "export", *names), dest=home, complete=True)
+    assert list((home / "projects").rglob("c0.jsonl")) and not (home / "retired").exists()
+
+
+@pytest.mark.filterwarnings("ignore:Duplicate name")
+def test_chatgpt_refuses_a_member_written_twice(tmp_path):
+    export = _zip(tmp_path / "data.zip", "conversations.json", "conversations.json")
+    with pytest.raises(ValueError, match="were not"):
+        chatgpt.ingest(export, dest=tmp_path / "home", complete=True)
+
+
+def test_chatgpt_refuses_a_loose_file_beside_numbered_parts(tmp_path):
+    _write(tmp_path / "export", "conversations.json", "conversations-1.json")
+    with pytest.raises(ValueError, match="were not"):
+        chatgpt.ingest(tmp_path / "export" / "conversations.json", dest=tmp_path / "home", complete=True)
+
+
+def test_a_backslash_member_name_counts(tmp_path):
+    with pytest.raises(ValueError, match="were not"):
+        claude_ai.refuse_unread_conversations(["x\\conversations-1.json"], [])
