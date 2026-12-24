@@ -126,6 +126,10 @@ SYSTEM = (
 )
 
 
+#: a candidate's id, as :mod:`astern.recurring` makes it
+_ID = re.compile(r"[a-z_]+-[0-9a-f]{10}")
+
+
 def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
@@ -232,7 +236,7 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
     for i in d or []:
         marked = [t for t in terms if marker(t) in (i.get("body") or "")]
         line = f"#{i['number']} {i['title']}"
-        if not marked and line.endswith(tuple(terms)):
+        if not marked and any(_ID.fullmatch(t) and line.endswith(t) for t in terms):
             line += " (in the title only)"
         lines.append(" ".join([line, *marked]))
     return lines
@@ -549,33 +553,31 @@ def _merge_into(
         store.candidates[m["id"]] = rec
 
 
-def _mark_already_filed(
-    store: Store, repo: str, group: list[dict[str, Any]], lines: dict[str, list[str]]
-) -> None:
-    """Record which of ``group`` (best first) already have their issue in ``repo``.
+def _issue_of(cid: str, repo: str, lines: list[str]) -> str | None:
+    """The issue ``cid`` was filed as: the first numbered one of ``lines`` (what
+    ``open_issues`` gave for it) that ends with the id, where :func:`default_open_issues`
+    puts the id of a marker in the body. One that only names the id is not it."""
+    for line in lines:
+        number = re.match(r"#(\d+)\b", line)
+        if number and line.endswith(f" {cid}"):
+            return f"https://github.com/{repo}/issues/{number[1]}"
+    return None
 
-    ``lines``: what ``open_issues`` gave for each id. The issue is the first numbered line
-    that ends with the id, where :func:`default_open_issues` puts the id of a marker in the
-    body; one that only names the id elsewhere links nothing. Candidates of one issue are
-    one pattern: the best is filed, the others are merged into it.
-    """
+
+def _mark_already_filed(store: Store, cand: dict[str, Any], url: str, repo: str) -> None:
+    """Record that ``cand`` was filed as the issue ``url`` of ``repo``. An issue is one
+    pattern: when a stored candidate is filed as it already, ``cand`` is merged into that."""
     from astern.recurring import candidate_mark
 
-    by_issue: dict[str, list[dict[str, Any]]] = {}
-    for cand in group:
-        for line in lines.get(cand["id"], []):
-            number = re.match(r"#(\d+)\b", line)
-            if number and line.endswith(f" {cand['id']}"):
-                url = f"https://github.com/{repo}/issues/{number[1]}"
-                by_issue.setdefault(url, []).append(cand)
-                break
-    for url, (first, *others) in by_issue.items():
-        own = store.candidates[first["id"]]
-        own["owner_repo"] = repo  # later runs anchor on it
-        store.candidates[first["id"]] = own
-        note = "its issue existed already"
-        candidate_mark(first["id"], "filed", issue=url, note=note, store=store)
-        _merge_into(store, first["id"], others, url)
+    for i in store.candidates:
+        other = store.candidates[i]
+        if other.get("status") == "filed" and other.get("issue") == url:
+            return _merge_into(store, i, [cand], url)
+    own = store.candidates[cand["id"]]
+    own["owner_repo"] = repo  # later runs anchor on it
+    store.candidates[cand["id"]] = own
+    note = "its issue existed already"
+    candidate_mark(cand["id"], "filed", issue=url, note=note, store=store)
 
 
 def _join_filed(
@@ -758,6 +760,19 @@ def propose(
             continue
         owners_of[cand["id"]] = repo
         ready.append((cand, verdict))
+    # those an earlier run filed without recording it come first: the others may join them
+    found: dict[str, list[str]] = {}
+    unfiled = []
+    for cand, verdict in ready:
+        cid, repo = cand["id"], owners_of[cand["id"]]
+        found[cid] = open_issues(repo, [cid])
+        if url := _issue_of(cid, repo, found[cid]):
+            skipped_dup += 1
+            if not dry_run:
+                _mark_already_filed(store, cand, url, repo)
+        else:
+            unfiled.append((cand, verdict))
+    ready = unfiled
     anchored: list[dict[str, Any]] = []
     if ready:
         ready = _join_filed(
@@ -787,11 +802,8 @@ def propose(
         (cand, verdict), others = group[0], [c for c, _ in group[1:]]
         repo = owners_of[cand["id"]]
         ids = [cand["id"], *(m["id"] for m in others)]
-        existing = {i: [t for t in open_issues(repo, [i]) if i in t] for i in ids}
-        if any(existing.values()):
+        if any(i in t for i in ids for t in found[i]):  # an issue names one of them
             skipped_dup += 1
-            if not dry_run:
-                _mark_already_filed(store, repo, [cand, *others], existing)
             continue
         vis = visibility(repo)
         target, shown = repo, repo

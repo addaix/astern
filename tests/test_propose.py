@@ -3,6 +3,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from astern import propose as P
 from astern import recurring as R
 from astern.judge import Judgment
@@ -546,17 +548,30 @@ def test_an_issue_that_only_names_the_candidate_is_not_its_issue(monkeypatch):
     assert P.default_open_issues("o/r", [known])[0].endswith(f" {known}")
 
 
-def test_candidates_whose_markers_are_in_one_issue_stay_one_pattern():
+@pytest.mark.parametrize("top_k", [1, 9])  # found over several runs, or in one
+@pytest.mark.parametrize("alike", [True, False])
+def test_candidates_whose_markers_are_in_one_issue_stay_one_pattern(alike, top_k):
     st = MemoryStore()
-    both = {"sessions": [f"s{i}" for i in range(9)]}
-    best = _candidate(st, 1, n_sessions=9, score=9, **both)
-    other = _candidate(st, 2, n_sessions=9, score=5, **both)
+    same = {"sessions": [f"s{i}" for i in range(9)]} if alike else {}
+    best = _candidate(st, 1, n_sessions=9, score=9, **same)
+    other = _candidate(st, 2, n_sessions=9, score=5, **same)
     found = {i: f"#12 Route inline edits {i}" for i in (other, best)}
-    out = _propose_with_issue(st, found)
-    assert out["duplicates_skipped"] == 1 and out["filed"] == []
+    comments = []
+    for _ in range(2):
+        out = _propose_with_issue(
+            st, found, top_k=top_k, comment=lambda *a: comments.append(a)
+        )
+        assert out["filed"] == []
     a, b = st.candidates[best], st.candidates[other]
     assert (a["status"], b["status"], b["merged_into"]) == ("filed", "merged", best)
     assert a["issue"] == b["issue"] and len(a["detectors"]) == 2
+    assert not comments  # the issue lists both already
+
+
+def test_the_lines_the_judge_reads_are_the_titles(monkeypatch):
+    issues = [{"number": 5, "title": "Speed up pytest", "body": None}]
+    monkeypatch.setattr(P, "_gh_json", lambda *a: issues)
+    assert P.default_open_issues("o/r", ["pytest", "speed"]) == ["#5 Speed up pytest"]
 
 
 def test_a_record_without_a_session_count_is_a_rare_one():
