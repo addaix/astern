@@ -19,6 +19,7 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`chatgpt`](astern.chatgpt.html.md#module-astern.chatgpt)               | ChatGPT chats as a searchable home, from the official data export.                          |
 |----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | [`claude_ai`](astern.claude_ai.html.md#module-astern.claude_ai)           | claude.ai chats as a searchable home, from the official data export.                        |
+| [`context`](astern.context.html.md#module-astern.context)               | How large a live session has become: the tokens its last request carried.                   |
 | [`conversations`](astern.conversations.html.md#module-astern.conversations)   | The chats of an assistant's data export as plain records, without the Claude Code shape.    |
 | [`corrections`](astern.corrections.html.md#module-astern.corrections)       | Corrections the user had to repeat: themes corrected in two or more sessions.               |
 | [`editor_history`](astern.editor_history.html.md#module-astern.editor_history) | When did a text first appear in a file, according to the editor's own history?              |

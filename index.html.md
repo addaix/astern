@@ -75,6 +75,8 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 
 `astern grep PATTERN` is a Python regex over the conversational text of the raw transcripts (human prompts, assistant prose, session titles; `--roles all` adds tool inputs), never over the raw JSON, so the `CLAUDE.md` attachment every session carries and the JSON keys produce no hits. `rg` narrows the lines first, so a 20 GB set of homes takes seconds. It is the right first move for anything with a rare token (a name, an identifier, an error string, a path, an issue number) and the only route that sees a session that ended a minute ago. Filters: `--project` (a substring of the cwd), `--since-days`, `--kinds session,subagent`, `--sort recent|hits`, `--case-sensitive`.
 
+`astern context-size` says how many tokens a session’s last request carried. Run inside a Claude Code session it answers for that session; elsewhere, give a session id. Every request reads the whole conversation again, so this is the number that decides what the next one costs, and when to hand over to a fresh session. It reads the end of the transcript only: no sync, no index.
+
 ## Measuring over months: the metadata index
 
 `sync` keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what new source files import, what was committed), `astern.facts` reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.

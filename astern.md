@@ -1,4 +1,4 @@
-> built 2026-12-24 15:18 UTC from 04ef7b2 (main) · astern 0.0.91. Details: build_info.json
+> built 2026-12-24 18:40 UTC from 5b38c87 (main) · astern 0.0.92. Details: build_info.json
 
 # index.html.md
 
@@ -78,6 +78,8 @@ Session handoffs (`Q`) are deliberately not a lens here — that’s `openloops`
 ## Grep — exact things, no index
 
 `astern grep PATTERN` is a Python regex over the conversational text of the raw transcripts (human prompts, assistant prose, session titles; `--roles all` adds tool inputs), never over the raw JSON, so the `CLAUDE.md` attachment every session carries and the JSON keys produce no hits. `rg` narrows the lines first, so a 20 GB set of homes takes seconds. It is the right first move for anything with a rare token (a name, an identifier, an error string, a path, an issue number) and the only route that sees a session that ended a minute ago. Filters: `--project` (a substring of the cwd), `--since-days`, `--kinds session,subagent`, `--sort recent|hits`, `--case-sensitive`.
+
+`astern context-size` says how many tokens a session’s last request carried. Run inside a Claude Code session it answers for that session; elsewhere, give a session id. Every request reads the whole conversation again, so this is the number that decides what the next one costs, and when to hand over to a fresh session. It reads the end of the transcript only: no sync, no index.
 
 ## Measuring over months: the metadata index
 
@@ -271,6 +273,7 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 | [`chatgpt`](_autosummary/astern.chatgpt.html.md#module-astern.chatgpt)               | ChatGPT chats as a searchable home, from the official data export.                          |
 |----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)           | claude.ai chats as a searchable home, from the official data export.                        |
+| [`context`](_autosummary/astern.context.html.md#module-astern.context)               | How large a live session has become: the tokens its last request carried.                   |
 | [`conversations`](_autosummary/astern.conversations.html.md#module-astern.conversations)   | The chats of an assistant's data export as plain records, without the Claude Code shape.    |
 | [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections)       | Corrections the user had to repeat: themes corrected in two or more sessions.               |
 | [`editor_history`](_autosummary/astern.editor_history.html.md#module-astern.editor_history) | When did a text first appear in a file, according to the editor's own history?              |
@@ -649,6 +652,93 @@ ValueError: complete=True needs every chat to be read, and these were not: Conve
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/astern.context.html.md
+
+# astern.context
+
+How large a live session has become: the tokens its last request carried.
+
+Every request of a session reads the whole conversation again, so its cost follows its size, and
+nothing tells the session what that size is. [`context_size()`](_autosummary/astern.context.html.md#astern.context.context_size) reads it from the end of the
+session’s own transcript (the usage record of the last answer), so it takes milliseconds however
+long the transcript is, and needs no sync and no index.
+
+Inside a session, Claude Code sets `$CLAUDE_CODE_SESSION_ID` for the commands it runs, so
+`astern context-size` with no argument answers for the session that asks.
+
+```pycon
+>>> carried({"input_tokens": 2, "cache_creation_input_tokens": 500, "cache_read_input_tokens": 90_000})
+90502
+```
+
+### Module Attributes
+
+| [`SESSION_ID_VAR`](_autosummary/astern.context.html.md#astern.context.SESSION_ID_VAR)   | The environment variable that names the session a command runs in.   |
+|-------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`CARRIED_KEYS`](_autosummary/astern.context.html.md#astern.context.CARRIED_KEYS)     | the parts of its input, whatever each of them costs.                 |
+
+### Functions
+
+| [`carried`](_autosummary/astern.context.html.md#astern.context.carried)(usage)                    | The tokens one request carried, from its `usage` record; output is not counted.      |
+|------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`context_size`](_autosummary/astern.context.html.md#astern.context.context_size)([session_id, home])  | How many tokens a session's last request carried, by default for the session asking. |
+| [`last_request`](_autosummary/astern.context.html.md#astern.context.last_request)(path)                | The last answered request of a transcript: `{"tokens", "at", "model"}`, or `None`.   |
+| [`lines_from_end`](_autosummary/astern.context.html.md#astern.context.lines_from_end)(path, \*[, block]) | The lines of a file, last first, reading no more of it than is asked for.            |
+
+### astern.context.CARRIED_KEYS *= ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')*
+
+the parts of its input, whatever each of them costs.
+
+* **Type:**
+  What a request carried
+
+### astern.context.SESSION_ID_VAR *= 'CLAUDE_CODE_SESSION_ID'*
+
+The environment variable that names the session a command runs in.
+
+### astern.context.carried(usage)
+
+The tokens one request carried, from its `usage` record; output is not counted.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### astern.context.context_size(session_id=None, `*`, home=None)
+
+How many tokens a session’s last request carried, by default for the session asking.
+
+`session_id` may be left out inside a Claude Code session. `home` is where to look: this
+machine’s accounts, unless given (`$ASTERN_HOME` pins one, as everywhere).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.context.last_request(path)
+
+The last answered request of a transcript: `{"tokens", "at", "model"}`, or `None`.
+
+A subagent’s records and the messages Claude Code writes itself (no usage) are passed over.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.context.lines_from_end(path, `*`, block=65536)
+
+The lines of a file, last first, reading no more of it than is asked for.
+
+```pycon
+>>> import tempfile
+>>> with tempfile.TemporaryDirectory() as d:
+...     p = Path(d) / "a"
+...     _ = p.write_bytes(b"one\ntwo\nthree")
+...     list(lines_from_end(p, block=4))
+[b'three', b'two', b'one']
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]
 
 
 # _autosummary/astern.conversations.html.md
@@ -5945,16 +6035,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 15:18 UTC** from commit 04ef7b2 on branch main, for **astern 0.0.91** (from pyproject.toml).
+This documentation was built on **2026-12-24 18:40 UTC** from commit 5b38c87 on branch main, for **astern 0.0.92** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2 |
+| Commit              | 5b38c872deff461c8f992f091980c30460f6c23c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5965,9 +6057,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51612478409                                                                   |
+| Run          | 51645408846                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2 (in the history of the built commit) |
+| Event commit | 5b38c872deff461c8f992f091980c30460f6c23c (in the history of the built commit) |
 
 ## Tools
 
@@ -5992,13 +6084,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.91, the same as the documented version.
+Latest release: 0.0.93, newer than the documented version (0.0.92).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2
+git checkout 5b38c872deff461c8f992f091980c30460f6c23c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

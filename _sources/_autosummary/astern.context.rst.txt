@@ -1,0 +1,22 @@
+astern.context
+==============
+
+.. automodule:: astern.context
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SESSION_ID_VAR
+      CARRIED_KEYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      carried
+      context_size
+      last_request
+      lines_from_end
+   

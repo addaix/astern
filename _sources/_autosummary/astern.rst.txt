@@ -12,6 +12,7 @@
 
    chatgpt
    claude_ai
+   context
    conversations
    corrections
    editor_history

@@ -9,6 +9,7 @@
 - [astern](_autosummary/astern.html.md): astern — look astern: mine your past Claude Code sessions.
 - [astern.chatgpt](_autosummary/astern.chatgpt.html.md): ChatGPT chats as a searchable home, from the official data export.
 - [astern.claude_ai](_autosummary/astern.claude_ai.html.md): claude.ai chats as a searchable home, from the official data export.
+- [astern.context](_autosummary/astern.context.html.md): How large a live session has become: the tokens its last request carried.
 - [astern.conversations](_autosummary/astern.conversations.html.md): The chats of an assistant’s data export as plain records, without the Claude Code shape.
 - [astern.corrections](_autosummary/astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
 - [astern.editor_history](_autosummary/astern.editor_history.html.md): When did a text first appear in a file, according to the editor’s own history?
@@ -43,7 +44,7 @@
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 15:18 UTC from commit 04ef7b2 on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 18:40 UTC from commit 5b38c87 on branch main, for astern ...
 
 ## Optional
 

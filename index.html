@@ -85,6 +85,7 @@
 <li class="toctree-l2" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="_autosummary/astern.html">astern<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.chatgpt.html">astern.chatgpt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.claude_ai.html">astern.claude_ai</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.context.html">astern.context</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.conversations.html">astern.conversations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.corrections.html">astern.corrections</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.editor_history.html">astern.editor_history</a></li>
@@ -296,6 +297,7 @@
 <section id="grep-exact-things-no-index">
 <h2>Grep — exact things, no index<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#grep-exact-things-no-index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#grep-exact-things-no-index'">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">grep</span> <span class="pre">PATTERN</span></code> is a Python regex over the conversational text of the raw transcripts (human prompts, assistant prose, session titles; <code class="docutils literal notranslate"><span class="pre">--roles</span> <span class="pre">all</span></code> adds tool inputs), never over the raw JSON, so the <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> attachment every session carries and the JSON keys produce no hits. <code class="docutils literal notranslate"><span class="pre">rg</span></code> narrows the lines first, so a 20 GB set of homes takes seconds. It is the right first move for anything with a rare token (a name, an identifier, an error string, a path, an issue number) and the only route that sees a session that ended a minute ago. Filters: <code class="docutils literal notranslate"><span class="pre">--project</span></code> (a substring of the cwd), <code class="docutils literal notranslate"><span class="pre">--since-days</span></code>, <code class="docutils literal notranslate"><span class="pre">--kinds</span> <span class="pre">session,subagent</span></code>, <code class="docutils literal notranslate"><span class="pre">--sort</span> <span class="pre">recent|hits</span></code>, <code class="docutils literal notranslate"><span class="pre">--case-sensitive</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">context-size</span></code> says how many tokens a session’s last request carried. Run inside a Claude Code session it answers for that session; elsewhere, give a session id. Every request reads the whole conversation again, so this is the number that decides what the next one costs, and when to hand over to a fresh session. It reads the end of the transcript only: no sync, no index.</p>
 </section>
 <section id="measuring-over-months-the-metadata-index">
 <h2>Measuring over months: the metadata index<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#measuring-over-months-the-metadata-index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#measuring-over-months-the-metadata-index'">¶</a></h2>
@@ -490,7 +492,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 15:18 UTC from <a href="https://github.com/addaix/astern/commit/04ef7b285c6750cf859dbcfb97ce0ff412cc89d2">04ef7b2</a> (main) · astern 0.0.91 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 18:40 UTC from <a href="https://github.com/addaix/astern/commit/5b38c872deff461c8f992f091980c30460f6c23c">5b38c87</a> (main) · astern 0.0.92 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -527,7 +529,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=9cd8e891"></script>
+<script src="_static/documentation_options.js?v=ab2062fb"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
