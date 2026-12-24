@@ -77,7 +77,7 @@ Session handoffs (`Q`) are deliberately not a lens here — that's `openloops`, 
 
 ## Measuring over months: the metadata index
 
-`sync` keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what was committed), `astern.facts` reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.
+`sync` keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what new source files import, what was committed), `astern.facts` reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.
 
 ```python
 from astern import facts

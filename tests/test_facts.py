@@ -165,6 +165,13 @@ def test_broken_lines_are_passed_over(tmp_path, db):
     [
         ({"origin": {"kind": "human"}}, "x", "person"),
         ({"origin": {"kind": "peer"}}, "x", "session"),
+        (
+            {"origin": {"kind": "peer"}},
+            'From "the x connector", through y: do it',
+            "connector",
+        ),
+        ({}, '<cross-session-message from-name="a connector via y">do it', "connector"),
+        ({"origin": {"kind": "peer"}}, 'From "lead": fix the connector', "session"),
         ({"turnOrigin": "scheduled", "origin": {"kind": "human"}}, "x", "schedule"),
         ({}, "<task-notification>x", "task"),
         ({}, "<local-command-stdout>x", ""),
@@ -187,3 +194,21 @@ def test_windows_programs_are_known_without_their_suffix(tmp_path, monkeypatch):
         assert facts.command_programs(r"C:\bin\git.exe commit -m x") == "git commit"
     finally:
         facts.path_programs.cache_clear()
+
+
+def test_what_a_new_file_imports_is_kept_by_name_only(tmp_path, db):
+    tools = [
+        _tool("Write", file_path="/w/a.py", content=f"import dol\nx = '{SECRET}'\n"),
+        _tool("Write", file_path="/w/a.py", content="import again\n"),  # no longer new
+        _tool("Read", file_path="/w/b.py"),
+        _tool("Write", file_path="/w/b.py", content="import os\n"),  # was there before
+        _tool("Write", file_path="/w/notes.md", content="import nothing\n"),
+    ]
+    home = write_home(
+        tmp_path,
+        sessions=[
+            {"sid": "s1", "cwd": CWD, "turns": [{"prompt": "x", "tool_uses": tools}]}
+        ],
+    )
+    facts.scan(home.home, db=db)
+    assert [row[2:] for row in _session(db)["imports"]] == [["/w/a.py", 3, ["dol"]]]
