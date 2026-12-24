@@ -54,10 +54,11 @@ window clears its level.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
-from collections import defaultdict
+from collections import ChainMap, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
@@ -66,7 +67,7 @@ from typing import Any
 from urllib.parse import quote, unquote
 
 from astern.items import TOKEN_KEYS, turn_model
-from astern.store import Store, mk_store
+from astern.store import MemoryStore, Store, mk_store
 
 SECTION = "spend"
 LEVELS = ("warn", "hard")  # in rising order
@@ -409,6 +410,28 @@ def _turns_of(store: Store, sid: str, unreadable: list[str] | None) -> list[Mapp
     return good
 
 
+def _nested_store(store: Store) -> Store:
+    """Where ``refresh`` keeps the nested transcripts it syncs for :func:`check`:
+    ``<root>/nested/``, apart from the sessions every other verb reads. For a store that is
+    not on disk, one in memory."""
+    if type(store)._open is not Store._open:
+        return MemoryStore()
+    return Store(root=Path(store.root) / "nested")
+
+
+def _with_nested(store: Store) -> Store:
+    """``store`` as :func:`check` reads it: its sessions and turns, and those of its
+    :func:`_nested_store`. What the check writes still goes to ``store``."""
+    if type(store)._open is not Store._open:
+        return store
+    nested, both = _nested_store(store), copy.copy(store)
+    if not nested.root.is_dir():
+        return store
+    both.sessions = ChainMap(nested.sessions, store.sessions)
+    both.turns = ChainMap(nested.turns, store.turns)
+    return both
+
+
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
     """The top of ``sid``'s parent chain; a parent not (yet) in the store is still the
     root, so a subagent synced before its session is never checked as a session."""
@@ -441,7 +464,8 @@ def totals(
     """Running figures of recent sessions and of each project's window.
 
     ``session``: each top-level session that it or any of its subagents was active in
-    since ``since``, with its *whole* total (subagents included). ``project``: per
+    since ``since``, with its *whole* total (subagents included; a turn that a fork's
+    transcript repeats from its parent's counts once). ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a
     back-dated check), not after it. A session whose stored meta is not a readable
     mapping is left out, a parent id that is not a string is read as none, and a damaged
@@ -474,7 +498,9 @@ def totals(
             recent.add(roots[sid])
     sessions: dict[str, _Tally] = {}
     projects: dict[str, _Tally] = {}
-    for sid, root in roots.items():
+    counted: dict[str, set[str]] = defaultdict(set)  # root -> the turns counted
+    # each session before its subagents: of a repeated turn, the original is counted
+    for sid, root in sorted(roots.items(), key=lambda item: item[0] != item[1]):
         if root not in recent:
             continue
         project = (
@@ -485,6 +511,10 @@ def totals(
         tally.project = tally.project or project
         ptally = projects.setdefault(project, _Tally(token_keys, prices))
         for turn in _turns_of(store, sid, unreadable):
+            if isinstance(uuid := turn.get("uuid"), str) and uuid:
+                if uuid in counted[root]:
+                    continue
+                counted[root].add(uuid)
             tally.add(turn)
             when = _when(turn.get("timestamp"))
             if when is not None and when >= since and (until is None or when <= until):
@@ -670,7 +700,7 @@ def check(
     that would be blocked).
     """
     section, given = _read_settings(settings)
-    store = mk_store(store)
+    store = _with_nested(mk_store(store))
     if not configured(section):
         if given and not dry_run:
             _clear_all(store)  # thresholds removed: a level they set no longer holds

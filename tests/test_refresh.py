@@ -89,6 +89,10 @@ def delegating_home(tmp_path, monkeypatch):
     }
     home = write_home(tmp_path, sessions=[spec]).home
     recent = next(home.rglob("agent-x.jsonl"))
+    today = f"{datetime.now(timezone.utc):%Y-%m-%d}"
+    for f in home.rglob("*.jsonl"):  # active today, each transcript with uuids of its own
+        text = f.read_text().replace("2026-09-01", today)
+        f.write_text(text.replace('"uuid": "', f'"uuid": "{f.stem}-'))
     old = recent.with_name("agent-old.jsonl")
     old.write_bytes(recent.read_bytes())
     os.utime(old, (time.time() - 3 * 86400,) * 2)
@@ -108,12 +112,15 @@ def _settings(tmp_path, section):
 def test_refresh_syncs_the_subagents_of_the_spend_window(delegating_home, tmp_path):
     settings = _settings(tmp_path, {"session": {"warn": {"tokens": 10**12}}})
     out = r.refresh(store=delegating_home, settings=settings, topics=False)
-    st = mk_store(delegating_home)
-    kinds = {sid: st.sessions[sid]["kind"] for sid in st.sessions}
-    assert sorted(kinds.values()) == ["session", "subagent"]
-    assert "agent-old" not in kinds  # written before the window
+    # not the older one
     assert out["sync_nested"] == {"seen": 1, "read": 1, "unchanged": 0}
-    assert not [k for k in st.findings if k.endswith("/agent-x")]  # no lens ran on it
+    st = mk_store(delegating_home)
+    nested = spend._nested_store(st)
+    assert list(nested.sessions) == ["agent-x"] and not list(nested.findings)
+    # for the spend check only: no other verb starts to list or judge it
+    assert [st.sessions[s]["kind"] for s in st.sessions] == ["session"]
+    again = r.refresh(store=delegating_home, settings=settings, topics=False)
+    assert again["sync_nested"] == {"seen": 1, "read": 0, "unchanged": 1}
 
 
 def test_a_threshold_only_the_subagent_reaches_is_crossed(delegating_home, tmp_path):
@@ -122,8 +129,9 @@ def test_a_threshold_only_the_subagent_reaches_is_crossed(delegating_home, tmp_p
     (sid,) = st.sessions
     now = datetime.now(timezone.utc)
     alone = spend.totals(st, since=now - timedelta(days=9999))["session"][sid]["tokens"]
-    settings = _settings(tmp_path, {"window_hours": 48, "session": {"warn": {"tokens": alone + 1}}})
-    st.sessions[sid] = {**st.sessions[sid], "ended_at": now.isoformat()}
+    settings = _settings(
+        tmp_path, {"window_hours": 48, "session": {"warn": {"tokens": alone + 1}}}
+    )
     out = r.refresh(store=delegating_home, settings=settings, topics=False)
     assert [(e["id"], e["level"]) for e in out["spend"]["events"]] == [(sid, "warn")]
 
@@ -131,6 +139,47 @@ def test_a_threshold_only_the_subagent_reaches_is_crossed(delegating_home, tmp_p
 def test_refresh_leaves_subagents_alone_without_a_threshold(delegating_home, tmp_path):
     out = r.refresh(store=delegating_home, settings=_settings(tmp_path, {}), topics=False)
     st = mk_store(delegating_home)
-    assert "sync_nested" not in out and [st.sessions[s]["kind"] for s in st.sessions] == ["session"]
+    assert "sync_nested" not in out and [st.sessions[s]["kind"] for s in st.sessions] == [
+        "session"
+    ]
     out = r.refresh(store=delegating_home, spend=False, topics=False)
-    assert "sync_nested" not in out
+    assert "sync_nested" not in out and not spend._nested_store(st).root.exists()
+
+
+def test_a_nested_sync_that_fails_stops_neither_the_check_nor_the_status(
+    delegating_home, tmp_path
+):
+    settings = _settings(
+        tmp_path, {"window_hours": 48, "session": {"warn": {"tokens": 10**12}}}
+    )
+    r.refresh(store=delegating_home, settings=settings, topics=False)
+    turns = spend._nested_store(mk_store(delegating_home)).root / "turns" / "agent-x.json"
+    turns.write_bytes(b"\xff\xfe")
+    seen = {}
+    status, check = r.status, spend.check
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(r, "status", lambda **kw: seen.setdefault("status", status(**kw)))
+        mp.setattr(spend, "check", lambda **kw: seen.setdefault("spend", check(**kw)))
+        with pytest.raises(KeyError):
+            r.refresh(store=delegating_home, settings=settings, topics=False)
+    assert seen["status"]["ok"] and "turns/agent-x" in seen["spend"]["unreadable"]
+
+
+def test_a_turn_a_fork_repeats_from_its_parent_counts_once():
+    def turn(uuid, n):
+        return {
+            "uuid": uuid,
+            "timestamp": "2026-09-01T10:00:00Z",
+            "usage": {"input_tokens": n},
+        }
+
+    from astern.store import MemoryStore
+
+    st = MemoryStore()
+    at = {"project": "p", "ended_at": "2026-09-01T10:00:00Z"}
+    st.sessions["fork"] = {**at, "kind": "subagent", "parent_id": "s"}
+    st.sessions["s"] = {**at, "kind": "session"}
+    st.turns["fork"] = [turn("u1", 900), turn("f1", 7)]  # u1 as it stood at the fork
+    st.turns["s"] = [turn("u1", 1000), turn("u2", 30)]
+    got = spend.totals(st, since=datetime(2026, 9, 1, tzinfo=timezone.utc))
+    assert got["session"]["s"]["tokens"] == got["project"]["p"]["tokens"] == 1037

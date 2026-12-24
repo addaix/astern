@@ -144,8 +144,8 @@ def refresh(
     (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
     threshold; its crossings become events, see ``astern spend-events``. A session's spend
     includes its subagents, so their transcripts written inside the spend window are
-    synced just before it (no lenses run on them). It runs after
-    the sync and the index and cannot stop them: a bad settings file is raised only
+    synced just before it, into a store of the check's own that no other verb reads.
+    It runs after the sync and the index and cannot stop them: a bad settings file is raised only
     after the status has been checked. ``topics`` regroups the sessions into topics and
     rewrites the page of each topic whose sessions changed (zero tokens).
     """
@@ -155,11 +155,15 @@ def refresh(
     out = {"sync": _summarize(tools.sync(store=store))}
     if index:
         out["index"] = tools.index(store=store)
-    spend_error = None
+    spend_error = nested_error = None
     if spend:
         try:
-            if nested := _sync_nested(_spend.load_settings(settings), store=store):
+            if nested := _sync_nested(settings, store=store):
                 out["sync_nested"] = nested
+        except Exception as e:  # noqa: BLE001 - reported, then raised after the status
+            nested_error = e
+            out["sync_nested"] = {"error": f"{type(e).__name__}: {e}"}
+        try:
             checked = _spend.check(store=store, settings=settings)
         except (ValueError, OSError, OverflowError) as e:
             spend_error = e
@@ -181,25 +185,27 @@ def refresh(
                              "dropped": t["dropped"], "skipped": t["skipped"]}  # fmt: skip
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
     if spend_error is not None:
-        raise spend_error
+        raise spend_error  # (bad settings stop both: this one says it)
+    if nested_error is not None:
+        raise nested_error
     if topics_error is not None:
         raise topics_error
     return out
 
 
 def _sync_nested(
-    section: Mapping[str, Any], *, store: str | Store | None
+    settings: Mapping[str, Any] | str | Path | None, *, store: str | Store | None
 ) -> dict[str, Any] | None:
     """Sync the subagent and workflow transcripts written inside the spend window, which
     the spend check counts; ``None`` when no threshold is set.
 
-    Only those: every nested transcript of a machine is many times its sessions. So an
-    older one of a session still running is counted only if an earlier run, or a plain
-    ``astern sync --kinds session,subagent``, has read it. The mirrors were pulled by the
-    sync before this one.
+    Only those: every nested transcript of a machine is many times its sessions. They go
+    into the spend check's own store (:func:`astern.spend._nested_store`), so no other verb
+    starts to list, index or judge them. The mirrors were pulled by the sync before this one.
     """
     from astern import spend, tools
 
+    section = spend.load_settings(settings)
     if not spend.configured(section):
         return None
     hours = float(section.get("window_hours", spend.DFLT_WINDOW_HOURS))
@@ -208,7 +214,7 @@ def _sync_nested(
         since_days=hours / 24,
         lenses="none",
         offline=True,
-        store=store,
+        store=spend._nested_store(mk_store(store)),
     )
     return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
 
