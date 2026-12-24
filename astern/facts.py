@@ -6,7 +6,8 @@ module reads each transcript once and keeps, per transcript, a few small tables 
 *reducers* extract from its records:
 
 - ``messages``: one row per API message, ``[time, id, model, effort, input, cache write,
-  cache read, output]`` (one message spans several lines; it is counted once);
+  cache read, output, cache write kept an hour]`` (one message spans several lines; it is counted
+  once). The last is a part of ``cache write``, with a price of its own: 0 where a record does not say;
 - ``calls``: one row per tool call, ``[time, id, tool, target, lines, cwd]``. The target is the
   file path, the skill, the subagent type, or the *programs* of a Bash command
   (:func:`command_programs`), never the command; ``lines`` is how many lines an edit adds;
@@ -57,7 +58,7 @@ from astern.sources import ALL_HOMES, KINDS, SessionFile, fast_loads, iter_sessi
 
 #: Raise it when a reducer's rows change shape or meaning: every transcript still on disk is then
 #: read again. One deleted since keeps the rows it had.
-FACTS_VERSION = 3
+FACTS_VERSION = 4
 DB_NAME = "facts.sqlite"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
@@ -288,6 +289,8 @@ def messages(records: Iterable[Mapping[str, Any]]) -> list[list]:
         u = m.get("usage")
         if not isinstance(u, dict) or m.get("model") == "<synthetic>":
             continue
+        split = u.get("cache_creation")
+        hour = split.get("ephemeral_1h_input_tokens") if isinstance(split, dict) else 0
         key = m.get("id") or r.get("uuid") or str(len(seen))
         first = seen.get(key)
         seen[key] = [
@@ -295,6 +298,7 @@ def messages(records: Iterable[Mapping[str, Any]]) -> list[list]:
             m.get("model") or "", r.get("effort") or r.get("perTurnEffort") or "",
             *(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                            "cache_read_input_tokens", "output_tokens")),
+            int(hour or 0),
         ]  # fmt: skip
     return list(seen.values())
 

@@ -66,7 +66,7 @@ def test_scan_keeps_the_metadata(home, db):
         ("Bash", t["calls"][5][3], 0),
     ]
     assert [m[2:] for m in t["messages"]] == [
-        ["m-1", "", 3, 0, 0, 7]
+        ["m-1", "", 3, 0, 0, 7, 0]
     ] * 2  # repeats counted once
     assert [(k, what) for k, _, _, what, _ in t["landed"]] == [
         ("commit", "abc1234"),
@@ -77,6 +77,19 @@ def test_scan_keeps_the_metadata(home, db):
     about = t["about"]
     assert (about["bridge"], about["results"], about["errors"]) == ("cse_9", 6, 1)
     assert about["cwd"] == CWD and about["first"] < about["last"]
+
+
+@pytest.mark.parametrize("split, hour", [
+    ({"ephemeral_1h_input_tokens": 30, "ephemeral_5m_input_tokens": 10}, 30),
+    ({"ephemeral_5m_input_tokens": 40}, 0), ({"ephemeral_1h_input_tokens": None}, 0), (None, 0), ("odd", 0),
+])  # fmt: skip
+def test_cache_writes_kept_an_hour_have_a_column_of_their_own(split, hour):
+    usage = {"input_tokens": 1, "cache_creation_input_tokens": 40, "cache_read_input_tokens": 5, "output_tokens": 2}
+    if split is not None:
+        usage["cache_creation"] = split
+    record = {"type": "assistant", "timestamp": "2026-12-01T00:00:00Z", "message": {"id": "m", "usage": usage}}
+    ((*_, new, write, read, out, kept),) = facts.messages([record])
+    assert (new, write, read, out, kept) == (1, 40, 5, 2, hour)
 
 
 def test_no_text_of_a_transcript_reaches_the_index(home, db):
