@@ -82,9 +82,11 @@ Session handoffs (`Q`) are deliberately not a lens here — that's `openloops`, 
 ```python
 from astern import facts
 
-facts.scan(workers=2)                       # the first run reads everything; later ones only what changed
+facts.scan(workers=2)  # the first run reads everything; later ones only what changed
 for transcript, row in facts.rows("messages"):
-    time, _, model, effort, *tokens = row    # a record repeated by a resumed session is given once
+    time, _, model, effort, *tokens = (
+        row  # a record repeated by a resumed session is given once
+    )
 ```
 
 The index is one SQLite file, `facts.sqlite` in the data folder. `facts.scan(reducers={"mine": f})` adds a table of your own to the same pass, where `f` takes a transcript's records and returns anything JSON can hold. `budget=60` stops after a minute and leaves the rest, oldest last, to the next call. The columns of each table are in the module's docstring.
