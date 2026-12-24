@@ -7,7 +7,8 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (``astern.tools`` re-exports them):
 
 - :func:`refresh` — ``sync`` over every home, then the incremental index build, then
-  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured), then
+  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured; the
+  subagent transcripts of its window are synced for it), then
   the topic pages (:mod:`astern.topics`, rewriting only the topics that changed), then
   :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so
   the scheduler's failure handling sees a non-zero exit).
@@ -35,6 +36,7 @@ import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
@@ -140,8 +142,10 @@ def refresh(
     ``index=False`` skips the index build (it needs the optional ``astern[recall]``).
     ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings
     (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any
-    threshold; its crossings become events, see ``astern spend-events``. It runs after
-    the sync and the index and cannot stop them: a bad settings file is raised only
+    threshold; its crossings become events, see ``astern spend-events``. A session's spend
+    includes its subagents, so their transcripts written inside the spend window are
+    synced just before it, into a store of the check's own that no other verb reads.
+    It runs after the sync and the index and cannot stop them: a bad settings file is raised only
     after the status has been checked. ``topics`` regroups the sessions into topics and
     rewrites the page of each topic whose sessions changed (zero tokens).
     """
@@ -151,8 +155,14 @@ def refresh(
     out = {"sync": _summarize(tools.sync(store=store))}
     if index:
         out["index"] = tools.index(store=store)
-    spend_error = None
+    spend_error = nested_error = None
     if spend:
+        try:
+            if nested := _sync_nested(settings, store=store):
+                out["sync_nested"] = nested
+        except Exception as e:  # noqa: BLE001 - reported, then raised after the status
+            nested_error = e
+            out["sync_nested"] = {"error": f"{type(e).__name__}: {e}"}
         try:
             checked = _spend.check(store=store, settings=settings)
         except (ValueError, OSError, OverflowError) as e:
@@ -175,10 +185,40 @@ def refresh(
                              "dropped": t["dropped"], "skipped": t["skipped"]}  # fmt: skip
     out["status"] = status(max_age_hours=max_age_hours, strict=True, store=store)
     if spend_error is not None:
-        raise spend_error
+        raise spend_error  # (bad settings stop both: this one says it)
+    if nested_error is not None:
+        raise nested_error
     if topics_error is not None:
         raise topics_error
     return out
+
+
+def _sync_nested(
+    settings: Mapping[str, Any] | str | Path | None, *, store: str | Store | None
+) -> dict[str, Any] | None:
+    """Sync the subagent and workflow transcripts written inside the spend window, which
+    the spend check counts; ``None`` when no threshold is set.
+
+    Only those: every nested transcript of a machine is many times its sessions. They go
+    into the spend check's own store (:func:`astern.spend._nested_store`), so no other verb
+    starts to list, index or judge them. The mirrors were pulled by the sync before this one.
+    """
+    from astern import spend, tools
+
+    section = spend.load_settings(settings)
+    if not spend.configured(section):
+        return None
+    hours = float(section.get("window_hours", spend.DFLT_WINDOW_HOURS))
+    nested = spend._nested_store(mk_store(store))
+    spend._drop_unreadable(nested)  # only copies: the sync reads them again
+    synced = tools.sync(
+        kinds="subagent,workflow",
+        since_days=hours / 24,
+        lenses="none",
+        offline=True,
+        store=nested,
+    )
+    return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
 
 
 def _summarize(sync_result: dict[str, Any]) -> dict[str, Any]:

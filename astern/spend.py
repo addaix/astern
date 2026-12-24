@@ -54,11 +54,13 @@ window clears its level.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -66,7 +68,7 @@ from typing import Any
 from urllib.parse import quote, unquote
 
 from astern.items import TOKEN_KEYS, turn_model
-from astern.store import Store, mk_store
+from astern.store import MemoryStore, Store, mk_store
 
 SECTION = "spend"
 LEVELS = ("warn", "hard")  # in rising order
@@ -409,6 +411,99 @@ def _turns_of(store: Store, sid: str, unreadable: list[str] | None) -> list[Mapp
     return good
 
 
+def _nested_store(store: Store) -> Store:
+    """Where ``refresh`` keeps the nested transcripts it syncs for :func:`check`:
+    ``<root>/nested/``, apart from the sessions every other verb reads. For a store that is
+    not on disk, one in memory."""
+    if type(store)._open is not Store._open:
+        return MemoryStore()
+    return Store(root=Path(store.root) / "nested")
+
+
+class _Both(Mapping):
+    """Two mappings read as one: ``merge`` makes one value of what each holds under a key."""
+
+    def __init__(self, *maps: Mapping[str, Any], merge: Callable[[list], Any]):
+        self.maps, self.merge = maps, merge
+
+    def __getitem__(self, key):
+        found, error = [], KeyError(key)
+        for m in self.maps:
+            if key in m:
+                try:
+                    found.append(m[key])
+                except _UNREADABLE as e:  # the other's copy will do
+                    error = e
+        if not found:
+            raise error
+        return found[0] if len(found) == 1 else self.merge(found)
+
+    def __contains__(self, key):
+        return any(key in m for m in self.maps)
+
+    def __iter__(self):
+        return iter(dict.fromkeys(k for m in self.maps for k in m))
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+
+def _with_nested(store: Store) -> Store:
+    """``store`` as :func:`check` reads it: its sessions and turns, and those of its
+    :func:`_nested_store`. A transcript in both gives the later record and the fuller
+    list of turns. What the check writes goes to ``store``."""
+    if type(store)._open is not Store._open:
+        return store
+    nested, both = _nested_store(store), copy.copy(store)
+    if not nested.root.is_dir():
+        return store
+    both.sessions = _Both(store.sessions, nested.sessions, merge=_later)
+    both.turns = _Both(store.turns, nested.turns, merge=_fullest)
+    return both
+
+
+def _later(records: list) -> Any:
+    """The session record with the latest activity (one that is not a record is ignored)."""
+    good = [r for r in records if isinstance(r, Mapping)] or records[:1]
+    if not isinstance(good[0], Mapping):
+        return good[0]
+    return max(good, key=lambda r: str(r.get("ended_at") or ""))
+
+
+def _fullest(lists: list) -> Any:
+    """Of several copies of a transcript's turns, the one read last: a transcript only
+    grows, by turns or within its last one."""
+
+    def size(turns) -> tuple[int, int]:
+        usages = [t.get("usage") for t in turns if isinstance(t, Mapping)]
+        used = (_count(n) for u in usages if isinstance(u, Mapping) for n in u.values())
+        return len(turns), sum(used)
+
+    good = [turns for turns in lists if isinstance(turns, (list, tuple))]
+    return max(good, key=size) if good else lists[0]
+
+
+def _drop_unreadable(store: Store) -> None:
+    """Take the entries that cannot be read out of a :func:`_nested_store`, so the next
+    sync reads their transcripts again."""
+    bad = set()
+    for kind, shape in (
+        (store.sessions, Mapping),
+        (store.turns, (list, tuple)),
+        (store.ledger, Mapping),
+    ):
+        for sid in list(kind):
+            try:
+                if not isinstance(kind[sid], shape):
+                    bad.add(sid)
+            except _UNREADABLE:
+                bad.add(sid)
+    for sid in bad:
+        for kind in (store.sessions, store.turns, store.ledger):
+            with suppress(*_UNREADABLE):
+                del kind[sid]
+
+
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
     """The top of ``sid``'s parent chain; a parent not (yet) in the store is still the
     root, so a subagent synced before its session is never checked as a session."""
@@ -429,6 +524,30 @@ def _last_active(
     return max((w for w in stamps if w is not None), default=None)
 
 
+def _uncounted(turn: Mapping[str, Any], seen: dict[str, Any]) -> Mapping[str, Any]:
+    """``turn`` with only the usage that its copies in other transcripts (``seen``, brought
+    up to date) did not give yet. What all copies hold is the turn itself and counts once;
+    what one holds beyond that is a fork's own work, which can sit in its copy of the turn
+    it left from: over ``k`` copies, their sum less ``k - 1`` times the smallest.
+
+    >>> seen = {}
+    >>> [_uncounted({"usage": {"input_tokens": n}}, seen)["usage"] for n in (100, 130, 90)]
+    [{'input_tokens': 100}, {'input_tokens': 30}, {'input_tokens': 10}]
+    """
+    usage = turn.get("usage")
+    if not isinstance(usage, Mapping):
+        return turn
+    copies, least = seen.get("copies", 0), seen.setdefault("least", {})
+    more = {}
+    for k in dict.fromkeys([*usage, *least]):
+        n = _count(usage.get(k))
+        m = least.get(k, 0)
+        more[k] = n - m if n >= m else (copies - 1) * (m - n)
+        least[k] = min(m, n) if copies else n
+    seen["copies"] = copies + 1
+    return {**turn, "usage": more}
+
+
 def totals(
     store: Store,
     *,
@@ -441,7 +560,9 @@ def totals(
     """Running figures of recent sessions and of each project's window.
 
     ``session``: each top-level session that it or any of its subagents was active in
-    since ``since``, with its *whole* total (subagents included). ``project``: per
+    since ``since``, with its *whole* total (subagents included). A turn several
+    transcripts of it hold, as a fork repeats its parent's, counts once, with
+    the work each adds to it (:func:`_uncounted`). ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a
     back-dated check), not after it. A session whose stored meta is not a readable
     mapping is left out, a parent id that is not a string is read as none, and a damaged
@@ -474,6 +595,7 @@ def totals(
             recent.add(roots[sid])
     sessions: dict[str, _Tally] = {}
     projects: dict[str, _Tally] = {}
+    counted: dict[str, dict[str, dict]] = defaultdict(dict)  # root -> turn -> its usage
     for sid, root in roots.items():
         if root not in recent:
             continue
@@ -485,6 +607,8 @@ def totals(
         tally.project = tally.project or project
         ptally = projects.setdefault(project, _Tally(token_keys, prices))
         for turn in _turns_of(store, sid, unreadable):
+            if isinstance(uuid := turn.get("uuid"), str) and uuid:
+                turn = _uncounted(turn, counted[root].setdefault(uuid, {}))
             tally.add(turn)
             when = _when(turn.get("timestamp"))
             if when is not None and when >= since and (until is None or when <= until):
@@ -670,7 +794,7 @@ def check(
     that would be blocked).
     """
     section, given = _read_settings(settings)
-    store = mk_store(store)
+    store = _with_nested(mk_store(store))
     if not configured(section):
         if given and not dry_run:
             _clear_all(store)  # thresholds removed: a level they set no longer holds
