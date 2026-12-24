@@ -483,9 +483,9 @@ def _fullest(lists: list) -> Any:
     return max(good, key=size) if good else lists[0]
 
 
-def _drop_unreadable(store: Store) -> int:
+def _drop_unreadable(store: Store) -> None:
     """Take the entries that cannot be read out of a :func:`_nested_store`, so the next
-    sync reads their transcripts again; how many."""
+    sync reads their transcripts again."""
     bad = set()
     for kind, shape in (
         (store.sessions, Mapping),
@@ -502,7 +502,6 @@ def _drop_unreadable(store: Store) -> int:
         for kind in (store.sessions, store.turns, store.ledger):
             with suppress(*_UNREADABLE):
                 del kind[sid]
-    return len(bad)
 
 
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
