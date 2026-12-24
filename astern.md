@@ -1,4 +1,4 @@
-> built 2026-12-24 11:01 UTC from 1cf1a31 (main) · astern 0.0.85. Details: build_info.json
+> built 2026-12-24 13:12 UTC from 1fbfd47 (main) · astern 0.0.86. Details: build_info.json
 
 # index.html.md
 
@@ -142,6 +142,32 @@ The subagent half is not a refinement — it is usually the whole answer. A sess
 
 With no trailer (older work, another machine, another account) step 2 has nothing to say and step 3 runs over every session whose `cwd` is inside the repo, inside a date window around the commit. If that still finds nothing, the usual reason is a home that was not synced: `sync` reads every home by default, so check that the account or machine is listed in its `homes` output.
 
+### Tracing a text that is no longer there
+
+```bash
+astern why . --text-file needle.txt             # any text, in the tree or taken out of it
+pbpaste | astern why . --text-file - --redacted # from stdin, and never repeated in the answer
+```
+
+A line number only works for a line you can still see. `--text-file` takes the text itself, from a file or stdin, and reports the commit that added most of it (`commits.introduced`), the last that took out a line that is still gone (`commits.removed`), every commit that did either, with counts (`commits.touched`), and how many lines are still there (`in_tree_now`). A line that is common in the history, such as an import, counts for little in choosing the first. Each commit is compared with its own parents, so a merge is named only for what it changed itself, and a path is followed through its renames. `notes` says what was not searched: other branches, uncommitted changes, files git treats as binary, the part of the history a shallow clone lacks. If git fails, takes too long, or prints something `astern` cannot account for, `why` raises, rather than say that there is no such commit.
+
+The text is matched inside `astern` and is never passed to another process. `--redacted` puts lengths in place of the text, commit subjects, prompts and prose, and blanks any line of the text found elsewhere in the answer; commit ids, dates and file paths stay, so check the paths before you share it. (With `<file>:<line>` instead of `--text-file`, the line is an argument of a local `git log -S`.)
+
+Three more things `why` says when the chain is broken:
+
+- **No trailer.** A public repository may strip `Claude-Session:` on purpose. `committed_by` then lists the shell calls that made a commit or pull request with the commit’s subject, in any session that was open at that moment, whatever its folder.
+- **No agent.** `editor` says when the text first appeared in VS Code’s local history, in which file, and whether plain saves or AI edits brought it in. This often dates a text to before its first commit.
+- **Out of range.** When the commit is older or newer than every transcript in the store, `notes` says so, because finding no session then proves nothing.
+
+### What was the agent told at the time?
+
+```bash
+astern instructions 2026-09-10                  # a date, or a commit
+astern instructions 589f17a --every             # each skill, agent and hook too
+```
+
+For the repository, `astern instructions` names the commit to read and its instruction files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, Cursor and Copilot files) at that date. For each Claude home, it follows the links of the installed skills, agents and hooks to the repositories that hold them, and falls back to dated backups for files no repository holds. What cannot be known is counted as `unknown`. It says what existed, not what a session read.
+
 ### astern and Entire
 
 [Entire CLI](https://github.com/entireio/cli) (MIT) answers the same question from the other end: it hooks into Claude Code as the work happens and writes a **checkpoint** — transcript, prompt, token usage, file attribution — into a git ref, so `entire why file:line` is exact and travels with the repo. astern is the retroactive reader for everything Entire did not record: work done before it was enabled, in repos where it never was, and on the second account. When `entire` is installed and the repo is enabled, `astern why` runs it first and includes its answer verbatim under `entire`; astern’s own chain runs regardless.
@@ -226,38 +252,41 @@ turn that wrote it, and [`astern.judge`](_autosummary/astern.judge.html.md#modul
 
 ### Modules
 
-| [`chatgpt`](_autosummary/astern.chatgpt.html.md#module-astern.chatgpt)             | ChatGPT chats as a searchable home, from the official data export.                          |
-|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)         | claude.ai chats as a searchable home, from the official data export.                        |
-| [`conversations`](_autosummary/astern.conversations.html.md#module-astern.conversations) | The chats of an assistant's data export as plain records, without the Claude Code shape.    |
-| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections)     | Corrections the user had to repeat: themes corrected in two or more sessions.               |
-| [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)               | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
-| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)               | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
-| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)           | What will judging this batch cost? — features, a fitted model, a prediction.                |
-| [`gemini`](_autosummary/astern.gemini.html.md#module-astern.gemini)               | Gemini chats as a searchable home, from Google Takeout.                                     |
-| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)                   | Regex search over raw transcripts, across every home, with no index to maintain.            |
-| [`importers`](_autosummary/astern.importers.html.md#module-astern.importers)         | The chat importers: one registry, so a new assistant's export is one entry.                 |
-| [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)             | `improve`: one pass of the improvement loop, after a refresh.                               |
-| [`items`](_autosummary/astern.items.html.md#module-astern.items)                 | What one item of work (an issue, a pull request) cost in agent work.                        |
-| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)                 | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.           |
-| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)               | Idempotency: what has already been analyzed, so no token is spent twice.                    |
-| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                    | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.       |
-| [`packages`](_autosummary/astern.packages.html.md#module-astern.packages)           | The package universe: which repositories exist, what they ship, and how a path maps to one. |
-| [`propose`](_autosummary/astern.propose.html.md#module-astern.propose)             | `propose`: triage new `recurring` candidates and file them where they belong.               |
-| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)       | From a line of code back to the session turn that wrote it.                                 |
-| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)               | Recall: what did past sessions already think, try and decide about X?                       |
-| [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)         | `recurring`: what keeps happening across sessions, as scored, stable candidates.            |
-| [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)             | Keep astern's store and recall index fresh, and say so when they are not.                   |
-| [`report`](_autosummary/astern.report.html.md#module-astern.report)               | Cross-session reports: one aggregator + markdown renderer per lens.                         |
-| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)               | The skills astern ships, and the command that makes an agent host see them.                 |
-| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)             | Where the transcripts are: homes, session files, raw records.                               |
-| [`spend`](_autosummary/astern.spend.html.md#module-astern.spend)                 | Spend thresholds: a warning level and a hard level per session or per project.              |
-| [`store`](_autosummary/astern.store.html.md#module-astern.store)                 | Where records, findings and the ledger live: one directory, several JSON stores.            |
-| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)       | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
-| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)                 | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
-| [`topics`](_autosummary/astern.topics.html.md#module-astern.topics)               | Living topic pages: sessions grouped by topic, one short page each, kept current.           |
-| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)                 | From raw transcript records to one record per user→assistant turn, plus session meta.       |
-| [`views`](_autosummary/astern.views.html.md#module-astern.views)                 | The compressed markdown a judge reads instead of a transcript.                              |
+| [`chatgpt`](_autosummary/astern.chatgpt.html.md#module-astern.chatgpt)               | ChatGPT chats as a searchable home, from the official data export.                          |
+|----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai)           | claude.ai chats as a searchable home, from the official data export.                        |
+| [`conversations`](_autosummary/astern.conversations.html.md#module-astern.conversations)   | The chats of an assistant's data export as plain records, without the Claude Code shape.    |
+| [`corrections`](_autosummary/astern.corrections.html.md#module-astern.corrections)       | Corrections the user had to repeat: themes corrected in two or more sessions.               |
+| [`editor_history`](_autosummary/astern.editor_history.html.md#module-astern.editor_history) | When did a text first appear in a file, according to the editor's own history?              |
+| [`effect`](_autosummary/astern.effect.html.md#module-astern.effect)                 | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
+| [`entire`](_autosummary/astern.entire.html.md#module-astern.entire)                 | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
+| [`estimate`](_autosummary/astern.estimate.html.md#module-astern.estimate)             | What will judging this batch cost? — features, a fitted model, a prediction.                |
+| [`gemini`](_autosummary/astern.gemini.html.md#module-astern.gemini)                 | Gemini chats as a searchable home, from Google Takeout.                                     |
+| [`grep`](_autosummary/astern.grep.html.md#module-astern.grep)                     | Regex search over raw transcripts, across every home, with no index to maintain.            |
+| [`importers`](_autosummary/astern.importers.html.md#module-astern.importers)           | The chat importers: one registry, so a new assistant's export is one entry.                 |
+| [`improve`](_autosummary/astern.improve.html.md#module-astern.improve)               | `improve`: one pass of the improvement loop, after a refresh.                               |
+| [`instructions`](_autosummary/astern.instructions.html.md#module-astern.instructions)     | Which agent instructions were in force at a date?                                           |
+| [`items`](_autosummary/astern.items.html.md#module-astern.items)                   | What one item of work (an issue, a pull request) cost in agent work.                        |
+| [`judge`](_autosummary/astern.judge.html.md#module-astern.judge)                   | The `judge=` seam: an LLM call that returns text or JSON *and says what it cost*.           |
+| [`ledger`](_autosummary/astern.ledger.html.md#module-astern.ledger)                 | Idempotency: what has already been analyzed, so no token is spent twice.                    |
+| [`lenses`](_autosummary/astern.lenses.html.md#astern.lenses)()                      | The registered lenses: name, kind (H = heuristic, L = LLM-judged), version, one line.       |
+| [`packages`](_autosummary/astern.packages.html.md#module-astern.packages)             | The package universe: which repositories exist, what they ship, and how a path maps to one. |
+| [`propose`](_autosummary/astern.propose.html.md#module-astern.propose)               | `propose`: triage new `recurring` candidates and file them where they belong.               |
+| [`provenance`](_autosummary/astern.provenance.html.md#module-astern.provenance)         | From a line of code back to the session turn that wrote it.                                 |
+| [`recall`](_autosummary/astern.recall.html.md#module-astern.recall)                 | Recall: what did past sessions already think, try and decide about X?                       |
+| [`recurring`](_autosummary/astern.recurring.html.md#module-astern.recurring)           | `recurring`: what keeps happening across sessions, as scored, stable candidates.            |
+| [`refresh`](_autosummary/astern.refresh.html.md#module-astern.refresh)               | Keep astern's store and recall index fresh, and say so when they are not.                   |
+| [`report`](_autosummary/astern.report.html.md#module-astern.report)                 | Cross-session reports: one aggregator + markdown renderer per lens.                         |
+| [`skills`](_autosummary/astern.skills.html.md#module-astern.skills)                 | The skills astern ships, and the command that makes an agent host see them.                 |
+| [`sources`](_autosummary/astern.sources.html.md#module-astern.sources)               | Where the transcripts are: homes, session files, raw records.                               |
+| [`spend`](_autosummary/astern.spend.html.md#module-astern.spend)                   | Spend thresholds: a warning level and a hard level per session or per project.              |
+| [`store`](_autosummary/astern.store.html.md#module-astern.store)                   | Where records, findings and the ledger live: one directory, several JSON stores.            |
+| [`text_history`](_autosummary/astern.text_history.html.md#module-astern.text_history)     | Which commits brought a text into a repository, and which took it out?                      |
+| [`timeledger`](_autosummary/astern.timeledger.html.md#module-astern.timeledger)         | Time ledger: where the owner's time and the agents' time went, per bucket, over a window.   |
+| [`tools`](_autosummary/astern.tools.html.md#module-astern.tools)                   | The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.            |
+| [`topics`](_autosummary/astern.topics.html.md#module-astern.topics)                 | Living topic pages: sessions grouped by topic, one short page each, kept current.           |
+| [`turns`](_autosummary/astern.turns.html.md#module-astern.turns)                   | From raw transcript records to one record per user→assistant turn, plus session meta.       |
+| [`views`](_autosummary/astern.views.html.md#module-astern.views)                   | The compressed markdown a judge reads instead of a transcript.                              |
 
 
 # _autosummary/astern.chatgpt.html.md
@@ -833,6 +862,80 @@ sentences are rarely below 0.4), so a threshold belongs to its backend.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+
+# _autosummary/astern.editor_history.html.md
+
+# astern.editor_history
+
+When did a text first appear in a file, according to the editor’s own history?
+
+Some code never passed through an agent: it was typed, or pasted, in an editor. Then no
+transcript holds it, and git only knows the day it was committed. VS Code (and its forks)
+keep a *local history*: a copy of the file at each save, with a label naming what made
+the save. An AI edit is labelled (`Chat Edit: '<prompt>'`); an ordinary save is not.
+
+That makes it a second witness for [`astern.tools.why()`](_autosummary/astern.tools.html.md#astern.tools.why), in both directions: it can
+date a text to before its first commit (even in another folder, outside any repository),
+and it can say whether an AI edit wrote it. The editor prunes this history (by default,
+50 entries a file), so finding nothing here proves nothing.
+
+```pycon
+>>> label_kind(None), label_kind("Chat Edit: 'add a test'"), label_kind('undoRedo.source')
+('save', 'Chat Edit', 'undoRedo.source')
+```
+
+### Module Attributes
+
+| [`EDITORS`](_autosummary/astern.editor_history.html.md#astern.editor_history.EDITORS)            | The application folders whose `User/History` is read, in this order.   |
+|---------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`MAX_SNAPSHOT_BYTES`](_autosummary/astern.editor_history.html.md#astern.editor_history.MAX_SNAPSHOT_BYTES) | it is a dataset, not source.                                           |
+
+### Functions
+
+| [`default_history_dirs`](_autosummary/astern.editor_history.html.md#astern.editor_history.default_history_dirs)()                             | The local-history folder of each installed editor, on this platform.               |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`first_seen`](_autosummary/astern.editor_history.html.md#astern.editor_history.first_seen)(needles, \*, filenames[, history_dirs]) | Every file with one of these names whose saved copies hold a needle, oldest first. |
+| [`label_kind`](_autosummary/astern.editor_history.html.md#astern.editor_history.label_kind)(source)                                 | What made a save, without the prompt an AI edit's label carries.                   |
+
+### astern.editor_history.EDITORS *= ('Code', 'Code - Insiders', 'VSCodium', 'Cursor', 'Windsurf')*
+
+The application folders whose `User/History` is read, in this order.
+
+### astern.editor_history.MAX_SNAPSHOT_BYTES *= 20000000*
+
+it is a dataset, not source.
+
+* **Type:**
+  A snapshot larger than this is skipped
+
+### astern.editor_history.default_history_dirs()
+
+The local-history folder of each installed editor, on this platform.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
+
+### astern.editor_history.first_seen(needles, `*`, filenames, history_dirs=None)
+
+Every file with one of these names whose saved copies hold a needle, oldest first.
+
+`needles` is a list of texts, or of tuples of equivalent forms of one text. Each
+row says when the first of them appeared (`first`), when the most were present
+(`fullest`), how many that was, and what made the saves in which the count grew
+(`grew_by`): `{'save': 9}` is typing, `{'Chat Edit': 1}` is an AI edit.
+`in_oldest` means the oldest copy kept already held some, so the text is older
+than this history and `first` is only an upper bound.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.editor_history.label_kind(source)
+
+What made a save, without the prompt an AI edit’s label carries.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/astern.effect.html.md
@@ -1693,6 +1796,103 @@ Run `recurring`, `propose` and `effect` in order; raise [`StepFailed`](_autosumm
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/astern.instructions.html.md
+
+# astern.instructions
+
+Which agent instructions were in force at a date?
+
+Asking *why did the agent do that* ends at what it had been told: the project’s
+`CLAUDE.md` and rules, and the global file, skills, sub-agents, hooks and settings of
+the Claude home. This module answers for a past date, from what is still on disk:
+
+- a file inside a git repository: its state at the last commit before the date, on the
+  current branch. For the home’s skills, agents and hooks, that means following the links
+  that install them to the repository that holds them;
+- a file outside any repository: the file itself when it has not changed since, else its
+  dated backups (`<name>.bak…`) on each side of the date. When those two differ, the
+  content changed at an unknown moment between them, and the row says so;
+- otherwise `unknown`, which is reported and never guessed.
+
+Two limits, stated in the result’s `notes`: the links are *today’s* links, so a skill
+that was installed then and has since been removed does not appear; and “in force” means
+“existed in that state”, not “was read”. Which skills a session loaded and which hooks
+fired is what the transcripts say (`astern lenses hooks`).
+
+```pycon
+>>> parse_when('2026-03-01').isoformat()
+'2026-03-01T23:59:59+00:00'
+>>> parse_when('2026-03-01T10:00:00+02:00').isoformat()
+'2026-03-01T10:00:00+02:00'
+```
+
+### Module Attributes
+
+| [`REPO_INSTRUCTIONS`](_autosummary/astern.instructions.html.md#astern.instructions.REPO_INSTRUCTIONS)   | What a repository can hold that instructs a coding agent (git pathspecs).   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`HOME_FILES`](_autosummary/astern.instructions.html.md#astern.instructions.HOME_FILES)          | The home's single files, and its folders of installed primitives.           |
+
+### Functions
+
+| [`commit_dated`](_autosummary/astern.instructions.html.md#astern.instructions.commit_dated)(repo, revision)                  | `{commit, date}` of a revision, dated by when it was committed.                                            |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| [`count_states`](_autosummary/astern.instructions.html.md#astern.instructions.count_states)(rows)                            | `{kind: {state: n}}`, the summary of [`home_instructions()`](_autosummary/astern.instructions.html.md#astern.instructions.home_instructions). |
+| [`home_instructions`](_autosummary/astern.instructions.html.md#astern.instructions.home_instructions)(home, when)                 | The state at `when` of each primitive installed in one Claude home.                                        |
+| [`parse_when`](_autosummary/astern.instructions.html.md#astern.instructions.parse_when)(when)                              | An aware datetime; a bare date means the end of that day, UTC.                                             |
+| [`repo_instructions`](_autosummary/astern.instructions.html.md#astern.instructions.repo_instructions)(repo, when, \*[, revision]) | The instruction files in `repo`'s tree at `when`, with the commit to read.                                 |
+
+### astern.instructions.HOME_FILES *= ('CLAUDE.md', 'settings.json', 'settings.local.json')*
+
+The home’s single files, and its folders of installed primitives.
+
+### astern.instructions.REPO_INSTRUCTIONS *= (':(glob)\*\*/CLAUDE.md', ':(glob)\*\*/CLAUDE.local.md', ':(glob)\*\*/AGENTS.md', ':(glob)\*\*/GEMINI.md', '.claude', '.cursor/rules', '.cursorrules', '.github/copilot-instructions.md', '.github/instructions', '.mcp.json')*
+
+What a repository can hold that instructs a coding agent (git pathspecs).
+
+### astern.instructions.commit_dated(repo, revision)
+
+`{commit, date}` of a revision, dated by when it was committed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### astern.instructions.count_states(rows)
+
+`{kind: {state: n}}`, the summary of [`home_instructions()`](_autosummary/astern.instructions.html.md#astern.instructions.home_instructions).
+
+```pycon
+>>> count_states([{'kind': 'skills', 'state': 'unknown'}] * 2)
+{'skills': {'unknown': 2}}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### astern.instructions.home_instructions(home, when)
+
+The state at `when` of each primitive installed in one Claude home.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.instructions.parse_when(when)
+
+An aware datetime; a bare date means the end of that day, UTC.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### astern.instructions.repo_instructions(repo, when, `*`, revision=None)
+
+The instruction files in `repo`’s tree at `when`, with the commit to read.
+
+That commit is the last one of the current branch before `when`, by its own line
+of history (a side branch merged later was not in force); or `revision`, if given.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+
 # _autosummary/astern.items.html.md
 
 # astern.items
@@ -2518,32 +2718,47 @@ around the commit.
 
 ### Module Attributes
 
-| [`WRITE_TOOLS`](_autosummary/astern.provenance.html.md#astern.provenance.WRITE_TOOLS)      | The tools whose `input_text` can carry a line of source, best first.             |
-|-------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`PROMPT_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.PROMPT_CHARS)     | How much of the turn's prose to carry back, per the answer's contract.           |
-| [`MIN_NEEDLE_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_NEEDLE_CHARS) | A line shorter than this matches too much to be evidence of anything.            |
-| [`MIN_PATH_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_PATH_CHARS)   | The same floor for a *path* needle, which is specific at a length a line is not. |
+| [`WRITE_TOOLS`](_autosummary/astern.provenance.html.md#astern.provenance.WRITE_TOOLS)          | The tools whose `input_text` can carry a line of source, best first.             |
+|-----------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`PROMPT_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.PROMPT_CHARS)         | How much of the turn's prose to carry back, per the answer's contract.           |
+| [`MIN_NEEDLE_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_NEEDLE_CHARS)     | A line shorter than this matches too much to be evidence of anything.            |
+| [`MIN_PATH_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_PATH_CHARS)       | The same floor for a *path* needle, which is specific at a length a line is not. |
+| [`MIN_SUBJECT_CHARS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_SUBJECT_CHARS)    | A commit subject shorter than this is shared by too many commits.                |
+| [`COMMIT_SLACK_MINUTES`](_autosummary/astern.provenance.html.md#astern.provenance.COMMIT_SLACK_MINUTES) | A commit is dated within its session's records, give or take a clock.            |
+| [`MIN_LOOSE_LETTERS`](_autosummary/astern.provenance.html.md#astern.provenance.MIN_LOOSE_LETTERS)    | How many letters a line needs for its digits to be safely ignored.               |
 
 ### Functions
 
-| [`blame_commit`](_autosummary/astern.provenance.html.md#astern.provenance.blame_commit)(repo, rel_path, line)               | The sha of the commit that last touched `line` (`''` when blame fails).                                           |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| [`bridge_key`](_autosummary/astern.provenance.html.md#astern.provenance.bridge_key)(raw)                                  | The comparable half of a bridge id: `cse_01AB` and `session_01AB` agree.                                          |
-| [`changed_files`](_autosummary/astern.provenance.html.md#astern.provenance.changed_files)(repo, sha)                         | The paths one commit touched.                                                                                     |
-| [`commit_record`](_autosummary/astern.provenance.html.md#astern.provenance.commit_record)(repo, sha)                         | One commit as `{sha, short_sha, subject, author, date, session_id}`.                                              |
-| [`entire_available`](_autosummary/astern.provenance.html.md#astern.provenance.entire_available)(repo)                           | Is the `entire` binary on PATH *and* enabled in this repo?                                                        |
-| [`entire_why`](_autosummary/astern.provenance.html.md#astern.provenance.entire_why)(repo, rel_path, line, \*[, timeout])  | `entire why <file>:<line> --json`, verbatim; `None` when unavailable.                                             |
-| [`introducing_commit`](_autosummary/astern.provenance.html.md#astern.provenance.introducing_commit)(repo, rel_path, text)         | The oldest commit whose diff changed the count of `text` in `rel_path`.                                           |
-| [`iter_hits`](_autosummary/astern.provenance.html.md#astern.provenance.iter_hits)(store, session_ids, text, \*[, ...])   | Every tool call in those sessions whose input text contains `text`.                                               |
-| [`line_text`](_autosummary/astern.provenance.html.md#astern.provenance.line_text)(repo, rel_path, line)                  | Line `line` of the working-tree file (1-based), or `''`.                                                          |
-| [`loose`](_autosummary/astern.provenance.html.md#astern.provenance.loose)(text)                                      | [`normalize()`](_autosummary/astern.provenance.html.md#astern.provenance.normalize), then flatten quote style and every integer literal. |
-| [`normalize`](_autosummary/astern.provenance.html.md#astern.provenance.normalize)(text)                                  | Collapse every run of whitespace, so indentation and reflow stop mattering.                                       |
-| [`rank_hits`](_autosummary/astern.provenance.html.md#astern.provenance.rank_hits)(hits)                                  | Best evidence first: an exact match, from a writing tool, earliest in time.                                       |
-| [`repo_root`](_autosummary/astern.provenance.html.md#astern.provenance.repo_root)(path)                                  | The work tree containing `path` (a file or a directory), or `None`.                                               |
-| [`session_id_from_trailer`](_autosummary/astern.provenance.html.md#astern.provenance.session_id_from_trailer)(message)                 | The claude.ai session id in a commit message's `Claude-Session:` trailer.                                         |
-| [`sessions_for_bridge`](_autosummary/astern.provenance.html.md#astern.provenance.sessions_for_bridge)(store, bridge_id)            | Local session ids whose `bridge_session_id` is the trailer's claude.ai id.                                        |
-| [`sessions_in_repo`](_autosummary/astern.provenance.html.md#astern.provenance.sessions_in_repo)(store, repo, \*[, around, ...]) | Session ids whose `cwd` is inside `repo`, optionally near a commit date.                                          |
-| [`with_subagents`](_autosummary/astern.provenance.html.md#astern.provenance.with_subagents)(store, session_ids)               | `session_ids` plus every stored transcript nested under one of them.                                              |
+| [`blame_commit`](_autosummary/astern.provenance.html.md#astern.provenance.blame_commit)(repo, rel_path, line)                 | The sha of the commit that last touched `line` (`''` when blame fails).                                           |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| [`bridge_key`](_autosummary/astern.provenance.html.md#astern.provenance.bridge_key)(raw)                                    | The comparable half of a bridge id: `cse_01AB` and `session_01AB` agree.                                          |
+| [`changed_files`](_autosummary/astern.provenance.html.md#astern.provenance.changed_files)(repo, sha)                           | The paths one commit touched.                                                                                     |
+| [`commit_record`](_autosummary/astern.provenance.html.md#astern.provenance.commit_record)(repo, sha)                           | One commit as `{sha, short_sha, subject, author, date, session_id}`.                                              |
+| [`committed_by`](_autosummary/astern.provenance.html.md#astern.provenance.committed_by)(store, commit, session_ids)           | Shell calls that carry a commit's subject: who typed the commit, or its PR title.                                 |
+| [`entire_available`](_autosummary/astern.provenance.html.md#astern.provenance.entire_available)(repo)                             | Is the `entire` binary on PATH *and* enabled in this repo?                                                        |
+| [`entire_why`](_autosummary/astern.provenance.html.md#astern.provenance.entire_why)(repo, rel_path, line, \*[, timeout])    | `entire why <file>:<line> --json`, verbatim; `None` when unavailable.                                             |
+| [`introducing_commit`](_autosummary/astern.provenance.html.md#astern.provenance.introducing_commit)(repo, rel_path, text)           | The oldest commit whose diff changed the count of `text` in `rel_path`.                                           |
+| [`iter_hits`](_autosummary/astern.provenance.html.md#astern.provenance.iter_hits)(store, session_ids, text, \*[, ...])     | Every tool call in those sessions whose input text contains `text`.                                               |
+| [`line_text`](_autosummary/astern.provenance.html.md#astern.provenance.line_text)(repo, rel_path, line)                    | Line `line` of the working-tree file (1-based), or `''`.                                                          |
+| [`loose`](_autosummary/astern.provenance.html.md#astern.provenance.loose)(text)                                        | [`normalize()`](_autosummary/astern.provenance.html.md#astern.provenance.normalize), then flatten quote style and every integer literal. |
+| [`normalize`](_autosummary/astern.provenance.html.md#astern.provenance.normalize)(text)                                    | Collapse every run of whitespace, so indentation and reflow stop mattering.                                       |
+| [`rank_hits`](_autosummary/astern.provenance.html.md#astern.provenance.rank_hits)(hits)                                    | Best evidence first: an exact match, from a writing tool, earliest in time.                                       |
+| [`redact`](_autosummary/astern.provenance.html.md#astern.provenance.redact)(result, \*[, forms])                        | `why`'s answer without the text, the subjects, the prompts or the prose.                                          |
+| [`repo_root`](_autosummary/astern.provenance.html.md#astern.provenance.repo_root)(path)                                    | The work tree containing `path` (a file or a directory), or `None`.                                               |
+| [`session_id_from_trailer`](_autosummary/astern.provenance.html.md#astern.provenance.session_id_from_trailer)(message)                   | The claude.ai session id in a commit message's `Claude-Session:` trailer.                                         |
+| [`sessions_for_bridge`](_autosummary/astern.provenance.html.md#astern.provenance.sessions_for_bridge)(store, bridge_id)              | Local session ids whose `bridge_session_id` is the trailer's claude.ai id.                                        |
+| [`sessions_in_repo`](_autosummary/astern.provenance.html.md#astern.provenance.sessions_in_repo)(store, repo, \*[, around, ...])   | Session ids whose `cwd` is inside `repo`, optionally near a commit date.                                          |
+| [`sessions_open_at`](_autosummary/astern.provenance.html.md#astern.provenance.sessions_open_at)(store, when, \*[, slack_minutes]) | Sessions of any folder whose first and last records surround `when`.                                              |
+| [`store_span`](_autosummary/astern.provenance.html.md#astern.provenance.store_span)(store)                                  | When the store's first session started and its last one ended (ISO, or `None`).                                   |
+| [`with_subagents`](_autosummary/astern.provenance.html.md#astern.provenance.with_subagents)(store, session_ids)                 | `session_ids` plus every stored transcript nested under one of them.                                              |
+
+### astern.provenance.COMMIT_SLACK_MINUTES *= 10.0*
+
+A commit is dated within its session’s records, give or take a clock.
+
+### astern.provenance.MIN_LOOSE_LETTERS *= 5*
+
+How many letters a line needs for its digits to be safely ignored.
 
 ### astern.provenance.MIN_NEEDLE_CHARS *= 8*
 
@@ -2552,6 +2767,10 @@ A line shorter than this matches too much to be evidence of anything.
 ### astern.provenance.MIN_PATH_CHARS *= 4*
 
 The same floor for a *path* needle, which is specific at a length a line is not.
+
+### astern.provenance.MIN_SUBJECT_CHARS *= 16*
+
+A commit subject shorter than this is shared by too many commits.
 
 ### astern.provenance.PROMPT_CHARS *= 300*
 
@@ -2598,6 +2817,17 @@ One commit as `{sha, short_sha, subject, author, date, session_id}`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### astern.provenance.committed_by(store, commit, session_ids)
+
+Shell calls that carry a commit’s subject: who typed the commit, or its PR title.
+
+The way to a session when the message holds no trailer (a public repository may strip
+it on purpose). GitHub’s \`\` (#12)\`\` suffix is dropped first, since a squash merge adds
+it after the session wrote the title. A short subject proves nothing and finds none.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
 ### astern.provenance.entire_available(repo)
 
 Is the `entire` binary on PATH *and* enabled in this repo?
@@ -2623,7 +2853,7 @@ The oldest commit whose diff changed the count of `text` in `rel_path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### astern.provenance.iter_hits(store, session_ids, text, `*`, fields=('input_text',), min_chars=8)
+### astern.provenance.iter_hits(store, session_ids, text, `*`, fields=('input_text',), min_chars=8, keep_input=False)
 
 Every tool call in those sessions whose input text contains `text`.
 
@@ -2695,6 +2925,25 @@ that merely re-wrote the same file is the answer to a different question.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### astern.provenance.redact(result, `*`, forms=())
+
+`why`’s answer without the text, the subjects, the prompts or the prose.
+
+Lengths stand in for them, and each of `forms` (the text’s lines) is blanked
+wherever else it occurs, a path or a note included. For tracing something that must
+not be repeated, a secret or personal data, into a terminal, a transcript or an
+issue. Ids, dates and paths stay: a file *named* after part of the text still shows.
+
+```pycon
+>>> redact({'text': 'abc', 'hits': [{'tool': 'Bash', 'digest': 'xy'}], 'entire': {}})
+{'text': '<3 chars>', 'hits': [{'tool': 'Bash', 'digest': '<2 chars>'}], 'entire': None}
+>>> redact({'notes': ['see tok_12345']}, forms=['tok_12345'])
+{'notes': ['see <text>'], 'entire': None}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
 ### astern.provenance.repo_root(path)
 
 The work tree containing `path` (a file or a directory), or `None`.
@@ -2735,6 +2984,20 @@ the whole-store scan are for.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.provenance.sessions_open_at(store, when, `*`, slack_minutes=10.0)
+
+Sessions of any folder whose first and last records surround `when`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.provenance.store_span(store)
+
+When the store’s first session started and its last one ended (ISO, or `None`).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### astern.provenance.with_subagents(store, session_ids)
 
@@ -3527,6 +3790,7 @@ that is [`astern.turns`](_autosummary/astern.turns.html.md#module-astern.turns) 
 | [`imported_homes_dir`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
 | [`iter_session_files`](_autosummary/astern.sources.html.md#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
 | [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`local_homes`](_autosummary/astern.sources.html.md#astern.sources.local_homes)()                                    | The accounts of this machine: a mirror or an import holds transcripts, not setup.                                                                                                                                           |
 | [`mirrors_dir`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
 | [`pull_mirrors`](_autosummary/astern.sources.html.md#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
 | [`spawned_by`](_autosummary/astern.sources.html.md#astern.sources.spawned_by)(transcript)                           | What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the `agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call, the `agent_type` and, for a nested one, the `parent_agent_id`. |
@@ -3687,6 +3951,13 @@ a line it rejects with `ValueError` is skipped, as is any non-object value.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.sources.local_homes()
+
+The accounts of this machine: a mirror or an import holds transcripts, not setup.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](_autosummary/astern.sources.html.md#astern.sources.Home)]
 
 ### astern.sources.mirrors_dir()
 
@@ -3981,6 +4252,104 @@ Resolve the `store=` seam: a [`Store`](_autosummary/astern.store.html.md#astern.
   [`Store`](_autosummary/astern.store.html.md#astern.store.Store)
 
 
+# _autosummary/astern.text_history.html.md
+
+# astern.text_history
+
+Which commits brought a text into a repository, and which took it out?
+
+`git log -S<text>` answers this for one string at a time, puts the string in a process
+argument (which any process listing shows), skips merges, and calls two branches one line
+of history. This module reads the history once (`git log -p`) and matches in Python, so
+
+- the text never leaves this process;
+- any number of lines costs one pass;
+- each commit is compared with its own parents: a text a merge merely carries over is
+  credited to the commit of the side branch, and one that a merge itself drops or brings
+  back is credited to the merge;
+- a file that moves takes its text along, and a path is followed through its renames;
+- a git failure, or output this module cannot account for, raises, since “no commit”
+  would be read as an all-clear.
+
+The history read is that of `HEAD`. Files git treats as binary are not searched, and
+the answer counts them.
+
+```pycon
+>>> [n[0] for n in needles_of('short\nhello there')[0]]
+['hello there']
+```
+
+### Module Attributes
+
+| [`MIN_NEEDLE_CHARS`](_autosummary/astern.text_history.html.md#astern.text_history.MIN_NEEDLE_CHARS)   | A line shorter than this (whitespace collapsed) is in too many places to trace.   |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`MAX_NEEDLES`](_autosummary/astern.text_history.html.md#astern.text_history.MAX_NEEDLES)        | How many lines of one text are traced, longest first.                             |
+| [`SCAN_SECONDS`](_autosummary/astern.text_history.html.md#astern.text_history.SCAN_SECONDS)       | How long the pass over the history may take before it is given up, loudly.        |
+
+### Functions
+
+| [`needles_of`](_autosummary/astern.text_history.html.md#astern.text_history.needles_of)(text, \*[, limit])                    | The lines of `text` to trace, each with its equivalent forms, and how many not.   |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`text_history`](_autosummary/astern.text_history.html.md#astern.text_history.text_history)(repo, needles, \*[, path, seconds]) | The commits that added or took out `needles`, oldest first, and what is left.     |
+
+### Exceptions
+
+| [`HistoryError`](_autosummary/astern.text_history.html.md#astern.text_history.HistoryError)   | The history could not be read to the end, so there is no answer.   |
+|-----------------------------------------------------------------|--------------------------------------------------------------------|
+
+### *exception* astern.text_history.HistoryError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+The history could not be read to the end, so there is no answer.
+
+### astern.text_history.MAX_NEEDLES *= 400*
+
+How many lines of one text are traced, longest first.
+
+### astern.text_history.MIN_NEEDLE_CHARS *= 8*
+
+A line shorter than this (whitespace collapsed) is in too many places to trace.
+
+### astern.text_history.SCAN_SECONDS *= 600.0*
+
+How long the pass over the history may take before it is given up, loudly.
+
+### astern.text_history.needles_of(text, `*`, limit=400)
+
+The lines of `text` to trace, each with its equivalent forms, and how many not.
+
+The forms are what the same line looks like inside a JSON file or a notebook, and in
+the two Unicode normal forms. The second value counts the lines left out: too short,
+or past `limit`.
+
+```pycon
+>>> needles_of('print("hello there")\nx = 1')
+([('print("hello there")', 'print(\\"hello there\\")')], 1)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### astern.text_history.text_history(repo, needles, `*`, path=None, seconds=600.0)
+
+The commits that added or took out `needles`, oldest first, and what is left.
+
+- `touched`: a row per commit, `{sha, added, removed, paths}`: how many needles it
+  made present or absent, and the files it added them to;
+- `introduced`: the commit that brought most of the text. A line written many times
+  in the history (an import, a brace) weighs little, the earliest commit wins a tie;
+- `removed`: the last commit that took out a needle that is still gone;
+- `present`: how many needles are in the tree of `HEAD`;
+- `also`: the other names under which the files of `path` were followed;
+- `binary`: how many times a commit changed a file git treats as binary;
+- `shallow`: the clone’s history is cut, so its oldest commit is credited with
+  everything before it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+
 # _autosummary/astern.timeledger.html.md
 
 # astern.timeledger
@@ -4197,6 +4566,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`grep`](_autosummary/astern.tools.html.md#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                                                                                                                                                          |
 | [`index`](_autosummary/astern.tools.html.md#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                                                                                                                                                               |
 | [`install_skills`](_autosummary/astern.tools.html.md#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                                                                                                                                                             |
+| [`instructions`](_autosummary/astern.tools.html.md#astern.tools.instructions)(when, \*[, repo, homes, every])       | Which agent instructions existed at a date: the repo's, and each Claude home's.                                                                                                                                                    |
 | [`item_stats`](_autosummary/astern.tools.html.md#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                                                                                                                                                               |
 | [`items`](_autosummary/astern.tools.html.md#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule.                                                                                                                                           |
 | [`judge`](_autosummary/astern.tools.html.md#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                                                                                                                                                          |
@@ -4360,6 +4730,20 @@ Needs the optional extra: `pip install "astern[recall]"`.
 ### astern.tools.install_skills(`*`, target=None, only=None, force=False, dry_run=False)
 
 Link the skills astern ships into an agent host (default `~/.claude`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.instructions(when, `*`, repo=None, homes=None, every=False)
+
+Which agent instructions existed at a date: the repo’s, and each Claude home’s.
+
+`when` is an ISO date or datetime, or a commit of the repo (the date it was committed). The
+answer gives, for the repo, the commit to read and its instruction files; for each
+home, a count by state and the single files (`CLAUDE.md`, settings) in full;
+`--every` lists each skill, agent and hook too. Read a file as it was with
+`git -C <repo> show <commit>:<path>`. `homes` is a comma-separated list of
+folders (default: the local Claude homes). See [`astern.instructions`](_autosummary/astern.instructions.html.md#module-astern.instructions).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4552,7 +4936,7 @@ topics keep following the nightly run. Pages are `<data_dir>/pages/<topic id>.md
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
+### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True, text_file=None, no_editor=False, redacted=False)
 
 Why does this line exist? — the commit, the session, and the turn that wrote it.
 
@@ -4572,6 +4956,20 @@ Two commits are reported, never one: `blame` is the last hand to touch the line
 (a CI `ruff format` pass owns a lot of them) and `introduced` is the commit
 whose diff first contained the text. When they differ, `introduced` is the one
 whose `Claude-Session:` trailer is worth following.
+
+`--text-file` asks about a *text* instead of a line (`-` reads it from stdin),
+and `target` is then the file or folder to look under. The text need not be in the
+tree any more: `commits.introduced` is the commit that added most of it (common lines
+weigh less), `commits.removed` the last that took out a line that is still gone,
+`commits.touched` lists them all with counts, and `in_tree_now` says how
+many lines are still there. The text is matched in this process and is never an
+argument of another. `--redacted` answers with lengths in place of the text, the
+commit subjects, the prompts and the prose; ids, dates and paths stay.
+
+Without a trailer, `committed_by` lists the shell calls that carry the commit’s
+subject, in any session open at that moment. When no agent wrote it, `editor` says
+when the text first appeared in VS Code’s local history (`--no-editor` skips it). When the commit is older
+than every transcript, `notes` says so: finding no session then proves nothing.
 
 When the Entire CLI is installed and this repo is enabled, its generation-time
 answer is included verbatim under `entire`; astern’s own retroactive chain runs
@@ -5279,7 +5677,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 11:01 UTC** from commit 1cf1a31 on branch main, for **astern 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-24 13:12 UTC** from commit 1fbfd47 on branch main, for **astern 0.0.86** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5288,7 +5686,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1cf1a31c54e27bf2d54f734b847a1ce020301d56 |
+| Commit              | 1fbfd47353ffc63723e49872e02cea70b0fe7beb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5299,9 +5697,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51570733867                                                                   |
+| Run          | 51591917419                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1cf1a31c54e27bf2d54f734b847a1ce020301d56 (in the history of the built commit) |
+| Event commit | 1fbfd47353ffc63723e49872e02cea70b0fe7beb (in the history of the built commit) |
 
 ## Tools
 
@@ -5326,13 +5724,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.86, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 1cf1a31c54e27bf2d54f734b847a1ce020301d56
+git checkout 1fbfd47353ffc63723e49872e02cea70b0fe7beb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

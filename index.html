@@ -87,6 +87,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.claude_ai.html">astern.claude_ai</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.conversations.html">astern.conversations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.corrections.html">astern.corrections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.editor_history.html">astern.editor_history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.effect.html">astern.effect</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.estimate.html">astern.estimate</a></li>
@@ -94,6 +95,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.grep.html">astern.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.importers.html">astern.importers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.improve.html">astern.improve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.instructions.html">astern.instructions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.items.html">astern.items</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.judge.html">astern.judge</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.ledger.html">astern.ledger</a></li>
@@ -109,6 +111,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.sources.html">astern.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.spend.html">astern.spend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.store.html">astern.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.text_history.html">astern.text_history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.timeledger.html">astern.timeledger</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.tools.html">astern.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.topics.html">astern.topics</a></li>
@@ -366,6 +369,29 @@
 </ol>
 <p>The subagent half is not a refinement — it is usually the whole answer. A session that delegates never has the code in its own turns, so <code class="docutils literal notranslate"><span class="pre">sync</span></code> must have been run with <code class="docutils literal notranslate"><span class="pre">--kinds</span> <span class="pre">session,subagent</span></code>; <code class="docutils literal notranslate"><span class="pre">why</span></code> says so in <code class="docutils literal notranslate"><span class="pre">notes</span></code> when it wasn’t. That is not the default because on a real corpus (290 sessions, 4547 nested transcripts) it is 50.7 s and a 330 MB store against 7.6 s and 87 MB for sessions alone.</p>
 <p>With no trailer (older work, another machine, another account) step 2 has nothing to say and step 3 runs over every session whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside the repo, inside a date window around the commit. If that still finds nothing, the usual reason is a home that was not synced: <code class="docutils literal notranslate"><span class="pre">sync</span></code> reads every home by default, so check that the account or machine is listed in its <code class="docutils literal notranslate"><span class="pre">homes</span></code> output.</p>
+<section id="tracing-a-text-that-is-no-longer-there">
+<h3>Tracing a text that is no longer there<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#tracing-a-text-that-is-no-longer-there" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#tracing-a-text-that-is-no-longer-there'">¶</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">astern<span class="w"> </span>why<span class="w"> </span>.<span class="w"> </span>--text-file<span class="w"> </span>needle.txt<span class="w">             </span><span class="c1"># any text, in the tree or taken out of it</span>
+</span><span id="line-2">pbpaste<span class="w"> </span><span class="p">|</span><span class="w"> </span>astern<span class="w"> </span>why<span class="w"> </span>.<span class="w"> </span>--text-file<span class="w"> </span>-<span class="w"> </span>--redacted<span class="w"> </span><span class="c1"># from stdin, and never repeated in the answer</span>
+</span></code></pre></div>
+</div>
+<p>A line number only works for a line you can still see. <code class="docutils literal notranslate"><span class="pre">--text-file</span></code> takes the text itself, from a file or stdin, and reports the commit that added most of it (<code class="docutils literal notranslate"><span class="pre">commits.introduced</span></code>), the last that took out a line that is still gone (<code class="docutils literal notranslate"><span class="pre">commits.removed</span></code>), every commit that did either, with counts (<code class="docutils literal notranslate"><span class="pre">commits.touched</span></code>), and how many lines are still there (<code class="docutils literal notranslate"><span class="pre">in_tree_now</span></code>). A line that is common in the history, such as an import, counts for little in choosing the first. Each commit is compared with its own parents, so a merge is named only for what it changed itself, and a path is followed through its renames. <code class="docutils literal notranslate"><span class="pre">notes</span></code> says what was not searched: other branches, uncommitted changes, files git treats as binary, the part of the history a shallow clone lacks. If git fails, takes too long, or prints something <code class="docutils literal notranslate"><span class="pre">astern</span></code> cannot account for, <code class="docutils literal notranslate"><span class="pre">why</span></code> raises, rather than say that there is no such commit.</p>
+<p>The text is matched inside <code class="docutils literal notranslate"><span class="pre">astern</span></code> and is never passed to another process. <code class="docutils literal notranslate"><span class="pre">--redacted</span></code> puts lengths in place of the text, commit subjects, prompts and prose, and blanks any line of the text found elsewhere in the answer; commit ids, dates and file paths stay, so check the paths before you share it. (With <code class="docutils literal notranslate"><span class="pre">&lt;file&gt;:&lt;line&gt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">--text-file</span></code>, the line is an argument of a local <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">log</span> <span class="pre">-S</span></code>.)</p>
+<p>Three more things <code class="docutils literal notranslate"><span class="pre">why</span></code> says when the chain is broken:</p>
+<ul class="simple">
+<li><p><strong>No trailer.</strong> A public repository may strip <code class="docutils literal notranslate"><span class="pre">Claude-Session:</span></code> on purpose. <code class="docutils literal notranslate"><span class="pre">committed_by</span></code> then lists the shell calls that made a commit or pull request with the commit’s subject, in any session that was open at that moment, whatever its folder.</p></li>
+<li><p><strong>No agent.</strong> <code class="docutils literal notranslate"><span class="pre">editor</span></code> says when the text first appeared in VS Code’s local history, in which file, and whether plain saves or AI edits brought it in. This often dates a text to before its first commit.</p></li>
+<li><p><strong>Out of range.</strong> When the commit is older or newer than every transcript in the store, <code class="docutils literal notranslate"><span class="pre">notes</span></code> says so, because finding no session then proves nothing.</p></li>
+</ul>
+</section>
+<section id="what-was-the-agent-told-at-the-time">
+<h3>What was the agent told at the time?<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#what-was-the-agent-told-at-the-time" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#what-was-the-agent-told-at-the-time'">¶</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">astern<span class="w"> </span>instructions<span class="w"> </span><span class="m">2026</span>-09-10<span class="w">                  </span><span class="c1"># a date, or a commit</span>
+</span><span id="line-2">astern<span class="w"> </span>instructions<span class="w"> </span>589f17a<span class="w"> </span>--every<span class="w">             </span><span class="c1"># each skill, agent and hook too</span>
+</span></code></pre></div>
+</div>
+<p>For the repository, <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">instructions</span></code> names the commit to read and its instruction files (<code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code>, <code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code>, <code class="docutils literal notranslate"><span class="pre">.claude/</span></code>, Cursor and Copilot files) at that date. For each Claude home, it follows the links of the installed skills, agents and hooks to the repositories that hold them, and falls back to dated backups for files no repository holds. What cannot be known is counted as <code class="docutils literal notranslate"><span class="pre">unknown</span></code>. It says what existed, not what a session read.</p>
+</section>
 <section id="astern-and-entire">
 <h3>astern and Entire<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern-and-entire" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern-and-entire'">¶</a></h3>
 <p><a class="reference external" href="https://github.com/entireio/cli" rel="nofollow noopener">Entire CLI<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> (MIT) answers the same question from the other end: it hooks into Claude Code as the work happens and writes a <strong>checkpoint</strong> — transcript, prompt, token usage, file attribution — into a git ref, so <code class="docutils literal notranslate"><span class="pre">entire</span> <span class="pre">why</span> <span class="pre">file:line</span></code> is exact and travels with the repo. astern is the retroactive reader for everything Entire did not record: work done before it was enabled, in repos where it never was, and on the second account. When <code class="docutils literal notranslate"><span class="pre">entire</span></code> is installed and the repo is enabled, <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">why</span></code> runs it first and includes its answer verbatim under <code class="docutils literal notranslate"><span class="pre">entire</span></code>; astern’s own chain runs regardless.</p>
@@ -449,7 +475,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 11:01 UTC from <a href="https://github.com/addaix/astern/commit/1cf1a31c54e27bf2d54f734b847a1ce020301d56">1cf1a31</a> (main) · astern 0.0.85 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:12 UTC from <a href="https://github.com/addaix/astern/commit/1fbfd47353ffc63723e49872e02cea70b0fe7beb">1fbfd47</a> (main) · astern 0.0.86 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -462,6 +488,8 @@
 <li><a :data-current="activeSection === '#never-spending-a-token-twice'" class="reference internal" href="#never-spending-a-token-twice">Never spending a token twice</a></li>
 <li><a :data-current="activeSection === '#spend-thresholds-a-runaway-session-noticed-while-it-runs'" class="reference internal" href="#spend-thresholds-a-runaway-session-noticed-while-it-runs">Spend thresholds — a runaway session, noticed while it runs</a></li>
 <li><a :data-current="activeSection === '#tracing-a-line-back-to-the-session'" class="reference internal" href="#tracing-a-line-back-to-the-session">Tracing a line back to the session</a><ul>
+<li><a :data-current="activeSection === '#tracing-a-text-that-is-no-longer-there'" class="reference internal" href="#tracing-a-text-that-is-no-longer-there">Tracing a text that is no longer there</a></li>
+<li><a :data-current="activeSection === '#what-was-the-agent-told-at-the-time'" class="reference internal" href="#what-was-the-agent-told-at-the-time">What was the agent told at the time?</a></li>
 <li><a :data-current="activeSection === '#astern-and-entire'" class="reference internal" href="#astern-and-entire">astern and Entire</a></li>
 <li><a :data-current="activeSection === '#enabling-entire-safely'" class="reference internal" href="#enabling-entire-safely">Enabling Entire safely</a></li>
 </ul>
@@ -483,7 +511,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=04662272"></script>
+<script src="_static/documentation_options.js?v=339ea818"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

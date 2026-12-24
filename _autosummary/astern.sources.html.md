@@ -30,6 +30,7 @@ that is [`astern.turns`](astern.turns.html.md#module-astern.turns) (turn pairs) 
 | [`imported_homes_dir`](#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
 | [`iter_session_files`](#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
 | [`load_records`](#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`local_homes`](#astern.sources.local_homes)()                                    | The accounts of this machine: a mirror or an import holds transcripts, not setup.                                                                                                                                           |
 | [`mirrors_dir`](#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
 | [`pull_mirrors`](#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
 | [`spawned_by`](#astern.sources.spawned_by)(transcript)                           | What spawned the subagent of *transcript* (`agent-<id>.jsonl`), from the `agent-<id>.meta.json` Claude Code writes beside it: the `tool_use_id` of the call, the `agent_type` and, for a nested one, the `parent_agent_id`. |
@@ -190,6 +191,13 @@ a line it rejects with `ValueError` is skipped, as is any non-object value.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### astern.sources.local_homes()
+
+The accounts of this machine: a mirror or an import holds transcripts, not setup.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](#astern.sources.Home)]
 
 ### astern.sources.mirrors_dir()
 

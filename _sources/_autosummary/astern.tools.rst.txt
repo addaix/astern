@@ -24,6 +24,7 @@ astern.tools
       grep
       index
       install_skills
+      instructions
       item_stats
       items
       judge

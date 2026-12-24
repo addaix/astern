@@ -1,0 +1,27 @@
+astern.text\_history
+====================
+
+.. automodule:: astern.text_history
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_NEEDLE_CHARS
+      MAX_NEEDLES
+      SCAN_SECONDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      needles_of
+      text_history
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      HistoryError
+   

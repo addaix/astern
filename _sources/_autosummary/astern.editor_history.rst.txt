@@ -1,0 +1,21 @@
+astern.editor\_history
+======================
+
+.. automodule:: astern.editor_history
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      EDITORS
+      MAX_SNAPSHOT_BYTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_history_dirs
+      first_seen
+      label_kind
+   

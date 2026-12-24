@@ -27,6 +27,7 @@ The one-command test of v1: `astern sync && astern report friction`.
 | [`grep`](#astern.tools.grep)(pattern, \*[, home, project, ...])            | Regex search over the raw transcripts of every home -- no sync, no index.                                                                                                                                                          |
 | [`index`](#astern.tools.index)([grain, store, embedder, refresh])           | Index the synced store into `ir` corpora, so `recall` can search it.                                                                                                                                                               |
 | [`install_skills`](#astern.tools.install_skills)(\*[, target, only, force, dry_run]) | Link the skills astern ships into an agent host (default `~/.claude`).                                                                                                                                                             |
+| [`instructions`](#astern.tools.instructions)(when, \*[, repo, homes, every])       | Which agent instructions existed at a date: the repo's, and each Claude home's.                                                                                                                                                    |
 | [`item_stats`](#astern.tools.item_stats)(records_file, \*[, by, metric, min_n])  | n, median and percentiles of `metric` per kind, from `items` output.                                                                                                                                                               |
 | [`items`](#astern.tools.items)(items_file, \*[, store, idle, owner_window]) | What each item of work cost in agent work: one record per item, each with its join rule.                                                                                                                                           |
 | [`judge`](#astern.tools.judge)([lens, session_id, max_sessions, ...])       | Run an LLM lens over the synced sessions, newest first, under the ledger.                                                                                                                                                          |
@@ -190,6 +191,20 @@ Needs the optional extra: `pip install "astern[recall]"`.
 ### astern.tools.install_skills(`*`, target=None, only=None, force=False, dry_run=False)
 
 Link the skills astern ships into an agent host (default `~/.claude`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.tools.instructions(when, `*`, repo=None, homes=None, every=False)
+
+Which agent instructions existed at a date: the repo’s, and each Claude home’s.
+
+`when` is an ISO date or datetime, or a commit of the repo (the date it was committed). The
+answer gives, for the repo, the commit to read and its instruction files; for each
+home, a count by state and the single files (`CLAUDE.md`, settings) in full;
+`--every` lists each skill, agent and hook too. Read a file as it was with
+`git -C <repo> show <commit>:<path>`. `homes` is a comma-separated list of
+folders (default: the local Claude homes). See [`astern.instructions`](astern.instructions.html.md#module-astern.instructions).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -382,7 +397,7 @@ topics keep following the nightly run. Pages are `<data_dir>/pages/<topic id>.md
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True)
+### astern.tools.why(target, `*`, line=None, commit=False, store=None, repo=None, window_days=14.0, max_hits=10, entire=True, text_file=None, no_editor=False, redacted=False)
 
 Why does this line exist? — the commit, the session, and the turn that wrote it.
 
@@ -402,6 +417,20 @@ Two commits are reported, never one: `blame` is the last hand to touch the line
 (a CI `ruff format` pass owns a lot of them) and `introduced` is the commit
 whose diff first contained the text. When they differ, `introduced` is the one
 whose `Claude-Session:` trailer is worth following.
+
+`--text-file` asks about a *text* instead of a line (`-` reads it from stdin),
+and `target` is then the file or folder to look under. The text need not be in the
+tree any more: `commits.introduced` is the commit that added most of it (common lines
+weigh less), `commits.removed` the last that took out a line that is still gone,
+`commits.touched` lists them all with counts, and `in_tree_now` says how
+many lines are still there. The text is matched in this process and is never an
+argument of another. `--redacted` answers with lengths in place of the text, the
+commit subjects, the prompts and the prose; ids, dates and paths stay.
+
+Without a trailer, `committed_by` lists the shell calls that carry the commit’s
+subject, in any session open at that moment. When no agent wrote it, `editor` says
+when the text first appeared in VS Code’s local history (`--no-editor` skips it). When the commit is older
+than every transcript, `notes` says so: finding no session then proves nothing.
 
 When the Entire CLI is installed and this repo is enabled, its generation-time
 answer is included verbatim under `entire`; astern’s own retroactive chain runs

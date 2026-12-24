@@ -23,6 +23,7 @@ astern.sources
       imported_homes_dir
       iter_session_files
       load_records
+      local_homes
       mirrors_dir
       pull_mirrors
       spawned_by

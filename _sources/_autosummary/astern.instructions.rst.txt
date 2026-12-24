@@ -1,0 +1,23 @@
+astern.instructions
+===================
+
+.. automodule:: astern.instructions
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      REPO_INSTRUCTIONS
+      HOME_FILES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      commit_dated
+      count_states
+      home_instructions
+      parse_when
+      repo_instructions
+   

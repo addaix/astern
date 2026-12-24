@@ -11,6 +11,7 @@
 - [astern.claude_ai](_autosummary/astern.claude_ai.html.md): claude.ai chats as a searchable home, from the official data export.
 - [astern.conversations](_autosummary/astern.conversations.html.md): The chats of an assistant’s data export as plain records, without the Claude Code shape.
 - [astern.corrections](_autosummary/astern.corrections.html.md): Corrections the user had to repeat: themes corrected in two or more sessions.
+- [astern.editor_history](_autosummary/astern.editor_history.html.md): When did a text first appear in a file, according to the editor’s own history?
 - [astern.effect](_autosummary/astern.effect.html.md): effect: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](_autosummary/astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](_autosummary/astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
@@ -18,6 +19,7 @@
 - [astern.grep](_autosummary/astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
 - [astern.importers](_autosummary/astern.importers.html.md): The chat importers: one registry, so a new assistant’s export is one entry.
 - [astern.improve](_autosummary/astern.improve.html.md): improve: one pass of the improvement loop, after a refresh.
+- [astern.instructions](_autosummary/astern.instructions.html.md): Which agent instructions were in force at a date?
 - [astern.items](_autosummary/astern.items.html.md): What one item of work (an issue, a pull request) cost in agent work.
 - [astern.judge](_autosummary/astern.judge.html.md): The judge= seam: an LLM call that returns text or JSON and says what it cost.
 - [astern.ledger](_autosummary/astern.ledger.html.md): Idempotency: what has already been analyzed, so no token is spent twice.
@@ -33,13 +35,14 @@
 - [astern.sources](_autosummary/astern.sources.html.md): Where the transcripts are: homes, session files, raw records.
 - [astern.spend](_autosummary/astern.spend.html.md): Spend thresholds: a warning level and a hard level per session or per project.
 - [astern.store](_autosummary/astern.store.html.md): Where records, findings and the ledger live: one directory, several JSON stores.
+- [astern.text_history](_autosummary/astern.text_history.html.md): Which commits brought a text into a repository, and which took it out?
 - [astern.timeledger](_autosummary/astern.timeledger.html.md): Time ledger: where the owner’s time and the agents’ time went, per bucket, over a window.
 - [astern.tools](_autosummary/astern.tools.html.md): The SSOT of what astern does: plain functions, JSON-able in, JSON-able dict out.
 - [astern.topics](_autosummary/astern.topics.html.md): Living topic pages: sessions grouped by topic, one short page each, kept current.
 - [astern.turns](_autosummary/astern.turns.html.md): From raw transcript records to one record per user→assistant turn, plus session meta.
 - [astern.views](_autosummary/astern.views.html.md): The compressed markdown a judge reads instead of a transcript.
 - [For AI agents](ai-agents.html.md): astern ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 11:01 UTC from commit 1cf1a31 on branch main, for astern ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 13:12 UTC from commit 1fbfd47 on branch main, for astern ...
 
 ## Optional
 

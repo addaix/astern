@@ -12,6 +12,9 @@ astern.provenance
       PROMPT_CHARS
       MIN_NEEDLE_CHARS
       MIN_PATH_CHARS
+      MIN_SUBJECT_CHARS
+      COMMIT_SLACK_MINUTES
+      MIN_LOOSE_LETTERS
    
    .. rubric:: Functions
 
@@ -21,6 +24,7 @@ astern.provenance
       bridge_key
       changed_files
       commit_record
+      committed_by
       entire_available
       entire_why
       introducing_commit
@@ -29,9 +33,12 @@ astern.provenance
       loose
       normalize
       rank_hits
+      redact
       repo_root
       session_id_from_trailer
       sessions_for_bridge
       sessions_in_repo
+      sessions_open_at
+      store_span
       with_subagents
    
