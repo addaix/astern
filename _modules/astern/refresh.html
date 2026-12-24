@@ -201,263 +201,303 @@
 </span><span id="line-7"><span class="sd">Three verbs, all plain functions (``astern.tools`` re-exports them):</span>
 </span><span id="line-8">
 </span><span id="line-9"><span class="sd">- :func:`refresh` — ``sync`` over every home, then the incremental index build, then</span>
-</span><span id="line-10"><span class="sd">  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured), then</span>
-</span><span id="line-11"><span class="sd">  the topic pages (:mod:`astern.topics`, rewriting only the topics that changed), then</span>
-</span><span id="line-12"><span class="sd">  :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so</span>
-</span><span id="line-13"><span class="sd">  the scheduler's failure handling sees a non-zero exit).</span>
-</span><span id="line-14"><span class="sd">- :func:`status` — newest sync, newest index build, and their ages; read-only.</span>
-</span><span id="line-15"><span class="sd">- :func:`install_schedule` — register the shipped ``astern-refresh`` intent with</span>
-</span><span id="line-16"><span class="sd">  ``whenthen`` and add the nightly job. Idempotent. The clock is whenthen's: astern</span>
-</span><span id="line-17"><span class="sd">  writes no launchd plist and no crontab line.</span>
-</span><span id="line-18">
-</span><span id="line-19"><span class="sd">The two timestamps live in one small ``refresh.json`` beside the store (a heartbeat,</span>
-</span><span id="line-20"><span class="sd">because a sync that finds nothing new rewrites no session record, so the per-session</span>
-</span><span id="line-21"><span class="sd">``synced_at`` cannot say "I ran last night").</span>
-</span><span id="line-22">
-</span><span id="line-23"><span class="sd">&gt;&gt;&gt; import tempfile, pathlib</span>
-</span><span id="line-24"><span class="sd">&gt;&gt;&gt; d = tempfile.mkdtemp()</span>
-</span><span id="line-25"><span class="sd">&gt;&gt;&gt; status(store=d)['ok']</span>
-</span><span id="line-26"><span class="sd">False</span>
-</span><span id="line-27"><span class="sd">&gt;&gt;&gt; stamp('synced_at', store=d); stamp('indexed_at', store=d)</span>
-</span><span id="line-28"><span class="sd">&gt;&gt;&gt; status(store=d)['ok']</span>
-</span><span id="line-29"><span class="sd">True</span>
-</span><span id="line-30"><span class="sd">"""</span>
-</span><span id="line-31">
-</span><span id="line-32"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-33">
-</span><span id="line-34"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span id="line-35"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-</span><span id="line-36"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-</span><span id="line-37"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-</span><span id="line-38"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span id="line-39"><span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">resources</span>
-</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span id="line-42">
-</span><span id="line-43"><span class="kn">from</span><span class="w"> </span><span class="nn">astern.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryStore</span><span class="p">,</span> <span class="n">Store</span><span class="p">,</span> <span class="n">mk_store</span>
+</span><span id="line-10"><span class="sd">  the spend-threshold check (:mod:`astern.spend`, when thresholds are configured; the</span>
+</span><span id="line-11"><span class="sd">  subagent transcripts of its window are synced for it), then</span>
+</span><span id="line-12"><span class="sd">  the topic pages (:mod:`astern.topics`, rewriting only the topics that changed), then</span>
+</span><span id="line-13"><span class="sd">  :func:`status` as the verdict (it raises :class:`Stale` when something is too old, so</span>
+</span><span id="line-14"><span class="sd">  the scheduler's failure handling sees a non-zero exit).</span>
+</span><span id="line-15"><span class="sd">- :func:`status` — newest sync, newest index build, and their ages; read-only.</span>
+</span><span id="line-16"><span class="sd">- :func:`install_schedule` — register the shipped ``astern-refresh`` intent with</span>
+</span><span id="line-17"><span class="sd">  ``whenthen`` and add the nightly job. Idempotent. The clock is whenthen's: astern</span>
+</span><span id="line-18"><span class="sd">  writes no launchd plist and no crontab line.</span>
+</span><span id="line-19">
+</span><span id="line-20"><span class="sd">The two timestamps live in one small ``refresh.json`` beside the store (a heartbeat,</span>
+</span><span id="line-21"><span class="sd">because a sync that finds nothing new rewrites no session record, so the per-session</span>
+</span><span id="line-22"><span class="sd">``synced_at`` cannot say "I ran last night").</span>
+</span><span id="line-23">
+</span><span id="line-24"><span class="sd">&gt;&gt;&gt; import tempfile, pathlib</span>
+</span><span id="line-25"><span class="sd">&gt;&gt;&gt; d = tempfile.mkdtemp()</span>
+</span><span id="line-26"><span class="sd">&gt;&gt;&gt; status(store=d)['ok']</span>
+</span><span id="line-27"><span class="sd">False</span>
+</span><span id="line-28"><span class="sd">&gt;&gt;&gt; stamp('synced_at', store=d); stamp('indexed_at', store=d)</span>
+</span><span id="line-29"><span class="sd">&gt;&gt;&gt; status(store=d)['ok']</span>
+</span><span id="line-30"><span class="sd">True</span>
+</span><span id="line-31"><span class="sd">"""</span>
+</span><span id="line-32">
+</span><span id="line-33"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-34">
+</span><span id="line-35"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span id="line-36"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+</span><span id="line-37"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span id="line-38"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span id="line-39"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">resources</span>
+</span><span id="line-42"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-43"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span id="line-44">
-</span><span id="line-45"><span class="n">HEARTBEAT</span> <span class="o">=</span> <span class="s2">"refresh.json"</span>
-</span><span id="line-46"><span class="n">DFLT_MAX_AGE_HOURS</span> <span class="o">=</span> <span class="mf">26.0</span>  <span class="c1"># a nightly job plus two hours of slack</span>
-</span><span id="line-47"><span class="n">INTENT_KEY</span> <span class="o">=</span> <span class="s2">"astern-refresh"</span>
-</span><span id="line-48"><span class="n">DFLT_TIME</span> <span class="o">=</span> <span class="s2">"03:00"</span>
-</span><span id="line-49"><span class="n">DFLT_IMPROVE_TIME</span> <span class="o">=</span> <span class="s2">"03:30"</span>
-</span><span id="line-50"><span class="n">IMPROVE_KEY</span> <span class="o">=</span> <span class="s2">"astern-improve"</span>
-</span><span id="line-51"><span class="n">DFLT_DELAY</span> <span class="o">=</span> <span class="s2">"30s"</span>
-</span><span id="line-52"><span class="n">DFLT_TIMEOUT</span> <span class="o">=</span> <span class="s2">"1h"</span>
-</span><span id="line-53">
-</span><span id="line-54">
+</span><span id="line-45"><span class="kn">from</span><span class="w"> </span><span class="nn">astern.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryStore</span><span class="p">,</span> <span class="n">Store</span><span class="p">,</span> <span class="n">mk_store</span>
+</span><span id="line-46">
+</span><span id="line-47"><span class="n">HEARTBEAT</span> <span class="o">=</span> <span class="s2">"refresh.json"</span>
+</span><span id="line-48"><span class="n">DFLT_MAX_AGE_HOURS</span> <span class="o">=</span> <span class="mf">26.0</span>  <span class="c1"># a nightly job plus two hours of slack</span>
+</span><span id="line-49"><span class="n">INTENT_KEY</span> <span class="o">=</span> <span class="s2">"astern-refresh"</span>
+</span><span id="line-50"><span class="n">DFLT_TIME</span> <span class="o">=</span> <span class="s2">"03:00"</span>
+</span><span id="line-51"><span class="n">DFLT_IMPROVE_TIME</span> <span class="o">=</span> <span class="s2">"03:30"</span>
+</span><span id="line-52"><span class="n">IMPROVE_KEY</span> <span class="o">=</span> <span class="s2">"astern-improve"</span>
+</span><span id="line-53"><span class="n">DFLT_DELAY</span> <span class="o">=</span> <span class="s2">"30s"</span>
+</span><span id="line-54"><span class="n">DFLT_TIMEOUT</span> <span class="o">=</span> <span class="s2">"1h"</span>
+</span><span id="line-55">
+</span><span id="line-56">
 <div class="viewcode-block" id="Stale">
 <a class="viewcode-back" href="../../_autosummary/astern.refresh.html#astern.refresh.Stale">[docs]</a>
-</span><span id="line-55"><span class="k">class</span><span class="w"> </span><span class="nc">Stale</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
-</span><span id="line-56"><span class="w">    </span><span class="sd">"""The store or the index is older than the threshold (or has never been built)."""</span></div>
+</span><span id="line-57"><span class="k">class</span><span class="w"> </span><span class="nc">Stale</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+</span><span id="line-58"><span class="w">    </span><span class="sd">"""The store or the index is older than the threshold (or has never been built)."""</span></div>
 
-</span><span id="line-57">
-</span><span id="line-58">
-</span><span id="line-59"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
-</span><span id="line-60">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span id="line-61">
-</span><span id="line-62">
-</span><span id="line-63"><span class="k">def</span><span class="w"> </span><span class="nf">_path</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-64">    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">MemoryStore</span><span class="p">)</span> <span class="k">else</span> <span class="n">store</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">HEARTBEAT</span>
-</span><span id="line-65">
-</span><span id="line-66">
-</span><span id="line-67"><span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-68">    <span class="n">p</span> <span class="o">=</span> <span class="n">_path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-69">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-</span><span id="line-70">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-71">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-72">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-</span><span id="line-73">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-74">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-75">
-</span><span id="line-76">
+</span><span id="line-59">
+</span><span id="line-60">
+</span><span id="line-61"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+</span><span id="line-62">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-63">
+</span><span id="line-64">
+</span><span id="line-65"><span class="k">def</span><span class="w"> </span><span class="nf">_path</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-66">    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">MemoryStore</span><span class="p">)</span> <span class="k">else</span> <span class="n">store</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">HEARTBEAT</span>
+</span><span id="line-67">
+</span><span id="line-68">
+</span><span id="line-69"><span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-70">    <span class="n">p</span> <span class="o">=</span> <span class="n">_path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-71">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span id="line-72">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-73">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-74">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span id="line-75">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-76">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-77">
+</span><span id="line-78">
 <div class="viewcode-block" id="stamp">
 <a class="viewcode-back" href="../../_autosummary/astern.refresh.html#astern.refresh.stamp">[docs]</a>
-</span><span id="line-77"><span class="k">def</span><span class="w"> </span><span class="nf">stamp</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-78"><span class="w">    </span><span class="sd">"""Record that ``key`` (``synced_at`` or ``indexed_at``) happened just now."""</span>
-</span><span id="line-79">    <span class="n">store</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-80">    <span class="n">p</span> <span class="o">=</span> <span class="n">_path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-81">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-82">        <span class="k">return</span>
-</span><span id="line-83">    <span class="n">p</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-84">    <span class="n">state</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-85">    <span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
-</span><span id="line-86">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".tmp"</span><span class="p">)</span>
-</span><span id="line-87">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
-</span><span id="line-88">    <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">p</span><span class="p">)</span></div>
+</span><span id="line-79"><span class="k">def</span><span class="w"> </span><span class="nf">stamp</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-80"><span class="w">    </span><span class="sd">"""Record that ``key`` (``synced_at`` or ``indexed_at``) happened just now."""</span>
+</span><span id="line-81">    <span class="n">store</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-82">    <span class="n">p</span> <span class="o">=</span> <span class="n">_path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-83">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-84">        <span class="k">return</span>
+</span><span id="line-85">    <span class="n">p</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-86">    <span class="n">state</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-87">    <span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+</span><span id="line-88">    <span class="n">tmp</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".tmp"</span><span class="p">)</span>
+</span><span id="line-89">    <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+</span><span id="line-90">    <span class="n">tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">p</span><span class="p">)</span></div>
 
-</span><span id="line-89">
-</span><span id="line-90">
-</span><span id="line-91"><span class="k">def</span><span class="w"> </span><span class="nf">_age_hours</span><span class="p">(</span><span class="n">iso</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-92">    <span class="k">if</span> <span class="ow">not</span> <span class="n">iso</span><span class="p">:</span>
-</span><span id="line-93">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-94">    <span class="k">return</span> <span class="nb">round</span><span class="p">((</span><span class="n">_now</span><span class="p">()</span> <span class="o">-</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">iso</span><span class="p">))</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">3600</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
-</span><span id="line-95">
-</span><span id="line-96">
+</span><span id="line-91">
+</span><span id="line-92">
+</span><span id="line-93"><span class="k">def</span><span class="w"> </span><span class="nf">_age_hours</span><span class="p">(</span><span class="n">iso</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-94">    <span class="k">if</span> <span class="ow">not</span> <span class="n">iso</span><span class="p">:</span>
+</span><span id="line-95">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-96">    <span class="k">return</span> <span class="nb">round</span><span class="p">((</span><span class="n">_now</span><span class="p">()</span> <span class="o">-</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">iso</span><span class="p">))</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">3600</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+</span><span id="line-97">
+</span><span id="line-98">
 <div class="viewcode-block" id="status">
 <a class="viewcode-back" href="../../_autosummary/astern.refresh.html#astern.refresh.status">[docs]</a>
-</span><span id="line-97"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span>
-</span><span id="line-98">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-99">    <span class="n">max_age_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_HOURS</span><span class="p">,</span>
-</span><span id="line-100">    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-101">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-102"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-103"><span class="w">    </span><span class="sd">"""Newest sync and index build with their ages; ``ok`` when both are under the limit.</span>
-</span><span id="line-104">
-</span><span id="line-105"><span class="sd">    ``strict=True`` raises :class:`Stale` instead of returning ``ok: False``, which is</span>
-</span><span id="line-106"><span class="sd">    what turns staleness into a non-zero exit for the scheduler.</span>
-</span><span id="line-107"><span class="sd">    """</span>
-</span><span id="line-108">    <span class="n">store</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-109">    <span class="n">state</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-110">    <span class="n">limit</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">max_age_hours</span><span class="p">)</span>
-</span><span id="line-111">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"max_age_hours"</span><span class="p">:</span> <span class="n">limit</span><span class="p">,</span> <span class="s2">"store"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">root</span><span class="p">)}</span>
-</span><span id="line-112">    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-113">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"synced_at"</span><span class="p">,</span> <span class="s2">"indexed_at"</span><span class="p">):</span>
-</span><span id="line-114">        <span class="n">age</span> <span class="o">=</span> <span class="n">_age_hours</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
-</span><span id="line-115">        <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-116">        <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_at"</span><span class="p">,</span> <span class="s2">"_age_hours"</span><span class="p">)]</span> <span class="o">=</span> <span class="n">age</span>
-</span><span id="line-117">        <span class="k">if</span> <span class="n">age</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-118">            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: never recorded (run `astern refresh`)"</span><span class="p">)</span>
-</span><span id="line-119">        <span class="k">elif</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
-</span><span id="line-120">            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">age</span><span class="si">}</span><span class="s2"> h old, limit </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> h"</span><span class="p">)</span>
-</span><span id="line-121">    <span class="n">out</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span> <span class="o">=</span> <span class="n">problems</span>
-</span><span id="line-122">    <span class="n">out</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">problems</span>
-</span><span id="line-123">    <span class="k">if</span> <span class="n">strict</span> <span class="ow">and</span> <span class="n">problems</span><span class="p">:</span>
-</span><span id="line-124">        <span class="k">raise</span> <span class="n">Stale</span><span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">))</span>
-</span><span id="line-125">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-99"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span>
+</span><span id="line-100">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-101">    <span class="n">max_age_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_HOURS</span><span class="p">,</span>
+</span><span id="line-102">    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-103">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-104"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-105"><span class="w">    </span><span class="sd">"""Newest sync and index build with their ages; ``ok`` when both are under the limit.</span>
+</span><span id="line-106">
+</span><span id="line-107"><span class="sd">    ``strict=True`` raises :class:`Stale` instead of returning ``ok: False``, which is</span>
+</span><span id="line-108"><span class="sd">    what turns staleness into a non-zero exit for the scheduler.</span>
+</span><span id="line-109"><span class="sd">    """</span>
+</span><span id="line-110">    <span class="n">store</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-111">    <span class="n">state</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-112">    <span class="n">limit</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">max_age_hours</span><span class="p">)</span>
+</span><span id="line-113">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"max_age_hours"</span><span class="p">:</span> <span class="n">limit</span><span class="p">,</span> <span class="s2">"store"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">root</span><span class="p">)}</span>
+</span><span id="line-114">    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-115">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"synced_at"</span><span class="p">,</span> <span class="s2">"indexed_at"</span><span class="p">):</span>
+</span><span id="line-116">        <span class="n">age</span> <span class="o">=</span> <span class="n">_age_hours</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
+</span><span id="line-117">        <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-118">        <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_at"</span><span class="p">,</span> <span class="s2">"_age_hours"</span><span class="p">)]</span> <span class="o">=</span> <span class="n">age</span>
+</span><span id="line-119">        <span class="k">if</span> <span class="n">age</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-120">            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: never recorded (run `astern refresh`)"</span><span class="p">)</span>
+</span><span id="line-121">        <span class="k">elif</span> <span class="n">age</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+</span><span id="line-122">            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">age</span><span class="si">}</span><span class="s2"> h old, limit </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> h"</span><span class="p">)</span>
+</span><span id="line-123">    <span class="n">out</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span> <span class="o">=</span> <span class="n">problems</span>
+</span><span id="line-124">    <span class="n">out</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">problems</span>
+</span><span id="line-125">    <span class="k">if</span> <span class="n">strict</span> <span class="ow">and</span> <span class="n">problems</span><span class="p">:</span>
+</span><span id="line-126">        <span class="k">raise</span> <span class="n">Stale</span><span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">))</span>
+</span><span id="line-127">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span id="line-126">
-</span><span id="line-127">
+</span><span id="line-128">
+</span><span id="line-129">
 <div class="viewcode-block" id="refresh">
 <a class="viewcode-back" href="../../_autosummary/astern.refresh.html#astern.refresh.refresh">[docs]</a>
-</span><span id="line-128"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
-</span><span id="line-129">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-130">    <span class="n">index</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-131">    <span class="n">spend</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-132">    <span class="n">topics</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-133">    <span class="n">settings</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-134">    <span class="n">max_age_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_HOURS</span><span class="p">,</span>
-</span><span id="line-135">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-136"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-137"><span class="w">    </span><span class="sd">"""``sync`` every home, rebuild the recall index (incremental), check the spend</span>
-</span><span id="line-138"><span class="sd">    thresholds; raise if stale after.</span>
-</span><span id="line-139">
-</span><span id="line-140"><span class="sd">    ``index=False`` skips the index build (it needs the optional ``astern[recall]``).</span>
-</span><span id="line-141"><span class="sd">    ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings</span>
-</span><span id="line-142"><span class="sd">    (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any</span>
-</span><span id="line-143"><span class="sd">    threshold; its crossings become events, see ``astern spend-events``. It runs after</span>
-</span><span id="line-144"><span class="sd">    the sync and the index and cannot stop them: a bad settings file is raised only</span>
-</span><span id="line-145"><span class="sd">    after the status has been checked. ``topics`` regroups the sessions into topics and</span>
-</span><span id="line-146"><span class="sd">    rewrites the page of each topic whose sessions changed (zero tokens).</span>
-</span><span id="line-147"><span class="sd">    """</span>
-</span><span id="line-148">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">spend</span> <span class="k">as</span> <span class="n">_spend</span>
-</span><span id="line-149">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
-</span><span id="line-150">
-</span><span id="line-151">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sync"</span><span class="p">:</span> <span class="n">_summarize</span><span class="p">(</span><span class="n">tools</span><span class="o">.</span><span class="n">sync</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">))}</span>
-</span><span id="line-152">    <span class="k">if</span> <span class="n">index</span><span class="p">:</span>
-</span><span id="line-153">        <span class="n">out</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tools</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-154">    <span class="n">spend_error</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-155">    <span class="k">if</span> <span class="n">spend</span><span class="p">:</span>
-</span><span id="line-156">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-157">            <span class="n">checked</span> <span class="o">=</span> <span class="n">_spend</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span>
-</span><span id="line-158">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-159">            <span class="n">spend_error</span> <span class="o">=</span> <span class="n">e</span>
-</span><span id="line-160">            <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
-</span><span id="line-161">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-162">            <span class="k">if</span> <span class="n">checked</span><span class="p">[</span><span class="s2">"configured"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">checked</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings_missing"</span><span class="p">):</span>
-</span><span id="line-163">                <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="n">checked</span>
-</span><span id="line-164">    <span class="n">topics_error</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-165">    <span class="k">if</span> <span class="n">topics</span><span class="p">:</span>  <span class="c1"># like the spend check: it cannot stop the status from being read</span>
-</span><span id="line-166">        <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
-</span><span id="line-167">
-</span><span id="line-168">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-169">            <span class="n">t</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">refresh_topics</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-170">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - reported, then raised after the status</span>
-</span><span id="line-171">            <span class="n">topics_error</span> <span class="o">=</span> <span class="n">e</span>
-</span><span id="line-172">            <span class="n">out</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
-</span><span id="line-173">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-174">            <span class="n">out</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"n_topics"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]),</span> <span class="s2">"rewritten"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"rewritten"</span><span class="p">],</span>
-</span><span id="line-175">                             <span class="s2">"dropped"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"dropped"</span><span class="p">],</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]}</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-176">    <span class="n">out</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status</span><span class="p">(</span><span class="n">max_age_hours</span><span class="o">=</span><span class="n">max_age_hours</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-177">    <span class="k">if</span> <span class="n">spend_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-178">        <span class="k">raise</span> <span class="n">spend_error</span>
-</span><span id="line-179">    <span class="k">if</span> <span class="n">topics_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-180">        <span class="k">raise</span> <span class="n">topics_error</span>
-</span><span id="line-181">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-130"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
+</span><span id="line-131">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-132">    <span class="n">index</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-133">    <span class="n">spend</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-134">    <span class="n">topics</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-135">    <span class="n">settings</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-136">    <span class="n">max_age_hours</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_MAX_AGE_HOURS</span><span class="p">,</span>
+</span><span id="line-137">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-138"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-139"><span class="w">    </span><span class="sd">"""``sync`` every home, rebuild the recall index (incremental), check the spend</span>
+</span><span id="line-140"><span class="sd">    thresholds; raise if stale after.</span>
+</span><span id="line-141">
+</span><span id="line-142"><span class="sd">    ``index=False`` skips the index build (it needs the optional ``astern[recall]``).</span>
+</span><span id="line-143"><span class="sd">    ``spend`` runs the spend-threshold check (:mod:`astern.spend`) when the settings</span>
+</span><span id="line-144"><span class="sd">    (``settings``, a JSON file; default ``~/.config/astern/settings.json``) configure any</span>
+</span><span id="line-145"><span class="sd">    threshold; its crossings become events, see ``astern spend-events``. A session's spend</span>
+</span><span id="line-146"><span class="sd">    includes its subagents, so their transcripts written inside the spend window are</span>
+</span><span id="line-147"><span class="sd">    synced just before it, into a store of the check's own that no other verb reads.</span>
+</span><span id="line-148"><span class="sd">    It runs after the sync and the index and cannot stop them: a bad settings file is raised only</span>
+</span><span id="line-149"><span class="sd">    after the status has been checked. ``topics`` regroups the sessions into topics and</span>
+</span><span id="line-150"><span class="sd">    rewrites the page of each topic whose sessions changed (zero tokens).</span>
+</span><span id="line-151"><span class="sd">    """</span>
+</span><span id="line-152">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">spend</span> <span class="k">as</span> <span class="n">_spend</span>
+</span><span id="line-153">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+</span><span id="line-154">
+</span><span id="line-155">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sync"</span><span class="p">:</span> <span class="n">_summarize</span><span class="p">(</span><span class="n">tools</span><span class="o">.</span><span class="n">sync</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">))}</span>
+</span><span id="line-156">    <span class="k">if</span> <span class="n">index</span><span class="p">:</span>
+</span><span id="line-157">        <span class="n">out</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tools</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-158">    <span class="n">spend_error</span> <span class="o">=</span> <span class="n">nested_error</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-159">    <span class="k">if</span> <span class="n">spend</span><span class="p">:</span>
+</span><span id="line-160">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-161">            <span class="k">if</span> <span class="n">nested</span> <span class="o">:=</span> <span class="n">_sync_nested</span><span class="p">(</span><span class="n">settings</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">):</span>
+</span><span id="line-162">                <span class="n">out</span><span class="p">[</span><span class="s2">"sync_nested"</span><span class="p">]</span> <span class="o">=</span> <span class="n">nested</span>
+</span><span id="line-163">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - reported, then raised after the status</span>
+</span><span id="line-164">            <span class="n">nested_error</span> <span class="o">=</span> <span class="n">e</span>
+</span><span id="line-165">            <span class="n">out</span><span class="p">[</span><span class="s2">"sync_nested"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span id="line-166">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-167">            <span class="n">checked</span> <span class="o">=</span> <span class="n">_spend</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">)</span>
+</span><span id="line-168">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-169">            <span class="n">spend_error</span> <span class="o">=</span> <span class="n">e</span>
+</span><span id="line-170">            <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span id="line-171">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-172">            <span class="k">if</span> <span class="n">checked</span><span class="p">[</span><span class="s2">"configured"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">checked</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings_missing"</span><span class="p">):</span>
+</span><span id="line-173">                <span class="n">out</span><span class="p">[</span><span class="s2">"spend"</span><span class="p">]</span> <span class="o">=</span> <span class="n">checked</span>
+</span><span id="line-174">    <span class="n">topics_error</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-175">    <span class="k">if</span> <span class="n">topics</span><span class="p">:</span>  <span class="c1"># like the spend check: it cannot stop the status from being read</span>
+</span><span id="line-176">        <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
+</span><span id="line-177">
+</span><span id="line-178">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-179">            <span class="n">t</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">refresh_topics</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-180">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - reported, then raised after the status</span>
+</span><span id="line-181">            <span class="n">topics_error</span> <span class="o">=</span> <span class="n">e</span>
+</span><span id="line-182">            <span class="n">out</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span id="line-183">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-184">            <span class="n">out</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"n_topics"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]),</span> <span class="s2">"rewritten"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"rewritten"</span><span class="p">],</span>
+</span><span id="line-185">                             <span class="s2">"dropped"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"dropped"</span><span class="p">],</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]}</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-186">    <span class="n">out</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status</span><span class="p">(</span><span class="n">max_age_hours</span><span class="o">=</span><span class="n">max_age_hours</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-187">    <span class="k">if</span> <span class="n">spend_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-188">        <span class="k">raise</span> <span class="n">spend_error</span>  <span class="c1"># (bad settings stop both: this one says it)</span>
+</span><span id="line-189">    <span class="k">if</span> <span class="n">nested_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-190">        <span class="k">raise</span> <span class="n">nested_error</span>
+</span><span id="line-191">    <span class="k">if</span> <span class="n">topics_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-192">        <span class="k">raise</span> <span class="n">topics_error</span>
+</span><span id="line-193">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span id="line-182">
-</span><span id="line-183">
-</span><span id="line-184"><span class="k">def</span><span class="w"> </span><span class="nf">_summarize</span><span class="p">(</span><span class="n">sync_result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-185"><span class="w">    </span><span class="sd">"""Drop the per-session id list; a nightly log does not need 2,500 ids."""</span>
-</span><span id="line-186">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">sync_result</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"session_ids"</span><span class="p">}</span>
-</span><span id="line-187">
-</span><span id="line-188">
-</span><span id="line-189"><span class="k">def</span><span class="w"> </span><span class="nf">_intent_text</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">INTENT_KEY</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-190">    <span class="k">return</span> <span class="p">(</span><span class="n">resources</span><span class="o">.</span><span class="n">files</span><span class="p">(</span><span class="s2">"astern"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
-</span><span id="line-191">
-</span><span id="line-192">
-</span><span id="line-193"><span class="k">def</span><span class="w"> </span><span class="nf">_whenthen</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-194">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"whenthen"</span><span class="p">)</span>
-</span><span id="line-195">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="n">exe</span><span class="p">]</span> <span class="k">if</span> <span class="n">exe</span> <span class="k">else</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">]</span>
-</span><span id="line-196">    <span class="n">r</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">cmd</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-197">    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-198">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-</span><span id="line-199">            <span class="sa">f</span><span class="s2">"whenthen </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-200">        <span class="p">)</span>
-</span><span id="line-201">    <span class="k">return</span> <span class="p">(</span>
-</span><span id="line-202">        <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span id="line-203">        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"{"</span><span class="p">,</span> <span class="s2">"["</span><span class="p">))</span>
-</span><span id="line-204">        <span class="k">else</span> <span class="p">{</span><span class="s2">"raw"</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="p">}</span>
-</span><span id="line-205">    <span class="p">)</span>
-</span><span id="line-206">
+</span><span id="line-194">
+</span><span id="line-195">
+</span><span id="line-196"><span class="k">def</span><span class="w"> </span><span class="nf">_sync_nested</span><span class="p">(</span>
+</span><span id="line-197">    <span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span id="line-198"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-199"><span class="w">    </span><span class="sd">"""Sync the subagent and workflow transcripts written inside the spend window, which</span>
+</span><span id="line-200"><span class="sd">    the spend check counts; ``None`` when no threshold is set.</span>
+</span><span id="line-201">
+</span><span id="line-202"><span class="sd">    Only those: every nested transcript of a machine is many times its sessions. They go</span>
+</span><span id="line-203"><span class="sd">    into the spend check's own store (:func:`astern.spend._nested_store`), so no other verb</span>
+</span><span id="line-204"><span class="sd">    starts to list, index or judge them. The mirrors were pulled by the sync before this one.</span>
+</span><span id="line-205"><span class="sd">    """</span>
+</span><span id="line-206">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">spend</span><span class="p">,</span> <span class="n">tools</span>
 </span><span id="line-207">
-</span><span id="line-208"><span class="k">def</span><span class="w"> </span><span class="nf">_install_one</span><span class="p">(</span>
-</span><span id="line-209">    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">delay</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span id="line-210"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-211">    <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
-</span><span id="line-212">
-</span><span id="line-213">    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
-</span><span id="line-214">        <span class="n">entry</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json"</span>
-</span><span id="line-215">        <span class="n">entry</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">_intent_text</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
-</span><span id="line-216">        <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span> <span class="s2">"--replace"</span><span class="p">)</span>
-</span><span id="line-217">    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"add"</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"--intent"</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"--times"</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"--delay"</span><span class="p">,</span> <span class="n">delay</span><span class="p">]</span>
-</span><span id="line-218">    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--timeout"</span><span class="p">,</span> <span class="n">DFLT_TIMEOUT</span><span class="p">,</span> <span class="s2">"--replace"</span><span class="p">]</span>
-</span><span id="line-219">    <span class="k">if</span> <span class="n">source</span><span class="p">:</span>
-</span><span id="line-220">        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--source"</span><span class="p">,</span> <span class="n">source</span><span class="p">]</span>
-</span><span id="line-221">    <span class="k">if</span> <span class="n">quote</span><span class="p">:</span>
-</span><span id="line-222">        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--quote"</span><span class="p">,</span> <span class="n">quote</span><span class="p">]</span>
-</span><span id="line-223">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span id="line-224">        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--dry-run"</span><span class="p">)</span>
-</span><span id="line-225">    <span class="n">out</span> <span class="o">=</span> <span class="n">_whenthen</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
-</span><span id="line-226">    <span class="c1"># the job record holds the machine's PATH and the owner's quote: report the echo only</span>
-</span><span id="line-227">    <span class="k">return</span> <span class="p">{</span><span class="s2">"echo"</span><span class="p">:</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"echo"</span><span class="p">),</span> <span class="s2">"next"</span><span class="p">:</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">)}</span>
+</span><span id="line-208">    <span class="n">section</span> <span class="o">=</span> <span class="n">spend</span><span class="o">.</span><span class="n">load_settings</span><span class="p">(</span><span class="n">settings</span><span class="p">)</span>
+</span><span id="line-209">    <span class="k">if</span> <span class="ow">not</span> <span class="n">spend</span><span class="o">.</span><span class="n">configured</span><span class="p">(</span><span class="n">section</span><span class="p">):</span>
+</span><span id="line-210">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-211">    <span class="n">hours</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"window_hours"</span><span class="p">,</span> <span class="n">spend</span><span class="o">.</span><span class="n">DFLT_WINDOW_HOURS</span><span class="p">))</span>
+</span><span id="line-212">    <span class="n">nested</span> <span class="o">=</span> <span class="n">spend</span><span class="o">.</span><span class="n">_nested_store</span><span class="p">(</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">))</span>
+</span><span id="line-213">    <span class="n">spend</span><span class="o">.</span><span class="n">_drop_unreadable</span><span class="p">(</span><span class="n">nested</span><span class="p">)</span>  <span class="c1"># only copies: the sync reads them again</span>
+</span><span id="line-214">    <span class="n">synced</span> <span class="o">=</span> <span class="n">tools</span><span class="o">.</span><span class="n">sync</span><span class="p">(</span>
+</span><span id="line-215">        <span class="n">kinds</span><span class="o">=</span><span class="s2">"subagent,workflow"</span><span class="p">,</span>
+</span><span id="line-216">        <span class="n">since_days</span><span class="o">=</span><span class="n">hours</span> <span class="o">/</span> <span class="mi">24</span><span class="p">,</span>
+</span><span id="line-217">        <span class="n">lenses</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
+</span><span id="line-218">        <span class="n">offline</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-219">        <span class="n">store</span><span class="o">=</span><span class="n">nested</span><span class="p">,</span>
+</span><span id="line-220">    <span class="p">)</span>
+</span><span id="line-221">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">synced</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"seen"</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">)}</span>
+</span><span id="line-222">
+</span><span id="line-223">
+</span><span id="line-224"><span class="k">def</span><span class="w"> </span><span class="nf">_summarize</span><span class="p">(</span><span class="n">sync_result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-225"><span class="w">    </span><span class="sd">"""Drop the per-session id list; a nightly log does not need 2,500 ids."""</span>
+</span><span id="line-226">    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">sync_result</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"session_ids"</span><span class="p">}</span>
+</span><span id="line-227">
 </span><span id="line-228">
-</span><span id="line-229">
+</span><span id="line-229"><span class="k">def</span><span class="w"> </span><span class="nf">_intent_text</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">INTENT_KEY</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-230">    <span class="k">return</span> <span class="p">(</span><span class="n">resources</span><span class="o">.</span><span class="n">files</span><span class="p">(</span><span class="s2">"astern"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
+</span><span id="line-231">
+</span><span id="line-232">
+</span><span id="line-233"><span class="k">def</span><span class="w"> </span><span class="nf">_whenthen</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-234">    <span class="n">exe</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"whenthen"</span><span class="p">)</span>
+</span><span id="line-235">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="n">exe</span><span class="p">]</span> <span class="k">if</span> <span class="n">exe</span> <span class="k">else</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">]</span>
+</span><span id="line-236">    <span class="n">r</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">cmd</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-237">    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-238">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+</span><span id="line-239">            <span class="sa">f</span><span class="s2">"whenthen </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">args</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-240">        <span class="p">)</span>
+</span><span id="line-241">    <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-242">        <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span id="line-243">        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"{"</span><span class="p">,</span> <span class="s2">"["</span><span class="p">))</span>
+</span><span id="line-244">        <span class="k">else</span> <span class="p">{</span><span class="s2">"raw"</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">stdout</span><span class="p">}</span>
+</span><span id="line-245">    <span class="p">)</span>
+</span><span id="line-246">
+</span><span id="line-247">
+</span><span id="line-248"><span class="k">def</span><span class="w"> </span><span class="nf">_install_one</span><span class="p">(</span>
+</span><span id="line-249">    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">delay</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span id="line-250"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-251">    <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+</span><span id="line-252">
+</span><span id="line-253">    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
+</span><span id="line-254">        <span class="n">entry</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json"</span>
+</span><span id="line-255">        <span class="n">entry</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">_intent_text</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
+</span><span id="line-256">        <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"intent-add"</span><span class="p">,</span> <span class="s2">"--from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span> <span class="s2">"--replace"</span><span class="p">)</span>
+</span><span id="line-257">    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"add"</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"--intent"</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">"--times"</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"--delay"</span><span class="p">,</span> <span class="n">delay</span><span class="p">]</span>
+</span><span id="line-258">    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--timeout"</span><span class="p">,</span> <span class="n">DFLT_TIMEOUT</span><span class="p">,</span> <span class="s2">"--replace"</span><span class="p">]</span>
+</span><span id="line-259">    <span class="k">if</span> <span class="n">source</span><span class="p">:</span>
+</span><span id="line-260">        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--source"</span><span class="p">,</span> <span class="n">source</span><span class="p">]</span>
+</span><span id="line-261">    <span class="k">if</span> <span class="n">quote</span><span class="p">:</span>
+</span><span id="line-262">        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--quote"</span><span class="p">,</span> <span class="n">quote</span><span class="p">]</span>
+</span><span id="line-263">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span id="line-264">        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--dry-run"</span><span class="p">)</span>
+</span><span id="line-265">    <span class="n">out</span> <span class="o">=</span> <span class="n">_whenthen</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
+</span><span id="line-266">    <span class="c1"># the job record holds the machine's PATH and the owner's quote: report the echo only</span>
+</span><span id="line-267">    <span class="k">return</span> <span class="p">{</span><span class="s2">"echo"</span><span class="p">:</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"echo"</span><span class="p">),</span> <span class="s2">"next"</span><span class="p">:</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">)}</span>
+</span><span id="line-268">
+</span><span id="line-269">
 <div class="viewcode-block" id="install_schedule">
 <a class="viewcode-back" href="../../_autosummary/astern.refresh.html#astern.refresh.install_schedule">[docs]</a>
-</span><span id="line-230"><span class="k">def</span><span class="w"> </span><span class="nf">install_schedule</span><span class="p">(</span>
-</span><span id="line-231">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-232">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_TIME</span><span class="p">,</span>
-</span><span id="line-233">    <span class="n">improve_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DFLT_IMPROVE_TIME</span><span class="p">,</span>
-</span><span id="line-234">    <span class="n">delay</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_DELAY</span><span class="p">,</span>
-</span><span id="line-235">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-236">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-237">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-238"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-239"><span class="w">    </span><span class="sd">"""Register the intents and add the nightly jobs to ``whenthen``. Idempotent.</span>
-</span><span id="line-240">
-</span><span id="line-241"><span class="sd">    Two jobs: ``astern-refresh`` at ``at`` (sync + index) and, unless ``improve_at`` is</span>
-</span><span id="line-242"><span class="sd">    ``None``, ``astern-improve`` at ``improve_at`` (recurring → propose → effect), half</span>
-</span><span id="line-243"><span class="sd">    an hour later so the refresh has finished.</span>
-</span><span id="line-244">
-</span><span id="line-245"><span class="sd">    ``source`` and ``quote`` are whenthen's audit pair: the session the owner spoke to</span>
-</span><span id="line-246"><span class="sd">    and their words. Pass them when the owner asked; whenthen stores them with the job.</span>
-</span><span id="line-247"><span class="sd">    """</span>
-</span><span id="line-248">    <span class="n">kw</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"delay"</span><span class="p">:</span> <span class="n">delay</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"quote"</span><span class="p">:</span> <span class="n">quote</span><span class="p">,</span> <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">}</span>
-</span><span id="line-249">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="n">INTENT_KEY</span><span class="p">:</span> <span class="n">_install_one</span><span class="p">(</span><span class="n">INTENT_KEY</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">),</span> <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">}</span>
-</span><span id="line-250">    <span class="k">if</span> <span class="n">improve_at</span><span class="p">:</span>
-</span><span id="line-251">        <span class="n">out</span><span class="p">[</span><span class="n">IMPROVE_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">_install_one</span><span class="p">(</span><span class="n">IMPROVE_KEY</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">improve_at</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
-</span><span id="line-252">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-270"><span class="k">def</span><span class="w"> </span><span class="nf">install_schedule</span><span class="p">(</span>
+</span><span id="line-271">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-272">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_TIME</span><span class="p">,</span>
+</span><span id="line-273">    <span class="n">improve_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DFLT_IMPROVE_TIME</span><span class="p">,</span>
+</span><span id="line-274">    <span class="n">delay</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_DELAY</span><span class="p">,</span>
+</span><span id="line-275">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-276">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-277">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-278"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-279"><span class="w">    </span><span class="sd">"""Register the intents and add the nightly jobs to ``whenthen``. Idempotent.</span>
+</span><span id="line-280">
+</span><span id="line-281"><span class="sd">    Two jobs: ``astern-refresh`` at ``at`` (sync + index) and, unless ``improve_at`` is</span>
+</span><span id="line-282"><span class="sd">    ``None``, ``astern-improve`` at ``improve_at`` (recurring → propose → effect), half</span>
+</span><span id="line-283"><span class="sd">    an hour later so the refresh has finished.</span>
+</span><span id="line-284">
+</span><span id="line-285"><span class="sd">    ``source`` and ``quote`` are whenthen's audit pair: the session the owner spoke to</span>
+</span><span id="line-286"><span class="sd">    and their words. Pass them when the owner asked; whenthen stores them with the job.</span>
+</span><span id="line-287"><span class="sd">    """</span>
+</span><span id="line-288">    <span class="n">kw</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"delay"</span><span class="p">:</span> <span class="n">delay</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"quote"</span><span class="p">:</span> <span class="n">quote</span><span class="p">,</span> <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">}</span>
+</span><span id="line-289">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="n">INTENT_KEY</span><span class="p">:</span> <span class="n">_install_one</span><span class="p">(</span><span class="n">INTENT_KEY</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">),</span> <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">}</span>
+</span><span id="line-290">    <span class="k">if</span> <span class="n">improve_at</span><span class="p">:</span>
+</span><span id="line-291">        <span class="n">out</span><span class="p">[</span><span class="n">IMPROVE_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">_install_one</span><span class="p">(</span><span class="n">IMPROVE_KEY</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">improve_at</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
+</span><span id="line-292">    <span class="k">return</span> <span class="n">out</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -472,7 +512,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../../_static/documentation_options.js?v=04662272"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

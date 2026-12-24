@@ -348,7 +348,9 @@ know is an error (a typo must not pass for “no thresholds”).</p>
 <span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">totals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('input_tokens',</span> <span class="pre">'output_tokens',</span> <span class="pre">'cache_creation_input_tokens',</span> <span class="pre">'cache_read_input_tokens')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prices</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unreadable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/spend.html#totals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.totals" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.totals'">¶</a></dt>
 <dd><p>Running figures of recent sessions and of each project’s window.</p>
 <p><code class="docutils literal notranslate"><span class="pre">session</span></code>: each top-level session that it or any of its subagents was active in
-since <code class="docutils literal notranslate"><span class="pre">since</span></code>, with its <em>whole</em> total (subagents included). <code class="docutils literal notranslate"><span class="pre">project</span></code>: per
+since <code class="docutils literal notranslate"><span class="pre">since</span></code>, with its <em>whole</em> total (subagents included). A turn several
+transcripts of it hold, as a fork repeats its parent’s, counts once, with
+the work each adds to it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_uncounted()</span></code>). <code class="docutils literal notranslate"><span class="pre">project</span></code>: per
 project, every turn timestamped at or after <code class="docutils literal notranslate"><span class="pre">since</span></code> and, given <code class="docutils literal notranslate"><span class="pre">until</span></code> (a
 back-dated check), not after it. A session whose stored meta is not a readable
 mapping is left out, a parent id that is not a string is read as none, and a damaged
@@ -386,7 +388,7 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a01ea66b"></script>
+<script src="../_static/documentation_options.js?v=04662272"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

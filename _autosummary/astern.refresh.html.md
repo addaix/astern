@@ -9,7 +9,8 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (`astern.tools` re-exports them):
 
 - [`refresh()`](#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
-  the spend-threshold check ([`astern.spend`](astern.spend.html.md#module-astern.spend), when thresholds are configured), then
+  the spend-threshold check ([`astern.spend`](astern.spend.html.md#module-astern.spend), when thresholds are configured; the
+  subagent transcripts of its window are synced for it), then
   the topic pages ([`astern.topics`](astern.topics.html.md#module-astern.topics), rewriting only the topics that changed), then
   [`status()`](#astern.refresh.status) as the verdict (it raises [`Stale`](#astern.refresh.Stale) when something is too old, so
   > the scheduler’s failure handling sees a non-zero exit).
@@ -73,8 +74,10 @@ thresholds; raise if stale after.
 `index=False` skips the index build (it needs the optional `astern[recall]`).
 `spend` runs the spend-threshold check ([`astern.spend`](astern.spend.html.md#module-astern.spend)) when the settings
 (`settings`, a JSON file; default `~/.config/astern/settings.json`) configure any
-threshold; its crossings become events, see `astern spend-events`. It runs after
-the sync and the index and cannot stop them: a bad settings file is raised only
+threshold; its crossings become events, see `astern spend-events`. A session’s spend
+includes its subagents, so their transcripts written inside the spend window are
+synced just before it, into a store of the check’s own that no other verb reads.
+It runs after the sync and the index and cannot stop them: a bad settings file is raised only
 after the status has been checked. `topics` regroups the sessions into topics and
 rewrites the page of each topic whose sessions changed (zero tokens).
 

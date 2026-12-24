@@ -153,7 +153,8 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 <p>Three verbs, all plain functions (<code class="docutils literal notranslate"><span class="pre">astern.tools</span></code> re-exports them):</p>
 <ul>
 <li><p><a class="reference internal" href="#astern.refresh.refresh" title="astern.refresh.refresh"><code class="xref py py-func docutils literal notranslate"><span class="pre">refresh()</span></code></a> — <code class="docutils literal notranslate"><span class="pre">sync</span></code> over every home, then the incremental index build, then
-the spend-threshold check (<a class="reference internal" href="astern.spend.html#module-astern.spend" title="astern.spend"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.spend</span></code></a>, when thresholds are configured), then
+the spend-threshold check (<a class="reference internal" href="astern.spend.html#module-astern.spend" title="astern.spend"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.spend</span></code></a>, when thresholds are configured; the
+subagent transcripts of its window are synced for it), then
 the topic pages (<a class="reference internal" href="astern.topics.html#module-astern.topics" title="astern.topics"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.topics</span></code></a>, rewriting only the topics that changed), then
 <a class="reference internal" href="#astern.refresh.status" title="astern.refresh.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a> as the verdict (it raises <a class="reference internal" href="#astern.refresh.Stale" title="astern.refresh.Stale"><code class="xref py py-class docutils literal notranslate"><span class="pre">Stale</span></code></a> when something is too old, so</p>
 <blockquote>
@@ -231,8 +232,10 @@ thresholds; raise if stale after.</p>
 <p><code class="docutils literal notranslate"><span class="pre">index=False</span></code> skips the index build (it needs the optional <code class="docutils literal notranslate"><span class="pre">astern[recall]</span></code>).
 <code class="docutils literal notranslate"><span class="pre">spend</span></code> runs the spend-threshold check (<a class="reference internal" href="astern.spend.html#module-astern.spend" title="astern.spend"><code class="xref py py-mod docutils literal notranslate"><span class="pre">astern.spend</span></code></a>) when the settings
 (<code class="docutils literal notranslate"><span class="pre">settings</span></code>, a JSON file; default <code class="docutils literal notranslate"><span class="pre">~/.config/astern/settings.json</span></code>) configure any
-threshold; its crossings become events, see <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">spend-events</span></code>. It runs after
-the sync and the index and cannot stop them: a bad settings file is raised only
+threshold; its crossings become events, see <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">spend-events</span></code>. A session’s spend
+includes its subagents, so their transcripts written inside the spend window are
+synced just before it, into a store of the check’s own that no other verb reads.
+It runs after the sync and the index and cannot stop them: a bad settings file is raised only
 after the status has been checked. <code class="docutils literal notranslate"><span class="pre">topics</span></code> regroups the sessions into topics and
 rewrites the page of each topic whose sessions changed (zero tokens).</p>
 <dl class="field-list simple">
@@ -285,7 +288,7 @@ what turns staleness into a non-zero exit for the scheduler.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a01ea66b"></script>
+<script src="../_static/documentation_options.js?v=04662272"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

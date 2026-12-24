@@ -170,7 +170,9 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
-since `since`, with its *whole* total (subagents included). `project`: per
+since `since`, with its *whole* total (subagents included). A turn several
+transcripts of it hold, as a fork repeats its parent’s, counts once, with
+the work each adds to it (`_uncounted()`). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a
 back-dated check), not after it. A session whose stored meta is not a readable
 mapping is left out, a parent id that is not a string is read as none, and a damaged

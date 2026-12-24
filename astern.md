@@ -1,4 +1,4 @@
-> built 2026-12-24 10:53 UTC from d8758f0 (main) · astern 0.0.84. Details: build_info.json
+> built 2026-12-24 11:01 UTC from 1cf1a31 (main) · astern 0.0.85. Details: build_info.json
 
 # index.html.md
 
@@ -3263,7 +3263,8 @@ later lens assumes a fresh corpus, and on one real installation nothing ran
 Three verbs, all plain functions (`astern.tools` re-exports them):
 
 - [`refresh()`](_autosummary/astern.refresh.html.md#astern.refresh.refresh) — `sync` over every home, then the incremental index build, then
-  the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend), when thresholds are configured), then
+  the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend), when thresholds are configured; the
+  subagent transcripts of its window are synced for it), then
   the topic pages ([`astern.topics`](_autosummary/astern.topics.html.md#module-astern.topics), rewriting only the topics that changed), then
   [`status()`](_autosummary/astern.refresh.html.md#astern.refresh.status) as the verdict (it raises [`Stale`](_autosummary/astern.refresh.html.md#astern.refresh.Stale) when something is too old, so
   > the scheduler’s failure handling sees a non-zero exit).
@@ -3327,8 +3328,10 @@ thresholds; raise if stale after.
 `index=False` skips the index build (it needs the optional `astern[recall]`).
 `spend` runs the spend-threshold check ([`astern.spend`](_autosummary/astern.spend.html.md#module-astern.spend)) when the settings
 (`settings`, a JSON file; default `~/.config/astern/settings.json`) configure any
-threshold; its crossings become events, see `astern spend-events`. It runs after
-the sync and the index and cannot stop them: a bad settings file is raised only
+threshold; its crossings become events, see `astern spend-events`. A session’s spend
+includes its subagents, so their transcripts written inside the spend window are
+synced just before it, into a store of the check’s own that no other verb reads.
+It runs after the sync and the index and cannot stop them: a bad settings file is raised only
 after the status has been checked. `topics` regroups the sessions into topics and
 rewrites the page of each topic whose sessions changed (zero tokens).
 
@@ -3896,7 +3899,9 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
-since `since`, with its *whole* total (subagents included). `project`: per
+since `since`, with its *whole* total (subagents included). A turn several
+transcripts of it hold, as a fork repeats its parent’s, counts once, with
+the work each adds to it (`_uncounted()`). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a
 back-dated check), not after it. A session whose stored meta is not a readable
 mapping is left out, a parent id that is not a string is read as none, and a damaged
@@ -5274,7 +5279,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 10:53 UTC** from commit d8758f0 on branch main, for **astern 0.0.84** (from pyproject.toml).
+This documentation was built on **2026-12-24 11:01 UTC** from commit 1cf1a31 on branch main, for **astern 0.0.85** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5283,7 +5288,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d8758f08a6214609bf122d8d8d0952760ca37475 |
+| Commit              | 1cf1a31c54e27bf2d54f734b847a1ce020301d56 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5294,9 +5299,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51569499988                                                                   |
+| Run          | 51570733867                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d8758f08a6214609bf122d8d8d0952760ca37475 (in the history of the built commit) |
+| Event commit | 1cf1a31c54e27bf2d54f734b847a1ce020301d56 (in the history of the built commit) |
 
 ## Tools
 
@@ -5321,13 +5326,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.84, the same as the documented version.
+Latest release: 0.0.85, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d8758f08a6214609bf122d8d8d0952760ca37475
+git checkout 1cf1a31c54e27bf2d54f734b847a1ce020301d56
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
