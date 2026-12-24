@@ -176,3 +176,14 @@ def test_broken_lines_are_passed_over(tmp_path, db):
 )
 def test_who_wrote_a_prompt(record, text, who):
     assert facts.writer(record, text) == who
+
+
+def test_windows_programs_are_known_without_their_suffix(tmp_path, monkeypatch):
+    (tmp_path / "git.EXE").write_text("")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    facts.path_programs.cache_clear()
+    try:
+        assert "git" in facts.path_programs()
+        assert facts.command_programs(r"C:\bin\git.exe commit -m x") == "git commit"
+    finally:
+        facts.path_programs.cache_clear()

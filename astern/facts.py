@@ -154,13 +154,17 @@ _DROPPED_RUN = re.compile(r"(?:_\s*([;&(|\n]+)\s*)+")
 _SKILL_READERS = frozenset(["cat", "head", "tail", "sed", "less", "bat", "nl"])
 
 
+#: ``git`` is ``git.exe`` on Windows, and is called ``git`` there too.
+_WINDOWS_SUFFIX = re.compile(r"\.(?:exe|cmd|bat|com)$", re.IGNORECASE)
+
+
 @lru_cache(maxsize=1)
 def path_programs() -> frozenset[str]:
     """The names of the executables on ``$PATH``, and the shell's own that matter here."""
     names = {"cd", "source", "export", "echo", "printf", "test", "for", "while", "if"}
     for folder in os.environ.get("PATH", "").split(os.pathsep):
         try:
-            names.update(os.listdir(folder or "."))
+            names.update(_WINDOWS_SUFFIX.sub("", n) for n in os.listdir(folder or "."))
         except OSError:
             continue
     return frozenset(names)
@@ -170,7 +174,7 @@ def _head(segment: str, programs: Iterable[str]) -> str:
     words = _ASSIGNMENTS.sub("", segment.strip() + " ").split(None, 3)
     if not words:
         return ""
-    program = words[0].rsplit("/", 1)[-1]
+    program = _WINDOWS_SUFFIX.sub("", re.split(r"[/\\]", words[0])[-1])
     if program not in programs:
         return "_"
     if "SKILL.md" in segment:
