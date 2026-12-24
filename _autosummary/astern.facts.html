@@ -192,7 +192,7 @@ hash of the record’s id and <a class="reference internal" href="#astern.facts.
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.FACTS_VERSION" title="astern.facts.FACTS_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FACTS_VERSION</span></code></a></p></td>
-<td><p>every transcript is then read again.</p></td>
+<td><p>every transcript still on disk is then read again.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.SUBCOMMANDS" title="astern.facts.SUBCOMMANDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SUBCOMMANDS</span></code></a></p></td>
 <td><p>Programs whose first word (two for <code class="docutils literal notranslate"><span class="pre">gh</span></code>) is a subcommand worth keeping, not an argument.</p></td>
@@ -254,17 +254,18 @@ hash of the record’s id and <a class="reference internal" href="#astern.facts.
 <td><p>Each indexed transcript, oldest first: its facts (<code class="docutils literal notranslate"><span class="pre">session</span></code>, <code class="docutils literal notranslate"><span class="pre">parent</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code>, <code class="docutils literal notranslate"><span class="pre">home</span></code>, <code class="docutils literal notranslate"><span class="pre">project</span></code>, <code class="docutils literal notranslate"><span class="pre">mtime</span></code>) and the named tables (default: all, those of added reducers too).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.writer" title="astern.facts.writer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writer</span></code></a>(record, text)</p></td>
-<td><p>Who wrote a <code class="docutils literal notranslate"><span class="pre">user</span></code> record: <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">session</span></code> (another one), <code class="docutils literal notranslate"><span class="pre">connector</span></code> (a person, through an app that relays to the session), <code class="docutils literal notranslate"><span class="pre">task</span></code> (a background task's notice), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code>, <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or <code class="docutils literal notranslate"><span class="pre">""</span></code> for a line that asks nothing (a local command's output).</p></td>
+<td><p>Who wrote a <code class="docutils literal notranslate"><span class="pre">user</span></code> record: <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">session</span></code> (another one), <code class="docutils literal notranslate"><span class="pre">connector</span></code> (a person, through an app that relays to the session), <code class="docutils literal notranslate"><span class="pre">task</span></code> (a background task's notice, or the report of a subagent of this session), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code> (the summary of a compacted context too), <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or <code class="docutils literal notranslate"><span class="pre">""</span></code> for a line that asks nothing (a local command's output).</p></td>
 </tr>
 </tbody>
 </table>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.facts.FACTS_VERSION">
-<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.FACTS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.FACTS_VERSION'">¶</a></dt>
-<dd><p>every transcript is then read again.</p>
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.FACTS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.FACTS_VERSION'">¶</a></dt>
+<dd><p>every transcript still on disk is then
+read again. One deleted since keeps the rows it had.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Raise it when a reducer’s rows change shape</p>
+<dd class="field-odd"><p>Raise it when a reducer’s rows change shape or meaning</p>
 </dd>
 </dl>
 </dd></dl>
@@ -467,7 +468,8 @@ by the next call, newest first). Returns counts: read, unchanged, left, bytes, s
 <span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">writer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#writer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.writer" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.writer'">¶</a></dt>
 <dd><p>Who wrote a <code class="docutils literal notranslate"><span class="pre">user</span></code> record: <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">session</span></code> (another one), <code class="docutils literal notranslate"><span class="pre">connector</span></code> (a person,
 through an app that relays to the session), <code class="docutils literal notranslate"><span class="pre">task</span></code> (a background
-task’s notice), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code>, <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or
+task’s notice, or the report of a subagent of this session), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a
+headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code> (the summary of a compacted context too), <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or
 <code class="docutils literal notranslate"><span class="pre">""</span></code> for a line that asks nothing (a local command’s output). A slash command is a person’s.</p>
 <p>The record says so since mid 2026 (<code class="docutils literal notranslate"><span class="pre">origin.kind</span></code>, <code class="docutils literal notranslate"><span class="pre">turnOrigin</span></code>, <code class="docutils literal notranslate"><span class="pre">promptSource</span></code>); before,
 only the opening of the text does (<a class="reference internal" href="#astern.facts.WRITER_OPENINGS" title="astern.facts.WRITER_OPENINGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">WRITER_OPENINGS</span></code></a>), else it is <code class="docutils literal notranslate"><span class="pre">unknown</span></code>.</p>
@@ -514,7 +516,7 @@ only the opening of the text does (<a class="reference internal" href="#astern.f
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
+<script src="../_static/documentation_options.js?v=db840bda"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

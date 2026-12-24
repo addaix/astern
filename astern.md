@@ -1,4 +1,4 @@
-> built 2026-12-24 13:35 UTC from c8e71e5 (main) · astern 0.0.88. Details: build_info.json
+> built 2026-12-24 14:43 UTC from d60910e (main) · astern 0.0.89. Details: build_info.json
 
 # index.html.md
 
@@ -1401,38 +1401,39 @@ hash of the record’s id and [`rows()`](_autosummary/astern.facts.html.md#aster
 
 ### Module Attributes
 
-| [`FACTS_VERSION`](_autosummary/astern.facts.html.md#astern.facts.FACTS_VERSION)   | every transcript is then read again.                                                     |
+| [`FACTS_VERSION`](_autosummary/astern.facts.html.md#astern.facts.FACTS_VERSION)   | every transcript still on disk is then read again.                                       |
 |------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | [`SUBCOMMANDS`](_autosummary/astern.facts.html.md#astern.facts.SUBCOMMANDS)     | Programs whose first word (two for `gh`) is a subcommand worth keeping, not an argument. |
 | [`WRITER_OPENINGS`](_autosummary/astern.facts.html.md#astern.facts.WRITER_OPENINGS) | Text openings that say who wrote a message whose record does not (older Claude Code).    |
 
 ### Functions
 
-| [`about`](_autosummary/astern.facts.html.md#astern.facts.about)(records)                              | The transcript's own facts: first and last time, cwd, branch, version, entry point, bridge id, tool results.                                                                                                                                                                                         |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`calls`](_autosummary/astern.facts.html.md#astern.facts.calls)(records)                              | One row per tool call: the tool, its target (no text), the lines an edit adds, the cwd when it changed.                                                                                                                                                                                              |
-| [`command_programs`](_autosummary/astern.facts.html.md#astern.facts.command_programs)(command, \*[, programs])   | A Bash command reduced to its programs, each with its subcommand, and the separators between them; a segment that starts with no known program (prose in a heredoc, code) is `_`.                                                                                                                    |
-| [`facts_path`](_autosummary/astern.facts.html.md#astern.facts.facts_path)([db])                            | `db`, else `facts.sqlite` in astern's data folder.                                                                                                                                                                                                                                                   |
-| [`imported_names`](_autosummary/astern.facts.html.md#astern.facts.imported_names)(path, text)                  | The top-level modules (Python) or packages (JS/TS) a source file imports, sorted.                                                                                                                                                                                                                    |
-| [`imports`](_autosummary/astern.facts.html.md#astern.facts.imports)(records)                            | One row per new source file: a Write of a file the transcript had not touched before.                                                                                                                                                                                                                |
-| [`landed`](_autosummary/astern.facts.html.md#astern.facts.landed)(records)                             | The commits made, and the pull requests linked and merged, each once.                                                                                                                                                                                                                                |
-| [`light_records`](_autosummary/astern.facts.html.md#astern.facts.light_records)(path)                         | The records of a transcript the reducers read.                                                                                                                                                                                                                                                       |
-| [`listings`](_autosummary/astern.facts.html.md#astern.facts.listings)(records)                           | Each list of skills the session was shown: how many, how long, their names.                                                                                                                                                                                                                          |
-| [`messages`](_autosummary/astern.facts.html.md#astern.facts.messages)(records)                           | One row per API message: its model, effort and tokens (the last line's figures).                                                                                                                                                                                                                     |
-| [`path_programs`](_autosummary/astern.facts.html.md#astern.facts.path_programs)()                             | The names of the executables on `$PATH`, and the shell's own that matter here.                                                                                                                                                                                                                       |
-| [`prompts`](_autosummary/astern.facts.html.md#astern.facts.prompts)(records)                            | One row per message that starts or feeds work: when, who wrote it, how long it is.                                                                                                                                                                                                                   |
-| [`rows`](_autosummary/astern.facts.html.md#astern.facts.rows)(table, \*[, db, id_column])            | `(transcript, row)` for every row of one table, a repeated record given once: the earliest transcript that holds it keeps it.                                                                                                                                                                        |
-| [`scan`](_autosummary/astern.facts.html.md#astern.facts.scan)([home, db, reducers, since_days, ...]) | Bring the index up to date: read each new or changed transcript once.                                                                                                                                                                                                                                |
-| [`short_id`](_autosummary/astern.facts.html.md#astern.facts.short_id)(text)                              | A short hash of a record's id: enough to drop repeats, nothing to read back.                                                                                                                                                                                                                         |
-| [`transcripts`](_autosummary/astern.facts.html.md#astern.facts.transcripts)(\*[, db, tables, kinds])        | Each indexed transcript, oldest first: its facts (`session`, `parent`, `kind`, `home`, `project`, `mtime`) and the named tables (default: all, those of added reducers too).                                                                                                                         |
-| [`writer`](_autosummary/astern.facts.html.md#astern.facts.writer)(record, text)                        | Who wrote a `user` record: `person`, `session` (another one), `connector` (a person, through an app that relays to the session), `task` (a background task's notice), `schedule`, `program` (a headless run), `harness`, `unknown`, or `""` for a line that asks nothing (a local command's output). |
+| [`about`](_autosummary/astern.facts.html.md#astern.facts.about)(records)                              | The transcript's own facts: first and last time, cwd, branch, version, entry point, bridge id, tool results.                                                                                                                                                                                                                                                                               |
+|----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`calls`](_autosummary/astern.facts.html.md#astern.facts.calls)(records)                              | One row per tool call: the tool, its target (no text), the lines an edit adds, the cwd when it changed.                                                                                                                                                                                                                                                                                    |
+| [`command_programs`](_autosummary/astern.facts.html.md#astern.facts.command_programs)(command, \*[, programs])   | A Bash command reduced to its programs, each with its subcommand, and the separators between them; a segment that starts with no known program (prose in a heredoc, code) is `_`.                                                                                                                                                                                                          |
+| [`facts_path`](_autosummary/astern.facts.html.md#astern.facts.facts_path)([db])                            | `db`, else `facts.sqlite` in astern's data folder.                                                                                                                                                                                                                                                                                                                                         |
+| [`imported_names`](_autosummary/astern.facts.html.md#astern.facts.imported_names)(path, text)                  | The top-level modules (Python) or packages (JS/TS) a source file imports, sorted.                                                                                                                                                                                                                                                                                                          |
+| [`imports`](_autosummary/astern.facts.html.md#astern.facts.imports)(records)                            | One row per new source file: a Write of a file the transcript had not touched before.                                                                                                                                                                                                                                                                                                      |
+| [`landed`](_autosummary/astern.facts.html.md#astern.facts.landed)(records)                             | The commits made, and the pull requests linked and merged, each once.                                                                                                                                                                                                                                                                                                                      |
+| [`light_records`](_autosummary/astern.facts.html.md#astern.facts.light_records)(path)                         | The records of a transcript the reducers read.                                                                                                                                                                                                                                                                                                                                             |
+| [`listings`](_autosummary/astern.facts.html.md#astern.facts.listings)(records)                           | Each list of skills the session was shown: how many, how long, their names.                                                                                                                                                                                                                                                                                                                |
+| [`messages`](_autosummary/astern.facts.html.md#astern.facts.messages)(records)                           | One row per API message: its model, effort and tokens (the last line's figures).                                                                                                                                                                                                                                                                                                           |
+| [`path_programs`](_autosummary/astern.facts.html.md#astern.facts.path_programs)()                             | The names of the executables on `$PATH`, and the shell's own that matter here.                                                                                                                                                                                                                                                                                                             |
+| [`prompts`](_autosummary/astern.facts.html.md#astern.facts.prompts)(records)                            | One row per message that starts or feeds work: when, who wrote it, how long it is.                                                                                                                                                                                                                                                                                                         |
+| [`rows`](_autosummary/astern.facts.html.md#astern.facts.rows)(table, \*[, db, id_column])            | `(transcript, row)` for every row of one table, a repeated record given once: the earliest transcript that holds it keeps it.                                                                                                                                                                                                                                                              |
+| [`scan`](_autosummary/astern.facts.html.md#astern.facts.scan)([home, db, reducers, since_days, ...]) | Bring the index up to date: read each new or changed transcript once.                                                                                                                                                                                                                                                                                                                      |
+| [`short_id`](_autosummary/astern.facts.html.md#astern.facts.short_id)(text)                              | A short hash of a record's id: enough to drop repeats, nothing to read back.                                                                                                                                                                                                                                                                                                               |
+| [`transcripts`](_autosummary/astern.facts.html.md#astern.facts.transcripts)(\*[, db, tables, kinds])        | Each indexed transcript, oldest first: its facts (`session`, `parent`, `kind`, `home`, `project`, `mtime`) and the named tables (default: all, those of added reducers too).                                                                                                                                                                                                               |
+| [`writer`](_autosummary/astern.facts.html.md#astern.facts.writer)(record, text)                        | Who wrote a `user` record: `person`, `session` (another one), `connector` (a person, through an app that relays to the session), `task` (a background task's notice, or the report of a subagent of this session), `schedule`, `program` (a headless run), `harness` (the summary of a compacted context too), `unknown`, or `""` for a line that asks nothing (a local command's output). |
 
-### astern.facts.FACTS_VERSION *= 2*
+### astern.facts.FACTS_VERSION *= 3*
 
-every transcript is then read again.
+every transcript still on disk is then
+read again. One deleted since keeps the rows it had.
 
 * **Type:**
-  Raise it when a reducer’s rows change shape
+  Raise it when a reducer’s rows change shape or meaning
 
 ### astern.facts.SUBCOMMANDS *= {'annals': 1, 'astern': 1, 'aws': 1, 'brew': 1, 'bun': 1, 'cargo': 1, 'correspond': 1, 'crowsnest': 1, 'docker': 1, 'equerry': 1, 'gh': 2, 'git': 1, 'ir': 1, 'npm': 1, 'ol': 1, 'opsward': 1, 'pip': 1, 'pnpm': 1, 'priv': 1, 'projreg': 1, 'skill': 1, 'systemctl': 1, 'uv': 1, 'wads': 1, 'whenthen': 1, 'yarn': 1}*
 
@@ -1585,7 +1586,8 @@ Each indexed transcript, oldest first: its facts (`session`, `parent`, `kind`,
 
 Who wrote a `user` record: `person`, `session` (another one), `connector` (a person,
 through an app that relays to the session), `task` (a background
-task’s notice), `schedule`, `program` (a headless run), `harness`, `unknown`, or
+task’s notice, or the report of a subagent of this session), `schedule`, `program` (a
+headless run), `harness` (the summary of a compacted context too), `unknown`, or
 `""` for a line that asks nothing (a local command’s output). A slash command is a person’s.
 
 The record says so since mid 2026 (`origin.kind`, `turnOrigin`, `promptSource`); before,
@@ -5936,7 +5938,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 13:35 UTC** from commit c8e71e5 on branch main, for **astern 0.0.88** (from pyproject.toml).
+This documentation was built on **2026-12-24 14:43 UTC** from commit d60910e on branch main, for **astern 0.0.89** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5945,7 +5947,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c8e71e5d9dc85e644d4b6f22476783fd17a31911 |
+| Commit              | d60910e54eddb2cba5ae0d150544afe2b5606813 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5956,9 +5958,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51595633259                                                                   |
+| Run          | 51607076746                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c8e71e5d9dc85e644d4b6f22476783fd17a31911 (in the history of the built commit) |
+| Event commit | d60910e54eddb2cba5ae0d150544afe2b5606813 (in the history of the built commit) |
 
 ## Tools
 
@@ -5983,13 +5985,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.88, the same as the documented version.
+Latest release: 0.0.89, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout c8e71e5d9dc85e644d4b6f22476783fd17a31911
+git checkout d60910e54eddb2cba5ae0d150544afe2b5606813
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
