@@ -174,6 +174,15 @@ def test_broken_lines_are_passed_over(tmp_path, db):
         ({"origin": {"kind": "peer"}}, 'From "lead": fix the connector', "session"),
         ({"turnOrigin": "scheduled", "origin": {"kind": "human"}}, "x", "schedule"),
         ({}, "<task-notification>x", "task"),
+        # a report from a subagent of this session names its task; another session's message does not
+        (
+            {"origin": {"kind": "peer", "senderTaskId": "a1"}},
+            "Another Claude session sent",
+            "task",
+        ),
+        # the summary of a compacted context repeats the origin of the turn it cut
+        ({"isCompactSummary": True, "turnOrigin": "peer"}, "x", "harness"),
+        ({"isCompactSummary": True, "turnOrigin": "human"}, "x", "harness"),
         ({}, "<local-command-stdout>x", ""),
         ({"promptSource": "typed"}, "x", "person"),
         ({"entrypoint": "sdk-cli"}, "x", "program"),
