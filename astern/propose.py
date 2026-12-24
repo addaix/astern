@@ -546,6 +546,19 @@ def _merge_into(
         store.candidates[m["id"]] = rec
 
 
+def _mark_already_filed(store: Store, id: str, *, repo: str, shown: str) -> None:
+    """Record that candidate ``id`` has its issue in ``repo`` already: ``shown`` is the line
+    ``open_issues`` gave for it (``#12 title …``)."""
+    from astern.recurring import candidate_mark
+
+    number = re.match(r"#(\d+)\b", shown)
+    url = f"https://github.com/{repo}/issues/{number[1]}" if number else None
+    own = store.candidates[id]
+    own["owner_repo"] = repo  # later runs anchor on it
+    store.candidates[id] = own
+    candidate_mark(id, "filed", issue=url, note="its issue existed already", store=store)
+
+
 def _join_filed(
     ready: list[tuple[dict[str, Any], dict[str, Any]]],
     filed: list[dict[str, Any]],
@@ -642,7 +655,8 @@ def propose(
     embedder: Callable[..., Any] | None = None,
     comment: Callable[..., Any] = default_comment,
 ) -> dict[str, Any]:
-    """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
+    """Judge the top ``top_k`` new candidates seen in at least ``min_sessions`` sessions;
+    file at most ``max_issues`` issues.
 
     All ``top_k`` are judged before anything is filed, because candidates the judge
     describes alike are filed as one issue (see the module docstring).
@@ -655,6 +669,9 @@ def propose(
 
     ``dry_run`` judges and writes the records but files nothing and marks nothing filed
     (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+
+    A candidate whose issue exists already (its marker is in the body) is not filed again:
+    it becomes ``filed``, linked to that issue, and stops taking one of the ``top_k``.
 
     A new candidate judged alike to one already ``filed`` is not filed: it is merged into
     that one and ``comment(issue_url, body)`` is called (``anchored`` in the result).
@@ -679,11 +696,13 @@ def propose(
     open_mined = open_mined or default_open_mined
     ready: list[tuple[dict[str, Any], dict[str, Any]]] = []
     owners_of: dict[str, str] = {}
-    for cand in candidates(status="new", top=top_k, store=store):
-        if cand.get("n_sessions", 0) < int(min_sessions):
-            continue
-        if cand.get("verdict", {}).get("kind") == "noise":
-            continue
+    eligible = [
+        c
+        for c in candidates(status="new", top=10**9, store=store)
+        if c.get("n_sessions", 0) >= int(min_sessions)
+        and (c.get("verdict") or {}).get("kind") != "noise"
+    ]
+    for cand in eligible[: max(top_k, 0)]:
         verdict = cand.get("verdict")
         if verdict is None:
             # first pass: owner of a component gap is unknown until judged, so look up
@@ -749,9 +768,12 @@ def propose(
         (cand, verdict), others = group[0], [c for c, _ in group[1:]]
         repo = owners_of[cand["id"]]
         ids = [cand["id"], *(m["id"] for m in others)]
-        existing = [t for i in ids for t in open_issues(repo, [i]) if i in t]
+        existing = {i: t for i in ids for t in open_issues(repo, [i]) if i in t}
         if existing:
             skipped_dup += 1
+            if not dry_run:
+                for i, shown in existing.items():
+                    _mark_already_filed(store, i, repo=repo, shown=shown)
             continue
         vis = visibility(repo)
         target, shown = repo, repo

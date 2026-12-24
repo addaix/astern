@@ -448,3 +448,91 @@ def test_new_candidates_cannot_crowd_an_alike_one_out_of_its_anchor():
     )  # joined, even with no new issue allowed
     assert len(out["anchored"][0]["merged"]) == 2 and len(comments) == 1
     assert len(st.candidates[primary]["detectors"]) == 3
+
+
+# --- which candidates a run looks at -----------------------------------------------
+
+
+def _candidate(st, n, *, n_sessions, score, **kw):
+    cid = f"rewrite-{n:010d}"
+    st.candidates[cid] = {
+        "id": cid,
+        "signal": "rewrite",
+        "signature": f"pattern {n}",
+        "detector": {"signal": "rewrite", "key": f"fp{n}"},
+        "status": "new",
+        "score": score,
+        "n_sessions": n_sessions,
+        "n_hits": n_sessions,
+        "mean_tokens_per_hit": 100,
+        "sessions": [f"s{n}-{i}" for i in range(n_sessions)],
+        "evidence": [],
+        **kw,
+    }
+    return cid
+
+
+def test_rare_or_noise_candidates_take_no_place_in_the_top():
+    st = MemoryStore()
+    for n in range(4):
+        _candidate(st, n, n_sessions=2, score=100 - n)  # fewer than min_sessions
+    _candidate(st, 8, n_sessions=9, score=50, verdict={"kind": "noise"})
+    common = _candidate(st, 9, n_sessions=9, score=1)
+    calls = []
+    out = _run(st, [], judge=_judge(calls=calls), owner_of=lambda *a: "o/r", top_k=1)
+    assert len(calls) == out["judged"] == 1
+    assert [f["id"] for f in out["filed"]] == [common]
+
+
+def test_top_k_still_bounds_how_many_are_judged():
+    st = MemoryStore()
+    for n in range(5):
+        _candidate(st, n, n_sessions=9, score=n)
+    calls = []
+    _run(st, [], judge=_judge("noise", calls), top_k=2)
+    assert len(calls) == 2
+    _run(st, [], judge=_judge("noise", calls), top_k=0)
+    assert len(calls) == 2
+
+
+def _propose_with_issue(st, found, **kw):
+    """One run in which ``o/r`` has an issue for each candidate id in ``found``."""
+    return P.propose(
+        store=st,
+        file=lambda repo, recs: {
+            r["key"]: f"https://github.com/{repo}/issues/99" for r in recs
+        },
+        visibility=lambda r: "private",
+        owner_of=lambda *a: "o/r",
+        owners=("o",),
+        open_issues=lambda repo, terms: [found[t] for t in terms if t in found],
+        open_mined=lambda r: 0,
+        judge=_judge(),
+        min_sessions=3,
+        **kw,
+    )
+
+
+def test_a_candidate_whose_issue_exists_is_marked_filed_and_leaves_the_queue():
+    st = MemoryStore()
+    known = _candidate(st, 1, n_sessions=9, score=9)
+    other = _candidate(st, 2, n_sessions=9, score=1)
+    found = {known: f"#12 Route inline edits {known}"}
+    dry = _propose_with_issue(st, found, top_k=1, dry_run=True)
+    assert dry["duplicates_skipped"] == 1
+    assert st.candidates[known]["status"] == "new"  # a dry run marks nothing filed
+    out = _propose_with_issue(st, found, top_k=1)
+    assert out["duplicates_skipped"] == 1 and out["filed"] == []
+    rec = st.candidates[known]
+    assert (rec["status"], rec["issue"]) == ("filed", "https://github.com/o/r/issues/12")
+    assert rec["owner_repo"] == "o/r"
+    out = _propose_with_issue(st, found, top_k=1)  # the next run reaches the next one
+    assert [f["id"] for f in out["filed"]] == [other]
+
+
+def test_an_issue_line_without_a_number_still_leaves_the_queue():
+    st = MemoryStore()
+    known = _candidate(st, 1, n_sessions=9, score=9)
+    _propose_with_issue(st, {known: f"Route inline edits {known}"})
+    rec = st.candidates[known]
+    assert rec["status"] == "filed" and rec.get("issue") is None
