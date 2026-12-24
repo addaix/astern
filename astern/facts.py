@@ -55,7 +55,8 @@ from typing import Any
 
 from astern.sources import ALL_HOMES, KINDS, SessionFile, fast_loads, iter_session_files
 
-#: Raise it when a reducer's rows change shape: every transcript is then read again.
+#: Raise it when a reducer's rows change shape or meaning: every transcript still on disk is then
+#: read again. One deleted since keeps the rows it had.
 FACTS_VERSION = 3
 DB_NAME = "facts.sqlite"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
