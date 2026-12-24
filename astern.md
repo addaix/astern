@@ -1,4 +1,4 @@
-> built 2026-12-24 10:09 UTC from 0f88667 (main) · astern 0.0.83. Details: build_info.json
+> built 2026-12-24 10:53 UTC from d8758f0 (main) · astern 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -2353,7 +2353,7 @@ Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key:
 | [`ge_file`](_autosummary/astern.propose.html.md#astern.propose.ge_file)(repo, records, \*, map_dir)                | File with `ge file-batch` (idempotent through its map file); return `{key: url}`.                                                                                         |
 | [`group_alike`](_autosummary/astern.propose.html.md#astern.propose.group_alike)(items, \*[, threshold, ...])           | Group judged `(candidate, verdict)` pairs that describe one pattern.                                                                                                      |
 | `marker`(candidate_id)                                                                              |                                                                                                                                                                           |
-| [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...])       | Judge the top `top_k` new candidates; file at most `max_issues` issues.                                                                                                   |
+| [`propose`](_autosummary/astern.propose.html.md#astern.propose.propose)(\*[, top_k, max_issues, model, ...])       | Judge the top `top_k` new candidates seen in at least `min_sessions` sessions; file at most `max_issues` issues.                                                          |
 | [`render_anchor_comment`](_autosummary/astern.propose.html.md#astern.propose.render_anchor_comment)(anchor, joined)              | The comment for an issue already filed: counts only, plus a marker per candidate.                                                                                         |
 | [`render_issue`](_autosummary/astern.propose.html.md#astern.propose.render_issue)(cand, verdict, \*, private[, merged]) | The record `ge file-batch` takes: key, title, body, labels.                                                                                                               |
 
@@ -2439,7 +2439,8 @@ score, highest first (its first member files); groups keep the order of their be
 
 ### astern.propose.propose(\*, top_k=10, max_issues=5, model='sonnet', dry_run=False, setup_repo='thorwhalen/my_skills', private_repo='thorwhalen/_private-issues', owners=('thorwhalen', 'reeleehq', 'i2mint', 'addaix', 'Trufflepig-Travel'), min_sessions=5, per_repo=3, open_mined_limit=10, store=None, judge=None, file=None, visibility=<function default_visibility>, owner_of=None, open_issues=<function default_open_issues>, open_mined=None, merge_threshold=0.3, merge_overlap=0.5, max_group=6, embedder=None, comment=<function default_comment>)
 
-Judge the top `top_k` new candidates; file at most `max_issues` issues.
+Judge the top `top_k` new candidates seen in at least `min_sessions` sessions;
+file at most `max_issues` issues.
 
 All `top_k` are judged before anything is filed, because candidates the judge
 describes alike are filed as one issue (see the module docstring).
@@ -2452,6 +2453,9 @@ titled `[owner/repo] ...` with the full evidence, for a human to promote.
 
 `dry_run` judges and writes the records but files nothing and marks nothing filed
 (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+
+A candidate whose issue exists already (its marker is in the body) is not filed again:
+it becomes `filed`, linked to that issue, and stops taking one of the `top_k`.
 
 A new candidate judged alike to one already `filed` is not filed: it is merged into
 that one and `comment(issue_url, body)` is called (`anchored` in the result).
@@ -5270,18 +5274,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 10:09 UTC** from commit 0f88667 on branch main, for **astern 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-24 10:53 UTC** from commit d8758f0 on branch main, for **astern 0.0.84** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.83) is behind the latest release on PyPI (0.0.84): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0f886673edb5cf86ecb158bbe37784139a92521c |
+| Commit              | d8758f08a6214609bf122d8d8d0952760ca37475 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5292,9 +5294,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51562275798                                                                   |
+| Run          | 51569499988                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0f886673edb5cf86ecb158bbe37784139a92521c (in the history of the built commit) |
+| Event commit | d8758f08a6214609bf122d8d8d0952760ca37475 (in the history of the built commit) |
 
 ## Tools
 
@@ -5319,13 +5321,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.84, newer than the documented version (0.0.83).
+Latest release: 0.0.84, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 0f886673edb5cf86ecb158bbe37784139a92521c
+git checkout d8758f08a6214609bf122d8d8d0952760ca37475
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
