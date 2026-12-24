@@ -1294,7 +1294,7 @@ def _text_scope(target: str, repo: str | None) -> tuple[str, str]:
     The path may be gone from the tree, and its folder with it, so the repository is
     looked for from the nearest folder that still exists.
     """
-    path = Path(target).expanduser()
+    path = Path(_split_target(target, None)[0]).expanduser()
     base = Path(repo).expanduser() if repo and not path.is_absolute() else Path.cwd()
     path = Path(os.path.abspath(base / path))
     there = next(p for p in (path, *path.parents) if p.exists())
@@ -1311,9 +1311,6 @@ def _text_scope(target: str, repo: str | None) -> tuple[str, str]:
 def _trace_text(root: str, rel: str, needles: list, skipped: int, notes: list[str]):
     """The commits of a text: ``(introduced, removed, history)``, and notes on limits."""
     history = _texts.text_history(root, needles, path=rel)
-    touched, present = history["touched"], history["present"]
-    adding = [t for t in touched if t["added"]]
-    introduced = removed = None
     if skipped:
         notes.append(f"{skipped} line(s) of the text were too short or too many to trace")
     if history["shallow"]:
@@ -1321,25 +1318,28 @@ def _trace_text(root: str, rel: str, needles: list, skipped: int, notes: list[st
             "this clone is shallow: its oldest commit is credited with all that came "
             "before it; run `git fetch --unshallow` and ask again"
         )
-    for old, new in history["left"]:
-        notes.append(f"{old} was renamed to {new}, outside this path: ask about it too")
+    if history["also"]:
+        names = ", ".join(history["also"][:5])
+        notes.append(f"renamed files were followed: {names}")
+    if history["binary"]:
+        notes.append(
+            f"{history['binary']} change(s) to files git treats as binary were not searched"
+        )
+    adding = [t for t in history["touched"] if t["added"]]
     if not adding:
         notes.append(
             "no commit on the current branch adds any line of the text (other branches, "
             "uncommitted changes and binary files are not searched)"
         )
-        return None, None, history
-    # The commit that brought most of it, not the one that brought its commonest line.
-    most = max(adding, key=lambda t: t["added"])
-    introduced = _prov.commit_record(root, most["sha"])
-    if adding[0] is not most:
+    elif len(adding) > 1:
         notes.append(
-            f"{adding[0]['added']} line(s) were there earlier, from "
-            f"{adding[0]['sha'][:7]}; `introduced` is the commit that added the most"
+            f"{len(adding)} commits added lines of the text; `introduced` is the one that "
+            "added most, common lines weighing less: read `touched` before you name one"
         )
-    if present < len(needles):
-        taking = [t for t in touched if t["removed"]]
-        removed = _prov.commit_record(root, taking[-1]["sha"]) if taking else None
+    introduced, removed = (
+        _prov.commit_record(root, history[key]) if history[key] else None
+        for key in ("introduced", "removed")
+    )
     return introduced, removed, history
 
 
@@ -1378,9 +1378,9 @@ def why(
 
     ``--text-file`` asks about a *text* instead of a line (``-`` reads it from stdin),
     and ``target`` is then the file or folder to look under. The text need not be in the
-    tree any more: ``commits.introduced`` is the commit that added the most lines of it
-    (the earliest of them), ``commits.removed`` the last that took a line out, when some
-    are gone, ``commits.touched`` lists them all with counts, and ``in_tree_now`` says how
+    tree any more: ``commits.introduced`` is the commit that added most of it (common lines
+    weigh less), ``commits.removed`` the last that took out a line that is still gone,
+    ``commits.touched`` lists them all with counts, and ``in_tree_now`` says how
     many lines are still there. The text is matched in this process and is never an
     argument of another. ``--redacted`` answers with lengths in place of the text, the
     commit subjects, the prompts and the prose; ids, dates and paths stay.

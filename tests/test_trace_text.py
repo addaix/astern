@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -226,7 +227,17 @@ def test_a_common_line_does_not_decide_the_origin(repo, store, tmp_path):
     (tmp_path / "t.txt").write_text(f"{common}\n{own}\n{also}", encoding="utf-8")
     out = _why(repo, store, str(tmp_path / "t.txt"))
     assert out["commits"]["introduced"]["sha"] == sha
-    assert any("were there earlier" in n for n in out["notes"])
+    assert any("2 commits added" in n for n in out["notes"])
+
+
+def test_common_lines_weigh_little_even_when_they_are_many(repo, store, tmp_path):
+    common = [f"import a_common_module_{n}" for n in range(4)]
+    own = ['ENDPOINT = "alpha-beta"', 'OTHER = "gamma-delta"']
+    repo.commit("old", "2026-09-01T09:00:00Z", a_dot_py="\n".join(common))
+    sha = repo.commit("own", "2026-09-01T10:00:00Z", b_dot_py="\n".join(common + own))
+    (tmp_path / "t.txt").write_text("\n".join(common + own), encoding="utf-8")
+    out = _why(repo, store, str(tmp_path / "t.txt"))
+    assert out["commits"]["introduced"]["sha"] == sha
 
 
 def test_a_path_is_followed_through_renames_and_after_deletion(
@@ -239,7 +250,8 @@ def test_a_path_is_followed_through_renames_and_after_deletion(
     ask = {"text_file": needle, "store": store, "no_editor": True, "entire": False}
     assert _events(tools.why(target, **ask)["commits"]) == [(first, 2, 0)]
     old = tools.why(f"{repo.path}/d/a.txt", **ask)
-    assert any("renamed to d/b.txt" in n for n in old["notes"])
+    assert old["in_tree_now"] == [2, 2]
+    assert any("followed: d/b.txt" in n for n in old["notes"])
 
     repo.git("rm", "-q", "d/b.txt")
     last = repo.commit("delete", "2026-09-01T11:00:00Z", a_dot_txt="x")
@@ -247,6 +259,110 @@ def test_a_path_is_followed_through_renames_and_after_deletion(
     for gone in (target, "d/b.txt"):
         out = tools.why(gone, **ask)
         assert _events(out["commits"]) == [(first, 2, 0), (last, 0, 2)]
+
+
+def test_a_path_the_history_never_had_is_refused(repo, store, needle):
+    repo.commit(SUBJECT, "2026-09-01T09:00:00Z", b_dot_txt=TEXT)
+    ask = {"text_file": needle, "store": store, "no_editor": True}
+    with pytest.raises(ValueError, match="has a path 'c.txt'"):
+        tools.why(f"{repo.path}/c.txt", **ask)
+    assert tools.why(f"{repo.path}/b.txt:1", **ask)["in_tree_now"] == [2, 2]
+
+
+def test_a_line_added_under_the_old_name_on_a_branch(repo, store, needle):
+    repo.commit("base", "2026-09-01T08:00:00Z", old_dot_txt="one\ntwo\nthree\nfour\n")
+    repo.git("checkout", "-qb", "side")
+    body = f"one\ntwo\nthree\nfour\n{TEXT}\n"
+    side = repo.commit(SUBJECT, "2026-09-01T09:00:00Z", old_dot_txt=body)
+    repo.git("checkout", "-q", "main")
+    repo.git("mv", "old.txt", "new.txt")
+    repo.commit("rename", "2026-09-01T10:00:00Z")
+    repo.git("merge", "-q", "--no-edit", "side")
+    out = tools.why(f"{repo.path}/new.txt", text_file=needle, store=store, no_editor=True)
+    assert _events(out["commits"]) == [(side, 2, 0)]
+
+
+def _merge(repo, message, *parents, body):
+    """A commit of ``b.txt`` with exactly these parents."""
+    (repo.path / "b.txt").write_text(body, encoding="utf-8")
+    repo.git("add", "-A")
+    links = [arg for p in parents for arg in ("-p", p)]
+    sha = repo.git("commit-tree", repo.git("write-tree"), *links, "-m", message)
+    repo.git("reset", "-q", "--soft", sha)
+    return sha
+
+
+def test_an_octopus_merge_takes_each_branch_from_where_it_parted(repo, store, needle):
+    base = _merge(repo, "base", body=TEXT)
+    late = _merge(repo, "late branch", base, body=TEXT + "\nmore")
+    drop = _merge(repo, "drop", base, body="b\n")
+    near = _merge(repo, "near branch", drop, body="c\n")
+    _merge(repo, "octopus", drop, near, late, body="b\n")
+    events = _events(_why(repo, store, needle)["commits"])
+    assert events == [(base, 2, 0), (drop, 0, 2)]
+
+
+def test_a_criss_cross_merge_is_not_credited(repo, store, needle):
+    base = _merge(repo, "base", body="b\n")
+    a = _merge(repo, "a", base, body=TEXT)
+    b = _merge(repo, "b", base, body="c\n")
+    ab = _merge(repo, "ab", a, b, body=TEXT)
+    ba = _merge(repo, "ba", b, a, body=TEXT)
+    gone = _merge(repo, "gone", ba, body="b\n")
+    _merge(repo, "final", ab, gone, body=TEXT)
+    events = _events(_why(repo, store, needle)["commits"])
+    assert events == [(a, 2, 0), (gone, 0, 2)]
+
+
+def test_context_lines_forced_by_the_settings_change_nothing(
+    repo, store, needle, monkeypatch
+):
+    first = repo.commit("a", "2026-09-01T09:00:00Z", b_dot_txt=f"1\n2\n3\n{TEXT}\n5\n")
+    repo.commit("b", "2026-09-01T10:00:00Z", b_dot_txt=f"1x\n2\n3\n{TEXT}\n5x\n")
+    repo.git("config", "diff.interHunkContext", "10")
+    monkeypatch.setenv("GIT_DIFF_OPTS", "-u3")
+    assert _events(_why(repo, store, needle)["commits"]) == [(first, 2, 0)]
+
+
+def test_a_diff_that_does_not_add_up_is_an_error():
+    match = text_history._Matcher(text_history.needles_of(TEXT)[0])
+    start = b"\x01commit abc\ndiff --git a/b b/b\n--- a/b\n+++ b/b\n@@ -1 +1,2 @@\n"
+    for body in (b"-x\n+y\n", b"-x\n-y\n+z\n", b"?x\n"):
+        with pytest.raises(text_history.HistoryError):
+            text_history._commits(
+                io.BytesIO(start + body), match, text_history._Scope(".")
+            )
+
+
+def test_binary_files_are_counted_as_not_searched(repo, store, needle):
+    repo.commit("a", "2026-09-01T09:00:00Z", b_dot_txt=TEXT, c_dot_bin="\0" + TEXT)
+    out = _why(repo, store, needle)
+    assert any("1 change(s) to files git treats as binary" in n for n in out["notes"])
+
+
+def test_removed_names_a_line_that_is_still_gone(repo, store, tmp_path):
+    repo.commit("a", "2026-09-01T09:00:00Z", b_dot_txt=TEXT)
+    repo.commit("drops", "2026-09-01T10:00:00Z", b_dot_txt="b")
+    repo.commit("back", "2026-09-01T11:00:00Z", b_dot_txt=TEXT)
+    (tmp_path / "t.txt").write_text(TEXT + "\nnever committed", encoding="utf-8")
+    out = _why(repo, store, str(tmp_path / "t.txt"))
+    assert (out["in_tree_now"], out["commits"]["removed"]) == ([2, 3], None)
+
+
+@pytest.mark.parametrize(
+    "command, commits",
+    [
+        ("git commit -m x", True),
+        ("cd a && git -C b -c k=v commit -qF -", True),
+        ("gh pr merge 3 --squash", True),
+        ("gh api -X PUT repos/o/r/pulls/3/merge", True),
+        ("git log --grep 'the commit hook'", False),
+        ("git commit-tree abc", False),
+        ("gh api repos/o/r/pulls | grep x", False),
+    ],
+)
+def test_what_counts_as_committing(command, commits):
+    assert bool(prov._COMMITS_RE.search(command)) is commits
 
 
 def test_a_target_outside_any_repository_is_refused(tmp_path, store, needle):
@@ -447,6 +563,8 @@ def test_instructions_verb_takes_a_commit_and_an_unknown_home(repo, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     _touch(home / "CLAUDE.md", 25)
+    with pytest.raises(ValueError, match="neither an ISO date nor a commit"):
+        tools.instructions("AGENTS.md", repo=str(repo.path), homes=str(home))
     out = tools.instructions(sha, repo=str(repo.path), homes=str(home))
     assert out["when"].startswith("2026-09-05T09:00:00")
     assert out["repo"]["files"] == ["AGENTS.md"]

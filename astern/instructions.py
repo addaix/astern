@@ -93,7 +93,9 @@ def _commit_before(repo: str, when: datetime, *paths: str) -> dict[str, str] | N
 
 def commit_dated(repo: str | Path, revision: str) -> dict[str, str] | None:
     """``{commit, date}`` of a revision, dated by when it was committed."""
-    out = _git(repo, "log", "-1", "--format=%h%x00%cI", "--end-of-options", revision)
+    verify = ("rev-parse", "--verify", "--quiet", "--end-of-options")
+    sha = _git(repo, *verify, revision + "^{commit}").strip()
+    out = _git(repo, "log", "-1", "--format=%h%x00%cI", sha, "--") if sha else ""
     return dict(zip(("commit", "date"), out.strip().split("\x00"))) if out else None
 
 

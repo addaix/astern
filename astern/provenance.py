@@ -70,7 +70,9 @@ _NOT_LETTERS_RE = re.compile(r"[\W\d_]+")
 
 #: The calls that make a commit or a pull request, as opposed to mentioning one.
 _COMMITS_RE = re.compile(
-    r"\bgit\b[^\n|;&]*\bcommit\b|\bgh\s+pr\s+(?:create|merge|edit)\b|/pulls\b"
+    r"\bgit\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*commit(?![\w-])"
+    r"|\bgh\s+pr\s+(?:create|merge|edit)\b"
+    r"|\bgh\s+api\b(?=[^|\n]*/pulls\b)(?=[^|\n]*\s(?:-X|--method|-f|-F|--field|--input)\b)"
 )
 _PR_SUFFIX_RE = re.compile(r"\s*\(#\d+\)$")
 #: A trailer starts its line; prose that merely mentions ``Claude-Session:`` does not.
