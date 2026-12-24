@@ -85,10 +85,19 @@ def test_scan_keeps_the_metadata(home, db):
     ({"ephemeral_1h_input_tokens": 100}, 40), ({"ephemeral_1h_input_tokens": -5}, 0),  # a part of the 40
 ])  # fmt: skip
 def test_cache_writes_kept_an_hour_have_a_column_of_their_own(split, hour):
-    usage = {"input_tokens": 1, "cache_creation_input_tokens": 40, "cache_read_input_tokens": 5, "output_tokens": 2}
+    usage = {
+        "input_tokens": 1,
+        "cache_creation_input_tokens": 40,
+        "cache_read_input_tokens": 5,
+        "output_tokens": 2,
+    }
     if split is not None:
         usage["cache_creation"] = split
-    record = {"type": "assistant", "timestamp": "2026-12-01T00:00:00Z", "message": {"id": "m", "usage": usage}}
+    record = {
+        "type": "assistant",
+        "timestamp": "2026-12-01T00:00:00Z",
+        "message": {"id": "m", "usage": usage},
+    }
     ((*_, new, write, read, out, kept),) = facts.messages([record])
     assert (new, write, read, out, kept) == (1, 40, 5, 2, hour)
 
