@@ -37,6 +37,7 @@ from astern import recurring as _recurring
 from astern import refresh as _refresh
 from astern import report as _report
 from astern import spend as _spend
+from astern import text_history as _texts
 from astern import timeledger as _timeledger
 from astern import views as _views
 from astern.grep import DFLT_ROLES, grep_sessions
@@ -50,6 +51,7 @@ from astern.sources import (
     homes,
     iter_session_files,
     load_records,
+    local_homes,
     pull_mirrors,
     spawned_by,
 )
@@ -1286,17 +1288,59 @@ def _candidates(
     return with_subs
 
 
-def _names_of_text(
-    root: str, sha: str, rel: str | None, needles: list[tuple[str, ...]]
-) -> list[str]:
-    """The names of the files that hold the first needle at ``sha``."""
-    if rel and (Path(root) / rel).is_file():
-        return [os.path.basename(rel)]
-    found = (
-        _prov._git(root, "grep", "-l", "-F", "-e", form, sha).splitlines()
-        for form in needles[0]
-    )
-    return sorted({os.path.basename(path) for paths in found for path in paths})
+def _text_scope(target: str, repo: str | None) -> tuple[str, str]:
+    """The repository and the path in it that ``why --text-file`` looks under.
+
+    The path may be gone from the tree, and its folder with it, so the repository is
+    looked for from the nearest folder that still exists.
+    """
+    path = Path(target).expanduser()
+    base = Path(repo).expanduser() if repo and not path.is_absolute() else Path.cwd()
+    path = Path(os.path.abspath(base / path))
+    there = next(p for p in (path, *path.parents) if p.exists())
+    root = _prov.repo_root(repo or there)
+    if root is None:
+        raise ValueError(f"{target!r} is not inside a git repository")
+    real = there.resolve() / path.relative_to(there)
+    try:
+        return root, real.relative_to(root).as_posix()
+    except ValueError:
+        raise ValueError(f"{target!r} is not inside {root}") from None
+
+
+def _trace_text(root: str, rel: str, needles: list, skipped: int, notes: list[str]):
+    """The commits of a text: ``(introduced, removed, history)``, and notes on limits."""
+    history = _texts.text_history(root, needles, path=rel)
+    touched, present = history["touched"], history["present"]
+    adding = [t for t in touched if t["added"]]
+    introduced = removed = None
+    if skipped:
+        notes.append(f"{skipped} line(s) of the text were too short or too many to trace")
+    if history["shallow"]:
+        notes.append(
+            "this clone is shallow: its oldest commit is credited with all that came "
+            "before it; run `git fetch --unshallow` and ask again"
+        )
+    for old, new in history["left"]:
+        notes.append(f"{old} was renamed to {new}, outside this path: ask about it too")
+    if not adding:
+        notes.append(
+            "no commit on the current branch adds any line of the text (other branches, "
+            "uncommitted changes and binary files are not searched)"
+        )
+        return None, None, history
+    # The commit that brought most of it, not the one that brought its commonest line.
+    most = max(adding, key=lambda t: t["added"])
+    introduced = _prov.commit_record(root, most["sha"])
+    if adding[0] is not most:
+        notes.append(
+            f"{adding[0]['added']} line(s) were there earlier, from "
+            f"{adding[0]['sha'][:7]}; `introduced` is the commit that added the most"
+        )
+    if present < len(needles):
+        taking = [t for t in touched if t["removed"]]
+        removed = _prov.commit_record(root, taking[-1]["sha"]) if taking else None
+    return introduced, removed, history
 
 
 def why(
@@ -1310,7 +1354,7 @@ def why(
     max_hits: int = 10,
     entire: bool = True,
     text_file: str | None = None,
-    editor: bool = True,
+    no_editor: bool = False,
     redacted: bool = False,
 ) -> dict[str, Any]:
     """Why does this line exist? — the commit, the session, and the turn that wrote it.
@@ -1334,14 +1378,16 @@ def why(
 
     ``--text-file`` asks about a *text* instead of a line (``-`` reads it from stdin),
     and ``target`` is then the file or folder to look under. The text need not be in the
-    tree any more: ``commits.introduced`` is the first commit that added a line of it,
-    ``commits.removed`` the last that took one out, and ``commits.touched`` lists them
-    all with counts. It comes from a file so that it never enters a command line.
-    ``--redacted`` answers with lengths in place of the text, the prompts and the prose.
+    tree any more: ``commits.introduced`` is the commit that added the most lines of it
+    (the earliest of them), ``commits.removed`` the last that took a line out, when some
+    are gone, ``commits.touched`` lists them all with counts, and ``in_tree_now`` says how
+    many lines are still there. The text is matched in this process and is never an
+    argument of another. ``--redacted`` answers with lengths in place of the text, the
+    commit subjects, the prompts and the prose; ids, dates and paths stay.
 
     Without a trailer, ``committed_by`` lists the shell calls that carry the commit's
     subject, in any session open at that moment. When no agent wrote it, ``editor`` says
-    when the text first appeared in VS Code's local history. When the commit is older
+    when the text first appeared in VS Code's local history (``--no-editor`` skips it). When the commit is older
     than every transcript, ``notes`` says so: finding no session then proves nothing.
 
     When the Entire CLI is installed and this repo is enabled, its generation-time
@@ -1353,28 +1399,23 @@ def why(
     window_days = float(window_days)
     notes: list[str] = []
     raw, line_no = _split_target(target, line)
-    root = repo or _prov.repo_root(raw) or str(Path.cwd())
-    rel = _rel_to_repo(root, raw)
+    if text_file is not None:
+        root, rel = _text_scope(target, repo)
+    else:
+        root = repo or _prov.repo_root(raw) or str(Path.cwd())
+        rel = _rel_to_repo(root, raw)
     as_commit = bool(commit) or (line_no is None and not (Path(root) / rel).is_file())
     text, blame, introduced, sha = "", None, None, None
-    removed, touched, needles = None, [], []
+    removed, history, touched, needles = None, {}, [], []
     if text_file is not None:
         text = (
             sys.stdin.read()
             if text_file == "-"
             else Path(text_file).expanduser().read_text(encoding="utf-8")
         )
-        needles = _prov.needles_of(text)
-        if not needles:
-            raise ValueError("the text has no line long enough to search for")
-        touched = _prov.text_commits(root, needles, path=None if rel == "." else rel)
-        added = [t["sha"] for t in touched if t["added"]]
-        taken = [t["sha"] for t in touched if t["removed"]]
-        introduced = _prov.commit_record(root, added[0]) if added else None
-        removed = _prov.commit_record(root, taken[-1]) if taken else None
-        line_no = None
-        if introduced is None:
-            notes.append("no commit on the current branch adds any line of the text")
+        needles, skipped = _texts.needles_of(text)
+        introduced, removed, history = _trace_text(root, rel, needles, skipped, notes)
+        touched, line_no = history["touched"], None
     elif as_commit:
         sha, rel = raw, None
         introduced = _prov.commit_record(root, sha)
@@ -1392,7 +1433,7 @@ def why(
         introduced = _prov.commit_record(root, _prov.introducing_commit(root, rel, text))
         if blame and introduced and blame["sha"] != introduced["sha"]:
             notes.append(
-                f"blame says {blame['short_sha']} ({blame['subject'][:60]}) but the "
+                f"blame says {blame['short_sha']} (see its subject) but the "
                 f"text was introduced by {introduced['short_sha']}"
             )
     carrier = introduced or blame
@@ -1443,8 +1484,10 @@ def why(
         committed_by = _prov.committed_by(store, carrier, open_then)
     oldest, newest = _prov.store_span(store)
     if when and not (hits or committed_by):
-        start, end = _iso(oldest or ""), _iso(newest or "")
-        if start is None or when < start:
+        start, end = _prov._iso(oldest or ""), _prov._iso(newest or "")
+        if start is None:
+            notes.append("the store is empty: run `astern sync` first")
+        elif when < start:
             notes.append(
                 f"the commit is older than every transcript in the store ({oldest}), so "
                 "finding no session is not evidence that no session made it"
@@ -1454,11 +1497,12 @@ def why(
                 f"the commit is newer than the last synced transcript ({newest}): run "
                 "`astern sync --kinds session,subagent` and ask again"
             )
+    lines = needles or (_texts.needles_of(text)[0] if text else [])
     seen: list[dict[str, Any]] = []
-    if editor and text and carrier and not hits:
-        lines = needles or _prov.needles_of(text)
-        for name in _names_of_text(root, carrier["sha"], rel, lines):
-            seen.extend(_editor.first_seen(lines, filename=name))
+    if lines and not (no_editor or hits):
+        paths = [p for t in touched for p in t["paths"]] or ([rel] if line_no else [])
+        names = {os.path.basename(p) for p in paths}
+        seen = _editor.first_seen(lines, filenames=names) if names else []
     result = {
         "repo": root,
         "file": rel,
@@ -1470,6 +1514,7 @@ def why(
             "removed": removed,
             "touched": touched,
         },
+        "in_tree_now": [history["present"], len(needles)] if history else None,
         "session_id": bridge_id,
         "searched": len(sids),
         "hits": _prov.rank_hits(hits)[:max_hits],
@@ -1479,7 +1524,9 @@ def why(
         "store_span": [oldest, newest],
         "notes": notes,
     }
-    return _prov.redact(result) if redacted else result
+    if not redacted:
+        return result
+    return _prov.redact(result, forms=[form for line_ in lines for form in line_])
 
 
 def instructions(
@@ -1491,7 +1538,7 @@ def instructions(
 ) -> dict[str, Any]:
     """Which agent instructions existed at a date: the repo's, and each Claude home's.
 
-    ``when`` is an ISO date or datetime, or a commit of the repo (its author date). The
+    ``when`` is an ISO date or datetime, or a commit of the repo (the date it was committed). The
     answer gives, for the repo, the commit to read and its instruction files; for each
     home, a count by state and the single files (``CLAUDE.md``, settings) in full;
     ``--every`` lists each skill, agent and hook too. Read a file as it was with
@@ -1500,19 +1547,17 @@ def instructions(
     """
     root = _prov.repo_root(repo or Path.cwd())
     try:
-        at = _instr.parse_when(when)
+        at, revision = _instr.parse_when(when), None
     except ValueError:
-        commit = _prov.commit_record(root, when) if root else None
+        revision = when
+        commit = _instr.commit_dated(root, when) if root else None
         if commit is None:
             raise ValueError(
                 f"{when!r} is neither an ISO date nor a commit in {root}"
             ) from None
         at = _instr.parse_when(commit["date"])
-    if homes:
-        folders = [h.strip() for h in homes.split(",") if h.strip()]
-    else:  # the accounts of this machine; a mirror holds transcripts, not settings
-        here = str(Path.home())
-        folders = [str(h.path) for h in discover_homes() if str(h.path.parent) == here]
+    given = [h.strip() for h in (homes or "").split(",") if h.strip()]
+    folders = given or [str(h.path) for h in local_homes()]
     out = []
     for folder in folders:
         rows = _instr.home_instructions(folder, at)
@@ -1520,10 +1565,11 @@ def instructions(
         out.append({"home": folder, "counts": _instr.count_states(rows), "items": shown})
     return {
         "when": at.isoformat(),
-        "repo": _instr.repo_instructions(root, at) if root else None,
+        "repo": _instr.repo_instructions(root, at, revision=revision) if root else None,
         "homes": out,
         "notes": [
             _instr.TODAYS_LINKS_NOTE,
+            _instr.BACKUP_DATES_NOTE,
             _instr.PRESENT_IS_NOT_READ_NOTE,
         ],
     }

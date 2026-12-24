@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
@@ -46,7 +47,12 @@ def default_history_dirs() -> list[Path]:
 
 def label_kind(source: str | None) -> str:
     """What made a save, without the prompt an AI edit's label carries."""
-    return source.split(":", 1)[0].strip() if source else "save"
+    if not source:
+        return "save"
+    if source.startswith("Chat Edit"):
+        return "Chat Edit"
+    # Anything that is not one of the editor's own ids could be a sentence: hide it.
+    return source if re.fullmatch(r"[A-Za-z]+(\.source)?", source) else "other"
 
 
 def _entries(history_dirs: Iterable[Path]) -> Iterator[tuple[Path, str, list[dict]]]:
@@ -64,10 +70,10 @@ def _entries(history_dirs: Iterable[Path]) -> Iterator[tuple[Path, str, list[dic
 def first_seen(
     needles: Iterable[str],
     *,
-    filename: str,
+    filenames: Iterable[str],
     history_dirs: Iterable[str | Path] | None = None,
 ) -> list[dict[str, Any]]:
-    """Every file called ``filename`` whose saved copies hold a needle, oldest first.
+    """Every file with one of these names whose saved copies hold a needle, oldest first.
 
     ``needles`` is a list of texts, or of tuples of equivalent forms of one text. Each
     row says when the first of them appeared (``first``), when the most were present
@@ -78,9 +84,10 @@ def first_seen(
     """
     forms = [(n,) if isinstance(n, str) else tuple(n) for n in needles]
     dirs = default_history_dirs() if history_dirs is None else map(Path, history_dirs)
+    names = set(filenames)
     out = []
     for folder, path, saves in _entries(dirs):
-        if os.path.basename(path) != filename:
+        if os.path.basename(path) not in names:
             continue
         first = fullest = None
         most, grew, in_oldest, read = 0, {}, False, 0

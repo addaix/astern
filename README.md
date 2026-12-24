@@ -145,11 +145,13 @@ astern why . --text-file needle.txt             # any text, in the tree or taken
 pbpaste | astern why . --text-file - --redacted # from stdin, and never repeated in the answer
 ```
 
-A line number only works for a line you can still see. `--text-file` takes the text itself and reports the first commit that added any line of it (`commits.introduced`), the last that took one out (`commits.removed`), and every commit in between that did either (`commits.touched`). It reads a file or stdin so that the text never enters a command line, and `--redacted` answers with lengths in place of the text, the prompts and the prose: use both to trace a secret or personal data.
+A line number only works for a line you can still see. `--text-file` takes the text itself, from a file or stdin, and reports the commit that added most of its lines (`commits.introduced`), the last that took one out (`commits.removed`), every commit that did either, with counts (`commits.touched`), and how many lines are still there (`in_tree_now`). It reads the history once and compares each commit with its own parents, so merges, side branches and renames are credited correctly. If git fails or takes too long it raises, rather than say that there is no such commit.
+
+The text is matched inside `astern` and is never passed to another process. `--redacted` puts lengths in place of the text, commit subjects, prompts and prose, and blanks any line of the text found elsewhere in the answer; commit ids, dates and file paths stay, so check the paths before you share it. (With `<file>:<line>` instead of `--text-file`, the line is an argument of a local `git log -S`.)
 
 Three more things `why` says when the chain is broken:
 
-- **No trailer.** A public repository may strip `Claude-Session:` on purpose. `committed_by` then lists the shell calls that carry the commit's subject (or its pull request's title), in any session that was open at that moment, whatever its folder.
+- **No trailer.** A public repository may strip `Claude-Session:` on purpose. `committed_by` then lists the shell calls that made a commit or pull request with the commit's subject, in any session that was open at that moment, whatever its folder.
 - **No agent.** `editor` says when the text first appeared in VS Code's local history, in which file, and whether plain saves or AI edits brought it in. This often dates a text to before its first commit.
 - **Out of range.** When the commit is older or newer than every transcript in the store, `notes` says so, because finding no session then proves nothing.
 

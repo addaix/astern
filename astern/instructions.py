@@ -57,6 +57,10 @@ TODAYS_LINKS_NOTE = (
     "skills, agents and hooks are found through today's links: one that was installed "
     "then and removed since is not listed"
 )
+BACKUP_DATES_NOTE = (
+    "a file no repository holds is dated by its modification time, which a copy or a "
+    "restore can change; check it against the date in a backup's name"
+)
 PRESENT_IS_NOT_READ_NOTE = (
     "present at that date does not mean read: `astern lenses hooks` and the session's "
     "own transcript say what was used"
@@ -78,22 +82,45 @@ def parse_when(when: str | datetime) -> datetime:
 def _commit_before(repo: str, when: datetime, *paths: str) -> dict[str, str] | None:
     spec = ("--", *paths) if paths else ()
     fmt = "--format=%h%x00%cI"
-    out = _git(repo, "log", "-1", f"--before={when.isoformat()}", fmt, *spec)
+    out = _git(
+        repo, "log", "-1", "--first-parent", f"--before={when.isoformat()}", fmt, *spec
+    )
     if not out.strip():
         return None
     sha, date = out.strip().split("\x00")
     return {"commit": sha, "date": date}
 
 
-def repo_instructions(repo: str | Path, when: str | datetime) -> dict[str, Any]:
-    """The instruction files in ``repo``'s tree at ``when``, with the commit to read."""
-    root, at = str(repo), parse_when(when)
-    head = _commit_before(root, at)
+def commit_dated(repo: str | Path, revision: str) -> dict[str, str] | None:
+    """``{commit, date}`` of a revision, dated by when it was committed."""
+    out = _git(repo, "log", "-1", "--format=%h%x00%cI", "--end-of-options", revision)
+    return dict(zip(("commit", "date"), out.strip().split("\x00"))) if out else None
+
+
+def repo_instructions(
+    repo: str | Path, when: str | datetime, *, revision: str | None = None
+) -> dict[str, Any]:
+    """The instruction files in ``repo``'s tree at ``when``, with the commit to read.
+
+    That commit is the last one of the current branch before ``when``, by its own line
+    of history (a side branch merged later was not in force); or ``revision``, if given.
+    """
+    root = str(repo)
+    if revision:
+        head = commit_dated(root, revision)
+    else:
+        head = _commit_before(root, parse_when(when))
     if head is None:
         return {"repo": root, "commit": None, "files": []}
     # ls-tree takes no glob magic, so list the tree and match here.
-    names = _git(root, "ls-tree", "-r", "--name-only", head["commit"]).splitlines()
+    names = _listed(root, "ls-tree", "-r", "--name-only", head["commit"])
     return {"repo": root, **head, "files": [n for n in names if _is_instruction(n)]}
+
+
+def _listed(root: str, *args: str) -> list[str]:
+    """A git listing of paths, unquoted whatever they contain."""
+    command, *rest = args
+    return [p for p in _git(root, command, "-z", *rest).split("\0") if p]
 
 
 def _is_instruction(path: str) -> bool:
@@ -142,8 +169,9 @@ def _from_backups(path: Path, at: datetime) -> dict[str, Any]:
         # A later copy alone says nothing of the date: the file may not have existed.
         "state": "backup" if before else "unknown",
         **{k: v and {"name": v[1].name, "date": _iso(v[0])} for k, v in pair.items()},
-        "identical": bool(before and after)
-        and filecmp.cmp(before[1], after[1], shallow=False),
+        "identical": filecmp.cmp(before[1], after[1], shallow=False)
+        if before and after
+        else None,
     }
 
 
@@ -163,13 +191,12 @@ class _Repos:
     def __getitem__(self, root: str) -> dict[str, Any]:
         if root not in self._seen:
             head = _commit_before(root, self.at)
-            then = (
-                _git(root, "ls-tree", "-r", "--name-only", head["commit"]) if head else ""
-            )
+            tree = ("ls-tree", "-r", "--name-only")
+            then = _listed(root, *tree, head["commit"]) if head else []
             self._seen[root] = {
                 "head": head,
-                "then": _with_folders(then.splitlines()),
-                "now": _with_folders(_git(root, "ls-files").splitlines()),
+                "then": _with_folders(then),
+                "now": _with_folders(_listed(root, "ls-files")),
             }
         return self._seen[root]
 
@@ -198,7 +225,7 @@ def _state(path: Path, repos: _Repos) -> dict[str, Any]:
     if rel in repo["then"]:
         return {"state": "versioned", **where, **repo["head"]}
     return (
-        {"state": "not yet", **where}
+        {"state": "not at this path yet", **where}
         if rel in repo["now"]
         else _from_backups(real, repos.at)
     )
@@ -227,8 +254,8 @@ def home_instructions(home: str | Path, when: str | datetime) -> list[dict[str, 
 def count_states(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, int]]:
     """``{kind: {state: n}}``, the summary of :func:`home_instructions`.
 
-    >>> count_states([{'kind': 'skills', 'state': 'not yet'}] * 2)
-    {'skills': {'not yet': 2}}
+    >>> count_states([{'kind': 'skills', 'state': 'unknown'}] * 2)
+    {'skills': {'unknown': 2}}
     """
     out: dict[str, dict[str, int]] = {}
     for row in rows:
