@@ -582,6 +582,16 @@ def test_a_candidate_of_a_closed_issue_joins_the_one_it_was_filed_for():
     assert st.candidates[other]["merged_into"] == best
 
 
+def test_a_candidate_marked_new_again_is_filed_as_its_own_issue():
+    st = MemoryStore()
+    cid = _candidate(st, 1, n_sessions=9, score=9)
+    url = "https://github.com/o/r/issues/12"
+    st.candidates[cid] = {**st.candidates[cid], "status": "new", "issue": url}
+    _propose_with_issue(st, {cid: f"#12 Route inline edits {cid}"}, top_k=9)
+    rec = st.candidates[cid]
+    assert (rec["status"], rec["issue"], rec.get("merged_into")) == ("filed", url, None)
+
+
 def test_the_lines_the_judge_reads_are_the_titles(monkeypatch):
     issues = [{"number": 5, "title": "Speed up pytest", "body": None}]
     monkeypatch.setattr(P, "_gh_json", lambda *a: issues)

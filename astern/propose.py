@@ -571,7 +571,11 @@ def _mark_already_filed(store: Store, cand: dict[str, Any], url: str, repo: str)
 
     for i in store.candidates:
         other = store.candidates[i]
-        if other.get("status") != "merged" and other.get("issue") == url:
+        if (
+            i != cand["id"]
+            and other.get("status") != "merged"
+            and other.get("issue") == url
+        ):
             return _merge_into(store, i, [cand], url)
     own = store.candidates[cand["id"]]
     own["owner_repo"] = repo  # later runs anchor on it
