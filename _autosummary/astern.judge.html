@@ -188,6 +188,9 @@ round trips and the same finding. <code class="docutils literal notranslate"><sp
 behaviour for callers that need CLI-side schema enforcement more than they need
 a predictable bill.</p></li>
 </ul>
+<p>The call runs in an environment without the variables that would bill an API key or
+send it to another endpoint (<code class="xref py py-func docutils literal notranslate"><span class="pre">_plan_env()</span></code>): a shell that exports one for its own
+programs does not move the judge off the subscription.</p>
 <p>A replacement is any callable with the same signature returning a <a class="reference internal" href="#astern.judge.Judgment" title="astern.judge.Judgment"><code class="xref py py-class docutils literal notranslate"><span class="pre">Judgment</span></code></a>
 — an <code class="docutils literal notranslate"><span class="pre">aix.prompt_func</span></code> for API billing, or a recorded-replay judge for tests.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">j</span> <span class="o">=</span> <span class="n">replay_judge</span><span class="p">({</span><span class="s1">'hello'</span><span class="p">:</span> <span class="s1">'{"answer": 1}'</span><span class="p">})</span>
@@ -291,7 +294,8 @@ keeps the call out of <code class="docutils literal notranslate"><span class="pr
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> headless on <code class="docutils literal notranslate"><span class="pre">prompt</span></code> and return a <a class="reference internal" href="#astern.judge.Judgment" title="astern.judge.Judgment"><code class="xref py py-class docutils literal notranslate"><span class="pre">Judgment</span></code></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">cwd</span></code> is the folder <code class="docutils literal notranslate"><span class="pre">claude</span></code> runs in (default: <a class="reference internal" href="#astern.judge.DFLT_JUDGE_CWD" title="astern.judge.DFLT_JUDGE_CWD"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_JUDGE_CWD</span></code></a>, never
 the caller’s; <code class="docutils literal notranslate"><span class="pre">None</span></code> inherits it). A folder that cannot be made or entered is
-a failed judgment, never an exception.</p>
+a failed judgment, never an exception. The environment is the caller’s without the
+variables that would take the call off the signed-in plan (<code class="xref py py-func docutils literal notranslate"><span class="pre">_plan_env()</span></code>).</p>
 <p>Tools are disabled and customizations skipped (<a class="reference internal" href="#astern.judge.SANDBOX_FLAGS" title="astern.judge.SANDBOX_FLAGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">SANDBOX_FLAGS</span></code></a>): the judge
 reads what it is given and answers; it never explores. <code class="docutils literal notranslate"><span class="pre">schema</span></code> requests
 structured output.</p>

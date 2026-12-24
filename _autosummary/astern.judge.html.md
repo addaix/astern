@@ -44,6 +44,10 @@ each load-bearing:
   behaviour for callers that need CLI-side schema enforcement more than they need
   a predictable bill.
 
+The call runs in an environment without the variables that would bill an API key or
+send it to another endpoint (`_plan_env()`): a shell that exports one for its own
+programs does not move the judge off the subscription.
+
 A replacement is any callable with the same signature returning a [`Judgment`](#astern.judge.Judgment)
 — an `aix.prompt_func` for API billing, or a recorded-replay judge for tests.
 
@@ -120,7 +124,8 @@ Run `claude -p` headless on `prompt` and return a [`Judgment`](#astern.judge.Jud
 
 `cwd` is the folder `claude` runs in (default: [`DFLT_JUDGE_CWD`](#astern.judge.DFLT_JUDGE_CWD), never
 the caller’s; `None` inherits it). A folder that cannot be made or entered is
-a failed judgment, never an exception.
+a failed judgment, never an exception. The environment is the caller’s without the
+variables that would take the call off the signed-in plan (`_plan_env()`).
 
 Tools are disabled and customizations skipped ([`SANDBOX_FLAGS`](#astern.judge.SANDBOX_FLAGS)): the judge
 reads what it is given and answers; it never explores. `schema` requests

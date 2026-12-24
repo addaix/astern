@@ -1,4 +1,4 @@
-> built 2026-12-24 02:40 UTC from efe7a49 (main) · astern 0.0.83. Details: build_info.json
+> built 2026-12-24 10:09 UTC from 0f88667 (main) · astern 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -1869,6 +1869,10 @@ each load-bearing:
   behaviour for callers that need CLI-side schema enforcement more than they need
   a predictable bill.
 
+The call runs in an environment without the variables that would bill an API key or
+send it to another endpoint (`_plan_env()`): a shell that exports one for its own
+programs does not move the judge off the subscription.
+
 A replacement is any callable with the same signature returning a [`Judgment`](_autosummary/astern.judge.html.md#astern.judge.Judgment)
 — an `aix.prompt_func` for API billing, or a recorded-replay judge for tests.
 
@@ -1945,7 +1949,8 @@ Run `claude -p` headless on `prompt` and return a [`Judgment`](_autosummary/aste
 
 `cwd` is the folder `claude` runs in (default: [`DFLT_JUDGE_CWD`](_autosummary/astern.judge.html.md#astern.judge.DFLT_JUDGE_CWD), never
 the caller’s; `None` inherits it). A folder that cannot be made or entered is
-a failed judgment, never an exception.
+a failed judgment, never an exception. The environment is the caller’s without the
+variables that would take the call off the signed-in plan (`_plan_env()`).
 
 Tools are disabled and customizations skipped ([`SANDBOX_FLAGS`](_autosummary/astern.judge.html.md#astern.judge.SANDBOX_FLAGS)): the judge
 reads what it is given and answers; it never explores. `schema` requests
@@ -5265,18 +5270,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 02:40 UTC** from commit efe7a49 on branch main, for **astern 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-24 10:09 UTC** from commit 0f88667 on branch main, for **astern 0.0.83** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.83) is behind the latest release on PyPI (0.0.84): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | efe7a499d40e5e7770804f724601fbea7135ae63 |
+| Commit              | 0f886673edb5cf86ecb158bbe37784139a92521c |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.83                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/astern         |
 
@@ -5285,9 +5292,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51493296806                                                                   |
+| Run          | 51562275798                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b58639522a137955e65c069ee1ed299ff612c237 (in the history of the built commit) |
+| Event commit | 0f886673edb5cf86ecb158bbe37784139a92521c (in the history of the built commit) |
 
 ## Tools
 
@@ -5312,13 +5319,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.83, the same as the documented version.
+Latest release: 0.0.84, newer than the documented version (0.0.83).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout efe7a499d40e5e7770804f724601fbea7135ae63
+git checkout 0f886673edb5cf86ecb158bbe37784139a92521c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
