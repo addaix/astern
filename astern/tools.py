@@ -40,6 +40,7 @@ from astern import spend as _spend
 from astern import text_history as _texts
 from astern import timeledger as _timeledger
 from astern import views as _views
+from astern.context import context_size
 from astern.grep import DFLT_ROLES, grep_sessions
 from astern.lenses import LENSES, load_builtin_lenses
 from astern.recall import DFLT_EMBEDDER
@@ -1875,6 +1876,7 @@ _dispatch_funcs = [
     _effect.effect_report,
     _improve.improve,
     grep,
+    context_size,
     sessions,
     show,
     lenses,
