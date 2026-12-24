@@ -90,3 +90,17 @@ def test_chatgpt_refuses_a_loose_file_beside_numbered_parts(tmp_path):
 def test_a_backslash_member_name_counts(tmp_path):
     with pytest.raises(ValueError, match="were not"):
         claude_ai.refuse_unread_conversations(["x\\conversations-1.json"], [])
+
+
+@pytest.mark.parametrize("name", ["conversations-all.json", "conversations-merged.json"])
+def test_chatgpt_accepts_a_loose_file_alone_in_its_folder(tmp_path, name):
+    (tmp_path / "export").mkdir()
+    (tmp_path / "export" / name).write_text("[]")
+    chatgpt.ingest(tmp_path / "export" / name, dest=tmp_path / "home", complete=True)
+
+
+@pytest.mark.parametrize("other", ["conversations (1).json", "Conversations-001.JSON"])
+def test_chatgpt_refuses_a_loose_file_beside_another_conversations_file(tmp_path, other):
+    export = _write(tmp_path / "export", "conversations.json", other)
+    with pytest.raises(ValueError, match="were not"):
+        chatgpt.ingest(export / "conversations.json", dest=tmp_path / "home", complete=True)

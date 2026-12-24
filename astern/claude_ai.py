@@ -112,7 +112,12 @@ def _names_in(export: Path) -> list[str]:
     """The file names an export holds, at any depth: a ZIP's members, or a folder's files
     (as ``/`` paths under it)."""
     if export.is_dir():
-        return [f.relative_to(export).as_posix() for f in export.rglob("*") if f.is_file()]
+        # no stat: a file that cannot be examined still has a name to judge
+        return [
+            (Path(folder) / file).relative_to(export).as_posix()
+            for folder, _, files in os.walk(export)
+            for file in files
+        ]
     if export.suffix.lower() == ".zip":
         with zipfile.ZipFile(export) as z:
             return z.namelist()
@@ -128,7 +133,7 @@ def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
     >>> refuse_unread_conversations(["Conversations-001.JSON"], [])
     Traceback (most recent call last):
     ...
-    ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON (remove duplicates, or import without complete=True)
+    ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON (remove duplicates, give the folder that holds them all, or import without complete=True)
     """
 
     def is_conversations(name: str) -> bool:
@@ -140,7 +145,7 @@ def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
         raise ValueError(
             "complete=True needs every chat to be read, and these were not: "
             + ", ".join(sorted(unread.elements()))
-            + " (remove duplicates, or import without complete=True)"
+            + " (remove duplicates, give the folder that holds them all, or import without complete=True)"
         )
 
 

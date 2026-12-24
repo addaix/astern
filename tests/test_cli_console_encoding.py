@@ -17,3 +17,11 @@ def test_a_cp1252_console_does_not_crash_the_command_line(monkeypatch):
         pass
     console.flush()
     assert raw.getvalue().strip() == b"a \\u2192 b"
+
+
+def test_a_chosen_error_handler_stays(monkeypatch):
+    chosen = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="replace")
+    monkeypatch.setattr(cli.sys, "stdout", chosen)
+    monkeypatch.setattr(cli.sys, "stderr", chosen)
+    cli._print_any_character()
+    assert chosen.errors == "replace"

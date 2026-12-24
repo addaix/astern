@@ -321,7 +321,10 @@ def ingest(
     if complete:
         path = Path(export).expanduser()
         # a loose file is one of the conversations files beside it: they must all be it
-        names = [path.name, *(f.name for f in path.parent.glob("conversations-*.json"))] if path.is_file() and path.suffix.lower() == ".json" else claude_ai._names_in(path)
+        if path.is_file() and path.suffix.lower() == ".json":
+            names = [f.name for f in path.parent.iterdir() if not f.is_dir()]
+        else:
+            names = claude_ai._names_in(path)
         if path.is_dir():  # read at its top only
             read = _parts_in_order([n for n in names if "/" not in n])
         elif path.suffix.lower() == ".json":
