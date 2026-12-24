@@ -113,6 +113,9 @@ def _plan_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
     """``env`` (default: this process's) without the :data:`_OFF_PLAN` variables. Names
     are compared in upper case, as Windows reads them.
 
+    Only the environment is cleaned: an ``env`` block or an ``apiKeyHelper`` in the
+    user's own Claude settings is theirs to set, and is not read here.
+
     >>> _plan_env({'PATH': '/bin', 'ANTHROPIC_API_KEY': 'made-up', 'CLAUDE_CODE_OAUTH_TOKEN': 't'})
     {'PATH': '/bin', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
     """
