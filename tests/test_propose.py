@@ -568,6 +568,20 @@ def test_candidates_whose_markers_are_in_one_issue_stay_one_pattern(alike, top_k
     assert not comments  # the issue lists both already
 
 
+def test_a_candidate_of_a_closed_issue_joins_the_one_it_was_filed_for():
+    st = MemoryStore()
+    best = _candidate(st, 1, n_sessions=9, score=9)
+    st.candidates[best] = {
+        **st.candidates[best],
+        "status": "closed",
+        "issue": "https://github.com/o/r/issues/12",
+    }
+    other = _candidate(st, 2, n_sessions=9, score=5)
+    _propose_with_issue(st, {other: f"#12 Route inline edits {other}"}, top_k=9)
+    assert st.candidates[best]["status"] == "closed"
+    assert st.candidates[other]["merged_into"] == best
+
+
 def test_the_lines_the_judge_reads_are_the_titles(monkeypatch):
     issues = [{"number": 5, "title": "Speed up pytest", "body": None}]
     monkeypatch.setattr(P, "_gh_json", lambda *a: issues)

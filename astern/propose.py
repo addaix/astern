@@ -566,12 +566,12 @@ def _issue_of(cid: str, repo: str, lines: list[str]) -> str | None:
 
 def _mark_already_filed(store: Store, cand: dict[str, Any], url: str, repo: str) -> None:
     """Record that ``cand`` was filed as the issue ``url`` of ``repo``. An issue is one
-    pattern: when a stored candidate is filed as it already, ``cand`` is merged into that."""
+    pattern: when a stored candidate is that issue's already (closed or not), ``cand`` is merged into it."""
     from astern.recurring import candidate_mark
 
     for i in store.candidates:
         other = store.candidates[i]
-        if other.get("status") == "filed" and other.get("issue") == url:
+        if other.get("status") != "merged" and other.get("issue") == url:
             return _merge_into(store, i, [cand], url)
     own = store.candidates[cand["id"]]
     own["owner_repo"] = repo  # later runs anchor on it
