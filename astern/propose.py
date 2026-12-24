@@ -227,12 +227,15 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
         "--json",
         "number,title,body",
     )
-    # a candidate id lives in the body's hidden marker, not in the title: show it
-    return [
-        f"#{i['number']} {i['title']}"
-        + "".join(f" {t}" for t in terms if marker(t) in (i.get("body") or ""))
-        for i in d or []
-    ]
+    # a candidate id lives in the body's hidden marker, not in the title: show it, last
+    lines = []
+    for i in d or []:
+        marked = [t for t in terms if marker(t) in (i.get("body") or "")]
+        line = f"#{i['number']} {i['title']}"
+        if not marked and line.endswith(tuple(terms)):
+            line += " (in the title only)"
+        lines.append(" ".join([line, *marked]))
+    return lines
 
 
 def _git_remote_repo(path: str) -> str | None:
@@ -546,17 +549,33 @@ def _merge_into(
         store.candidates[m["id"]] = rec
 
 
-def _mark_already_filed(store: Store, id: str, *, repo: str, shown: str) -> None:
-    """Record that candidate ``id`` has its issue in ``repo`` already: ``shown`` is the line
-    ``open_issues`` gave for it (``#12 title …``)."""
+def _mark_already_filed(
+    store: Store, repo: str, group: list[dict[str, Any]], lines: dict[str, list[str]]
+) -> None:
+    """Record which of ``group`` (best first) already have their issue in ``repo``.
+
+    ``lines``: what ``open_issues`` gave for each id. The issue is the first numbered line
+    that ends with the id, where :func:`default_open_issues` puts the id of a marker in the
+    body; one that only names the id elsewhere links nothing. Candidates of one issue are
+    one pattern: the best is filed, the others are merged into it.
+    """
     from astern.recurring import candidate_mark
 
-    number = re.match(r"#(\d+)\b", shown)
-    url = f"https://github.com/{repo}/issues/{number[1]}" if number else None
-    own = store.candidates[id]
-    own["owner_repo"] = repo  # later runs anchor on it
-    store.candidates[id] = own
-    candidate_mark(id, "filed", issue=url, note="its issue existed already", store=store)
+    by_issue: dict[str, list[dict[str, Any]]] = {}
+    for cand in group:
+        for line in lines.get(cand["id"], []):
+            number = re.match(r"#(\d+)\b", line)
+            if number and line.endswith(f" {cand['id']}"):
+                url = f"https://github.com/{repo}/issues/{number[1]}"
+                by_issue.setdefault(url, []).append(cand)
+                break
+    for url, (first, *others) in by_issue.items():
+        own = store.candidates[first["id"]]
+        own["owner_repo"] = repo  # later runs anchor on it
+        store.candidates[first["id"]] = own
+        note = "its issue existed already"
+        candidate_mark(first["id"], "filed", issue=url, note=note, store=store)
+        _merge_into(store, first["id"], others, url)
 
 
 def _join_filed(
@@ -699,7 +718,7 @@ def propose(
     eligible = [
         c
         for c in candidates(status="new", top=10**9, store=store)
-        if c.get("n_sessions", 0) >= int(min_sessions)
+        if (c.get("n_sessions") or 0) >= int(min_sessions)
         and (c.get("verdict") or {}).get("kind") != "noise"
     ]
     for cand in eligible[: max(top_k, 0)]:
@@ -768,12 +787,11 @@ def propose(
         (cand, verdict), others = group[0], [c for c, _ in group[1:]]
         repo = owners_of[cand["id"]]
         ids = [cand["id"], *(m["id"] for m in others)]
-        existing = {i: t for i in ids for t in open_issues(repo, [i]) if i in t}
-        if existing:
+        existing = {i: [t for t in open_issues(repo, [i]) if i in t] for i in ids}
+        if any(existing.values()):
             skipped_dup += 1
             if not dry_run:
-                for i, shown in existing.items():
-                    _mark_already_filed(store, i, repo=repo, shown=shown)
+                _mark_already_filed(store, repo, [cand, *others], existing)
             continue
         vis = visibility(repo)
         target, shown = repo, repo

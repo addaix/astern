@@ -530,9 +530,37 @@ def test_a_candidate_whose_issue_exists_is_marked_filed_and_leaves_the_queue():
     assert [f["id"] for f in out["filed"]] == [other]
 
 
-def test_an_issue_line_without_a_number_still_leaves_the_queue():
+def test_an_issue_that_only_names_the_candidate_is_not_its_issue(monkeypatch):
     st = MemoryStore()
     known = _candidate(st, 1, n_sessions=9, score=9)
-    _propose_with_issue(st, {known: f"Route inline edits {known}"})
-    rec = st.candidates[known]
-    assert rec["status"] == "filed" and rec.get("issue") is None
+    for line in (
+        f"Route inline edits {known}",
+        f"#40 Wrong verdict for {known} (in the title only)",
+    ):
+        out = _propose_with_issue(st, {known: line})
+        assert out["duplicates_skipped"] == 1 and st.candidates[known]["status"] == "new"
+    issue = {"number": 40, "title": f"Wrong verdict for {known}", "body": "text"}
+    monkeypatch.setattr(P, "_gh_json", lambda *a: [issue])
+    assert not P.default_open_issues("o/r", [known])[0].endswith(known)
+    issue["body"] = P.marker(known)
+    assert P.default_open_issues("o/r", [known])[0].endswith(f" {known}")
+
+
+def test_candidates_whose_markers_are_in_one_issue_stay_one_pattern():
+    st = MemoryStore()
+    both = {"sessions": [f"s{i}" for i in range(9)]}
+    best = _candidate(st, 1, n_sessions=9, score=9, **both)
+    other = _candidate(st, 2, n_sessions=9, score=5, **both)
+    found = {i: f"#12 Route inline edits {i}" for i in (other, best)}
+    out = _propose_with_issue(st, found)
+    assert out["duplicates_skipped"] == 1 and out["filed"] == []
+    a, b = st.candidates[best], st.candidates[other]
+    assert (a["status"], b["status"], b["merged_into"]) == ("filed", "merged", best)
+    assert a["issue"] == b["issue"] and len(a["detectors"]) == 2
+
+
+def test_a_record_without_a_session_count_is_a_rare_one():
+    st = MemoryStore()
+    _candidate(st, 1, n_sessions=0, score=9)
+    st.candidates["rewrite-0000000001"]["n_sessions"] = None
+    assert _run(st, [], judge=_judge())["judged"] == 0
