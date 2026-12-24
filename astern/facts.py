@@ -55,8 +55,9 @@ from typing import Any
 
 from astern.sources import ALL_HOMES, KINDS, SessionFile, fast_loads, iter_session_files
 
-#: Raise it when a reducer's rows change shape: every transcript is then read again.
-FACTS_VERSION = 2
+#: Raise it when a reducer's rows change shape or meaning: every transcript still on disk is then
+#: read again. One deleted since keeps the rows it had.
+FACTS_VERSION = 3
 DB_NAME = "facts.sqlite"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
@@ -237,16 +238,21 @@ _CONNECTOR = re.compile(r'(?:from-name=|From )"[^"\n]{0,80}\bconnector\b')
 def writer(record: Mapping[str, Any], text: str) -> str:
     """Who wrote a ``user`` record: ``person``, ``session`` (another one), ``connector`` (a person,
     through an app that relays to the session), ``task`` (a background
-    task's notice), ``schedule``, ``program`` (a headless run), ``harness``, ``unknown``, or
+    task's notice, or the report of a subagent of this session), ``schedule``, ``program`` (a
+    headless run), ``harness`` (the summary of a compacted context too), ``unknown``, or
     ``""`` for a line that asks nothing (a local command's output). A slash command is a person's.
 
     The record says so since mid 2026 (``origin.kind``, ``turnOrigin``, ``promptSource``); before,
     only the opening of the text does (:data:`WRITER_OPENINGS`), else it is ``unknown``.
     """
-    turn = record.get("turnOrigin")
+    if record.get("isCompactSummary"):  # it repeats the origin of the turn it cut
+        return "harness"
+    turn, origin = record.get("turnOrigin"), record.get("origin") or {}
+    if origin.get("senderTaskId"):  # a "peer" too, but one this session started
+        return "task"
     kinds = [
         turn if turn == "scheduled" else None,
-        (record.get("origin") or {}).get("kind"),
+        origin.get("kind"),
         turn if isinstance(turn, str) else None,
     ]
     start = text.lstrip()
