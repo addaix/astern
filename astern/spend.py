@@ -450,15 +450,15 @@ class _Both(Mapping):
 
 def _with_nested(store: Store) -> Store:
     """``store`` as :func:`check` reads it: its sessions and turns, and those of its
-    :func:`_nested_store`. A transcript in both gives the later record and the turns of
-    both, each counted once (:func:`totals`). What the check writes goes to ``store``."""
+    :func:`_nested_store`. A transcript in both gives the later record and the fuller
+    list of turns. What the check writes goes to ``store``."""
     if type(store)._open is not Store._open:
         return store
     nested, both = _nested_store(store), copy.copy(store)
     if not nested.root.is_dir():
         return store
     both.sessions = _Both(store.sessions, nested.sessions, merge=_later)
-    both.turns = _Both(store.turns, nested.turns, merge=_joined)
+    both.turns = _Both(store.turns, nested.turns, merge=_fullest)
     return both
 
 
@@ -470,20 +470,32 @@ def _later(records: list) -> Any:
     return max(good, key=lambda r: str(r.get("ended_at") or ""))
 
 
-def _joined(lists: list) -> Any:
-    """The turns of several copies of a transcript, one after the other."""
+def _fullest(lists: list) -> Any:
+    """Of several copies of a transcript's turns, the one read last: a transcript only
+    grows, by turns or within its last one."""
+
+    def size(turns) -> tuple[int, int]:
+        usages = [t.get("usage") for t in turns if isinstance(t, Mapping)]
+        used = (_count(n) for u in usages if isinstance(u, Mapping) for n in u.values())
+        return len(turns), sum(used)
+
     good = [turns for turns in lists if isinstance(turns, (list, tuple))]
-    return [t for turns in good for t in turns] if good else lists[0]
+    return max(good, key=size) if good else lists[0]
 
 
 def _drop_unreadable(store: Store) -> int:
     """Take the entries that cannot be read out of a :func:`_nested_store`, so the next
     sync reads their transcripts again; how many."""
     bad = set()
-    for kind in (store.sessions, store.turns, store.ledger):
+    for kind, shape in (
+        (store.sessions, Mapping),
+        (store.turns, (list, tuple)),
+        (store.ledger, Mapping),
+    ):
         for sid in list(kind):
             try:
-                kind[sid]
+                if not isinstance(kind[sid], shape):
+                    bad.add(sid)
             except _UNREADABLE:
                 bad.add(sid)
     for sid in bad:
@@ -513,19 +525,27 @@ def _last_active(
     return max((w for w in stamps if w is not None), default=None)
 
 
-def _uncounted(turn: Mapping[str, Any], seen: dict[str, int]) -> Mapping[str, Any]:
-    """``turn`` with only the usage beyond ``seen``, what other copies of it gave, which is
-    brought up to it. A fork's own work can sit in its copy of the turn it left from.
+def _uncounted(turn: Mapping[str, Any], seen: dict[str, Any]) -> Mapping[str, Any]:
+    """``turn`` with only the usage that its copies in other transcripts (``seen``, brought
+    up to date) did not give yet. What all copies hold is the turn itself and counts once;
+    what one holds beyond that is a fork's own work, which can sit in its copy of the turn
+    it left from: over ``k`` copies, their sum less ``k - 1`` times the smallest.
 
     >>> seen = {}
-    >>> [_uncounted({"usage": {"input_tokens": n}}, seen)["usage"] for n in (100, 90, 130)]
-    [{'input_tokens': 100}, {'input_tokens': 0}, {'input_tokens': 30}]
+    >>> [_uncounted({"usage": {"input_tokens": n}}, seen)["usage"] for n in (100, 130, 90)]
+    [{'input_tokens': 100}, {'input_tokens': 30}, {'input_tokens': 10}]
     """
     usage = turn.get("usage")
     if not isinstance(usage, Mapping):
         return turn
-    more = {k: max(0, _count(n) - seen.get(k, 0)) for k, n in usage.items()}
-    seen.update({k: seen.get(k, 0) + n for k, n in more.items()})
+    copies, least = seen.get("copies", 0), seen.setdefault("least", {})
+    more = {}
+    for k in dict.fromkeys([*usage, *least]):
+        n = _count(usage.get(k))
+        m = least.get(k, 0)
+        more[k] = n - m if n >= m else (copies - 1) * (m - n)
+        least[k] = min(m, n) if copies else n
+    seen["copies"] = copies + 1
     return {**turn, "usage": more}
 
 
@@ -542,8 +562,8 @@ def totals(
 
     ``session``: each top-level session that it or any of its subagents was active in
     since ``since``, with its *whole* total (subagents included). A turn several
-    transcripts of it hold, as a fork repeats its parent's, counts once, by the largest
-    figures any of them gives it. ``project``: per
+    transcripts of it hold, as a fork repeats its parent's, counts once, with
+    the work each adds to it (:func:`_uncounted`). ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a
     back-dated check), not after it. A session whose stored meta is not a readable
     mapping is left out, a parent id that is not a string is read as none, and a damaged

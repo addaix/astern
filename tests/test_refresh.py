@@ -168,7 +168,7 @@ def test_a_nested_sync_that_fails_stops_neither_the_check_nor_the_status(
     assert seen == ["check", "status"]
 
 
-@pytest.mark.parametrize("damage", [b"{", b"\xff\xfe"])
+@pytest.mark.parametrize("damage", [b"{", b"\xff\xfe", b"null"])
 @pytest.mark.parametrize("kind", ["sessions", "turns", "ledger"])
 def test_a_damaged_nested_entry_is_read_again(delegating_home, tmp_path, kind, damage):
     settings = _settings(tmp_path, {"session": {"warn": {"tokens": 10**12}}})
@@ -198,9 +198,29 @@ def test_a_transcript_in_both_stores_counts_by_the_newer_copy(tmp_path):
         for name, one in stores.items():
             last = name == newer
             one.sessions["a"] = session(f"2026-09-01T1{int(last)}:00:00Z")
-            one.turns["a"] = [turn("u1", 500 if last else 100)] + [turn("u2", 7)] * last
+            one.sessions["old"] = one.sessions["a"]
+            one.turns["a"] = (
+                [turn("u1", 500), turn("u2", 7)] if last else [turn("u1", 100)]
+            )
+            one.turns["old"] = [{**t, "uuid": None} for t in one.turns["a"]]  # no ids
         out = spend.check(store=st, settings=cfg, now="2026-09-01T12:00:00Z")
-        assert [e["figures"]["tokens"] for e in out["events"]] == [507]
+        assert [e["figures"]["tokens"] for e in out["events"]] == [507 * 2]
+
+
+def test_each_fork_of_a_turn_counts_its_own_work(tmp_path):
+    st = mk_store(tmp_path)
+
+    def turns(n):
+        usage = {"input_tokens": n}
+        return [{"uuid": "u1", "timestamp": "2026-09-01T10:00:00Z", "usage": usage}]
+
+    st.sessions["s"] = {"project": "p", "ended_at": "2026-09-01T11:00:00Z"}
+    st.turns["s"] = turns(1000)
+    for i in range(3):
+        st.sessions[f"f{i}"] = {**st.sessions["s"], "kind": "subagent", "parent_id": "s"}
+        st.turns[f"f{i}"] = turns(1000 + 5000)
+    got = spend.totals(st, since=datetime(2026, 9, 1, tzinfo=timezone.utc))
+    assert got["session"]["s"]["tokens"] == 16000
 
 
 def test_a_turn_a_fork_repeats_from_its_parent_counts_once():
