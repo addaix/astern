@@ -142,16 +142,6 @@ def _missing_part(names: list[str]) -> str | None:
     return f"part {gone}" if gone < max(numbers) else None
 
 
-def _names_in(export: Path) -> list[str]:
-    """The file names an export holds: a ZIP's members, or a folder's files."""
-    if export.is_dir():
-        return [f.name for f in export.iterdir()]
-    if export.suffix.lower() == ".zip":
-        with zipfile.ZipFile(export) as z:
-            return z.namelist()
-    return []
-
-
 def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
@@ -326,7 +316,23 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    if complete and (gone := _missing_part(_names_in(Path(export).expanduser()))):
+    names: list[str] = []
+    read: list[str] = []
+    if complete:
+        path = Path(export).expanduser()
+        # a loose file is one of the conversations files beside it: they must all be it
+        if path.is_file() and path.suffix.lower() == ".json":
+            names = [f.name for f in path.parent.iterdir() if not f.is_dir()]
+        else:
+            names = claude_ai._names_in(path)
+        if path.is_dir():  # read at its top only
+            read = _parts_in_order([n for n in names if "/" not in n])
+        elif path.suffix.lower() == ".json":
+            read = [path.name]
+        else:  # a ZIP: a member written twice is opened by name, so one copy is never read
+            read = list(dict.fromkeys(_parts_in_order(names)))
+        claude_ai.refuse_unread_conversations(names, read)
+    if complete and (gone := _missing_part(read)):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
             "its conversations: the chats in there would be taken for deleted (a single "
