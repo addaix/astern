@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+
+<html :class="{ 'dark' : darkMode === true }" data-content_root="../" lang="en" x-data="{ darkMode: $persist(window.matchMedia('(prefers-color-scheme: dark)').matches), activeSection: ''}">
+<head>
+<script>
+    (function () {
+      // Set initial color scheme
+      if ((localStorage.getItem("_x_darkMode") === "true") || (window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+
+      // Watch for media preference changes
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+        localStorage.setItem("_x_darkMode", event.matches);
+        document.documentElement.classList.toggle("dark", event.matches);
+      });
+    })();
+  </script>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta charset="utf-8"/>
+<meta content="#ffffff" media="(prefers-color-scheme: light)" name="theme-color"/>
+<meta content="#030711" media="(prefers-color-scheme: dark)" name="theme-color"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<link href="astern.facts.html.md" rel="alternate" type="text/markdown"/>
+<link href="../llms.txt" rel="describedby" type="text/markdown"/>
+<link href="astern.facts.html.md" rel="alternate" type="text/markdown"/>
+<link href="llms.txt" rel="describedby"/>
+<title>astern.facts | astern</title>
+<meta content="astern.facts | astern" property="og:title"/>
+<meta content="astern.facts | astern" name="twitter:title"/>
+<link href="../_static/pygments.css?v=d75fae25" rel="stylesheet" type="text/css"/>
+<link href="../_static/theme.css?v=009055c6" rel="stylesheet" type="text/css"/>
+<link href="../_static/sphinx_autodoc_typehints.css?v=057ac668" rel="stylesheet" type="text/css"/>
+<link href="../_static/copybutton.css?v=76b2166b" rel="stylesheet" type="text/css"/>
+<link href="../_static/epythet.css?v=bab8646e" rel="stylesheet" type="text/css"/>
+<link href="../search.html" rel="search" title="Search"/>
+<link href="../genindex.html" rel="index" title="Index"/>
+<link href="astern.gemini.html" rel="next" title="astern.gemini"/>
+<link href="astern.estimate.html" rel="prev" title="astern.estimate"/>
+</head>
+<body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
+<div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
+      Skip to content
+    </a><header class="sticky top-0 z-40 w-full border-b shadow-xs border-border bg-background/90 backdrop-blur"><div class="container flex items-center h-14">
+<div class="hidden mr-4 md:flex">
+<a class="flex items-center mr-6" href="../index.html"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">astern</span>
+</a><nav class="flex items-center gap-6 text-sm font-medium">
+<a class="transition-colors hover:text-foreground/80 text-foreground/60" href="https://github.com/addaix/astern" rel="noopener nofollow">GitHub</a>
+</nav></div><button @click="showSidebar = true" class="inline-flex items-center justify-center h-10 px-0 py-2 mr-2 text-base font-medium transition-colors rounded-md hover:text-accent-foreground hover:bg-transparent md:hidden" type="button">
+<svg aria-hidden="true" fill="currentColor" height="24" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M152.587 825.087q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440Zm0-203.587q-19.152 0-32.326-13.174T107.087 576q0-19.152 13.174-32.326t32.326-13.174h320q19.152 0 32.326 13.174T518.087 576q0 19.152-13.174 32.326T472.587 621.5h-320Zm0-203.587q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440ZM708.913 576l112.174 112.174q12.674 12.674 12.674 31.826t-12.674 31.826Q808.413 764.5 789.261 764.5t-31.826-12.674l-144-144Q600 594.391 600 576t13.435-31.826l144-144q12.674-12.674 31.826-12.674t31.826 12.674q12.674 12.674 12.674 31.826t-12.674 31.826L708.913 576Z"></path>
+</svg>
+<span class="sr-only">Toggle navigation menu</span>
+</button>
+<div class="flex items-center justify-between flex-1 gap-2 sm:gap-4 md:justify-end">
+<div class="flex-1 w-full md:w-auto md:flex-none"><form @keydown.k.window.meta="$refs.search.focus()" action="../search.html" class="relative flex items-center group" id="searchbox" method="get">
+<input aria-label="Search the docs" class="inline-flex items-center font-medium transition-colors bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background border border-input hover:bg-accent focus:bg-accent hover:text-accent-foreground focus:text-accent-foreground hover:placeholder-accent-foreground py-2 px-4 relative h-9 w-full justify-start rounded-[0.5rem] text-sm text-muted-foreground sm:pr-12 md:w-40 lg:w-64" id="search-input" name="q" placeholder="Search ..." type="search" x-ref="search"/>
+<kbd class="pointer-events-none absolute right-1.5 top-2 hidden h-5 select-none text-muted-foreground items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex group-hover:bg-accent group-hover:text-accent-foreground">
+<span class="text-xs">⌘</span>
+    K
+  </kbd>
+</form>
+</div>
+<nav class="flex items-center gap-1">
+<button @click="darkMode = !darkMode" class="relative inline-flex items-center justify-center px-0 text-sm font-medium transition-colors rounded-md hover:bg-accent hover:text-accent-foreground h-9 w-9" title="Toggle color scheme" type="button">
+<svg class="absolute transition-all scale-100 rotate-0 dark:-rotate-90 dark:scale-0" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 685q45.456 0 77.228-31.772Q589 621.456 589 576q0-45.456-31.772-77.228Q525.456 467 480 467q-45.456 0-77.228 31.772Q371 530.544 371 576q0 45.456 31.772 77.228Q434.544 685 480 685Zm0 91q-83 0-141.5-58.5T280 576q0-83 58.5-141.5T480 376q83 0 141.5 58.5T680 576q0 83-58.5 141.5T480 776ZM80 621.5q-19.152 0-32.326-13.174T34.5 576q0-19.152 13.174-32.326T80 530.5h80q19.152 0 32.326 13.174T205.5 576q0 19.152-13.174 32.326T160 621.5H80Zm720 0q-19.152 0-32.326-13.174T754.5 576q0-19.152 13.174-32.326T800 530.5h80q19.152 0 32.326 13.174T925.5 576q0 19.152-13.174 32.326T880 621.5h-80Zm-320-320q-19.152 0-32.326-13.174T434.5 256v-80q0-19.152 13.174-32.326T480 130.5q19.152 0 32.326 13.174T525.5 176v80q0 19.152-13.174 32.326T480 301.5Zm0 720q-19.152 0-32.326-13.17Q434.5 995.152 434.5 976v-80q0-19.152 13.174-32.326T480 850.5q19.152 0 32.326 13.174T525.5 896v80q0 19.152-13.174 32.33-13.174 13.17-32.326 13.17ZM222.174 382.065l-43-42Q165.5 327.391 166 308.239t13.174-33.065q13.435-13.674 32.587-13.674t32.065 13.674l42.239 43q12.674 13.435 12.555 31.706-.12 18.272-12.555 31.946-12.674 13.674-31.445 13.413-18.772-.261-32.446-13.174Zm494 494.761-42.239-43q-12.674-13.435-12.674-32.087t12.674-31.565Q686.609 756.5 705.38 757q18.772.5 32.446 13.174l43 41.761Q794.5 824.609 794 843.761t-13.174 33.065Q767.391 890.5 748.239 890.5t-32.065-13.674Zm-42-494.761Q660.5 369.391 661 350.62q.5-18.772 13.174-32.446l41.761-43Q728.609 261.5 747.761 262t33.065 13.174q13.674 13.435 13.674 32.587t-13.674 32.065l-43 42.239q-13.435 12.674-31.706 12.555-18.272-.12-31.946-12.555Zm-495 494.761Q165.5 863.391 165.5 844.239t13.674-32.065l43-42.239q13.435-12.674 32.087-12.674t31.565 12.674Q299.5 782.609 299 801.38q-.5 18.772-13.174 32.446l-41.761 43Q231.391 890.5 212.239 890t-33.065-13.174ZM480 576Z"></path>
+</svg>
+<svg class="absolute transition-all scale-0 rotate-90 dark:rotate-0 dark:scale-100" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 936q-151 0-255.5-104.5T120 576q0-138 90-239.5T440 218q25-3 39 18t-1 44q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q21-14 43-1.5t19 39.5q-14 138-117.5 229T480 936Zm0-80q88 0 158-48.5T740 681q-20 5-40 8t-40 3q-123 0-209.5-86.5T364 396q0-20 3-40t8-40q-78 32-126.5 102T200 576q0 116 82 198t198 82Zm-10-270Z"></path>
+</svg>
+</button>
+</nav>
+</div>
+</div>
+</header>
+<div class="flex-1"><div class="container md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10"><aside :aria-hidden="!showSidebar" :class="{ 'translate-x-0': showSidebar }" class="fixed inset-y-0 left-0 md:top-14 z-50 md:z-30 bg-background md:bg-transparent transition-all duration-100 -translate-x-full md:translate-x-0 ml-0 p-6 md:p-0 md:-ml-2 md:h-[calc(100vh-3.5rem)] w-5/6 md:w-full overflow-y-auto border-r border-border md:sticky" id="left-sidebar">
+<a class="justify-start text-sm md:!hidden bg-background" href="../index.html"><span class="font-bold text-clip whitespace-nowrap">astern</span>
+</a>
+<div class="relative overflow-hidden md:overflow-auto my-4 md:my-0">
+<div class="overflow-y-auto h-full w-full relative pr-6"><nav class="flex md:hidden flex-col font-medium mt-4">
+<a href="https://github.com/addaix/astern" rel="nofollow noopener">GitHub</a>
+</nav><nav class="table w-full min-w-full my-6 lg:my-8">
+<ul class="current">
+<li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="astern.html">astern<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="astern.chatgpt.html">astern.chatgpt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.claude_ai.html">astern.claude_ai</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.conversations.html">astern.conversations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.corrections.html">astern.corrections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.editor_history.html">astern.editor_history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.effect.html">astern.effect</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.entire.html">astern.entire</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.estimate.html">astern.estimate</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">astern.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.gemini.html">astern.gemini</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.grep.html">astern.grep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.importers.html">astern.importers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.improve.html">astern.improve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.instructions.html">astern.instructions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.items.html">astern.items</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.judge.html">astern.judge</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.ledger.html">astern.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.lenses.html">astern.lenses</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.packages.html">astern.packages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.propose.html">astern.propose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.provenance.html">astern.provenance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.recall.html">astern.recall</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.recurring.html">astern.recurring</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.refresh.html">astern.refresh</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.report.html">astern.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.skills.html">astern.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.sources.html">astern.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.spend.html">astern.spend</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.store.html">astern.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.text_history.html">astern.text_history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.timeledger.html">astern.timeledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.tools.html">astern.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.topics.html">astern.topics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.turns.html">astern.turns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="astern.views.html">astern.views</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+</nav>
+</div>
+</div>
+<button @click="showSidebar = false" class="absolute md:hidden right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100" type="button">
+<svg class="h-4 w-4" fill="currentColor" height="24" stroke="none" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 632 284 828q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536 576l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480 632Z"></path>
+</svg>
+</button>
+</aside>
+<main class="relative py-6 lg:gap-10 lg:py-8 xl:grid xl:grid-cols-[1fr_300px]">
+<div class="w-full min-w-0 mx-auto">
+<nav aria-label="breadcrumbs" class="flex items-center mb-4 space-x-1 text-sm text-muted-foreground">
+<a class="overflow-hidden text-ellipsis whitespace-nowrap hover:text-foreground" href="../index.html">
+<span class="hidden md:inline">astern</span>
+<svg aria-label="Home" class="md:hidden" fill="currentColor" height="18" stroke="none" viewbox="0 96 960 960" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M240 856h120V616h240v240h120V496L480 316 240 496v360Zm-80 80V456l320-240 320 240v480H520V696h-80v240H160Zm320-350Z"></path>
+</svg>
+</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="../api.html">API reference</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="astern.html">astern</a>
+<div class="mr-1">/</div><span aria-current="page" class="font-medium text-foreground overflow-hidden text-ellipsis whitespace-nowrap">astern.facts</span>
+</nav>
+<div id="content" role="main">
+<section id="module-astern.facts">
+<span id="astern-facts"></span><h1>astern.facts<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-astern.facts">¶</a></h1>
+<p>A metadata-only index over every transcript: what was called, by which model, who wrote.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sync</span></code> keeps what a session <em>said</em> (turns, with their text). Measuring the agent setup over
+months needs the opposite: every transcript, subagents included, and no text at all. This
+module reads each transcript once and keeps, per transcript, a few small tables that
+<em>reducers</em> extract from its records:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">messages</span></code>: one row per API message, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">model,</span> <span class="pre">effort,</span> <span class="pre">input,</span> <span class="pre">cache</span> <span class="pre">write,</span>
+<span class="pre">cache</span> <span class="pre">read,</span> <span class="pre">output]</span></code> (one message spans several lines; it is counted once);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">calls</span></code>: one row per tool call, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">tool,</span> <span class="pre">target,</span> <span class="pre">lines,</span> <span class="pre">cwd]</span></code>. The target is the
+file path, the skill, the subagent type, or the <em>programs</em> of a Bash command
+(<a class="reference internal" href="#astern.facts.command_programs" title="astern.facts.command_programs"><code class="xref py py-func docutils literal notranslate"><span class="pre">command_programs()</span></code></a>), never the command; <code class="docutils literal notranslate"><span class="pre">lines</span></code> is how many lines an edit adds;
+<code class="docutils literal notranslate"><span class="pre">cwd</span></code> is given when it changes, else <code class="docutils literal notranslate"><span class="pre">None</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">prompts</span></code>: one row per message that starts work, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">writer,</span> <span class="pre">characters]</span></code>, with
+who wrote it (<a class="reference internal" href="#astern.facts.writer" title="astern.facts.writer"><code class="xref py py-func docutils literal notranslate"><span class="pre">writer()</span></code></a>), never what;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">landed</span></code>: one row per commit made (<code class="docutils literal notranslate"><span class="pre">["commit",</span> <span class="pre">time,</span> <span class="pre">call</span> <span class="pre">id,</span> <span class="pre">short</span> <span class="pre">hash,</span> <span class="pre">cwd]</span></code>) and per
+pull request linked or merged (<code class="docutils literal notranslate"><span class="pre">["pr"/"merge",</span> <span class="pre">time,</span> <span class="pre">call</span> <span class="pre">id,</span> <span class="pre">"owner/repo#n",</span> <span class="pre">cwd]</span></code>), read
+from the results of the calls, so a commit joins its session with no trailer (a commit made
+with <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">commit</span> <span class="pre">-q</span></code> prints no hash and is missed);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">listings</span></code>: one row per list of skills the session was shown, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">skills,</span>
+<span class="pre">characters,</span> <span class="pre">first</span> <span class="pre">list?,</span> <span class="pre">names]</span></code>: which skills were installed, and what listing them costs;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">about</span></code>: the session’s cwd, branch, version, entry point and bridge id, its tool results
+and how many were errors.</p></li>
+</ul>
+<p>The index is one SQLite file (<code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/facts.sqlite</span></code>), keyed by transcript, and
+incremental: a transcript whose size and time did not change is not read again. <code class="docutils literal notranslate"><span class="pre">reducers=</span></code>
+is the seam: another tool adds its own table to the same pass instead of reading the
+transcripts a second time.</p>
+<p>A resumed or forked session repeats the records of the one it came from, so rows carry a short
+hash of the record’s id and <a class="reference internal" href="#astern.facts.rows" title="astern.facts.rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">rows()</span></code></a> drops repeats across transcripts.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_programs</span><span class="p">(</span><span class="s2">"cd /x &amp;&amp; git commit -m 'a note' | cat"</span><span class="p">,</span> <span class="n">programs</span><span class="o">=</span><span class="p">{</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"git"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">})</span>
+</span><span id="line-2"><span class="go">'cd &amp;&amp; git commit | cat'</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span><span class="p">({</span><span class="s2">"origin"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"human"</span><span class="p">},</span> <span class="s2">"promptSource"</span><span class="p">:</span> <span class="s2">"typed"</span><span class="p">},</span> <span class="s2">"do it"</span><span class="p">)</span>
+</span><span id="line-4"><span class="go">'person'</span>
+</span></code></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.FACTS_VERSION" title="astern.facts.FACTS_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FACTS_VERSION</span></code></a></p></td>
+<td><p>every transcript is then read again.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.SUBCOMMANDS" title="astern.facts.SUBCOMMANDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SUBCOMMANDS</span></code></a></p></td>
+<td><p>Programs whose first word (two for <code class="docutils literal notranslate"><span class="pre">gh</span></code>) is a subcommand worth keeping, not an argument.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.WRITER_OPENINGS" title="astern.facts.WRITER_OPENINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WRITER_OPENINGS</span></code></a></p></td>
+<td><p>Text openings that say who wrote a message whose record does not (older Claude Code).</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Functions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.about" title="astern.facts.about"><code class="xref py py-obj docutils literal notranslate"><span class="pre">about</span></code></a>(records)</p></td>
+<td><p>The transcript's own facts: first and last time, cwd, branch, version, entry point, bridge id, tool results.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.calls" title="astern.facts.calls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calls</span></code></a>(records)</p></td>
+<td><p>One row per tool call: the tool, its target (no text), the lines an edit adds, the cwd when it changed.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.command_programs" title="astern.facts.command_programs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_programs</span></code></a>(command, *[, programs])</p></td>
+<td><p>A Bash command reduced to its programs, each with its subcommand, and the separators between them; a segment that starts with no known program (prose in a heredoc, code) is <code class="docutils literal notranslate"><span class="pre">_</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.facts_path" title="astern.facts.facts_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts_path</span></code></a>([db])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">db</span></code>, else <code class="docutils literal notranslate"><span class="pre">facts.sqlite</span></code> in astern's data folder.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.landed" title="astern.facts.landed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">landed</span></code></a>(records)</p></td>
+<td><p>The commits made, and the pull requests linked and merged, each once.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.light_records" title="astern.facts.light_records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">light_records</span></code></a>(path)</p></td>
+<td><p>The records of a transcript the reducers read.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.listings" title="astern.facts.listings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">listings</span></code></a>(records)</p></td>
+<td><p>Each list of skills the session was shown: how many, how long, their names.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.messages" title="astern.facts.messages"><code class="xref py py-obj docutils literal notranslate"><span class="pre">messages</span></code></a>(records)</p></td>
+<td><p>One row per API message: its model, effort and tokens (the last line's figures).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.path_programs" title="astern.facts.path_programs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">path_programs</span></code></a>()</p></td>
+<td><p>The names of the executables on <code class="docutils literal notranslate"><span class="pre">$PATH</span></code>, and the shell's own that matter here.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.prompts" title="astern.facts.prompts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompts</span></code></a>(records)</p></td>
+<td><p>One row per message that starts or feeds work: when, who wrote it, how long it is.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.rows" title="astern.facts.rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows</span></code></a>(table, *[, db, id_column])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(transcript,</span> <span class="pre">row)</span></code> for every row of one table, a repeated record given once: the earliest transcript that holds it keeps it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.scan" title="astern.facts.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>([home, db, reducers, since_days, ...])</p></td>
+<td><p>Bring the index up to date: read each new or changed transcript once.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.short_id" title="astern.facts.short_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">short_id</span></code></a>(text)</p></td>
+<td><p>A short hash of a record's id: enough to drop repeats, nothing to read back.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.facts.transcripts" title="astern.facts.transcripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">transcripts</span></code></a>(*[, db, tables, kinds])</p></td>
+<td><p>Each indexed transcript, oldest first: its facts (<code class="docutils literal notranslate"><span class="pre">session</span></code>, <code class="docutils literal notranslate"><span class="pre">parent</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code>, <code class="docutils literal notranslate"><span class="pre">home</span></code>, <code class="docutils literal notranslate"><span class="pre">project</span></code>, <code class="docutils literal notranslate"><span class="pre">mtime</span></code>) and the named tables (default: all, those of added reducers too).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.facts.writer" title="astern.facts.writer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writer</span></code></a>(record, text)</p></td>
+<td><p>Who wrote a <code class="docutils literal notranslate"><span class="pre">user</span></code> record: <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">session</span></code> (another one), <code class="docutils literal notranslate"><span class="pre">task</span></code> (a background task's notice), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code>, <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or <code class="docutils literal notranslate"><span class="pre">""</span></code> for a line that asks nothing (a local command's output).</p></td>
+</tr>
+</tbody>
+</table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.facts.FACTS_VERSION">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.FACTS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.FACTS_VERSION'">¶</a></dt>
+<dd><p>every transcript is then read again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Raise it when a reducer’s rows change shape</p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.facts.SUBCOMMANDS">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">SUBCOMMANDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'annals':</span> <span class="pre">1,</span> <span class="pre">'astern':</span> <span class="pre">1,</span> <span class="pre">'aws':</span> <span class="pre">1,</span> <span class="pre">'brew':</span> <span class="pre">1,</span> <span class="pre">'bun':</span> <span class="pre">1,</span> <span class="pre">'cargo':</span> <span class="pre">1,</span> <span class="pre">'correspond':</span> <span class="pre">1,</span> <span class="pre">'crowsnest':</span> <span class="pre">1,</span> <span class="pre">'docker':</span> <span class="pre">1,</span> <span class="pre">'equerry':</span> <span class="pre">1,</span> <span class="pre">'gh':</span> <span class="pre">2,</span> <span class="pre">'git':</span> <span class="pre">1,</span> <span class="pre">'ir':</span> <span class="pre">1,</span> <span class="pre">'npm':</span> <span class="pre">1,</span> <span class="pre">'ol':</span> <span class="pre">1,</span> <span class="pre">'opsward':</span> <span class="pre">1,</span> <span class="pre">'pip':</span> <span class="pre">1,</span> <span class="pre">'pnpm':</span> <span class="pre">1,</span> <span class="pre">'priv':</span> <span class="pre">1,</span> <span class="pre">'projreg':</span> <span class="pre">1,</span> <span class="pre">'skill':</span> <span class="pre">1,</span> <span class="pre">'systemctl':</span> <span class="pre">1,</span> <span class="pre">'uv':</span> <span class="pre">1,</span> <span class="pre">'wads':</span> <span class="pre">1,</span> <span class="pre">'whenthen':</span> <span class="pre">1,</span> <span class="pre">'yarn':</span> <span class="pre">1}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.SUBCOMMANDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.SUBCOMMANDS'">¶</a></dt>
+<dd><p>Programs whose first word (two for <code class="docutils literal notranslate"><span class="pre">gh</span></code>) is a subcommand worth keeping, not an argument.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.facts.WRITER_OPENINGS">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">WRITER_OPENINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('&lt;task-notification',</span> <span class="pre">'task'),</span> <span class="pre">('&lt;cross-session-message',</span> <span class="pre">'session'),</span> <span class="pre">('Another</span> <span class="pre">Claude</span> <span class="pre">session</span> <span class="pre">sent',</span> <span class="pre">'session'),</span> <span class="pre">('From</span> <span class="pre">"',</span> <span class="pre">'session'),</span> <span class="pre">('&lt;local-command',</span> <span class="pre">''),</span> <span class="pre">('&lt;command-',</span> <span class="pre">'person'),</span> <span class="pre">('&lt;bash-',</span> <span class="pre">'person'),</span> <span class="pre">('&lt;system-reminder',</span> <span class="pre">'harness'))</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.WRITER_OPENINGS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.WRITER_OPENINGS'">¶</a></dt>
+<dd><p>Text openings that say who wrote a message whose record does not (older Claude Code).</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.about">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">about</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#about"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.about" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.about'">¶</a></dt>
+<dd><p>The transcript’s own facts: first and last time, cwd, branch, version, entry point, bridge id, tool results.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.calls">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">calls</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#calls"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.calls" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.calls'">¶</a></dt>
+<dd><p>One row per tool call: the tool, its target (no text), the lines an edit adds, the cwd
+when it changed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.command_programs">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">command_programs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">programs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#command_programs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.command_programs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.command_programs'">¶</a></dt>
+<dd><p>A Bash command reduced to its programs, each with its subcommand, and the separators
+between them; a segment that starts with no known program (prose in a heredoc, code) is <code class="docutils literal notranslate"><span class="pre">_</span></code>.
+Arguments are dropped, but for the path of a <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> a segment names.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rg"</span><span class="p">,</span> <span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"cat"</span><span class="p">}</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_programs</span><span class="p">(</span><span class="s2">"gh search issues 'private words'; rg secret"</span><span class="p">,</span> <span class="n">programs</span><span class="o">=</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-3"><span class="go">'gh search issues ; rg'</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_programs</span><span class="p">(</span><span class="s2">"cat ~/.claude/skills/a/SKILL.md | head"</span><span class="p">,</span> <span class="n">programs</span><span class="o">=</span><span class="n">p</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"head"</span><span class="p">})</span>
+</span><span id="line-5"><span class="go">'cat ~/.claude/skills/a/SKILL.md | head'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.facts_path">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">facts_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">db</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#facts_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.facts_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.facts_path'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">db</span></code>, else <code class="docutils literal notranslate"><span class="pre">facts.sqlite</span></code> in astern’s data folder.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.landed">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">landed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#landed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.landed" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.landed'">¶</a></dt>
+<dd><p>The commits made, and the pull requests linked and merged, each once.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.light_records">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">light_records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#light_records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.light_records" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.light_records'">¶</a></dt>
+<dd><p>The records of a transcript the reducers read. A line is decoded only when it is an
+assistant line, a prompt, a <code class="docutils literal notranslate"><span class="pre">bridge-session</span></code>, a <code class="docutils literal notranslate"><span class="pre">pr-link</span></code> or a skill listing; a tool result (most of the
+bytes) becomes <code class="docutils literal notranslate"><span class="pre">{"type":</span> <span class="pre">"tool_result",</span> <span class="pre">"error":</span> <span class="pre">bool}</span></code>, decoded only when it reports a
+commit or a merge (then with <code class="docutils literal notranslate"><span class="pre">landed</span></code>, <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>, <code class="docutils literal notranslate"><span class="pre">cwd</span></code> and <code class="docutils literal notranslate"><span class="pre">call</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.listings">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">listings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#listings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.listings" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.listings'">¶</a></dt>
+<dd><p>Each list of skills the session was shown: how many, how long, their names.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.messages">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">messages</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#messages"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.messages" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.messages'">¶</a></dt>
+<dd><p>One row per API message: its model, effort and tokens (the last line’s figures).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.path_programs">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">path_programs</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#path_programs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.path_programs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.path_programs'">¶</a></dt>
+<dd><p>The names of the executables on <code class="docutils literal notranslate"><span class="pre">$PATH</span></code>, and the shell’s own that matter here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.prompts">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">prompts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#prompts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.prompts" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.prompts'">¶</a></dt>
+<dd><p>One row per message that starts or feeds work: when, who wrote it, how long it is.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.rows">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">db</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_column</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.rows" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.rows'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(transcript,</span> <span class="pre">row)</span></code> for every row of one table, a repeated record given once: the
+earliest transcript that holds it keeps it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.scan">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">scan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'all'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">db</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reducers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('session',</span> <span class="pre">'subagent',</span> <span class="pre">'workflow')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#scan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.scan" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.scan'">¶</a></dt>
+<dd><p>Bring the index up to date: read each new or changed transcript once.</p>
+<p><code class="docutils literal notranslate"><span class="pre">reducers</span></code> adds or replaces tables (name to a function of the records); a transcript that
+lacks one of them is read again. <code class="docutils literal notranslate"><span class="pre">budget</span></code> stops after that many seconds (the rest is read
+by the next call, newest first). Returns counts: read, unchanged, left, bytes, seconds.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.short_id">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">short_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#short_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.short_id" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.short_id'">¶</a></dt>
+<dd><p>A short hash of a record’s id: enough to drop repeats, nothing to read back.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.transcripts">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">transcripts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">db</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('session',</span> <span class="pre">'subagent',</span> <span class="pre">'workflow')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#transcripts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.transcripts" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.transcripts'">¶</a></dt>
+<dd><p>Each indexed transcript, oldest first: its facts (<code class="docutils literal notranslate"><span class="pre">session</span></code>, <code class="docutils literal notranslate"><span class="pre">parent</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code>,
+<code class="docutils literal notranslate"><span class="pre">home</span></code>, <code class="docutils literal notranslate"><span class="pre">project</span></code>, <code class="docutils literal notranslate"><span class="pre">mtime</span></code>) and the named tables (default: all, those of added reducers too). <code class="docutils literal notranslate"><span class="pre">kinds</span></code> keeps only those transcripts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.facts.writer">
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">writer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/facts.html#writer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.writer" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.writer'">¶</a></dt>
+<dd><p>Who wrote a <code class="docutils literal notranslate"><span class="pre">user</span></code> record: <code class="docutils literal notranslate"><span class="pre">person</span></code>, <code class="docutils literal notranslate"><span class="pre">session</span></code> (another one), <code class="docutils literal notranslate"><span class="pre">task</span></code> (a background
+task’s notice), <code class="docutils literal notranslate"><span class="pre">schedule</span></code>, <code class="docutils literal notranslate"><span class="pre">program</span></code> (a headless run), <code class="docutils literal notranslate"><span class="pre">harness</span></code>, <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">""</span></code> for a line that asks nothing (a local command’s output). A slash command is a person’s.</p>
+<p>The record says so since mid 2026 (<code class="docutils literal notranslate"><span class="pre">origin.kind</span></code>, <code class="docutils literal notranslate"><span class="pre">turnOrigin</span></code>, <code class="docutils literal notranslate"><span class="pre">promptSource</span></code>); before,
+only the opening of the text does (<a class="reference internal" href="#astern.facts.WRITER_OPENINGS" title="astern.facts.WRITER_OPENINGS"><code class="xref py py-data docutils literal notranslate"><span class="pre">WRITER_OPENINGS</span></code></a>), else it is <code class="docutils literal notranslate"><span class="pre">unknown</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+</section>
+</div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
+<div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
+<ul>
+<li><a :data-current="activeSection === '#astern.facts.FACTS_VERSION'" class="reference internal" href="#astern.facts.FACTS_VERSION"><code class="docutils literal notranslate"><span class="pre">FACTS_VERSION</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.SUBCOMMANDS'" class="reference internal" href="#astern.facts.SUBCOMMANDS"><code class="docutils literal notranslate"><span class="pre">SUBCOMMANDS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.WRITER_OPENINGS'" class="reference internal" href="#astern.facts.WRITER_OPENINGS"><code class="docutils literal notranslate"><span class="pre">WRITER_OPENINGS</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.about'" class="reference internal" href="#astern.facts.about"><code class="docutils literal notranslate"><span class="pre">about()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.calls'" class="reference internal" href="#astern.facts.calls"><code class="docutils literal notranslate"><span class="pre">calls()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.command_programs'" class="reference internal" href="#astern.facts.command_programs"><code class="docutils literal notranslate"><span class="pre">command_programs()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.facts_path'" class="reference internal" href="#astern.facts.facts_path"><code class="docutils literal notranslate"><span class="pre">facts_path()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.landed'" class="reference internal" href="#astern.facts.landed"><code class="docutils literal notranslate"><span class="pre">landed()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.light_records'" class="reference internal" href="#astern.facts.light_records"><code class="docutils literal notranslate"><span class="pre">light_records()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.listings'" class="reference internal" href="#astern.facts.listings"><code class="docutils literal notranslate"><span class="pre">listings()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.messages'" class="reference internal" href="#astern.facts.messages"><code class="docutils literal notranslate"><span class="pre">messages()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.path_programs'" class="reference internal" href="#astern.facts.path_programs"><code class="docutils literal notranslate"><span class="pre">path_programs()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.prompts'" class="reference internal" href="#astern.facts.prompts"><code class="docutils literal notranslate"><span class="pre">prompts()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.rows'" class="reference internal" href="#astern.facts.rows"><code class="docutils literal notranslate"><span class="pre">rows()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.scan'" class="reference internal" href="#astern.facts.scan"><code class="docutils literal notranslate"><span class="pre">scan()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.short_id'" class="reference internal" href="#astern.facts.short_id"><code class="docutils literal notranslate"><span class="pre">short_id()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.transcripts'" class="reference internal" href="#astern.facts.transcripts"><code class="docutils literal notranslate"><span class="pre">transcripts()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.facts.writer'" class="reference internal" href="#astern.facts.writer"><code class="docutils literal notranslate"><span class="pre">writer()</span></code></a></li>
+</ul>
+</div>
+</aside>
+</main>
+</div>
+</div><footer class="py-6 border-t border-border md:py-0">
+<div class="container flex flex-col items-center justify-between gap-4 md:h-24 md:flex-row">
+<div class="flex flex-col items-center gap-4 px-8 md:flex-row md:gap-2 md:px-0">
+<p class="text-sm leading-loose text-center text-muted-foreground md:text-left"></p>
+</div>
+</div>
+</footer>
+</div>
+<script src="../_static/documentation_options.js?v=97e62c01"></script>
+<script src="../_static/doctools.js?v=fd6eb6e6"></script>
+<script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+<script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+<script src="../_static/copybutton.js?v=fd10adb8"></script>
+<script defer="defer" src="../_static/theme.js?v=49cc6205"></script>
+</body>
+</html>

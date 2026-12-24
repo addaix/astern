@@ -25,6 +25,7 @@ turn that wrote it, and [`astern.judge`](astern.judge.html.md#module-astern.judg
 | [`effect`](astern.effect.html.md#module-astern.effect)                 | `effect`: after a fix, re-run the candidate's detector and say whether the pattern fell.    |
 | [`entire`](astern.entire.html.md#module-astern.entire)                 | Enable and inspect the [Entire CLI](https://github.com/entireio/cli) safely, per repo.      |
 | [`estimate`](astern.estimate.html.md#module-astern.estimate)             | What will judging this batch cost? — features, a fitted model, a prediction.                |
+| [`facts`](astern.facts.html.md#module-astern.facts)                   | A metadata-only index over every transcript: what was called, by which model, who wrote.    |
 | [`gemini`](astern.gemini.html.md#module-astern.gemini)                 | Gemini chats as a searchable home, from Google Takeout.                                     |
 | [`grep`](astern.grep.html.md#module-astern.grep)                     | Regex search over raw transcripts, across every home, with no index to maintain.            |
 | [`importers`](astern.importers.html.md#module-astern.importers)           | The chat importers: one registry, so a new assistant's export is one entry.                 |

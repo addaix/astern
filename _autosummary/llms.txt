@@ -13,6 +13,7 @@
 - [astern.effect](astern.effect.html.md): effect: after a fix, re-run the candidate’s detector and say whether the pattern fell.
 - [astern.entire](astern.entire.html.md): Enable and inspect the Entire CLI safely, per repo.
 - [astern.estimate](astern.estimate.html.md): What will judging this batch cost? — features, a fitted model, a prediction.
+- [astern.facts](astern.facts.html.md): A metadata-only index over every transcript: what was called, by which model, who wrote.
 - [astern.gemini](astern.gemini.html.md): Gemini chats as a searchable home, from Google Takeout.
 - [astern.grep](astern.grep.html.md): Regex search over raw transcripts, across every home, with no index to maintain.
 - [astern.importers](astern.importers.html.md): The chat importers: one registry, so a new assistant’s export is one entry.

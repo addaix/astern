@@ -91,6 +91,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.effect.html">astern.effect</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.entire.html">astern.entire</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.estimate.html">astern.estimate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.facts.html">astern.facts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.gemini.html">astern.gemini</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.grep.html">astern.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/astern.importers.html">astern.importers</a></li>
@@ -296,6 +297,18 @@
 <h2>Grep — exact things, no index<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#grep-exact-things-no-index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#grep-exact-things-no-index'">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">grep</span> <span class="pre">PATTERN</span></code> is a Python regex over the conversational text of the raw transcripts (human prompts, assistant prose, session titles; <code class="docutils literal notranslate"><span class="pre">--roles</span> <span class="pre">all</span></code> adds tool inputs), never over the raw JSON, so the <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> attachment every session carries and the JSON keys produce no hits. <code class="docutils literal notranslate"><span class="pre">rg</span></code> narrows the lines first, so a 20 GB set of homes takes seconds. It is the right first move for anything with a rare token (a name, an identifier, an error string, a path, an issue number) and the only route that sees a session that ended a minute ago. Filters: <code class="docutils literal notranslate"><span class="pre">--project</span></code> (a substring of the cwd), <code class="docutils literal notranslate"><span class="pre">--since-days</span></code>, <code class="docutils literal notranslate"><span class="pre">--kinds</span> <span class="pre">session,subagent</span></code>, <code class="docutils literal notranslate"><span class="pre">--sort</span> <span class="pre">recent|hits</span></code>, <code class="docutils literal notranslate"><span class="pre">--case-sensitive</span></code>.</p>
 </section>
+<section id="measuring-over-months-the-metadata-index">
+<h2>Measuring over months: the metadata index<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#measuring-over-months-the-metadata-index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#measuring-over-months-the-metadata-index'">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sync</span></code> keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what was committed), <code class="docutils literal notranslate"><span class="pre">astern.facts</span></code> reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">facts</span>
+</span><span id="line-2">
+</span><span id="line-3"><span class="n">facts</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">workers</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>                       <span class="c1"># the first run reads everything; later ones only what changed</span>
+</span><span id="line-4"><span class="k">for</span> <span class="n">transcript</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">rows</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">):</span>
+</span><span id="line-5">    <span class="n">time</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens</span> <span class="o">=</span> <span class="n">row</span>    <span class="c1"># a record repeated by a resumed session is given once</span>
+</span></code></pre></div>
+</div>
+<p>The index is one SQLite file, <code class="docutils literal notranslate"><span class="pre">facts.sqlite</span></code> in the data folder. <code class="docutils literal notranslate"><span class="pre">facts.scan(reducers={"mine":</span> <span class="pre">f})</span></code> adds a table of your own to the same pass, where <code class="docutils literal notranslate"><span class="pre">f</span></code> takes a transcript’s records and returns anything JSON can hold. <code class="docutils literal notranslate"><span class="pre">budget=60</span></code> stops after a minute and leaves the rest, oldest last, to the next call. The columns of each table are in the module’s docstring.</p>
+</section>
 <section id="recall-what-past-sessions-already-know">
 <h2>Recall — what past sessions already know<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#recall-what-past-sessions-already-know" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#recall-what-past-sessions-already-know'">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">recall</span> <span class="pre">"&lt;query&gt;"</span></code> answers <em>what did we already think, try and decide about X</em> without re-reading a transcript. astern is only the <strong>record source</strong> here: <code class="docutils literal notranslate"><span class="pre">ir</span></code> owns the indexing and the search, and the multi-hop search loop belongs to <code class="docutils literal notranslate"><span class="pre">raglab</span></code>. Install the extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">"astern[recall]"</span></code>), run <code class="docutils literal notranslate"><span class="pre">astern</span> <span class="pre">index</span></code> after a <code class="docutils literal notranslate"><span class="pre">sync</span></code>, and ask.</p>
@@ -475,7 +488,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:12 UTC from <a href="https://github.com/addaix/astern/commit/1fbfd47353ffc63723e49872e02cea70b0fe7beb">1fbfd47</a> (main) · astern 0.0.86 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:22 UTC from <a href="https://github.com/addaix/astern/commit/4c5d86a5fa94fc044a1d386e9d9af407bc490125">4c5d86a</a> (main) · astern 0.0.87 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -483,6 +496,7 @@
 <li><a :data-current="activeSection === '#what-it-extracts'" class="reference internal" href="#what-it-extracts">What it extracts</a></li>
 <li><a :data-current="activeSection === '#every-home-both-accounts-and-the-other-machines'" class="reference internal" href="#every-home-both-accounts-and-the-other-machines">Every home: both accounts and the other machines</a></li>
 <li><a :data-current="activeSection === '#grep-exact-things-no-index'" class="reference internal" href="#grep-exact-things-no-index">Grep — exact things, no index</a></li>
+<li><a :data-current="activeSection === '#measuring-over-months-the-metadata-index'" class="reference internal" href="#measuring-over-months-the-metadata-index">Measuring over months: the metadata index</a></li>
 <li><a :data-current="activeSection === '#recall-what-past-sessions-already-know'" class="reference internal" href="#recall-what-past-sessions-already-know">Recall — what past sessions already know</a></li>
 <li><a :data-current="activeSection === '#topic-pages-one-living-page-per-theme'" class="reference internal" href="#topic-pages-one-living-page-per-theme">Topic pages — one living page per theme</a></li>
 <li><a :data-current="activeSection === '#never-spending-a-token-twice'" class="reference internal" href="#never-spending-a-token-twice">Never spending a token twice</a></li>
@@ -511,7 +525,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=339ea818"></script>
+<script src="_static/documentation_options.js?v=97e62c01"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

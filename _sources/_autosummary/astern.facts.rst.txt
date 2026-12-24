@@ -1,0 +1,34 @@
+astern.facts
+============
+
+.. automodule:: astern.facts
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FACTS_VERSION
+      SUBCOMMANDS
+      WRITER_OPENINGS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      about
+      calls
+      command_programs
+      facts_path
+      landed
+      light_records
+      listings
+      messages
+      path_programs
+      prompts
+      rows
+      scan
+      short_id
+      transcripts
+      writer
+   
