@@ -1,9 +1,9 @@
 """Corrections the user had to repeat: themes corrected in two or more sessions.
 
 A correction that recurs is a rule that did not stick. This is the *reading* of that: which
-subject came back, in which sessions, and whether a rule already covered it. The *measure*,
-one value a week, is ``corrections_held`` of ``opsward weekly``, which counts folders in the
-log of a write-back hook. The log gives a value every week and does not depend on how texts
+subject came back, in which sessions, and, given ``rules=``, whether a rule already covered it.
+The *measure*, one value for each week with enough folders, is ``corrections_held`` of ``opsward
+weekly``, which counts folders in the log of a write-back hook. It does not depend on how texts
 cluster; this module sees what the log cannot, whether two corrections are about the same
 thing. So a change in the number is read here, and the count of clusters is not tracked as a
 second number. Zero tokens, no API key: it reads the turn store
