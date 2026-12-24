@@ -11,6 +11,9 @@ module reads each transcript once and keeps, per transcript, a few small tables 
   file path, the skill, the subagent type, or the *programs* of a Bash command
   (:func:`command_programs`), never the command; ``lines`` is how many lines an edit adds;
   ``cwd`` is given when it changes, else ``None``;
+- ``imports``: one row per source file written whole and not read or edited before,
+  ``[time, id, path, lines, names]``: the top-level modules or packages it imports, never its
+  text, so that reuse can be told from rewriting;
 - ``prompts``: one row per message that starts work, ``[time, id, writer, characters]``, with
   who wrote it (:func:`writer`), never what;
 - ``landed``: one row per commit made (``["commit", time, call id, short hash, cwd]``) and per
@@ -53,7 +56,7 @@ from typing import Any
 from astern.sources import ALL_HOMES, KINDS, SessionFile, fast_loads, iter_session_files
 
 #: Raise it when a reducer's rows change shape: every transcript is then read again.
-FACTS_VERSION = 1
+FACTS_VERSION = 2
 DB_NAME = "facts.sqlite"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 AGENT_TOOLS = ("Agent", "Task")
@@ -227,8 +230,13 @@ _BY_ORIGIN = {
 }  # fmt: skip
 
 
+#: A message another program relays for a person: its sender's name says it is a connector.
+_CONNECTOR = re.compile(r'(?:from-name=|From )"[^"\n]{0,80}\bconnector\b')
+
+
 def writer(record: Mapping[str, Any], text: str) -> str:
-    """Who wrote a ``user`` record: ``person``, ``session`` (another one), ``task`` (a background
+    """Who wrote a ``user`` record: ``person``, ``session`` (another one), ``connector`` (a person,
+    through an app that relays to the session), ``task`` (a background
     task's notice), ``schedule``, ``program`` (a headless run), ``harness``, ``unknown``, or
     ``""`` for a line that asks nothing (a local command's output). A slash command is a person's.
 
@@ -241,13 +249,18 @@ def writer(record: Mapping[str, Any], text: str) -> str:
         (record.get("origin") or {}).get("kind"),
         turn if isinstance(turn, str) else None,
     ]
-    for kind in kinds:
-        if kind in _BY_ORIGIN:
-            return _BY_ORIGIN[kind]
     start = text.lstrip()
-    for opening, who in WRITER_OPENINGS:
-        if start.startswith(opening):
-            return who
+    found = next((_BY_ORIGIN[kind] for kind in kinds if kind in _BY_ORIGIN), None)
+    if found is None:
+        found = next(
+            (who for opening, who in WRITER_OPENINGS if start.startswith(opening)), None
+        )
+    if found is not None:
+        return (
+            "connector"
+            if found == "session" and _CONNECTOR.search(start[:600])
+            else found
+        )
     source = record.get("promptSource")
     if source == "sdk" or str(record.get("entrypoint", "")).startswith("sdk"):
         return "program"
@@ -325,6 +338,61 @@ def calls(records: Iterable[Mapping[str, Any]]) -> list[list]:
     return out
 
 
+_PY_IMPORT = re.compile(
+    r"^[ \t]*(?:from[ \t]+([A-Za-z_]\w*)[\w.]*[ \t]+import\b|import[ \t]+([A-Za-z_][\w., \t]*))",
+    re.MULTILINE,
+)
+_JS_IMPORT = re.compile(
+    r"""(?:\bfrom|\bimport|\brequire\()\s*['"]((?:@[\w.-]+/)?[\w-][\w.-]*)"""
+)
+SOURCE_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
+
+
+def imported_names(path: str, text: str) -> list[str]:
+    """The top-level modules (Python) or packages (JS/TS) a source file imports, sorted.
+
+    >>> imported_names("a.py", "import os.path, json as j\\nfrom dol.base import Store\\nfrom . import x")
+    ['dol', 'json', 'os']
+    >>> imported_names("a.ts", "import {z} from 'zod'; import x from './x'; import '@a/b/c'")
+    ['@a/b', 'zod']
+    """
+    if not path.endswith(".py"):
+        return sorted(set(_JS_IMPORT.findall(text)))
+    out = set()
+    for module, several in _PY_IMPORT.findall(text):
+        parts = (
+            [module]
+            if module
+            else [p.split()[0] for p in several.split(",") if p.split()]
+        )
+        out.update(p.split(".")[0] for p in parts)
+    return sorted(out - {""})
+
+
+def imports(records: Iterable[Mapping[str, Any]]) -> list[list]:
+    """One row per new source file: a Write of a file the transcript had not touched before."""
+    out, seen = [], set()
+    for r in records:
+        content = (r.get("message") or {}).get("content")
+        if r.get("type") != "assistant" or not isinstance(content, list):
+            continue
+        for b in content:
+            args = (
+                b.get("input")
+                if isinstance(b, dict) and b.get("type") == "tool_use"
+                else None
+            )
+            path = str(args.get("file_path") or "") if isinstance(args, dict) else ""
+            if not path.endswith(SOURCE_SUFFIXES):
+                continue
+            if b.get("name") == "Write" and path not in seen:
+                text = str(args.get("content") or "")
+                out.append([str(r.get("timestamp") or "")[:19], short_id(b.get("id")), path,
+                            _n_lines(text), imported_names(path, text)])  # fmt: skip
+            seen.add(path)
+    return out
+
+
 def _text(record: Mapping[str, Any]) -> str:
     content = (record.get("message") or {}).get("content")
     if isinstance(content, list):
@@ -393,7 +461,7 @@ def about(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 DFLT_REDUCERS: dict[str, Reducer] = {
-    "messages": messages, "calls": calls, "prompts": prompts, "landed": landed,
+    "messages": messages, "calls": calls, "imports": imports, "prompts": prompts, "landed": landed,
     "listings": listings, "about": about,
 }  # fmt: skip
 
