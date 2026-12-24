@@ -9,7 +9,9 @@ def test_a_cp1252_console_does_not_crash_the_command_line(monkeypatch):
     raw = io.BytesIO()
     console = io.TextIOWrapper(raw, encoding="cp1252")
     monkeypatch.setattr(cli.sys, "stdout", console)
-    monkeypatch.setattr(cli.sys, "stderr", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))
+    monkeypatch.setattr(
+        cli.sys, "stderr", io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    )
     monkeypatch.setattr(cli.cw, "dispatch", lambda *a, **k: print("a \u2192 b") or 0)
     try:
         cli.main()

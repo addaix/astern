@@ -301,8 +301,15 @@ def ingest(
             names = _names_in(Path(export).expanduser())
             # a folder is read at its top only; a ZIP at the first member of that name
             first = next(
-                (n for n in names
-                 if (n == _MEMBER if Path(export).expanduser().is_dir() else n.rsplit("/", 1)[-1] == _MEMBER)),
+                (
+                    n
+                    for n in names
+                    if (
+                        n == _MEMBER
+                        if Path(export).expanduser().is_dir()
+                        else n.rsplit("/", 1)[-1] == _MEMBER
+                    )
+                ),
                 None,
             )
             refuse_unread_conversations(names, [first] if first else [])
