@@ -43,6 +43,7 @@ import json
 import os
 import re
 import zipfile
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
@@ -105,6 +106,40 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
     if not isinstance(data, list):
         raise ValueError(f"{p} holds no list of conversations")  # noqa: TRY004
     return [c if isinstance(c, dict) else {} for c in data]
+
+
+def _names_in(export: Path) -> list[str]:
+    """The file names an export holds: a ZIP's members, or a folder's files."""
+    if export.is_dir():
+        return [f.name for f in export.iterdir()]
+    if export.suffix.lower() == ".zip":
+        with zipfile.ZipFile(export) as z:
+            return z.namelist()
+    return []
+
+
+def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
+    """Raise if an export holds a ``conversations*.json`` file (any case) beyond those
+    *read*: the chats in it would pass for deleted ones in a complete import. A name
+    listed in *names* more often than in *read* counts as unread.
+
+    >>> refuse_unread_conversations(["a/conversations.json"], ["a/conversations.json"])
+    >>> refuse_unread_conversations(["Conversations-001.JSON"], [])
+    Traceback (most recent call last):
+    ...
+    ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON
+    """
+
+    def is_conversations(name: str) -> bool:
+        base = name.rsplit("/", 1)[-1].lower()
+        return base.startswith("conversations") and base.endswith(".json")
+
+    unread = Counter(filter(is_conversations, names)) - Counter(read)
+    if unread:
+        raise ValueError(
+            "complete=True needs every chat to be read, and these were not: "
+            + ", ".join(sorted(unread.elements()))
+        )
 
 
 def _message_text(msg: dict[str, Any]) -> str:
@@ -255,6 +290,10 @@ def ingest(
             if not found:
                 raise FileNotFoundError(f"no {EXPORT_GLOB} in {folder}")
             export = found[0]
+        if complete:
+            names = _names_in(Path(export).expanduser())
+            first = next((n for n in names if n.rsplit("/", 1)[-1] == _MEMBER), None)
+            refuse_unread_conversations(names, [first] if first else [])
         conversations = read_conversations(export)
     home = Path(dest).expanduser() if dest else default_dest()
     pdir = home / "projects" / project_dir

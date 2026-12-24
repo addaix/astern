@@ -142,16 +142,6 @@ def _missing_part(names: list[str]) -> str | None:
     return f"part {gone}" if gone < max(numbers) else None
 
 
-def _names_in(export: Path) -> list[str]:
-    """The file names an export holds: a ZIP's members, or a folder's files."""
-    if export.is_dir():
-        return [f.name for f in export.iterdir()]
-    if export.suffix.lower() == ".zip":
-        with zipfile.ZipFile(export) as z:
-            return z.namelist()
-    return []
-
-
 def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
         data = data.get("conversations", [])
@@ -326,7 +316,10 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    if complete and (gone := _missing_part(_names_in(Path(export).expanduser()))):
+    names = claude_ai._names_in(Path(export).expanduser()) if complete else []
+    if complete:
+        claude_ai.refuse_unread_conversations(names, _parts_in_order(names))
+    if complete and (gone := _missing_part(names)):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
             "its conversations: the chats in there would be taken for deleted (a single "
