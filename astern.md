@@ -1,4 +1,4 @@
-> built 2026-12-24 14:46 UTC from 385f9db (main) · astern 0.0.90. Details: build_info.json
+> built 2026-12-24 15:18 UTC from 04ef7b2 (main) · astern 0.0.91. Details: build_info.json
 
 # index.html.md
 
@@ -88,9 +88,9 @@ from astern import facts
 
 facts.scan(workers=2)  # the first run reads everything; later ones only what changed
 for transcript, row in facts.rows("messages"):
-    time, _, model, effort, *tokens = (
-        row  # a record repeated by a resumed session is given once
-    )
+    # a record repeated by a resumed session is given once; `hour` is the part of `write` kept
+    # for an hour, and is missing from the row of a transcript deleted before version 4
+    time, _, model, effort, new, write, read, out, *hour = row
 ```
 
 The index is one SQLite file, `facts.sqlite` in the data folder. `facts.scan(reducers={"mine": f})` adds a table of your own to the same pass, where `f` takes a transcript’s records and returns anything JSON can hold. `budget=60` stops after a minute and leaves the rest, oldest last, to the next call. The columns of each table are in the module’s docstring.
@@ -1370,7 +1370,9 @@ module reads each transcript once and keeps, per transcript, a few small tables 
 *reducers* extract from its records:
 
 - `messages`: one row per API message, `[time, id, model, effort, input, cache write,
-  cache read, output]` (one message spans several lines; it is counted once);
+  cache read, output, cache write kept an hour]` (one message spans several lines; it is counted
+  once). The last is a part of `cache write`, with a price of its own: 0 where a record does not say,
+  and missing from the row of a transcript deleted before version 4, which has eight columns;
 - `calls`: one row per tool call, `[time, id, tool, target, lines, cwd]`. The target is the
   file path, the skill, the subagent type, or the *programs* of a Bash command
   ([`command_programs()`](_autosummary/astern.facts.html.md#astern.facts.command_programs)), never the command; `lines` is how many lines an edit adds;
@@ -1432,7 +1434,7 @@ hash of the record’s id and [`rows()`](_autosummary/astern.facts.html.md#aster
 | [`transcripts`](_autosummary/astern.facts.html.md#astern.facts.transcripts)(\*[, db, tables, kinds])        | Each indexed transcript, oldest first: its facts (`session`, `parent`, `kind`, `home`, `project`, `mtime`) and the named tables (default: all, those of added reducers too).                                                                                                                                                                                                               |
 | [`writer`](_autosummary/astern.facts.html.md#astern.facts.writer)(record, text)                        | Who wrote a `user` record: `person`, `session` (another one), `connector` (a person, through an app that relays to the session), `task` (a background task's notice, or the report of a subagent of this session), `schedule`, `program` (a headless run), `harness` (the summary of a compacted context too), `unknown`, or `""` for a line that asks nothing (a local command's output). |
 
-### astern.facts.FACTS_VERSION *= 3*
+### astern.facts.FACTS_VERSION *= 4*
 
 every transcript still on disk is then
 read again. One deleted since keeps the rows it had.
@@ -5943,7 +5945,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 14:46 UTC** from commit 385f9db on branch main, for **astern 0.0.90** (from pyproject.toml).
+This documentation was built on **2026-12-24 15:18 UTC** from commit 04ef7b2 on branch main, for **astern 0.0.91** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5952,7 +5954,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 385f9db8b2adeb07e191c7a0b4c67b108fced3e7 |
+| Commit              | 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5963,9 +5965,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51607557397                                                                   |
+| Run          | 51612478409                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 385f9db8b2adeb07e191c7a0b4c67b108fced3e7 (in the history of the built commit) |
+| Event commit | 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2 (in the history of the built commit) |
 
 ## Tools
 
@@ -5990,13 +5992,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.90, the same as the documented version.
+Latest release: 0.0.91, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 385f9db8b2adeb07e191c7a0b4c67b108fced3e7
+git checkout 04ef7b285c6750cf859dbcfb97ce0ff412cc89d2
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -304,9 +304,9 @@
 </span><span id="line-2">
 </span><span id="line-3"><span class="n">facts</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">workers</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># the first run reads everything; later ones only what changed</span>
 </span><span id="line-4"><span class="k">for</span> <span class="n">transcript</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">rows</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">):</span>
-</span><span id="line-5">    <span class="n">time</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-6">        <span class="n">row</span>  <span class="c1"># a record repeated by a resumed session is given once</span>
-</span><span id="line-7">    <span class="p">)</span>
+</span><span id="line-5">    <span class="c1"># a record repeated by a resumed session is given once; `hour` is the part of `write` kept</span>
+</span><span id="line-6">    <span class="c1"># for an hour, and is missing from the row of a transcript deleted before version 4</span>
+</span><span id="line-7">    <span class="n">time</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="p">,</span> <span class="n">new</span><span class="p">,</span> <span class="n">write</span><span class="p">,</span> <span class="n">read</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="o">*</span><span class="n">hour</span> <span class="o">=</span> <span class="n">row</span>
 </span></code></pre></div>
 </div>
 <p>The index is one SQLite file, <code class="docutils literal notranslate"><span class="pre">facts.sqlite</span></code> in the data folder. <code class="docutils literal notranslate"><span class="pre">facts.scan(reducers={"mine":</span> <span class="pre">f})</span></code> adds a table of your own to the same pass, where <code class="docutils literal notranslate"><span class="pre">f</span></code> takes a transcript’s records and returns anything JSON can hold. <code class="docutils literal notranslate"><span class="pre">budget=60</span></code> stops after a minute and leaves the rest, oldest last, to the next call. The columns of each table are in the module’s docstring.</p>
@@ -490,7 +490,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 14:46 UTC from <a href="https://github.com/addaix/astern/commit/385f9db8b2adeb07e191c7a0b4c67b108fced3e7">385f9db</a> (main) · astern 0.0.90 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 15:18 UTC from <a href="https://github.com/addaix/astern/commit/04ef7b285c6750cf859dbcfb97ce0ff412cc89d2">04ef7b2</a> (main) · astern 0.0.91 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -527,7 +527,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=38a06c88"></script>
+<script src="_static/documentation_options.js?v=9cd8e891"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

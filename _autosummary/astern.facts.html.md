@@ -8,7 +8,9 @@ module reads each transcript once and keeps, per transcript, a few small tables 
 *reducers* extract from its records:
 
 - `messages`: one row per API message, `[time, id, model, effort, input, cache write,
-  cache read, output]` (one message spans several lines; it is counted once);
+  cache read, output, cache write kept an hour]` (one message spans several lines; it is counted
+  once). The last is a part of `cache write`, with a price of its own: 0 where a record does not say,
+  and missing from the row of a transcript deleted before version 4, which has eight columns;
 - `calls`: one row per tool call, `[time, id, tool, target, lines, cwd]`. The target is the
   file path, the skill, the subagent type, or the *programs* of a Bash command
   ([`command_programs()`](#astern.facts.command_programs)), never the command; `lines` is how many lines an edit adds;
@@ -70,7 +72,7 @@ hash of the record’s id and [`rows()`](#astern.facts.rows) drops repeats acros
 | [`transcripts`](#astern.facts.transcripts)(\*[, db, tables, kinds])        | Each indexed transcript, oldest first: its facts (`session`, `parent`, `kind`, `home`, `project`, `mtime`) and the named tables (default: all, those of added reducers too).                                                                                                                                                                                                               |
 | [`writer`](#astern.facts.writer)(record, text)                        | Who wrote a `user` record: `person`, `session` (another one), `connector` (a person, through an app that relays to the session), `task` (a background task's notice, or the report of a subagent of this session), `schedule`, `program` (a headless run), `harness` (the summary of a compacted context too), `unknown`, or `""` for a line that asks nothing (a local command's output). |
 
-### astern.facts.FACTS_VERSION *= 3*
+### astern.facts.FACTS_VERSION *= 4*
 
 every transcript still on disk is then
 read again. One deleted since keeps the rows it had.

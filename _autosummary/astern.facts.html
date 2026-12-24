@@ -157,7 +157,9 @@ module reads each transcript once and keeps, per transcript, a few small tables 
 <em>reducers</em> extract from its records:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">messages</span></code>: one row per API message, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">model,</span> <span class="pre">effort,</span> <span class="pre">input,</span> <span class="pre">cache</span> <span class="pre">write,</span>
-<span class="pre">cache</span> <span class="pre">read,</span> <span class="pre">output]</span></code> (one message spans several lines; it is counted once);</p></li>
+<span class="pre">cache</span> <span class="pre">read,</span> <span class="pre">output,</span> <span class="pre">cache</span> <span class="pre">write</span> <span class="pre">kept</span> <span class="pre">an</span> <span class="pre">hour]</span></code> (one message spans several lines; it is counted
+once). The last is a part of <code class="docutils literal notranslate"><span class="pre">cache</span> <span class="pre">write</span></code>, with a price of its own: 0 where a record does not say,
+and missing from the row of a transcript deleted before version 4, which has eight columns;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">calls</span></code>: one row per tool call, <code class="docutils literal notranslate"><span class="pre">[time,</span> <span class="pre">id,</span> <span class="pre">tool,</span> <span class="pre">target,</span> <span class="pre">lines,</span> <span class="pre">cwd]</span></code>. The target is the
 file path, the skill, the subagent type, or the <em>programs</em> of a Bash command
 (<a class="reference internal" href="#astern.facts.command_programs" title="astern.facts.command_programs"><code class="xref py py-func docutils literal notranslate"><span class="pre">command_programs()</span></code></a>), never the command; <code class="docutils literal notranslate"><span class="pre">lines</span></code> is how many lines an edit adds;
@@ -260,7 +262,7 @@ hash of the record’s id and <a class="reference internal" href="#astern.facts.
 </table>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.facts.FACTS_VERSION">
-<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.FACTS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.FACTS_VERSION'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">astern.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.facts.FACTS_VERSION" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.facts.FACTS_VERSION'">¶</a></dt>
 <dd><p>every transcript still on disk is then
 read again. One deleted since keeps the rows it had.</p>
 <dl class="field-list simple">
@@ -516,7 +518,7 @@ only the opening of the text does (<a class="reference internal" href="#astern.f
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=38a06c88"></script>
+<script src="../_static/documentation_options.js?v=9cd8e891"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
