@@ -58,8 +58,9 @@ import copy
 import json
 import math
 import os
-from collections import ChainMap, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -419,17 +420,77 @@ def _nested_store(store: Store) -> Store:
     return Store(root=Path(store.root) / "nested")
 
 
+class _Both(Mapping):
+    """Two mappings read as one: ``merge`` makes one value of what each holds under a key."""
+
+    def __init__(self, *maps: Mapping[str, Any], merge: Callable[[list], Any]):
+        self.maps, self.merge = maps, merge
+
+    def __getitem__(self, key):
+        found, error = [], KeyError(key)
+        for m in self.maps:
+            if key in m:
+                try:
+                    found.append(m[key])
+                except _UNREADABLE as e:  # the other's copy will do
+                    error = e
+        if not found:
+            raise error
+        return found[0] if len(found) == 1 else self.merge(found)
+
+    def __contains__(self, key):
+        return any(key in m for m in self.maps)
+
+    def __iter__(self):
+        return iter(dict.fromkeys(k for m in self.maps for k in m))
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+
 def _with_nested(store: Store) -> Store:
     """``store`` as :func:`check` reads it: its sessions and turns, and those of its
-    :func:`_nested_store`. What the check writes still goes to ``store``."""
+    :func:`_nested_store`. A transcript in both gives the later record and the turns of
+    both, each counted once (:func:`totals`). What the check writes goes to ``store``."""
     if type(store)._open is not Store._open:
         return store
     nested, both = _nested_store(store), copy.copy(store)
     if not nested.root.is_dir():
         return store
-    both.sessions = ChainMap(nested.sessions, store.sessions)
-    both.turns = ChainMap(nested.turns, store.turns)
+    both.sessions = _Both(store.sessions, nested.sessions, merge=_later)
+    both.turns = _Both(store.turns, nested.turns, merge=_joined)
     return both
+
+
+def _later(records: list) -> Any:
+    """The session record with the latest activity (one that is not a record is ignored)."""
+    good = [r for r in records if isinstance(r, Mapping)] or records[:1]
+    if not isinstance(good[0], Mapping):
+        return good[0]
+    return max(good, key=lambda r: str(r.get("ended_at") or ""))
+
+
+def _joined(lists: list) -> Any:
+    """The turns of several copies of a transcript, one after the other."""
+    good = [turns for turns in lists if isinstance(turns, (list, tuple))]
+    return [t for turns in good for t in turns] if good else lists[0]
+
+
+def _drop_unreadable(store: Store) -> int:
+    """Take the entries that cannot be read out of a :func:`_nested_store`, so the next
+    sync reads their transcripts again; how many."""
+    bad = set()
+    for kind in (store.sessions, store.turns, store.ledger):
+        for sid in list(kind):
+            try:
+                kind[sid]
+            except _UNREADABLE:
+                bad.add(sid)
+    for sid in bad:
+        for kind in (store.sessions, store.turns, store.ledger):
+            with suppress(*_UNREADABLE):
+                del kind[sid]
+    return len(bad)
 
 
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
@@ -452,6 +513,22 @@ def _last_active(
     return max((w for w in stamps if w is not None), default=None)
 
 
+def _uncounted(turn: Mapping[str, Any], seen: dict[str, int]) -> Mapping[str, Any]:
+    """``turn`` with only the usage beyond ``seen``, what other copies of it gave, which is
+    brought up to it. A fork's own work can sit in its copy of the turn it left from.
+
+    >>> seen = {}
+    >>> [_uncounted({"usage": {"input_tokens": n}}, seen)["usage"] for n in (100, 90, 130)]
+    [{'input_tokens': 100}, {'input_tokens': 0}, {'input_tokens': 30}]
+    """
+    usage = turn.get("usage")
+    if not isinstance(usage, Mapping):
+        return turn
+    more = {k: max(0, _count(n) - seen.get(k, 0)) for k, n in usage.items()}
+    seen.update({k: seen.get(k, 0) + n for k, n in more.items()})
+    return {**turn, "usage": more}
+
+
 def totals(
     store: Store,
     *,
@@ -464,8 +541,9 @@ def totals(
     """Running figures of recent sessions and of each project's window.
 
     ``session``: each top-level session that it or any of its subagents was active in
-    since ``since``, with its *whole* total (subagents included; a turn that a fork's
-    transcript repeats from its parent's counts once). ``project``: per
+    since ``since``, with its *whole* total (subagents included). A turn several
+    transcripts of it hold, as a fork repeats its parent's, counts once, by the largest
+    figures any of them gives it. ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a
     back-dated check), not after it. A session whose stored meta is not a readable
     mapping is left out, a parent id that is not a string is read as none, and a damaged
@@ -498,9 +576,8 @@ def totals(
             recent.add(roots[sid])
     sessions: dict[str, _Tally] = {}
     projects: dict[str, _Tally] = {}
-    counted: dict[str, set[str]] = defaultdict(set)  # root -> the turns counted
-    # each session before its subagents: of a repeated turn, the original is counted
-    for sid, root in sorted(roots.items(), key=lambda item: item[0] != item[1]):
+    counted: dict[str, dict[str, dict]] = defaultdict(dict)  # root -> turn -> its usage
+    for sid, root in roots.items():
         if root not in recent:
             continue
         project = (
@@ -512,9 +589,7 @@ def totals(
         ptally = projects.setdefault(project, _Tally(token_keys, prices))
         for turn in _turns_of(store, sid, unreadable):
             if isinstance(uuid := turn.get("uuid"), str) and uuid:
-                if uuid in counted[root]:
-                    continue
-                counted[root].add(uuid)
+                turn = _uncounted(turn, counted[root].setdefault(uuid, {}))
             tally.add(turn)
             when = _when(turn.get("timestamp"))
             if when is not None and when >= since and (until is None or when <= until):

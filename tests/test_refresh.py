@@ -147,22 +147,60 @@ def test_refresh_leaves_subagents_alone_without_a_threshold(delegating_home, tmp
 
 
 def test_a_nested_sync_that_fails_stops_neither_the_check_nor_the_status(
-    delegating_home, tmp_path
+    delegating_home, tmp_path, monkeypatch
 ):
-    settings = _settings(
-        tmp_path, {"window_hours": 48, "session": {"warn": {"tokens": 10**12}}}
-    )
+    settings = _settings(tmp_path, {"session": {"warn": {"tokens": 10**12}}})
+    sync, seen = tools.sync, []
+
+    def failing(**kw):
+        if kw.get("kinds"):
+            raise OSError("disk")
+        return sync(**kw)
+
+    monkeypatch.setattr(tools, "sync", failing)
+    for mod, name in ((spend, "check"), (r, "status")):
+        real = getattr(mod, name)
+        monkeypatch.setattr(
+            mod, name, lambda real=real, name=name, **kw: seen.append(name) or real(**kw)
+        )
+    with pytest.raises(OSError, match="disk"):
+        r.refresh(store=delegating_home, settings=settings, topics=False)
+    assert seen == ["check", "status"]
+
+
+@pytest.mark.parametrize("damage", [b"{", b"\xff\xfe"])
+@pytest.mark.parametrize("kind", ["sessions", "turns", "ledger"])
+def test_a_damaged_nested_entry_is_read_again(delegating_home, tmp_path, kind, damage):
+    settings = _settings(tmp_path, {"session": {"warn": {"tokens": 10**12}}})
     r.refresh(store=delegating_home, settings=settings, topics=False)
-    turns = spend._nested_store(mk_store(delegating_home)).root / "turns" / "agent-x.json"
-    turns.write_bytes(b"\xff\xfe")
-    seen = {}
-    status, check = r.status, spend.check
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(r, "status", lambda **kw: seen.setdefault("status", status(**kw)))
-        mp.setattr(spend, "check", lambda **kw: seen.setdefault("spend", check(**kw)))
-        with pytest.raises(KeyError):
-            r.refresh(store=delegating_home, settings=settings, topics=False)
-    assert seen["status"]["ok"] and "turns/agent-x" in seen["spend"]["unreadable"]
+    nested = spend._nested_store(mk_store(delegating_home))
+    (nested.root / kind / "agent-x.json").write_bytes(damage)
+    out = r.refresh(store=delegating_home, settings=settings, topics=False)
+    assert out["sync_nested"]["read"] == 1 and out["spend"]["configured"]
+    assert nested.turns["agent-x"] and nested.sessions["agent-x"]["kind"] == "subagent"
+
+
+def test_a_transcript_in_both_stores_counts_by_the_newer_copy(tmp_path):
+    def session(at):
+        return {"project": "p", "kind": "subagent", "parent_id": "s", "ended_at": at}
+
+    def turn(uuid, n):
+        return {
+            "uuid": uuid,
+            "timestamp": "2026-09-01T10:00:00Z",
+            "usage": {"input_tokens": n},
+        }
+
+    cfg = {"session": {"warn": {"tokens": 1}}}
+    for newer in ("main", "nested"):
+        st = mk_store(tmp_path / newer)
+        stores = {"main": st, "nested": spend._nested_store(st)}
+        for name, one in stores.items():
+            last = name == newer
+            one.sessions["a"] = session(f"2026-09-01T1{int(last)}:00:00Z")
+            one.turns["a"] = [turn("u1", 500 if last else 100)] + [turn("u2", 7)] * last
+        out = spend.check(store=st, settings=cfg, now="2026-09-01T12:00:00Z")
+        assert [e["figures"]["tokens"] for e in out["events"]] == [507]
 
 
 def test_a_turn_a_fork_repeats_from_its_parent_counts_once():
@@ -179,7 +217,10 @@ def test_a_turn_a_fork_repeats_from_its_parent_counts_once():
     at = {"project": "p", "ended_at": "2026-09-01T10:00:00Z"}
     st.sessions["fork"] = {**at, "kind": "subagent", "parent_id": "s"}
     st.sessions["s"] = {**at, "kind": "session"}
-    st.turns["fork"] = [turn("u1", 900), turn("f1", 7)]  # u1 as it stood at the fork
     st.turns["s"] = [turn("u1", 1000), turn("u2", 30)]
-    got = spend.totals(st, since=datetime(2026, 9, 1, tzinfo=timezone.utc))
-    assert got["session"]["s"]["tokens"] == got["project"]["p"]["tokens"] == 1037
+    for copied, own in ((900, 0), (1000, 0), (1000, 6000)):  # as it stood at the fork;
+        # whole; and with the fork's own work in the turn it left from
+        st.turns["fork"] = [turn("u1", copied + own), turn("f1", 7)]
+        got = spend.totals(st, since=datetime(2026, 9, 1, tzinfo=timezone.utc))
+        assert got["session"]["s"]["tokens"] == 1037 + own
+        assert got["project"]["p"]["tokens"] == 1037 + own

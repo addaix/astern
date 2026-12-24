@@ -209,13 +209,23 @@ def _sync_nested(
     if not spend.configured(section):
         return None
     hours = float(section.get("window_hours", spend.DFLT_WINDOW_HOURS))
-    synced = tools.sync(
-        kinds="subagent,workflow",
-        since_days=hours / 24,
-        lenses="none",
-        offline=True,
-        store=spend._nested_store(mk_store(store)),
-    )
+    nested = spend._nested_store(mk_store(store))
+
+    def sync() -> dict[str, Any]:
+        return tools.sync(
+            kinds="subagent,workflow",
+            since_days=hours / 24,
+            lenses="none",
+            offline=True,
+            store=nested,
+        )
+
+    try:
+        synced = sync()
+    except Exception:
+        if not spend._drop_unreadable(nested):
+            raise
+        synced = sync()  # a damaged entry was only a copy: read again
     return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
 
 
