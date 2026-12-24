@@ -1,4 +1,4 @@
-> built 2026-12-22 17:32 UTC from d168403 (main) · astern 0.0.81. Details: build_info.json
+> built 2026-12-24 02:40 UTC from efe7a49 (main) · astern 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -483,6 +483,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`iter_messages`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.iter_messages)(conv)                                 | `(who, text, message)` of each message of *conv* that says something, in order; `who` is `user` or `assistant`.                                                                                                                                                                               |
 | [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
 | [`read_manifest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
+| [`refuse_unread_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.refuse_unread_conversations)(names, read)            | Raise if an export holds a `conversations*.json` file (any case) beyond those *read*: the chats in it would pass for deleted ones in a complete import.                                                                                                                                       |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -585,6 +586,23 @@ An entry that is no conversation comes back as `{}`: one without an id, which
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.claude_ai.refuse_unread_conversations(names, read)
+
+Raise if an export holds a `conversations*.json` file (any case) beyond those
+*read*: the chats in it would pass for deleted ones in a complete import. A name
+listed in *names* more often than in *read* counts as unread.
+
+```pycon
+>>> refuse_unread_conversations(["a/conversations.json"], ["a/conversations.json"])
+>>> refuse_unread_conversations(["Conversations-001.JSON"], [])
+Traceback (most recent call last):
+...
+ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON (remove duplicates, give the folder that holds them all, or import without complete=True)
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/astern.conversations.html.md
@@ -1689,8 +1707,8 @@ and spread.
 
 Deterministic, no model call. Three steps, each usable alone:
 
-- [`join_item()`](_autosummary/astern.items.html.md#astern.items.join_item) finds the stored sessions that worked an item and says \*\*which rule
-  matched\*\*, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
+- [`join_item()`](_autosummary/astern.items.html.md#astern.items.join_item) finds the stored sessions that worked an item and says **which rule
+  matched**, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
   through the bridge id), `branch` (the item’s branch is the session’s `git_branch`),
   `issue` (the item’s issue number is a token of the session’s `git_branch`). The
   first rule that finds anything wins; weaker rules never widen a stronger match.
@@ -1753,8 +1771,8 @@ n, median and percentiles of `metric` per value of `kind[by]` (all if `by` is No
 
 Unjoined records (no sessions) are counted separately and never enter a sample: a zero
 for “we could not find the work” would drag every median down. A group with fewer than
-`min_n` joined records reports `n` and `"refused": "n < min_n"` and \*\*no
-percentile\*\*, because a percentile of three numbers is a story, not a measurement.
+`min_n` joined records reports `n` and `"refused": "n < min_n"` and **no
+percentile**, because a percentile of three numbers is a story, not a measurement.
 
 ```pycon
 >>> rs = [{"id": i, "kind": {"size": "s"}, "sessions": ["x"], "agent_seconds": 10 * i} for i in (1, 2, 3)]
@@ -5247,7 +5265,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 17:32 UTC** from commit d168403 on branch main, for **astern 0.0.81** (from pyproject.toml).
+This documentation was built on **2026-12-24 02:40 UTC** from commit efe7a49 on branch main, for **astern 0.0.83** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5256,9 +5274,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d168403e2e785c04b6c67b4c02460f1e5b01507d |
+| Commit              | efe7a499d40e5e7770804f724601fbea7135ae63 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.83                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/astern         |
 
@@ -5267,15 +5285,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51123595885                                                                   |
+| Run          | 51493296806                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d168403e2e785c04b6c67b4c02460f1e5b01507d (in the history of the built commit) |
+| Event commit | b58639522a137955e65c069ee1ed299ff612c237 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -5294,14 +5312,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.81, the same as the documented version.
+Latest release: 0.0.83, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d168403e2e785c04b6c67b4c02460f1e5b01507d
-pip install "epythet==0.2.26"
+git checkout efe7a499d40e5e7770804f724601fbea7135ae63
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

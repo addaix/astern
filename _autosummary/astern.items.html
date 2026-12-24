@@ -154,8 +154,8 @@ distribution per <em>kind</em> of item (“a small PR in a Python package”) ca
 and spread.</p>
 <p>Deterministic, no model call. Three steps, each usable alone:</p>
 <ul class="simple">
-<li><p><a class="reference internal" href="#astern.items.join_item" title="astern.items.join_item"><code class="xref py py-func docutils literal notranslate"><span class="pre">join_item()</span></code></a> finds the stored sessions that worked an item and says **which rule
-matched**, strongest first: <code class="docutils literal notranslate"><span class="pre">trailer</span></code> (the merged commit’s <code class="docutils literal notranslate"><span class="pre">Claude-Session:</span></code> id,
+<li><p><a class="reference internal" href="#astern.items.join_item" title="astern.items.join_item"><code class="xref py py-func docutils literal notranslate"><span class="pre">join_item()</span></code></a> finds the stored sessions that worked an item and says <strong>which rule
+matched</strong>, strongest first: <code class="docutils literal notranslate"><span class="pre">trailer</span></code> (the merged commit’s <code class="docutils literal notranslate"><span class="pre">Claude-Session:</span></code> id,
 through the bridge id), <code class="docutils literal notranslate"><span class="pre">branch</span></code> (the item’s branch is the session’s <code class="docutils literal notranslate"><span class="pre">git_branch</span></code>),
 <code class="docutils literal notranslate"><span class="pre">issue</span></code> (the item’s issue number is a token of the session’s <code class="docutils literal notranslate"><span class="pre">git_branch</span></code>). The
 first rule that finds anything wins; weaker rules never widen a stronger match.</p></li>
@@ -241,8 +241,8 @@ here talks to GitHub: the merge time and the trailer live there, not in transcri
 <dd><p>n, median and percentiles of <code class="docutils literal notranslate"><span class="pre">metric</span></code> per value of <code class="docutils literal notranslate"><span class="pre">kind[by]</span></code> (all if <code class="docutils literal notranslate"><span class="pre">by</span></code> is None).</p>
 <p>Unjoined records (no sessions) are counted separately and never enter a sample: a zero
 for “we could not find the work” would drag every median down. A group with fewer than
-<code class="docutils literal notranslate"><span class="pre">min_n</span></code> joined records reports <code class="docutils literal notranslate"><span class="pre">n</span></code> and <code class="docutils literal notranslate"><span class="pre">"refused":</span> <span class="pre">"n</span> <span class="pre">&lt;</span> <span class="pre">min_n"</span></code> and **no
-percentile**, because a percentile of three numbers is a story, not a measurement.</p>
+<code class="docutils literal notranslate"><span class="pre">min_n</span></code> joined records reports <code class="docutils literal notranslate"><span class="pre">n</span></code> and <code class="docutils literal notranslate"><span class="pre">"refused":</span> <span class="pre">"n</span> <span class="pre">&lt;</span> <span class="pre">min_n"</span></code> and <strong>no
+percentile</strong>, because a percentile of three numbers is a story, not a measurement.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">rs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"size"</span><span class="p">:</span> <span class="s2">"s"</span><span class="p">},</span> <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="s2">"agent_seconds"</span><span class="p">:</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">i</span><span class="p">}</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]</span>
 </span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">distribution</span><span class="p">(</span><span class="n">rs</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"size"</span><span class="p">,</span> <span class="n">min_n</span><span class="o">=</span><span class="mi">5</span><span class="p">)[</span><span class="s2">"groups"</span><span class="p">][</span><span class="s2">"s"</span><span class="p">]</span>
 </span><span id="line-3"><span class="go">{'n': 3, 'refused': 'n &lt; 5'}</span>
@@ -326,7 +326,7 @@ percentile**, because a percentile of three numbers is a story, not a measuremen
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f81738d5"></script>
+<script src="../_static/documentation_options.js?v=6b9736a6"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -10,8 +10,8 @@ and spread.
 
 Deterministic, no model call. Three steps, each usable alone:
 
-- [`join_item()`](#astern.items.join_item) finds the stored sessions that worked an item and says \*\*which rule
-  matched\*\*, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
+- [`join_item()`](#astern.items.join_item) finds the stored sessions that worked an item and says **which rule
+  matched**, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
   through the bridge id), `branch` (the item’s branch is the session’s `git_branch`),
   `issue` (the item’s issue number is a token of the session’s `git_branch`). The
   first rule that finds anything wins; weaker rules never widen a stronger match.
@@ -74,8 +74,8 @@ n, median and percentiles of `metric` per value of `kind[by]` (all if `by` is No
 
 Unjoined records (no sessions) are counted separately and never enter a sample: a zero
 for “we could not find the work” would drag every median down. A group with fewer than
-`min_n` joined records reports `n` and `"refused": "n < min_n"` and \*\*no
-percentile\*\*, because a percentile of three numbers is a story, not a measurement.
+`min_n` joined records reports `n` and `"refused": "n < min_n"` and **no
+percentile**, because a percentile of three numbers is a story, not a measurement.
 
 ```pycon
 >>> rs = [{"id": i, "kind": {"size": "s"}, "sessions": ["x"], "agent_seconds": 10 * i} for i in (1, 2, 3)]
