@@ -36,7 +36,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterable, Iterator
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,28 @@ MIN_NEEDLE_CHARS = 8
 #: The same floor for a *path* needle, which is specific at a length a line is not.
 MIN_PATH_CHARS = 4
 
-_TRAILER_RE = re.compile(r"Claude-Session:\s*(\S+)", re.IGNORECASE)
+#: A commit subject shorter than this is shared by too many commits.
+MIN_SUBJECT_CHARS = 16
+
+#: A commit is dated within its session's records, give or take a clock.
+COMMIT_SLACK_MINUTES = 10.0
+
+#: How many letters a line needs for its digits to be safely ignored.
+MIN_LOOSE_LETTERS = 5
+
+_NOT_LETTERS_RE = re.compile(r"[\W\d_]+")
+
+#: The calls that make a commit or a pull request, as opposed to mentioning one.
+_COMMITS_RE = re.compile(
+    r"\bgit\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*commit(?![\w-])"
+    r"|\bgh\s+pr\s+(?:create|merge|edit)\b"
+    r"|\bgh\s+api\b(?=[^|\n]*/pulls\b)(?=[^|\n]*\s(?:-X|--method|-f|-F|--field|--input)\b)"
+)
+_PR_SUFFIX_RE = re.compile(r"\s*\(#\d+\)$")
+#: A trailer starts its line; prose that merely mentions ``Claude-Session:`` does not.
+_TRAILER_RE = re.compile(
+    r"^\s*Claude-Session:\s*(\S*session_[A-Za-z0-9]+)", re.IGNORECASE | re.MULTILINE
+)
 _SESSION_IN_URL_RE = re.compile(r"session_([A-Za-z0-9]+)")
 _QUOTES_RE = re.compile(r"[\"'`]")
 _DIGITS_RE = re.compile(r"\d+")
@@ -127,8 +148,7 @@ def session_id_from_trailer(message: str) -> str | None:
     m = _TRAILER_RE.search(message or "")
     if not m:
         return None
-    found = _SESSION_IN_URL_RE.search(m.group(1))
-    return found.group(1) if found else m.group(1).strip() or None
+    return _SESSION_IN_URL_RE.search(m.group(1)).group(1)
 
 
 def bridge_key(raw: str) -> str:
@@ -189,6 +209,86 @@ def introducing_commit(repo: str | Path, rel_path: str, text: str) -> str:
     )
     lines = [l for l in out.splitlines() if l.strip()]
     return lines[0].strip() if lines else ""
+
+
+def sessions_open_at(
+    store: Store, when: datetime, *, slack_minutes: float = COMMIT_SLACK_MINUTES
+) -> list[str]:
+    """Sessions of any folder whose first and last records surround ``when``."""
+    slack = timedelta(minutes=slack_minutes)
+    out = []
+    for sid in store.sessions:
+        s = store.sessions[sid]
+        start, end = _iso(s.get("started_at") or ""), _iso(s.get("ended_at") or "")
+        if start and end and start - slack <= when <= end + slack:
+            out.append(sid)
+    return out
+
+
+def store_span(store: Store) -> tuple[str | None, str | None]:
+    """When the store's first session started and its last one ended (ISO, or ``None``)."""
+    rows = [store.sessions[sid] for sid in store.sessions]
+    starts = [r["started_at"] for r in rows if r.get("started_at")]
+    ends = [r["ended_at"] for r in rows if r.get("ended_at")]
+    return min(starts, default=None), max(ends, default=None)
+
+
+def committed_by(
+    store: Store, commit: dict[str, Any], session_ids: Iterable[str]
+) -> list[dict[str, Any]]:
+    """Shell calls that carry a commit's subject: who typed the commit, or its PR title.
+
+    The way to a session when the message holds no trailer (a public repository may strip
+    it on purpose). GitHub's `` (#12)`` suffix is dropped first, since a squash merge adds
+    it after the session wrote the title. A short subject proves nothing and finds none.
+    """
+    subject = _PR_SUFFIX_RE.sub("", commit.get("subject") or "")
+    if len(normalize(subject)) < MIN_SUBJECT_CHARS:
+        return []
+    hits = rank_hits(
+        h
+        for h in iter_hits(store, session_ids, subject, keep_input=True)
+        if h["tool"] in SHELL_TOOLS
+        and h["match"] == "exact"
+        and _COMMITS_RE.search(h["input_text"])
+    )
+    return [{k: v for k, v in h.items() if k != "input_text"} for h in hits]
+
+
+#: The fields that repeat what someone wrote.
+_WRITTEN_FIELDS = frozenset(
+    {"text", "subject", "digest", "user_prompt", "assistant_excerpt"}
+)
+
+
+def redact(result: dict[str, Any], *, forms: Iterable[str] = ()) -> dict[str, Any]:
+    """``why``'s answer without the text, the subjects, the prompts or the prose.
+
+    Lengths stand in for them, and each of ``forms`` (the text's lines) is blanked
+    wherever else it occurs, a path or a note included. For tracing something that must
+    not be repeated, a secret or personal data, into a terminal, a transcript or an
+    issue. Ids, dates and paths stay: a file *named* after part of the text still shows.
+
+    >>> redact({'text': 'abc', 'hits': [{'tool': 'Bash', 'digest': 'xy'}], 'entire': {}})
+    {'text': '<3 chars>', 'hits': [{'tool': 'Bash', 'digest': '<2 chars>'}], 'entire': None}
+    >>> redact({'notes': ['see tok_12345']}, forms=['tok_12345'])
+    {'notes': ['see <text>'], 'entire': None}
+    """
+    known = sorted((f for f in forms if f), key=len, reverse=True)
+
+    def clean(value: Any, key: str = "") -> Any:
+        if key in _WRITTEN_FIELDS:
+            return f"<{len(str(value or ''))} chars>"
+        if isinstance(value, dict):
+            return {k: clean(v, k) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [clean(v) for v in value]
+        if isinstance(value, str):
+            for form in known:
+                value = value.replace(form, "<text>")
+        return value
+
+    return {**clean({k: v for k, v in result.items() if k != "entire"}), "entire": None}
 
 
 def line_text(repo: str | Path, rel_path: str, line: int) -> str:
@@ -255,9 +355,10 @@ def entire_why(
 
 def _iso(ts: str):
     try:
-        return datetime.fromisoformat((ts or "").replace("Z", "+00:00"))
+        found = datetime.fromisoformat((ts or "").replace("Z", "+00:00"))
     except ValueError:
         return None
+    return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
 
 
 def sessions_for_bridge(store: Store, bridge_id: str) -> list[str]:
@@ -322,6 +423,7 @@ def iter_hits(
     *,
     fields: tuple[str, ...] = ("input_text",),
     min_chars: int = MIN_NEEDLE_CHARS,
+    keep_input: bool = False,
 ) -> Iterator[dict[str, Any]]:
     """Every tool call in those sessions whose input text contains ``text``.
 
@@ -341,6 +443,8 @@ def iter_hits(
     strict, fuzzy = normalize(text), loose(text)
     if len(strict) < min_chars:
         return
+    # Without its digits, a phone number or a date matches nearly any call.
+    specific = len(_NOT_LETTERS_RE.sub("", fuzzy)) >= MIN_LOOSE_LETTERS
     for sid in session_ids:
         if sid not in store.turns:
             continue
@@ -352,11 +456,13 @@ def iter_hits(
                     continue
                 if strict in normalize(body):
                     match = "exact"
-                elif fuzzy in loose(body):
+                elif specific and fuzzy in loose(body):
                     match = "loose"
                 else:
                     continue
+                kept = {"input_text": body} if keep_input else {}
                 yield {
+                    **kept,
                     "session_id": sid,
                     "parent_id": session.get("parent_id") or None,
                     "turn_index": turn.get("index"),

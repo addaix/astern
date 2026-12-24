@@ -223,6 +223,11 @@ def pull_mirrors(
     }
 
 
+def local_homes() -> list[Home]:
+    """The accounts of this machine: a mirror or an import holds transcripts, not setup."""
+    return [h for h in discover_homes() if h.path.parent == Path.home()]
+
+
 def homes(
     home: str | Path | Home | Iterable[str | Path | Home] | None = None,
 ) -> list[Home]:

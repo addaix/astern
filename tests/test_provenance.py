@@ -30,6 +30,9 @@ BRIDGE = "01G5vonGySLGRrgL4GkxN95c"
         ("feat: x\n\nClaude-Session: https://claude.ai/code/session_01AB", "01AB"),
         ("feat: x\n\nclaude-session: session_01AB", "01AB"),
         ("feat: x\n\nCo-Authored-By: nobody", None),
+        ("feat: x\n\nfollow the `Claude-Session:` trailer", None),
+        ("feat: the `Claude-Session:` trailer\n\nClaude-Session: session_01AB", "01AB"),
+        ("feat: x\n\nClaude-Session: trailer to each commit", None),
         ("", None),
     ],
 )

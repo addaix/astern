@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -21,11 +22,13 @@ from typing import Any
 from astern import chatgpt as _chatgpt
 from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
+from astern import editor_history as _editor
 from astern import effect as _effect
 from astern import entire as _entire
 from astern import estimate as _estimate
 from astern import importers as _importers
 from astern import improve as _improve
+from astern import instructions as _instr
 from astern import items as _items
 from astern import ledger as _ledger
 from astern import propose as _propose
@@ -34,6 +37,7 @@ from astern import recurring as _recurring
 from astern import refresh as _refresh
 from astern import report as _report
 from astern import spend as _spend
+from astern import text_history as _texts
 from astern import timeledger as _timeledger
 from astern import views as _views
 from astern.grep import DFLT_ROLES, grep_sessions
@@ -47,6 +51,7 @@ from astern.sources import (
     homes,
     iter_session_files,
     load_records,
+    local_homes,
     pull_mirrors,
     spawned_by,
 )
@@ -1283,6 +1288,61 @@ def _candidates(
     return with_subs
 
 
+def _text_scope(target: str, repo: str | None) -> tuple[str, str]:
+    """The repository and the path in it that ``why --text-file`` looks under.
+
+    The path may be gone from the tree, and its folder with it, so the repository is
+    looked for from the nearest folder that still exists.
+    """
+    path = Path(_split_target(target, None)[0]).expanduser()
+    base = Path(repo).expanduser() if repo and not path.is_absolute() else Path.cwd()
+    path = Path(os.path.abspath(base / path))
+    there = next(p for p in (path, *path.parents) if p.exists())
+    root = _prov.repo_root(repo or there)
+    if root is None:
+        raise ValueError(f"{target!r} is not inside a git repository")
+    real = there.resolve() / path.relative_to(there)
+    try:
+        return root, real.relative_to(root).as_posix()
+    except ValueError:
+        raise ValueError(f"{target!r} is not inside {root}") from None
+
+
+def _trace_text(root: str, rel: str, needles: list, skipped: int, notes: list[str]):
+    """The commits of a text: ``(introduced, removed, history)``, and notes on limits."""
+    history = _texts.text_history(root, needles, path=rel)
+    if skipped:
+        notes.append(f"{skipped} line(s) of the text were too short or too many to trace")
+    if history["shallow"]:
+        notes.append(
+            "this clone is shallow: its oldest commit is credited with all that came "
+            "before it; run `git fetch --unshallow` and ask again"
+        )
+    if history["also"]:
+        names = ", ".join(history["also"][:5])
+        notes.append(f"renamed files were followed: {names}")
+    if history["binary"]:
+        notes.append(
+            f"{history['binary']} change(s) to files git treats as binary were not searched"
+        )
+    adding = [t for t in history["touched"] if t["added"]]
+    if not adding:
+        notes.append(
+            "no commit on the current branch adds any line of the text (other branches, "
+            "uncommitted changes and binary files are not searched)"
+        )
+    elif len(adding) > 1:
+        notes.append(
+            f"{len(adding)} commits added lines of the text; `introduced` is the one that "
+            "added most, common lines weighing less: read `touched` before you name one"
+        )
+    introduced, removed = (
+        _prov.commit_record(root, history[key]) if history[key] else None
+        for key in ("introduced", "removed")
+    )
+    return introduced, removed, history
+
+
 def why(
     target: str,
     *,
@@ -1293,6 +1353,9 @@ def why(
     window_days: float = 14.0,
     max_hits: int = 10,
     entire: bool = True,
+    text_file: str | None = None,
+    no_editor: bool = False,
+    redacted: bool = False,
 ) -> dict[str, Any]:
     """Why does this line exist? — the commit, the session, and the turn that wrote it.
 
@@ -1313,6 +1376,20 @@ def why(
     whose diff first contained the text. When they differ, ``introduced`` is the one
     whose ``Claude-Session:`` trailer is worth following.
 
+    ``--text-file`` asks about a *text* instead of a line (``-`` reads it from stdin),
+    and ``target`` is then the file or folder to look under. The text need not be in the
+    tree any more: ``commits.introduced`` is the commit that added most of it (common lines
+    weigh less), ``commits.removed`` the last that took out a line that is still gone,
+    ``commits.touched`` lists them all with counts, and ``in_tree_now`` says how
+    many lines are still there. The text is matched in this process and is never an
+    argument of another. ``--redacted`` answers with lengths in place of the text, the
+    commit subjects, the prompts and the prose; ids, dates and paths stay.
+
+    Without a trailer, ``committed_by`` lists the shell calls that carry the commit's
+    subject, in any session open at that moment. When no agent wrote it, ``editor`` says
+    when the text first appeared in VS Code's local history (``--no-editor`` skips it). When the commit is older
+    than every transcript, ``notes`` says so: finding no session then proves nothing.
+
     When the Entire CLI is installed and this repo is enabled, its generation-time
     answer is included verbatim under ``entire``; astern's own retroactive chain runs
     either way, because Entire only speaks for work done after it was enabled.
@@ -1322,11 +1399,24 @@ def why(
     window_days = float(window_days)
     notes: list[str] = []
     raw, line_no = _split_target(target, line)
-    root = repo or _prov.repo_root(raw) or str(Path.cwd())
-    rel = _rel_to_repo(root, raw)
+    if text_file is not None:
+        root, rel = _text_scope(target, repo)
+    else:
+        root = repo or _prov.repo_root(raw) or str(Path.cwd())
+        rel = _rel_to_repo(root, raw)
     as_commit = bool(commit) or (line_no is None and not (Path(root) / rel).is_file())
     text, blame, introduced, sha = "", None, None, None
-    if as_commit:
+    removed, history, touched, needles = None, {}, [], []
+    if text_file is not None:
+        text = (
+            sys.stdin.read()
+            if text_file == "-"
+            else Path(text_file).expanduser().read_text(encoding="utf-8")
+        )
+        needles, skipped = _texts.needles_of(text)
+        introduced, removed, history = _trace_text(root, rel, needles, skipped, notes)
+        touched, line_no = history["touched"], None
+    elif as_commit:
         sha, rel = raw, None
         introduced = _prov.commit_record(root, sha)
         if introduced is None:
@@ -1343,7 +1433,7 @@ def why(
         introduced = _prov.commit_record(root, _prov.introducing_commit(root, rel, text))
         if blame and introduced and blame["sha"] != introduced["sha"]:
             notes.append(
-                f"blame says {blame['short_sha']} ({blame['subject'][:60]}) but the "
+                f"blame says {blame['short_sha']} (see its subject) but the "
                 f"text was introduced by {introduced['short_sha']}"
             )
     carrier = introduced or blame
@@ -1366,7 +1456,10 @@ def why(
         if risk:
             notes.append(f"entire: {risk}")
     hits: list[dict[str, Any]] = []
-    if text:
+    if needles:
+        for line_ in needles:
+            hits.extend(_prov.iter_hits(store, sids, line_[0]))
+    elif text:
         hits.extend(_prov.iter_hits(store, sids, text))
     else:
         # No line to match, so match the commit's files against each call's digest.
@@ -1385,17 +1478,100 @@ def why(
             "no tool call in those transcripts contains the line — it may predate "
             "the corpus, or have been written on another machine"
         )
-    return {
+    committed_by: list[dict[str, Any]] = []
+    if carrier and when and not bridge_id:
+        open_then = _prov.sessions_open_at(store, when)
+        committed_by = _prov.committed_by(store, carrier, open_then)
+    oldest, newest = _prov.store_span(store)
+    if when and not (hits or committed_by):
+        start, end = _prov._iso(oldest or ""), _prov._iso(newest or "")
+        if start is None:
+            notes.append("the store is empty: run `astern sync` first")
+        elif when < start:
+            notes.append(
+                f"the commit is older than every transcript in the store ({oldest}), so "
+                "finding no session is not evidence that no session made it"
+            )
+        elif end and when > end:
+            notes.append(
+                f"the commit is newer than the last synced transcript ({newest}): run "
+                "`astern sync --kinds session,subagent` and ask again"
+            )
+    lines = needles or (_texts.needles_of(text)[0] if text else [])
+    seen: list[dict[str, Any]] = []
+    if lines and not (no_editor or hits):
+        paths = [p for t in touched for p in t["paths"]] or ([rel] if line_no else [])
+        names = {os.path.basename(p) for p in paths}
+        seen = _editor.first_seen(lines, filenames=names) if names else []
+    result = {
         "repo": root,
         "file": rel,
         "line": line_no,
         "text": text,
-        "commits": {"blame": blame, "introduced": introduced},
+        "commits": {
+            "blame": blame,
+            "introduced": introduced,
+            "removed": removed,
+            "touched": touched,
+        },
+        "in_tree_now": [history["present"], len(needles)] if history else None,
         "session_id": bridge_id,
         "searched": len(sids),
         "hits": _prov.rank_hits(hits)[:max_hits],
+        "committed_by": committed_by[:max_hits],
+        "editor": seen,
         "entire": entire_result,
+        "store_span": [oldest, newest],
         "notes": notes,
+    }
+    if not redacted:
+        return result
+    return _prov.redact(result, forms=[form for line_ in lines for form in line_])
+
+
+def instructions(
+    when: str,
+    *,
+    repo: str | None = None,
+    homes: str | None = None,
+    every: bool = False,
+) -> dict[str, Any]:
+    """Which agent instructions existed at a date: the repo's, and each Claude home's.
+
+    ``when`` is an ISO date or datetime, or a commit of the repo (the date it was committed). The
+    answer gives, for the repo, the commit to read and its instruction files; for each
+    home, a count by state and the single files (``CLAUDE.md``, settings) in full;
+    ``--every`` lists each skill, agent and hook too. Read a file as it was with
+    ``git -C <repo> show <commit>:<path>``. ``homes`` is a comma-separated list of
+    folders (default: the local Claude homes). See :mod:`astern.instructions`.
+    """
+    root = _prov.repo_root(repo or Path.cwd())
+    try:
+        at, revision = _instr.parse_when(when), None
+    except ValueError:
+        revision = when
+        commit = _instr.commit_dated(root, when) if root else None
+        if commit is None:
+            raise ValueError(
+                f"{when!r} is neither an ISO date nor a commit in {root}"
+            ) from None
+        at = _instr.parse_when(commit["date"])
+    given = [h.strip() for h in (homes or "").split(",") if h.strip()]
+    folders = given or [str(h.path) for h in local_homes()]
+    out = []
+    for folder in folders:
+        rows = _instr.home_instructions(folder, at)
+        shown = rows if every else [r for r in rows if r["kind"] == "file"]
+        out.append({"home": folder, "counts": _instr.count_states(rows), "items": shown})
+    return {
+        "when": at.isoformat(),
+        "repo": _instr.repo_instructions(root, at, revision=revision) if root else None,
+        "homes": out,
+        "notes": [
+            _instr.TODAYS_LINKS_NOTE,
+            _instr.BACKUP_DATES_NOTE,
+            _instr.PRESENT_IS_NOT_READ_NOTE,
+        ],
     }
 
 
@@ -1716,6 +1892,7 @@ _dispatch_funcs = [
     recall,
     install_skills,
     why,
+    instructions,
     entire_enable,
     entire_status,
     spend,

@@ -138,6 +138,32 @@ The subagent half is not a refinement — it is usually the whole answer. A sess
 
 With no trailer (older work, another machine, another account) step 2 has nothing to say and step 3 runs over every session whose `cwd` is inside the repo, inside a date window around the commit. If that still finds nothing, the usual reason is a home that was not synced: `sync` reads every home by default, so check that the account or machine is listed in its `homes` output.
 
+### Tracing a text that is no longer there
+
+```bash
+astern why . --text-file needle.txt             # any text, in the tree or taken out of it
+pbpaste | astern why . --text-file - --redacted # from stdin, and never repeated in the answer
+```
+
+A line number only works for a line you can still see. `--text-file` takes the text itself, from a file or stdin, and reports the commit that added most of it (`commits.introduced`), the last that took out a line that is still gone (`commits.removed`), every commit that did either, with counts (`commits.touched`), and how many lines are still there (`in_tree_now`). A line that is common in the history, such as an import, counts for little in choosing the first. Each commit is compared with its own parents, so a merge is named only for what it changed itself, and a path is followed through its renames. `notes` says what was not searched: other branches, uncommitted changes, files git treats as binary, the part of the history a shallow clone lacks. If git fails, takes too long, or prints something `astern` cannot account for, `why` raises, rather than say that there is no such commit.
+
+The text is matched inside `astern` and is never passed to another process. `--redacted` puts lengths in place of the text, commit subjects, prompts and prose, and blanks any line of the text found elsewhere in the answer; commit ids, dates and file paths stay, so check the paths before you share it. (With `<file>:<line>` instead of `--text-file`, the line is an argument of a local `git log -S`.)
+
+Three more things `why` says when the chain is broken:
+
+- **No trailer.** A public repository may strip `Claude-Session:` on purpose. `committed_by` then lists the shell calls that made a commit or pull request with the commit's subject, in any session that was open at that moment, whatever its folder.
+- **No agent.** `editor` says when the text first appeared in VS Code's local history, in which file, and whether plain saves or AI edits brought it in. This often dates a text to before its first commit.
+- **Out of range.** When the commit is older or newer than every transcript in the store, `notes` says so, because finding no session then proves nothing.
+
+### What was the agent told at the time?
+
+```bash
+astern instructions 2026-09-10                  # a date, or a commit
+astern instructions 589f17a --every             # each skill, agent and hook too
+```
+
+For the repository, `astern instructions` names the commit to read and its instruction files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, Cursor and Copilot files) at that date. For each Claude home, it follows the links of the installed skills, agents and hooks to the repositories that hold them, and falls back to dated backups for files no repository holds. What cannot be known is counted as `unknown`. It says what existed, not what a session read.
+
 ### astern and Entire
 
 [Entire CLI](https://github.com/entireio/cli) (MIT) answers the same question from the other end: it hooks into Claude Code as the work happens and writes a **checkpoint** — transcript, prompt, token usage, file attribution — into a git ref, so `entire why file:line` is exact and travels with the repo. astern is the retroactive reader for everything Entire did not record: work done before it was enabled, in repos where it never was, and on the second account. When `entire` is installed and the repo is enabled, `astern why` runs it first and includes its answer verbatim under `entire`; astern's own chain runs regardless.
