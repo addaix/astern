@@ -9,6 +9,7 @@ and never asks the CLI to retry; strict mode still does, exactly as before.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 
 from astern.judge import Judgment, _command, claude_judge
@@ -255,3 +256,51 @@ def test_cwd_none_inherits_the_callers_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(J.subprocess, "run", run)
     J.claude_judge("hello", cwd=None)
     assert seen == [("/abs/claude", None)]
+
+
+# --- the environment the judge runs in ------------------------------------------
+
+
+def _answering(captured):
+    """A ``subprocess.run`` that records its keywords and answers a small judgment."""
+
+    def run(cmd, **kw):
+        captured.update(kw)
+        payload = {"result": "ok", "usage": {"input_tokens": 1, "output_tokens": 1}}
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload), stderr="")
+
+    return run
+
+
+def test_the_judge_runs_on_the_plan_whatever_the_shell_exports(monkeypatch):
+    dropped = [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
+        "ANTHROPIC_PROFILE",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_SOME_LATER_CLOUD",
+        "CLAUDE_CODE_API_BASE_URL",
+        "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
+    ]
+    kept = [
+        "CLAUDE_CODE_OAUTH_TOKEN",  # a plan token
+        "CLAUDE_CODE_USE_POWERSHELL_TOOL",  # a feature, not a provider
+        "ANTHROPIC_MODEL",
+        "AWS_REGION",
+        "SOME_OTHER_API_KEY",
+    ]
+    for name in dropped + kept:
+        monkeypatch.setenv(name, "made-up")
+    captured = {}
+    monkeypatch.setattr("astern.judge.shutil.which", lambda _b: "/usr/bin/claude")
+    monkeypatch.setattr("astern.judge.subprocess.run", _answering(captured))
+    assert claude_judge("hello").error is None
+    env = captured["env"]
+    assert [n for n in dropped if n in env] == []
+    assert [n for n in kept if n not in env] == []
+    assert env["PATH"] == os.environ["PATH"]
+    assert os.environ["ANTHROPIC_API_KEY"] == "made-up"  # the caller's own is untouched
