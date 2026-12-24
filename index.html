@@ -299,12 +299,14 @@
 </section>
 <section id="measuring-over-months-the-metadata-index">
 <h2>Measuring over months: the metadata index<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#measuring-over-months-the-metadata-index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#measuring-over-months-the-metadata-index'">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">sync</span></code> keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what was committed), <code class="docutils literal notranslate"><span class="pre">astern.facts</span></code> reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sync</span></code> keeps what a session said. To count how agents worked over months (which tools, skills and subagents, which model and effort, how many tokens, who wrote the prompts, what new source files import, what was committed), <code class="docutils literal notranslate"><span class="pre">astern.facts</span></code> reads every transcript once, subagents included, and keeps small tables with no text at all: times, tool names, file paths, skill names, program names, token counts.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">facts</span>
 </span><span id="line-2">
-</span><span id="line-3"><span class="n">facts</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">workers</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>                       <span class="c1"># the first run reads everything; later ones only what changed</span>
+</span><span id="line-3"><span class="n">facts</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">workers</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># the first run reads everything; later ones only what changed</span>
 </span><span id="line-4"><span class="k">for</span> <span class="n">transcript</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">rows</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">):</span>
-</span><span id="line-5">    <span class="n">time</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens</span> <span class="o">=</span> <span class="n">row</span>    <span class="c1"># a record repeated by a resumed session is given once</span>
+</span><span id="line-5">    <span class="n">time</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-6">        <span class="n">row</span>  <span class="c1"># a record repeated by a resumed session is given once</span>
+</span><span id="line-7">    <span class="p">)</span>
 </span></code></pre></div>
 </div>
 <p>The index is one SQLite file, <code class="docutils literal notranslate"><span class="pre">facts.sqlite</span></code> in the data folder. <code class="docutils literal notranslate"><span class="pre">facts.scan(reducers={"mine":</span> <span class="pre">f})</span></code> adds a table of your own to the same pass, where <code class="docutils literal notranslate"><span class="pre">f</span></code> takes a transcript’s records and returns anything JSON can hold. <code class="docutils literal notranslate"><span class="pre">budget=60</span></code> stops after a minute and leaves the rest, oldest last, to the next call. The columns of each table are in the module’s docstring.</p>
@@ -488,7 +490,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:22 UTC from <a href="https://github.com/addaix/astern/commit/4c5d86a5fa94fc044a1d386e9d9af407bc490125">4c5d86a</a> (main) · astern 0.0.87 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 13:35 UTC from <a href="https://github.com/addaix/astern/commit/c8e71e5d9dc85e644d4b6f22476783fd17a31911">c8e71e5</a> (main) · astern 0.0.88 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -525,7 +527,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=97e62c01"></script>
+<script src="_static/documentation_options.js?v=7ffc8fc3"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

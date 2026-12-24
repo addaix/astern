@@ -20,6 +20,8 @@ astern.facts
       calls
       command_programs
       facts_path
+      imported_names
+      imports
       landed
       light_records
       listings
