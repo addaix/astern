@@ -1,7 +1,12 @@
 """Corrections the user had to repeat: themes corrected in two or more sessions.
 
-A correction that recurs is a rule that did not stick, so this is the one number the
-weekly look at an agent setup wants. Zero tokens, no API key: it reads the turn store
+A correction that recurs is a rule that did not stick. This is the *reading* of that: which
+subject came back, in which sessions, and, given ``rules=``, whether a rule already covered it.
+The *measure*, one value for each week with enough folders, is ``corrections_held`` of ``opsward
+weekly``, which counts folders in the log of a write-back hook. It does not depend on how texts
+cluster; this module sees what the log cannot, whether two corrections are about the same
+thing. So a change in the number is read here, and the count of clusters is not tracked as a
+second number. Zero tokens, no API key: it reads the turn store
 (prompts the human typed), keeps the ones shaped like a correction or a restated rule
 (:data:`CUES`; never a session's first prompt, which is the task statement or a dispatch brief, unless ``first_turns=True``), clusters them by *subject* (the owner rarely says "I already told you";
 they restate the rule), and keeps the clusters that span at least ``min_sessions``
