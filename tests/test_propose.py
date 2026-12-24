@@ -3,6 +3,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from astern import propose as P
 from astern import recurring as R
 from astern.judge import Judgment
@@ -448,3 +450,156 @@ def test_new_candidates_cannot_crowd_an_alike_one_out_of_its_anchor():
     )  # joined, even with no new issue allowed
     assert len(out["anchored"][0]["merged"]) == 2 and len(comments) == 1
     assert len(st.candidates[primary]["detectors"]) == 3
+
+
+# --- which candidates a run looks at -----------------------------------------------
+
+
+def _candidate(st, n, *, n_sessions, score, **kw):
+    cid = f"rewrite-{n:010d}"
+    st.candidates[cid] = {
+        "id": cid,
+        "signal": "rewrite",
+        "signature": f"pattern {n}",
+        "detector": {"signal": "rewrite", "key": f"fp{n}"},
+        "status": "new",
+        "score": score,
+        "n_sessions": n_sessions,
+        "n_hits": n_sessions,
+        "mean_tokens_per_hit": 100,
+        "sessions": [f"s{n}-{i}" for i in range(n_sessions)],
+        "evidence": [],
+        **kw,
+    }
+    return cid
+
+
+def test_rare_or_noise_candidates_take_no_place_in_the_top():
+    st = MemoryStore()
+    for n in range(4):
+        _candidate(st, n, n_sessions=2, score=100 - n)  # fewer than min_sessions
+    _candidate(st, 8, n_sessions=9, score=50, verdict={"kind": "noise"})
+    common = _candidate(st, 9, n_sessions=9, score=1)
+    calls = []
+    out = _run(st, [], judge=_judge(calls=calls), owner_of=lambda *a: "o/r", top_k=1)
+    assert len(calls) == out["judged"] == 1
+    assert [f["id"] for f in out["filed"]] == [common]
+
+
+def test_top_k_still_bounds_how_many_are_judged():
+    st = MemoryStore()
+    for n in range(5):
+        _candidate(st, n, n_sessions=9, score=n)
+    calls = []
+    _run(st, [], judge=_judge("noise", calls), top_k=2)
+    assert len(calls) == 2
+    _run(st, [], judge=_judge("noise", calls), top_k=0)
+    assert len(calls) == 2
+
+
+def _propose_with_issue(st, found, **kw):
+    """One run in which ``o/r`` has an issue for each candidate id in ``found``."""
+    return P.propose(
+        store=st,
+        file=lambda repo, recs: {
+            r["key"]: f"https://github.com/{repo}/issues/99" for r in recs
+        },
+        visibility=lambda r: "private",
+        owner_of=lambda *a: "o/r",
+        owners=("o",),
+        open_issues=lambda repo, terms: [found[t] for t in terms if t in found],
+        open_mined=lambda r: 0,
+        judge=_judge(),
+        min_sessions=3,
+        **kw,
+    )
+
+
+def test_a_candidate_whose_issue_exists_is_marked_filed_and_leaves_the_queue():
+    st = MemoryStore()
+    known = _candidate(st, 1, n_sessions=9, score=9)
+    other = _candidate(st, 2, n_sessions=9, score=1)
+    found = {known: f"#12 Route inline edits {known}"}
+    dry = _propose_with_issue(st, found, top_k=1, dry_run=True)
+    assert dry["duplicates_skipped"] == 1
+    assert st.candidates[known]["status"] == "new"  # a dry run marks nothing filed
+    out = _propose_with_issue(st, found, top_k=1)
+    assert out["duplicates_skipped"] == 1 and out["filed"] == []
+    rec = st.candidates[known]
+    assert (rec["status"], rec["issue"]) == ("filed", "https://github.com/o/r/issues/12")
+    assert rec["owner_repo"] == "o/r"
+    out = _propose_with_issue(st, found, top_k=1)  # the next run reaches the next one
+    assert [f["id"] for f in out["filed"]] == [other]
+
+
+def test_an_issue_that_only_names_the_candidate_is_not_its_issue(monkeypatch):
+    st = MemoryStore()
+    known = _candidate(st, 1, n_sessions=9, score=9)
+    for line in (
+        f"Route inline edits {known}",
+        f"#40 Wrong verdict for {known} (in the title only)",
+    ):
+        out = _propose_with_issue(st, {known: line})
+        assert out["duplicates_skipped"] == 1 and st.candidates[known]["status"] == "new"
+    issue = {"number": 40, "title": f"Wrong verdict for {known}", "body": "text"}
+    monkeypatch.setattr(P, "_gh_json", lambda *a: [issue])
+    assert not P.default_open_issues("o/r", [known])[0].endswith(known)
+    issue["body"] = P.marker(known)
+    assert P.default_open_issues("o/r", [known])[0].endswith(f" {known}")
+
+
+@pytest.mark.parametrize("top_k", [1, 9])  # found over several runs, or in one
+@pytest.mark.parametrize("alike", [True, False])
+def test_candidates_whose_markers_are_in_one_issue_stay_one_pattern(alike, top_k):
+    st = MemoryStore()
+    same = {"sessions": [f"s{i}" for i in range(9)]} if alike else {}
+    best = _candidate(st, 1, n_sessions=9, score=9, **same)
+    other = _candidate(st, 2, n_sessions=9, score=5, **same)
+    found = {i: f"#12 Route inline edits {i}" for i in (other, best)}
+    comments = []
+    for _ in range(2):
+        out = _propose_with_issue(
+            st, found, top_k=top_k, comment=lambda *a: comments.append(a)
+        )
+        assert out["filed"] == []
+    a, b = st.candidates[best], st.candidates[other]
+    assert (a["status"], b["status"], b["merged_into"]) == ("filed", "merged", best)
+    assert a["issue"] == b["issue"] and len(a["detectors"]) == 2
+    assert not comments  # the issue lists both already
+
+
+def test_a_candidate_of_a_closed_issue_joins_the_one_it_was_filed_for():
+    st = MemoryStore()
+    best = _candidate(st, 1, n_sessions=9, score=9)
+    st.candidates[best] = {
+        **st.candidates[best],
+        "status": "closed",
+        "issue": "https://github.com/o/r/issues/12",
+    }
+    other = _candidate(st, 2, n_sessions=9, score=5)
+    _propose_with_issue(st, {other: f"#12 Route inline edits {other}"}, top_k=9)
+    assert st.candidates[best]["status"] == "closed"
+    assert st.candidates[other]["merged_into"] == best
+
+
+def test_a_candidate_marked_new_again_is_filed_as_its_own_issue():
+    st = MemoryStore()
+    cid = _candidate(st, 1, n_sessions=9, score=9)
+    url = "https://github.com/o/r/issues/12"
+    st.candidates[cid] = {**st.candidates[cid], "status": "new", "issue": url}
+    _propose_with_issue(st, {cid: f"#12 Route inline edits {cid}"}, top_k=9)
+    rec = st.candidates[cid]
+    assert (rec["status"], rec["issue"], rec.get("merged_into")) == ("filed", url, None)
+
+
+def test_the_lines_the_judge_reads_are_the_titles(monkeypatch):
+    issues = [{"number": 5, "title": "Speed up pytest", "body": None}]
+    monkeypatch.setattr(P, "_gh_json", lambda *a: issues)
+    assert P.default_open_issues("o/r", ["pytest", "speed"]) == ["#5 Speed up pytest"]
+
+
+def test_a_record_without_a_session_count_is_a_rare_one():
+    st = MemoryStore()
+    _candidate(st, 1, n_sessions=0, score=9)
+    st.candidates["rewrite-0000000001"]["n_sessions"] = None
+    assert _run(st, [], judge=_judge())["judged"] == 0

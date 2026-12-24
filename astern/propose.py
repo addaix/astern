@@ -126,6 +126,10 @@ SYSTEM = (
 )
 
 
+#: a candidate's id, as :mod:`astern.recurring` makes it
+_ID = re.compile(r"[a-z_]+-[0-9a-f]{10}")
+
+
 def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
@@ -227,12 +231,15 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
         "--json",
         "number,title,body",
     )
-    # a candidate id lives in the body's hidden marker, not in the title: show it
-    return [
-        f"#{i['number']} {i['title']}"
-        + "".join(f" {t}" for t in terms if marker(t) in (i.get("body") or ""))
-        for i in d or []
-    ]
+    # a candidate id lives in the body's hidden marker, not in the title: show it, last
+    lines = []
+    for i in d or []:
+        marked = [t for t in terms if marker(t) in (i.get("body") or "")]
+        line = f"#{i['number']} {i['title']}"
+        if not marked and any(_ID.fullmatch(t) and line.endswith(t) for t in terms):
+            line += " (in the title only)"
+        lines.append(" ".join([line, *marked]))
+    return lines
 
 
 def _git_remote_repo(path: str) -> str | None:
@@ -546,6 +553,37 @@ def _merge_into(
         store.candidates[m["id"]] = rec
 
 
+def _issue_of(cid: str, repo: str, lines: list[str]) -> str | None:
+    """The issue ``cid`` was filed as: the first numbered one of ``lines`` (what
+    ``open_issues`` gave for it) that ends with the id, where :func:`default_open_issues`
+    puts the id of a marker in the body. One that only names the id is not it."""
+    for line in lines:
+        number = re.match(r"#(\d+)\b", line)
+        if number and line.endswith(f" {cid}"):
+            return f"https://github.com/{repo}/issues/{number[1]}"
+    return None
+
+
+def _mark_already_filed(store: Store, cand: dict[str, Any], url: str, repo: str) -> None:
+    """Record that ``cand`` was filed as the issue ``url`` of ``repo``. An issue is one
+    pattern: when a stored candidate is that issue's already (closed or not), ``cand`` is merged into it."""
+    from astern.recurring import candidate_mark
+
+    for i in store.candidates:
+        other = store.candidates[i]
+        if (
+            i != cand["id"]
+            and other.get("status") != "merged"
+            and other.get("issue") == url
+        ):
+            return _merge_into(store, i, [cand], url)
+    own = store.candidates[cand["id"]]
+    own["owner_repo"] = repo  # later runs anchor on it
+    store.candidates[cand["id"]] = own
+    note = "its issue existed already"
+    candidate_mark(cand["id"], "filed", issue=url, note=note, store=store)
+
+
 def _join_filed(
     ready: list[tuple[dict[str, Any], dict[str, Any]]],
     filed: list[dict[str, Any]],
@@ -642,7 +680,8 @@ def propose(
     embedder: Callable[..., Any] | None = None,
     comment: Callable[..., Any] = default_comment,
 ) -> dict[str, Any]:
-    """Judge the top ``top_k`` new candidates; file at most ``max_issues`` issues.
+    """Judge the top ``top_k`` new candidates seen in at least ``min_sessions`` sessions;
+    file at most ``max_issues`` issues.
 
     All ``top_k`` are judged before anything is filed, because candidates the judge
     describes alike are filed as one issue (see the module docstring).
@@ -655,6 +694,9 @@ def propose(
 
     ``dry_run`` judges and writes the records but files nothing and marks nothing filed
     (noise verdicts are still recorded: they cost tokens and are not worth buying twice).
+
+    A candidate whose issue exists already (its marker is in the body) is not filed again:
+    it becomes ``filed``, linked to that issue, and stops taking one of the ``top_k``.
 
     A new candidate judged alike to one already ``filed`` is not filed: it is merged into
     that one and ``comment(issue_url, body)`` is called (``anchored`` in the result).
@@ -679,11 +721,13 @@ def propose(
     open_mined = open_mined or default_open_mined
     ready: list[tuple[dict[str, Any], dict[str, Any]]] = []
     owners_of: dict[str, str] = {}
-    for cand in candidates(status="new", top=top_k, store=store):
-        if cand.get("n_sessions", 0) < int(min_sessions):
-            continue
-        if cand.get("verdict", {}).get("kind") == "noise":
-            continue
+    eligible = [
+        c
+        for c in candidates(status="new", top=10**9, store=store)
+        if (c.get("n_sessions") or 0) >= int(min_sessions)
+        and (c.get("verdict") or {}).get("kind") != "noise"
+    ]
+    for cand in eligible[: max(top_k, 0)]:
         verdict = cand.get("verdict")
         if verdict is None:
             # first pass: owner of a component gap is unknown until judged, so look up
@@ -720,6 +764,19 @@ def propose(
             continue
         owners_of[cand["id"]] = repo
         ready.append((cand, verdict))
+    # those an earlier run filed without recording it come first: the others may join them
+    found: dict[str, list[str]] = {}
+    unfiled = []
+    for cand, verdict in ready:
+        cid, repo = cand["id"], owners_of[cand["id"]]
+        found[cid] = open_issues(repo, [cid])
+        if url := _issue_of(cid, repo, found[cid]):
+            skipped_dup += 1
+            if not dry_run:
+                _mark_already_filed(store, cand, url, repo)
+        else:
+            unfiled.append((cand, verdict))
+    ready = unfiled
     anchored: list[dict[str, Any]] = []
     if ready:
         ready = _join_filed(
@@ -749,8 +806,7 @@ def propose(
         (cand, verdict), others = group[0], [c for c, _ in group[1:]]
         repo = owners_of[cand["id"]]
         ids = [cand["id"], *(m["id"] for m in others)]
-        existing = [t for i in ids for t in open_issues(repo, [i]) if i in t]
-        if existing:
+        if any(i in t for i in ids for t in found[i]):  # an issue names one of them
             skipped_dup += 1
             continue
         vis = visibility(repo)
