@@ -42,6 +42,10 @@ each load-bearing:
   behaviour for callers that need CLI-side schema enforcement more than they need
   a predictable bill.
 
+The call runs in an environment without the variables that would bill an API key or
+send it to another endpoint (:func:`_plan_env`): a shell that exports one for its own
+programs does not move the judge off the subscription.
+
 A replacement is any callable with the same signature returning a :class:`Judgment`
 — an ``aix.prompt_func`` for API billing, or a recorded-replay judge for tests.
 
@@ -56,6 +60,8 @@ True
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable, Mapping
@@ -85,6 +91,33 @@ def judge_cwd(cwd: str | Path | None = _STABLE) -> str | None:
     folder = Path(DFLT_JUDGE_CWD if cwd == _STABLE else cwd)
     folder.mkdir(parents=True, exist_ok=True)
     return str(folder)
+
+
+#: Variables that take a ``claude`` call off the signed-in plan: an API credential,
+#: another endpoint, a cloud provider or gateway, another profile. The list and its
+#: reasons are kept in ``aix.claude_cli`` (``ROUTING_VARS``, ``OFF_PLAN_PATTERN``), which
+#: astern does not depend on. ``CLAUDE_CODE_OAUTH_TOKEN`` is a plan token: kept.
+_OFF_PLAN = re.compile(
+    r"ANTHROPIC_(?:\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)"
+    r"|ANTHROPIC_(?:FOUNDRY_RESOURCE|UNIX_SOCKET|IDENTITY_TOKEN(?:_FILE)?|FEDERATION_RULE_ID"
+    r"|ORGANIZATION_ID|PROFILE|CONFIG_DIR|CUSTOM_HEADERS)"
+    r"|AWS_BEARER_TOKEN_BEDROCK"
+    r"|CLAUDE_CODE_USE_(?!(?:POWERSHELL_TOOL|COWORK_PLUGINS|NATIVE_FILE_SEARCH|CCR_V2)$)\w+"
+    r"|CLAUDE_CODE_SKIP_(?:BEDROCK|VERTEX|FOUNDRY)_AUTH"
+    r"|CLAUDE_CODE_(?:API_BASE_URL|HFI_BEARER_TOKEN|HOST_GATEWAY_KEY_HELPER"
+    r"|(?:API_KEY|GATEWAY_TOKEN)_FILE_DESCRIPTOR)"
+)
+
+
+def _plan_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """``env`` (default: this process's) without the :data:`_OFF_PLAN` variables. Names
+    are compared in upper case, as Windows reads them.
+
+    >>> _plan_env({'PATH': '/bin', 'ANTHROPIC_API_KEY': 'made-up', 'CLAUDE_CODE_OAUTH_TOKEN': 't'})
+    {'PATH': '/bin', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}
+    """
+    env = os.environ if env is None else env
+    return {k: v for k, v in env.items() if not _OFF_PLAN.fullmatch(k.upper())}
 
 
 #: Flags that make one headless call a stateless, tool-less, corpus-neutral judge.
@@ -259,7 +292,8 @@ def claude_judge(
 
     ``cwd`` is the folder ``claude`` runs in (default: :data:`DFLT_JUDGE_CWD`, never
     the caller's; ``None`` inherits it). A folder that cannot be made or entered is
-    a failed judgment, never an exception.
+    a failed judgment, never an exception. The environment is the caller's without the
+    variables that would take the call off the signed-in plan (:func:`_plan_env`).
 
     Tools are disabled and customizations skipped (:data:`SANDBOX_FLAGS`): the judge
     reads what it is given and answers; it never explores. ``schema`` requests
@@ -311,6 +345,7 @@ def claude_judge(
             timeout=timeout_s,
             check=False,
             cwd=judge_cwd(cwd),
+            env=_plan_env(),
         )
     except OSError as e:  # the folder or the binary is gone: data, not a crash
         return Judgment(
