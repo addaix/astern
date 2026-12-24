@@ -151,8 +151,13 @@
 <section id="module-astern.corrections">
 <span id="astern-corrections"></span><h1>astern.corrections<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-astern.corrections">¶</a></h1>
 <p>Corrections the user had to repeat: themes corrected in two or more sessions.</p>
-<p>A correction that recurs is a rule that did not stick, so this is the one number the
-weekly look at an agent setup wants. Zero tokens, no API key: it reads the turn store
+<p>A correction that recurs is a rule that did not stick. This is the <em>reading</em> of that: which
+subject came back, in which sessions, and, given <code class="docutils literal notranslate"><span class="pre">rules=</span></code>, whether a rule already covered it.
+The <em>measure</em>, one value for each week with enough folders, is <code class="docutils literal notranslate"><span class="pre">corrections_held</span></code> of <code class="docutils literal notranslate"><span class="pre">opsward</span>
+<span class="pre">weekly</span></code>, which counts folders in the log of a write-back hook. It does not depend on how texts
+cluster; this module sees what the log cannot, whether two corrections are about the same
+thing. So a change in the number is read here, and the count of clusters is not tracked as a
+second number. Zero tokens, no API key: it reads the turn store
 (prompts the human typed), keeps the ones shaped like a correction or a restated rule
 (<a class="reference internal" href="#astern.corrections.CUES" title="astern.corrections.CUES"><code class="xref py py-data docutils literal notranslate"><span class="pre">CUES</span></code></a>; never a session’s first prompt, which is the task statement or a dispatch brief, unless <code class="docutils literal notranslate"><span class="pre">first_turns=True</span></code>), clusters them by <em>subject</em> (the owner rarely says “I already told you”;
 they restate the rule), and keeps the clusters that span at least <code class="docutils literal notranslate"><span class="pre">min_sessions</span></code>
@@ -353,7 +358,7 @@ sentences are rarely below 0.4), so a threshold belongs to its backend.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=db840bda"></script>
+<script src="../_static/documentation_options.js?v=38a06c88"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

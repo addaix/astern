@@ -1,4 +1,4 @@
-> built 2026-12-24 14:43 UTC from d60910e (main) · astern 0.0.89. Details: build_info.json
+> built 2026-12-24 14:46 UTC from 385f9db (main) · astern 0.0.90. Details: build_info.json
 
 # index.html.md
 
@@ -742,8 +742,13 @@ importer recognises raises here, not at the first conversation.
 
 Corrections the user had to repeat: themes corrected in two or more sessions.
 
-A correction that recurs is a rule that did not stick, so this is the one number the
-weekly look at an agent setup wants. Zero tokens, no API key: it reads the turn store
+A correction that recurs is a rule that did not stick. This is the *reading* of that: which
+subject came back, in which sessions, and, given `rules=`, whether a rule already covered it.
+The *measure*, one value for each week with enough folders, is `corrections_held` of `opsward
+weekly`, which counts folders in the log of a write-back hook. It does not depend on how texts
+cluster; this module sees what the log cannot, whether two corrections are about the same
+thing. So a change in the number is read here, and the count of clusters is not tracked as a
+second number. Zero tokens, no API key: it reads the turn store
 (prompts the human typed), keeps the ones shaped like a correction or a restated rule
 ([`CUES`](_autosummary/astern.corrections.html.md#astern.corrections.CUES); never a session’s first prompt, which is the task statement or a dispatch brief, unless `first_turns=True`), clusters them by *subject* (the owner rarely says “I already told you”;
 they restate the rule), and keeps the clusters that span at least `min_sessions`
@@ -5938,7 +5943,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 14:43 UTC** from commit d60910e on branch main, for **astern 0.0.89** (from pyproject.toml).
+This documentation was built on **2026-12-24 14:46 UTC** from commit 385f9db on branch main, for **astern 0.0.90** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5947,7 +5952,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d60910e54eddb2cba5ae0d150544afe2b5606813 |
+| Commit              | 385f9db8b2adeb07e191c7a0b4c67b108fced3e7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5958,9 +5963,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51607076746                                                                   |
+| Run          | 51607557397                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d60910e54eddb2cba5ae0d150544afe2b5606813 (in the history of the built commit) |
+| Event commit | 385f9db8b2adeb07e191c7a0b4c67b108fced3e7 (in the history of the built commit) |
 
 ## Tools
 
@@ -5985,13 +5990,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.89, the same as the documented version.
+Latest release: 0.0.90, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d60910e54eddb2cba5ae0d150544afe2b5606813
+git checkout 385f9db8b2adeb07e191c7a0b4c67b108fced3e7
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
