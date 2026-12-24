@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -21,11 +22,13 @@ from typing import Any
 from astern import chatgpt as _chatgpt
 from astern import claude_ai as _claude_ai
 from astern import corrections as _corrections
+from astern import editor_history as _editor
 from astern import effect as _effect
 from astern import entire as _entire
 from astern import estimate as _estimate
 from astern import importers as _importers
 from astern import improve as _improve
+from astern import instructions as _instr
 from astern import items as _items
 from astern import ledger as _ledger
 from astern import propose as _propose
@@ -1283,6 +1286,19 @@ def _candidates(
     return with_subs
 
 
+def _names_of_text(
+    root: str, sha: str, rel: str | None, needles: list[tuple[str, ...]]
+) -> list[str]:
+    """The names of the files that hold the first needle at ``sha``."""
+    if rel and (Path(root) / rel).is_file():
+        return [os.path.basename(rel)]
+    found = (
+        _prov._git(root, "grep", "-l", "-F", "-e", form, sha).splitlines()
+        for form in needles[0]
+    )
+    return sorted({os.path.basename(path) for paths in found for path in paths})
+
+
 def why(
     target: str,
     *,
@@ -1293,6 +1309,9 @@ def why(
     window_days: float = 14.0,
     max_hits: int = 10,
     entire: bool = True,
+    text_file: str | None = None,
+    editor: bool = True,
+    redacted: bool = False,
 ) -> dict[str, Any]:
     """Why does this line exist? — the commit, the session, and the turn that wrote it.
 
@@ -1313,6 +1332,18 @@ def why(
     whose diff first contained the text. When they differ, ``introduced`` is the one
     whose ``Claude-Session:`` trailer is worth following.
 
+    ``--text-file`` asks about a *text* instead of a line (``-`` reads it from stdin),
+    and ``target`` is then the file or folder to look under. The text need not be in the
+    tree any more: ``commits.introduced`` is the first commit that added a line of it,
+    ``commits.removed`` the last that took one out, and ``commits.touched`` lists them
+    all with counts. It comes from a file so that it never enters a command line.
+    ``--redacted`` answers with lengths in place of the text, the prompts and the prose.
+
+    Without a trailer, ``committed_by`` lists the shell calls that carry the commit's
+    subject, in any session open at that moment. When no agent wrote it, ``editor`` says
+    when the text first appeared in VS Code's local history. When the commit is older
+    than every transcript, ``notes`` says so: finding no session then proves nothing.
+
     When the Entire CLI is installed and this repo is enabled, its generation-time
     answer is included verbatim under ``entire``; astern's own retroactive chain runs
     either way, because Entire only speaks for work done after it was enabled.
@@ -1326,7 +1357,25 @@ def why(
     rel = _rel_to_repo(root, raw)
     as_commit = bool(commit) or (line_no is None and not (Path(root) / rel).is_file())
     text, blame, introduced, sha = "", None, None, None
-    if as_commit:
+    removed, touched, needles = None, [], []
+    if text_file is not None:
+        text = (
+            sys.stdin.read()
+            if text_file == "-"
+            else Path(text_file).expanduser().read_text(encoding="utf-8")
+        )
+        needles = _prov.needles_of(text)
+        if not needles:
+            raise ValueError("the text has no line long enough to search for")
+        touched = _prov.text_commits(root, needles, path=None if rel == "." else rel)
+        added = [t["sha"] for t in touched if t["added"]]
+        taken = [t["sha"] for t in touched if t["removed"]]
+        introduced = _prov.commit_record(root, added[0]) if added else None
+        removed = _prov.commit_record(root, taken[-1]) if taken else None
+        line_no = None
+        if introduced is None:
+            notes.append("no commit on the current branch adds any line of the text")
+    elif as_commit:
         sha, rel = raw, None
         introduced = _prov.commit_record(root, sha)
         if introduced is None:
@@ -1366,7 +1415,10 @@ def why(
         if risk:
             notes.append(f"entire: {risk}")
     hits: list[dict[str, Any]] = []
-    if text:
+    if needles:
+        for line_ in needles:
+            hits.extend(_prov.iter_hits(store, sids, line_[0]))
+    elif text:
         hits.extend(_prov.iter_hits(store, sids, text))
     else:
         # No line to match, so match the commit's files against each call's digest.
@@ -1385,17 +1437,95 @@ def why(
             "no tool call in those transcripts contains the line — it may predate "
             "the corpus, or have been written on another machine"
         )
-    return {
+    committed_by: list[dict[str, Any]] = []
+    if carrier and when and not bridge_id:
+        open_then = _prov.sessions_open_at(store, when)
+        committed_by = _prov.committed_by(store, carrier, open_then)
+    oldest, newest = _prov.store_span(store)
+    if when and not (hits or committed_by):
+        start, end = _iso(oldest or ""), _iso(newest or "")
+        if start is None or when < start:
+            notes.append(
+                f"the commit is older than every transcript in the store ({oldest}), so "
+                "finding no session is not evidence that no session made it"
+            )
+        elif end and when > end:
+            notes.append(
+                f"the commit is newer than the last synced transcript ({newest}): run "
+                "`astern sync --kinds session,subagent` and ask again"
+            )
+    seen: list[dict[str, Any]] = []
+    if editor and text and carrier and not hits:
+        lines = needles or _prov.needles_of(text)
+        for name in _names_of_text(root, carrier["sha"], rel, lines):
+            seen.extend(_editor.first_seen(lines, filename=name))
+    result = {
         "repo": root,
         "file": rel,
         "line": line_no,
         "text": text,
-        "commits": {"blame": blame, "introduced": introduced},
+        "commits": {
+            "blame": blame,
+            "introduced": introduced,
+            "removed": removed,
+            "touched": touched,
+        },
         "session_id": bridge_id,
         "searched": len(sids),
         "hits": _prov.rank_hits(hits)[:max_hits],
+        "committed_by": committed_by[:max_hits],
+        "editor": seen,
         "entire": entire_result,
+        "store_span": [oldest, newest],
         "notes": notes,
+    }
+    return _prov.redact(result) if redacted else result
+
+
+def instructions(
+    when: str,
+    *,
+    repo: str | None = None,
+    homes: str | None = None,
+    every: bool = False,
+) -> dict[str, Any]:
+    """Which agent instructions existed at a date: the repo's, and each Claude home's.
+
+    ``when`` is an ISO date or datetime, or a commit of the repo (its author date). The
+    answer gives, for the repo, the commit to read and its instruction files; for each
+    home, a count by state and the single files (``CLAUDE.md``, settings) in full;
+    ``--every`` lists each skill, agent and hook too. Read a file as it was with
+    ``git -C <repo> show <commit>:<path>``. ``homes`` is a comma-separated list of
+    folders (default: the local Claude homes). See :mod:`astern.instructions`.
+    """
+    root = _prov.repo_root(repo or Path.cwd())
+    try:
+        at = _instr.parse_when(when)
+    except ValueError:
+        commit = _prov.commit_record(root, when) if root else None
+        if commit is None:
+            raise ValueError(
+                f"{when!r} is neither an ISO date nor a commit in {root}"
+            ) from None
+        at = _instr.parse_when(commit["date"])
+    if homes:
+        folders = [h.strip() for h in homes.split(",") if h.strip()]
+    else:  # the accounts of this machine; a mirror holds transcripts, not settings
+        here = str(Path.home())
+        folders = [str(h.path) for h in discover_homes() if str(h.path.parent) == here]
+    out = []
+    for folder in folders:
+        rows = _instr.home_instructions(folder, at)
+        shown = rows if every else [r for r in rows if r["kind"] == "file"]
+        out.append({"home": folder, "counts": _instr.count_states(rows), "items": shown})
+    return {
+        "when": at.isoformat(),
+        "repo": _instr.repo_instructions(root, at) if root else None,
+        "homes": out,
+        "notes": [
+            _instr.TODAYS_LINKS_NOTE,
+            _instr.PRESENT_IS_NOT_READ_NOTE,
+        ],
     }
 
 
@@ -1716,6 +1846,7 @@ _dispatch_funcs = [
     recall,
     install_skills,
     why,
+    instructions,
     entire_enable,
     entire_status,
     spend,

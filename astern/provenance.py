@@ -57,7 +57,18 @@ MIN_NEEDLE_CHARS = 8
 #: The same floor for a *path* needle, which is specific at a length a line is not.
 MIN_PATH_CHARS = 4
 
-_TRAILER_RE = re.compile(r"Claude-Session:\s*(\S+)", re.IGNORECASE)
+#: How many lines of a text to look for; the longest ones are the most specific.
+MAX_NEEDLES = 40
+
+#: A commit subject shorter than this is shared by too many commits.
+MIN_SUBJECT_CHARS = 16
+
+#: A commit is dated within its session's records, give or take a clock.
+COMMIT_SLACK_MINUTES = 10.0
+
+_PR_SUFFIX_RE = re.compile(r"\s*\(#\d+\)$")
+#: A trailer starts its line; prose that merely mentions ``Claude-Session:`` does not.
+_TRAILER_RE = re.compile(r"^\s*Claude-Session:\s*(\w\S*)", re.IGNORECASE | re.MULTILINE)
 _SESSION_IN_URL_RE = re.compile(r"session_([A-Za-z0-9]+)")
 _QUOTES_RE = re.compile(r"[\"'`]")
 _DIGITS_RE = re.compile(r"\d+")
@@ -189,6 +200,128 @@ def introducing_commit(repo: str | Path, rel_path: str, text: str) -> str:
     )
     lines = [l for l in out.splitlines() if l.strip()]
     return lines[0].strip() if lines else ""
+
+
+def needles_of(text: str, *, limit: int = MAX_NEEDLES) -> list[tuple[str, ...]]:
+    """The lines of ``text`` worth searching for, longest first, each with its forms.
+
+    A line inside a notebook or a JSON file is stored escaped, so a line whose escaped
+    form differs is searched for in both forms.
+
+    >>> needles_of('short\\nprint("hello there")')
+    [('print("hello there")', 'print(\\\\"hello there\\\\")')]
+    """
+    lines = dict.fromkeys(l.strip() for l in text.splitlines())
+    kept = [l for l in lines if len(normalize(l)) >= MIN_NEEDLE_CHARS]
+    kept = sorted(kept, key=len, reverse=True)[:limit]
+    return [
+        tuple(
+            dict.fromkeys(
+                (l, json.dumps(l)[1:-1], json.dumps(l, ensure_ascii=False)[1:-1])
+            )
+        )
+        for l in kept
+    ]
+
+
+def text_commits(
+    repo: str | Path, needles: Iterable[tuple[str, ...]], *, path: str | None = None
+) -> list[dict[str, Any]]:
+    """The commits that added or took out any of ``needles``, oldest first.
+
+    Each row is ``{sha, added, removed}``, two counts of needles. This is git's pickaxe
+    (``log -S``) over the history of the current branch: a rename alone is not reported,
+    and a text that has left the tree is found as well as one that is still there.
+    A commit that changes how often a needle occurs without adding the first one or
+    taking out the last one counts as neither.
+    """
+    spec = ("--", path) if path else ()
+    order: list[str] = _git(repo, "rev-list", "--reverse", "--topo-order", "HEAD").split()
+    rank = {sha: i for i, sha in enumerate(order)}
+    rows: dict[str, dict[str, Any]] = {}
+    for forms in needles:
+        touched = {
+            sha
+            for form in forms
+            for sha in _git(repo, "log", "--format=%H", f"-S{form}", *spec).split()
+        }
+        present = False
+        for sha in sorted(touched, key=lambda s: rank.get(s, -1)):
+            now = any(
+                _git(repo, "grep", "-l", "-F", "-e", form, sha, *spec) for form in forms
+            )
+            if now != present:
+                row = rows.setdefault(sha, {"sha": sha, "added": 0, "removed": 0})
+                row["added" if now else "removed"] += 1
+            present = now
+    return sorted(rows.values(), key=lambda r: rank.get(r["sha"], -1))
+
+
+def sessions_open_at(
+    store: Store, when: datetime, *, slack_minutes: float = COMMIT_SLACK_MINUTES
+) -> list[str]:
+    """Sessions of any folder whose first and last records surround ``when``."""
+    slack = timedelta(minutes=slack_minutes)
+    out = []
+    for sid in store.sessions:
+        s = store.sessions[sid]
+        start, end = _iso(s.get("started_at") or ""), _iso(s.get("ended_at") or "")
+        if start and end and start - slack <= when <= end + slack:
+            out.append(sid)
+    return out
+
+
+def store_span(store: Store) -> tuple[str | None, str | None]:
+    """When the store's first session started and its last one ended (ISO, or ``None``)."""
+    rows = [store.sessions[sid] for sid in store.sessions]
+    starts = [r["started_at"] for r in rows if r.get("started_at")]
+    ends = [r["ended_at"] for r in rows if r.get("ended_at")]
+    return min(starts, default=None), max(ends, default=None)
+
+
+def committed_by(
+    store: Store, commit: dict[str, Any], session_ids: Iterable[str]
+) -> list[dict[str, Any]]:
+    """Shell calls that carry a commit's subject: who typed the commit, or its PR title.
+
+    The way to a session when the message holds no trailer (a public repository may strip
+    it on purpose). GitHub's `` (#12)`` suffix is dropped first, since a squash merge adds
+    it after the session wrote the title. A short subject proves nothing and finds none.
+    """
+    subject = _PR_SUFFIX_RE.sub("", commit.get("subject") or "")
+    if len(normalize(subject)) < MIN_SUBJECT_CHARS:
+        return []
+    hits = iter_hits(store, session_ids, subject)
+    return rank_hits(
+        h for h in hits if h["tool"] in SHELL_TOOLS and h["match"] == "exact"
+    )
+
+
+#: The fields of a hit that repeat what someone wrote.
+_WRITTEN_FIELDS = ("digest", "user_prompt", "assistant_excerpt")
+
+
+def redact(result: dict[str, Any]) -> dict[str, Any]:
+    """``why``'s answer without the text, the prompts or the prose: lengths instead.
+
+    For tracing something that must not be repeated (a secret, personal data) into a
+    terminal, a transcript or an issue. Commit subjects and paths are kept.
+
+    >>> redact({'text': 'abc', 'hits': [{'tool': 'Bash', 'digest': 'xy'}], 'entire': {}})
+    {'text': '<3 chars>', 'hits': [{'tool': 'Bash', 'digest': '<2 chars>'}], 'entire': None}
+    """
+
+    def hide(value: Any) -> str:
+        return f"<{len(str(value or ''))} chars>"
+
+    out = {**result, "text": hide(result.get("text")), "entire": None}
+    for key in ("hits", "committed_by"):
+        if key in result:
+            out[key] = [
+                {k: hide(v) if k in _WRITTEN_FIELDS else v for k, v in h.items()}
+                for h in result[key]
+            ]
+    return out
 
 
 def line_text(repo: str | Path, rel_path: str, line: int) -> str:
