@@ -8,7 +8,9 @@ Steps of one :func:`effect` run:
 
 1. **Sync issue state** for every ``filed`` candidate (``gh issue view``): closed as
    completed → ``closed`` (with ``closed_at``); closed as not planned → ``noise``;
-   reopened → back to ``filed``.
+   reopened → back to ``filed``. One whose issue was closed a second time is ``closed``
+   again as of that date, so the second fix is measured too (``past_effects`` keeps the
+   first verdict); so is a ``recurred`` one marked ``closed`` by hand.
 2. For each ``closed`` candidate with at least ``min_sessions_after`` sessions started
    since the close date (default 100), re-run its detector spec
    (:func:`astern.recurring.detect_many`) on the window after the close and the
@@ -16,7 +18,9 @@ Steps of one :func:`effect` run:
 3. The verdict: ``verified`` when the rate fell by at least ``min_drop`` (default 50%),
    ``recurred`` when it did not, ``inconclusive`` when the before-rate was zero (a
    pattern that was not there to fall). One comment with the numbers on the issue;
-   ``recurred`` reopens it (reversible). Candidates keep the verdict in ``effect``.
+   ``recurred`` reopens it (reversible). Candidates keep the verdict in ``effect``. What
+   ``gh`` could not do for one issue is listed in ``errors`` and tried again by the next
+   run, unless the candidate was marked otherwise since; the other candidates go on.
 
 Pair every rate with its gaming counterpart: :func:`effect_report` also reports how many
 issues were filed against how many closed, and how many candidates a human marked noise.
@@ -37,7 +41,7 @@ import json
 import re
 import subprocess
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from astern.recurring import STATUSES, _iso, _now, detect_union
@@ -46,6 +50,13 @@ from astern.store import Store, mk_store
 DFLT_MIN_SESSIONS_AFTER = 100
 DFLT_MIN_DROP = 0.5
 VERDICTS = ("verified", "recurred", "inconclusive")
+
+#: The status each verdict gives its candidate. One with another status was marked since.
+_STATUS = {"verified": "verified", "recurred": "recurred", "inconclusive": "closed"}
+
+#: What a ``gh`` call raises when it cannot do one issue: it failed, is not installed, or
+#: answered something that is no JSON.
+_GH_ERRORS = (RuntimeError, OSError, ValueError, subprocess.SubprocessError)
 
 
 def verdict(
@@ -68,14 +79,37 @@ def _parse_issue(url: str) -> tuple[str, str] | None:
     return (m.group(1), m.group(2)) if m else None
 
 
+def _closed_again(c: dict[str, Any], closed_at: str | None) -> bool:
+    """Was a judged candidate's issue closed after the close its verdict is about?"""
+    new, old = _when(closed_at), _when(c.get("closed_at"))
+    return new is not None and (old is None or new > old)
+
+
+def _when(iso: str | None) -> datetime | None:
+    try:
+        at = datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def _to_past(c: dict[str, Any]) -> None:
+    """Move a candidate's verdict, if any, to ``past_effects``: it is measured again."""
+    if past := c.pop("effect", None):
+        past.pop("to_send", None)
+        c["past_effects"] = [*c.get("past_effects", []), past]
+
+
 def sync_issue_states(
     store: Store, *, gh: Callable[..., Any] = _default_gh
 ) -> dict[str, Any]:
-    """Move ``filed``/``closed`` candidates according to their GitHub issue's state."""
-    moved = {"closed": 0, "noise": 0, "reopened": 0, "errors": 0}
+    """Move ``filed``, ``closed`` and ``recurred`` candidates according to their GitHub
+    issue's state. ``errors`` counts the issues ``gh`` could not show; ``gh_error`` says why
+    it could not run at all."""
+    moved: dict[str, Any] = {"closed": 0, "noise": 0, "reopened": 0, "errors": 0}
     for cid in list(store.candidates):
         c = store.candidates[cid]
-        if c.get("status") not in ("filed", "closed") or not (
+        if c.get("status") not in ("filed", "closed", "recurred") or not (
             ref := _parse_issue(c.get("issue"))
         ):
             continue
@@ -93,11 +127,18 @@ def sync_issue_states(
                     ]
                 )
             )
-        except (RuntimeError, ValueError):
+        except _GH_ERRORS as e:
             moved["errors"] += 1
+            if isinstance(e, OSError):
+                moved["gh_error"] = f"{type(e).__name__}: {e}"[:300]
             continue
         state, reason = d.get("state"), (d.get("stateReason") or "").upper()
-        if state == "CLOSED" and c["status"] == "filed":
+        # a closed one too: the issue may be closed anew while it waits for its sessions
+        again = c["status"] != "filed" and _closed_again(c, d.get("closedAt"))
+        ruled_out = reason == "NOT_PLANNED" and (c.get("effect") or {}).get("to_send")
+        if state == "CLOSED" and (c["status"] == "filed" or again or ruled_out):
+            if again:
+                _to_past(c)
             if reason == "NOT_PLANNED":
                 c["status"], c["note"] = "noise", "issue closed as not planned"
                 moved["noise"] += 1
@@ -114,7 +155,7 @@ def sync_issue_states(
 
 
 def _windows(closed_at: str, now: datetime) -> tuple[tuple[str, str], tuple[str, str]]:
-    c = datetime.fromisoformat(closed_at.replace("Z", "+00:00"))
+    c = _when(closed_at)
     span = now - c
     return (_iso(c - span), _iso(c)), (_iso(c), _iso(now))
 
@@ -135,6 +176,30 @@ def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
     )
 
 
+def _send(c: dict[str, Any], *, store: Store, gh: Callable[..., Any]) -> str | None:
+    """Do what is left of a stored verdict on its issue (``effect["to_send"]``: ``comment``,
+    then ``reopen``), and store each step as it is done, so none is done twice. Nothing is
+    sent for a candidate marked otherwise since its verdict, or linked to another issue.
+    Returns the error that stopped it, if any."""
+    eff, ref = c["effect"], _parse_issue(c.get("issue"))
+    same = c.get("issue") == eff.get("issue") and c["status"] == _STATUS[eff["verdict"]]
+    if eff.get("to_send") and not same:
+        del eff["to_send"]
+        store.candidates[c["id"]] = c
+    while eff.get("to_send"):
+        step = eff["to_send"][0]
+        body = ["--body", _comment(c, eff)] if step == "comment" else []
+        try:
+            gh(["issue", step, ref[1], "-R", ref[0], *body])
+        except _GH_ERRORS as e:
+            return f"{step}: {type(e).__name__}: {e}"[:300]
+        eff["to_send"] = eff["to_send"][1:]
+        if not eff["to_send"]:
+            del eff["to_send"]
+        store.candidates[c["id"]] = c
+    return None
+
+
 def effect(
     *,
     min_sessions_after: int = DFLT_MIN_SESSIONS_AFTER,
@@ -148,7 +213,9 @@ def effect(
     """Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.
 
     ``dry_run`` measures and returns the numbers but changes nothing (no comment, no
-    reopen, no verdict stored).
+    reopen, no verdict stored). ``errors`` lists the issues ``gh`` could not comment on or
+    reopen: their verdict is stored, and the next run tries what is left again. A ``gh`` that
+    cannot run at all is one error of its own.
     """
     store = mk_store(store)
     now = now or _now()
@@ -156,10 +223,20 @@ def effect(
     out: dict[str, Any] = {
         "synced": sync_issue_states(store, gh=gh) if sync_issues and not dry_run else None
     }
-    results, waiting = [], []
+    results, waiting, errors = [], [], []
+    if gh_error := (out["synced"] or {}).get("gh_error"):
+        errors.append({"error": gh_error})
     for cid in list(store.candidates):
         c = store.candidates[cid]
-        if c.get("status") != "closed" or c.get("effect") or not c.get("closed_at"):
+        judged = c.get("effect") or {}
+        left = judged.get("to_send") and not dry_run  # by an earlier run
+        if left and (error := _send(c, store=store, gh=gh)):
+            errors.append({"id": cid, "issue": c.get("issue"), "error": error})
+        # a recurred one was marked closed by hand since: that close is measured too
+        measured = judged and not (
+            judged["verdict"] == "recurred" and _closed_again(judged, c.get("closed_at"))
+        )
+        if c.get("status") != "closed" or measured or not c.get("closed_at"):
             continue
         (b0, b1), (a0, a1) = _windows(c["closed_at"], now)
         specs = c.get("detectors") or [c["detector"]]  # a merged group: all its members
@@ -184,20 +261,22 @@ def effect(
             "before": before,
             "after": after,
             "min_drop": min_drop,
+            "closed_at": c["closed_at"],
             "checked_at": _iso(now),
         }
         results.append({"id": cid, "issue": c.get("issue"), **eff})
         if dry_run:
             continue
-        ref = _parse_issue(c.get("issue"))
-        if ref:
-            gh(["issue", "comment", ref[1], "-R", ref[0], "--body", _comment(c, eff)])
-            if v == "recurred":
-                gh(["issue", "reopen", ref[1], "-R", ref[0]])
+        _to_past(c)
         c["effect"] = eff
-        c["status"] = {"verified": "verified", "recurred": "recurred"}.get(v, "closed")
+        if _parse_issue(c.get("issue")):
+            eff["issue"] = c["issue"]
+            eff["to_send"] = ["comment", *(["reopen"] if v == "recurred" else [])]
+        c["status"] = _STATUS[v]
         store.candidates[cid] = c
-    out.update(dry_run=dry_run, verdicts=results, waiting=waiting)
+        if error := _send(c, store=store, gh=gh):
+            errors.append({"id": cid, "issue": c.get("issue"), "error": error})
+    out.update(dry_run=dry_run, verdicts=results, waiting=waiting, errors=errors)
     return out
 
 
