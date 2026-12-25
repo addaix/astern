@@ -48,6 +48,7 @@ from astern.sources import (
     load_records,
 )
 from astern.turns import (
+    WRAPPER_TAGS,
     _blocks,
     _content,
     _text_blocks,
@@ -68,11 +69,64 @@ _RG_BATCH = 500
 
 #: A decoded character JSON may have written as an escape: ``\"``, ``\\``, ``\n``,
 #: ``\t``, ``\uXXXX``... An atom that can match such a character is OR-ed with this.
-_JSON_ESCAPE = r"\\(?:u[0-9a-fA-F]{4}|[^u])"
+#: A character outside the basic plane (an emoji) is written as two escapes.
+_JSON_ESCAPE = (
+    r"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[^u])"
+)
+
+#: What one space of a field's text may be in the raw line, once or several times:
+#: whitespace, raw or escaped; a wrapper tag, with what it wraps (``clean_prompt`` turns
+#: both into one space); the way from one text block of a message to the next; and, for a
+#: space before a tool's input, the start of that input. No ``\b`` in it: it would take
+#: ``rg`` off its fast path on every file with a non-ASCII letter.
+_GAP = (
+    r"(?:\s|\\(?:[nrtf]|u[0-9a-fA-F]{4})"
+    rf"|<(?:{'|'.join(WRAPPER_TAGS)})[^>]*>.*?</(?:{'|'.join(WRAPPER_TAGS)})>"
+    rf"|</?(?:{'|'.join(WRAPPER_TAGS)})[^>]*>"
+    r"|\"[,}\]].*?\"text\"\s*:\s*\"|:\s*\")+"
+)
 
 #: Escapes that stand for one character JSON never escapes (word chars, digits) and
 #: escaped punctuation other than quote and backslash: safe to keep as they are.
-_SAFE_ESCAPES = set("wd") | set(".^$|?*+()[]{}/-#&~,:;=!<>%@'` ")
+_SAFE_ESCAPES = set("wd") | set(".^$|?*+()[]{}/-#&~,:;=!<>%@'`")
+
+#: ``(?x)`` or ``(?x:...)``: the pattern's own spaces mean nothing.
+_VERBOSE_RE = re.compile(r"\(\?[A-Za-z]*x")
+#: A counted repetition: ``{3}``, ``{2,}``, ``{,5}``, ``{2,5}``.
+_COUNT_RE = re.compile(r"\{(?:\d+(?:,\d*)?|,\d*)\}")
+
+#: One atom of a pattern: an escape, a character class, any other character.
+_ATOM_RE = re.compile(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.", re.DOTALL)
+
+
+def _matches(atom: str, char: str, *, unsure: bool) -> bool:
+    try:
+        return re.fullmatch(atom, char) is not None
+    except re.error:  # half a construct, or one of another regex dialect
+        return unsure
+
+
+def _seeks_a_bracket(pattern: str) -> bool:
+    r"""Whether a pattern names a square bracket, as those around a tool's name
+    (``[Bash] git status``), and not only by a wildcard.
+
+    >>> [_seeks_a_bracket(p) for p in (r"\[Bash\] git", "[[]Bash", "[Bb]ash.*git", r"a\Wb")]
+    [True, True, False, False]
+    """
+    return any(
+        any(_matches(atom, bracket, unsure=False) for bracket in "[]")
+        and not _matches(atom, "\u2603", unsure=False)
+        for atom in _ATOM_RE.findall(pattern)
+    )
+
+
+def _prefilter_applies(pattern: str, roles: Iterable[str]) -> bool:
+    """Whether :func:`raw_prefilter_pattern` keeps every line that ``pattern`` matches: not
+    when the pattern's own spaces mean nothing, nor when it looks for the brackets put
+    around a tool's name, which no raw line holds."""
+    return not (
+        _VERBOSE_RE.search(pattern) or ("tool" in roles and _seeks_a_bracket(pattern))
+    )
 
 
 def raw_prefilter_pattern(pattern: str) -> str:
@@ -83,13 +137,22 @@ def raw_prefilter_pattern(pattern: str) -> str:
     JSON a quote, a backslash and control characters are escaped (``\"``, ``\\``,
     ``\n``, ``\u001b``), so every atom that could match one of those (``.``, ``\s``,
     ``\W``, ``\S``, ``\D``, a character class, a literal ``"`` or ``\\``, a control
-    escape) also accepts any JSON escape. Assertions that cannot hold inside a JSON
-    string (``\b``, ``\B``, ``^``, ``$``, ``\A``, ``\Z``) are dropped. Constructs
-    ``rg`` cannot compile (lookarounds, backreferences) make the caller fall back to
-    decoding every line.
+    escape) also accepts any JSON escape. An atom that could match a space also accepts
+    all that one space of the text may stand for (:data:`_GAP`), since a prompt is searched
+    with its line breaks and tags turned into single spaces. Such a widened atom is repeated
+    any number of times where the pattern counts (``.{0,80}``): ``rg`` compiles a copy of it
+    for each time, which made such a pattern many times slower. Assertions that cannot hold
+    inside a JSON string (``\b``, ``\B``, ``^``, ``$``, ``\A``, ``\Z``) are dropped.
+    Constructs ``rg`` cannot compile (lookarounds, backreferences) make the caller fall
+    back to decoding every line, and so do the patterns :func:`_prefilter_applies` names.
 
-    >>> raw_prefilter_pattern(r'foo\s+bar')
-    'foo(?:\\\\(?:u[0-9a-fA-F]{4}|[^u])|\\s)+bar'
+    Known limits: a letter written as ``\uXXXX`` that only ``\w`` stands for; and,
+    with the ``tool`` role, a wildcard for the brackets around a tool's name
+    (``Bash\W+git``), and a tool input of no known shape, which is searched as re-written
+    JSON, whose key order and spaces the raw line need not have.
+
+    >>> bool(re.search(raw_prefilter_pattern('foo bar'), r'foo\n\n  bar'))
+    True
     >>> raw_prefilter_pattern(r'^\bac\b$')
     'ac'
     >>> raw_prefilter_pattern(r'ab\d+')
@@ -97,12 +160,20 @@ def raw_prefilter_pattern(pattern: str) -> str:
     """
     out: list[str] = []
     i, n = 0, len(pattern)
+    space = f"(?:{_GAP})"
+    widened = {space}
 
     def wrap(atom: str) -> str:
-        return f"(?:{_JSON_ESCAPE}|{atom})"
+        gap = f"|{_GAP}" if _matches(atom, " ", unsure=True) else ""
+        widened.add(wide := f"(?:{_JSON_ESCAPE}|{atom}{gap})")
+        return wide
 
     while i < n:
         c = pattern[i]
+        if out and out[-1] in widened and (count := _COUNT_RE.match(pattern, i)):
+            out.append("*")
+            i = count.end()
+            continue
         if c == "\\" and i + 1 < n:
             e = pattern[i + 1]
             if e in "bBAzZ":
@@ -135,7 +206,10 @@ def raw_prefilter_pattern(pattern: str) -> str:
         elif c == ".":
             out.append(wrap("."))
             i += 1
-        elif c == '"' or ord(c) > 127:  # a quote, or non-ASCII a writer may \u-escape
+        elif c == " ":
+            out.append(space)
+            i += 1
+        elif c == '"' or not " " <= c <= "~":  # a quote, or what a writer may \u-escape
             out.append(wrap(c))
             i += 1
         elif (
@@ -366,7 +440,7 @@ def grep_sessions(
         files = [sf for sf in files if slug_part in sf.project_slug.lower()] or files
     streamed = (
         _rg_lines([sf.path for sf in files], pattern, ignore_case=ignore_case)
-        if use_rg
+        if use_rg and _prefilter_applies(pattern, roles)
         else None
     )
     by_path = {sf.path: sf for sf in files}
