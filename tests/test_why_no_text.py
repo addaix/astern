@@ -72,7 +72,7 @@ def test_a_turn_long_after_the_commit_did_not_write_it(
     """The session went on for weeks and wrote the same line again: that is no answer,
     unless the trailer names the session, and it hides no better one."""
     repo = _git_repo(tmp_path, trailer=trailer)
-    commit = datetime.fromisoformat(prov.commit_record(repo, "HEAD")["date"])
+    commit = prov._iso(prov.commit_record(repo, "HEAD")["date"])
 
     def at(n):
         return (commit + timedelta(days=n)).isoformat()
