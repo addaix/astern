@@ -79,7 +79,7 @@ def test_a_turn_long_after_the_commit_did_not_write_it(
 
     write = {"name": "Write", "input_text": LINE, "digest": "mod.py"}
     store.sessions["long"] = {
-        "session_id": "long", "cwd": prov.repo_root(repo),
+        "session_id": "long", "cwd": str(repo.resolve()),
         "started_at": at(-2), "ended_at": at(40), "bridge_session_id": f"cse_{BRIDGE}",
     }  # fmt: skip
     store.turns["long"] = [{"index": 0, "timestamp": at(days), "tools": [write]}]
