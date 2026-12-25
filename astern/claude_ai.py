@@ -38,6 +38,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app's ca
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
@@ -45,6 +46,7 @@ import re
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -74,7 +76,8 @@ _MEMBER = "conversations.json"
 #: A conversations file by its name: a part, a copy, or either still on its way
 #: (``.json.part``), but not another format (``.jsonl``), a backup, a checksum or a note.
 _CONVERSATIONS_RE = re.compile(
-    r"\.?conversations.*\.json(?![a-z0-9]|~|\.(?:bak|md|md5|sha\d*|sig|asc)$)",
+    r"\.?conversations.*\.json(?![a-z0-9]|~|:zone\.identifier$"
+    r"|\.(?:bak\d*|old|orig|swp|md|md5|sha\d*(?:sums?)?|sig|minisig|asc)$)",
     re.IGNORECASE,
 )
 
@@ -176,6 +179,12 @@ def _is_conversations(name: str) -> bool:
     return bool(_CONVERSATIONS_RE.match(re.split(r"[\\/]", name)[-1]))
 
 
+def _is_attributes(name: str) -> bool:
+    """Whether a file only holds another's attributes: macOS keeps them in a ``._`` file of
+    the same name."""
+    return name.rsplit("/", 1)[-1].startswith("._")
+
+
 def _hidden_parts(export: Path, names: list[str]) -> list[str]:
     """What an export (its files are *names*) may hold in a place no importer reads: the
     conversations files of the ZIPs inside it, a ZIP that cannot be opened, and, in a folder,
@@ -186,6 +195,8 @@ def _hidden_parts(export: Path, names: list[str]) -> list[str]:
         try:
             with opened() as file, zipfile.ZipFile(file) as z:
                 for name in z.namelist():
+                    if _is_attributes(name):
+                        continue
                     nested = name.lower().endswith(".zip")
                     if nested and depth < _MAX_ZIP_DEPTH:
                         yield from inside(
@@ -196,8 +207,7 @@ def _hidden_parts(export: Path, names: list[str]) -> list[str]:
         except Exception:  # noqa: BLE001 - whatever stops the reading, its files are unseen
             yield f"{label} (cannot be opened)"
 
-    # macOS keeps a file's attributes in a "._" file of the same name
-    own = [n for n in names if not n.rsplit("/", 1)[-1].startswith("._")]
+    own = [n for n in names if not _is_attributes(n)]
     zips = [n for n in own if n.lower().endswith(".zip")]
     if export.is_dir():
         found = [
@@ -238,6 +248,20 @@ def refuse_unread_conversations(
         )
 
 
+def _is_numbered(name: str) -> bool:
+    """Whether a loose file's name numbers it as one part of several; a date does not, in a
+    name the user chose.
+
+    >>> [_is_numbered(n) for n in ("conversations-001 (1).json", "chats-2.json",
+    ...     "claude-2026-11-01.json", "conversations.json")]
+    [True, True, False, False]
+    """
+    stem = Path(name).stem
+    if not _is_conversations(name):
+        stem = re.sub(r"\d{4}-\d\d-\d\d", "", stem)
+    return bool(re.search(r"-\d", stem))
+
+
 def _is_loose(export: Path) -> bool:
     """Whether an export is one file, read as it is: neither a folder nor a ZIP."""
     return not export.is_dir() and export.suffix.lower() != ".zip"
@@ -248,12 +272,15 @@ def refuse_incomplete(
 ) -> list[str]:
     """Raise if *export* holds a conversations file that an importer does not read; else the
     names of those it does. ``reads`` picks them from the names of a ZIP or a folder. A
-    loose file is judged where it really is (not where a link to it is), by the files
-    beside it and by its number."""
+    loose file is judged by the files beside it and by its number; when it is a link, both
+    where the link is and where the file is."""
+    if not export.exists():
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(export))
     if _is_loose(export):
-        file = export.resolve()
-        refuse_unread_conversations(_names_beside(file), [file.name])
-        if re.search(r"-\d", file.stem):
+        for file in dict.fromkeys((export.absolute(), export.resolve())):
+            refuse_unread_conversations(_names_beside(file), [file.name])
+            if not _is_numbered(file.name):
+                continue
             raise ValueError(
                 f"complete=True needs the whole export, and {file.name} is one part of "
                 "it: give the ZIP, or the folder that holds every part (a single file that "
@@ -432,7 +459,13 @@ def ingest(
     manifest = read_manifest(home)
 
     def save():
-        manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+        # beside it first: a full disk must not cost the manifest that is there
+        new = manifest_path.with_name(f"{_MANIFEST}.new")
+        try:
+            new.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+            new.replace(manifest_path)
+        finally:
+            new.unlink(missing_ok=True)
 
     written = unchanged = skipped = retired = 0
     absent = 0
@@ -470,8 +503,14 @@ def ingest(
             manifest[conv["uuid"]] = new
             written += 1
     except BaseException:
-        # a part that cannot be read: what is written so far must be known to the next import
-        save()
+        # a part that cannot be read: what is written so far must be known to the next import.
+        # Not in a home without a manifest: one would mark this partial home as an imported
+        # one, and `sync` drops from the store the chats that such a home lacks.
+        if is_imported_home(home):
+            with suppress(
+                Exception
+            ):  # the error that stopped the import is the one to see
+                save()
         raise
     gone = retire or _absent_from(newest)
     for uuid in [u for u in manifest if u not in seen]:

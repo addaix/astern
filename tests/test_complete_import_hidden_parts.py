@@ -5,6 +5,7 @@ import io
 import json
 import os
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -102,6 +103,68 @@ def test_a_link_to_a_loose_file_is_judged_where_the_file_is(tmp_path, home, impo
 
 
 @both
+@pytest.mark.parametrize("given", ["conversations.json", "conversations-001.json"])
+def test_a_link_is_judged_where_it_is_too(tmp_path, home, importer, given):
+    """A folder of links into a store of files named otherwise, as git-annex keeps them."""
+    folder = _put(tmp_path / "in", {".store/aa": _one(importer), ".store/bb": "[]"})
+    try:
+        (folder / "conversations.json").symlink_to(folder / ".store" / "aa")
+        (folder / "conversations-001.json").symlink_to(folder / ".store" / "bb")
+    except OSError:
+        pytest.skip("no symbolic links here")
+    assert "conversations" in _refused(importer, folder / given, home)
+    (folder / "conversations.json").unlink()
+    if given != "conversations.json":
+        assert "one part" in _refused(importer, folder / given, home)
+
+
+@both
+def test_a_date_in_the_name_of_a_loose_file_is_no_part_number(tmp_path, home, importer):
+    name = "chats-2026-11-01.json"
+    folder = _put(tmp_path / "in", {name: _one(importer)})
+    assert importer.ingest(folder / name, dest=home, complete=True)["retired"] == 1
+
+
+@both
+def test_a_mistyped_path_is_said_to_be_missing(tmp_path, home, importer):
+    folder = _put(tmp_path / "in", {"conversations.json": _one(importer)})
+    with pytest.raises(FileNotFoundError, match="conversation.json"):
+        importer.ingest(folder / "conversation.json", dest=home, complete=True)
+
+
+def _cut_after(*convs):
+    yield from convs
+    raise ValueError("the next part is cut")
+
+
+def test_a_failed_import_on_a_full_disk_keeps_the_manifest(home, monkeypatch):
+    before = claude_ai.read_manifest(home)
+    write = Path.write_text
+
+    def full(self, text, *args, **kwargs):
+        if "manifest" in self.name:
+            write(self, text[:5])
+            raise OSError(28, "No space left on device")
+        return write(self, text, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", full)
+    with pytest.raises(ValueError, match="cut"):
+        claude_ai.ingest(conversations=_cut_after(_claude("c1")), dest=home)
+    assert claude_ai.read_manifest(home) == before != {}
+    assert [p.name for p in home.glob(".manifest*")] == [".manifest.json"]
+    with pytest.raises(OSError, match="No space"):  # an import that worked says so
+        claude_ai.ingest(conversations=[_claude("c1")], dest=home)
+    assert claude_ai.read_manifest(home) == before
+
+
+def test_a_failed_first_import_does_not_pass_for_an_imported_home(tmp_path):
+    """`sync` drops the stored chats that an imported home lacks: a partial one lacks many."""
+    with pytest.raises(ValueError, match="cut"):
+        claude_ai.ingest(conversations=_cut_after(_claude("c1")), dest=tmp_path / "new")
+    assert not claude_ai.is_imported_home(tmp_path / "new")
+
+
+@both
 @pytest.mark.parametrize("name", ["conversations.json.txt", "conversations", "chats.1"])
 def test_a_loose_file_of_any_name_is_judged(tmp_path, home, importer, name):
     beside = {"conversations-001.json": "[]"}
@@ -139,6 +202,10 @@ def test_files_that_only_look_like_a_part_are_no_part(tmp_path, home):
     others = {
         "conversations.json.bak": "", "conversations.json~": "", "._photos.zip": "\0",
         "conversations.json.sha256": "", "conversations_notes.json.md": "",
+        "conversations.json.old": "", "conversations.json.bak1": "",
+        "conversations.json.sha256sum": "", ".conversations.json.swp": "",
+        "conversations.json:Zone.Identifier": "",
+        "album.zip": _zip({"a.png": "", "__MACOSX/._more.zip": "\0"}),
     }  # fmt: skip
     export = _put(tmp_path / "in", {"conversations.json": LIST, **others})
     assert claude_ai.ingest(export, dest=home, complete=True)["retired"] == 1
