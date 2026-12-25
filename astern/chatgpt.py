@@ -142,17 +142,27 @@ def _missing_part(names: list[str]) -> str | None:
     return f"part {gone}" if gone < max(numbers) else None
 
 
-def _conversations_of(data: Any) -> Iterator[dict[str, Any]]:
+def _conversations_of(
+    data: Any, *, name: str = "", strict: bool = False
+) -> Iterator[dict[str, Any]]:
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
-        data = data.get("conversations", [])
+        data = data.get("conversations")
+    if strict and not isinstance(data, list):
+        raise ValueError(
+            f"complete=True needs every chat to be read, and {name} holds no list of "
+            "conversations"
+        )
     # one that is no conversation counts as one without an id: skipped, not unseen
     for c in data if isinstance(data, list) else ():
         yield c if isinstance(c, dict) else {}
 
 
-def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
+def iter_conversations(
+    export: str | Path, *, strict: bool = False
+) -> Iterator[dict[str, Any]]:
     """Every conversation of an export, one part at a time: a ZIP, a folder, or a
-    ``conversations*.json`` file. Numbered parts are read in order."""
+    ``conversations*.json`` file. Numbered parts are read in order. A part that holds no
+    list of conversations counts as empty; with ``strict`` it raises."""
     p = Path(export).expanduser()
     if p.suffix.lower() == ".zip":
         with zipfile.ZipFile(p) as z:
@@ -162,7 +172,7 @@ def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
             for name in names:
                 with z.open(name) as member:
                     data = json.load(io.TextIOWrapper(member, encoding="utf-8"))
-                yield from _conversations_of(data)
+                yield from _conversations_of(data, name=name, strict=strict)
                 del data
         return
     files = (
@@ -173,7 +183,8 @@ def iter_conversations(export: str | Path) -> Iterator[dict[str, Any]]:
     if not files:
         raise ValueError(f"{p} has no conversations.json")
     for f in files:
-        yield from _conversations_of(json.loads(f.read_text(encoding="utf-8")))
+        data = json.loads(f.read_text(encoding="utf-8"))
+        yield from _conversations_of(data, name=f.name, strict=strict)
 
 
 def read_conversations(export: str | Path) -> list[dict[str, Any]]:
@@ -279,9 +290,10 @@ def to_claude_ai_shape(conv: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def read_threads(export: str | Path) -> Iterator[dict[str, Any]]:
-    """Every conversation of an export, as :func:`to_claude_ai_shape` gives it."""
-    return map(to_claude_ai_shape, iter_conversations(export))
+def read_threads(export: str | Path, *, strict: bool = False) -> Iterator[dict[str, Any]]:
+    """Every conversation of an export (:func:`iter_conversations`), as
+    :func:`to_claude_ai_shape` gives it."""
+    return map(to_claude_ai_shape, iter_conversations(export, strict=strict))
 
 
 def ingest(
@@ -297,7 +309,8 @@ def ingest(
     newest ChatGPT export ZIP in ``folder``. ``complete=True`` says that the export holds
     every chat of the account, so that one it lacks was deleted and leaves the home
     (:func:`astern.claude_ai.ingest`); without it they are only counted (``absent``). It is
-    refused when the numbers of the export's parts show that one is missing.
+    refused when the numbers of the export's parts show that one is missing, or when a part
+    was not read as a list of conversations.
     Returns counts and the home's path.
     """
     if export is None:
@@ -316,22 +329,23 @@ def ingest(
             f"complete=True needs the whole export, and {Path(export).name} is one part of "
             "it: give the ZIP, or the folder that holds every part"
         )
-    names: list[str] = []
     read: list[str] = []
     if complete:
+        hidden: list[str] = []
         path = Path(export).expanduser()
         # a loose file is one of the conversations files beside it: they must all be it
         if path.is_file() and path.suffix.lower() == ".json":
-            names = [f.name for f in path.parent.iterdir() if not f.is_dir()]
+            names = claude_ai._names_beside(path)
         else:
             names = claude_ai._names_in(path)
+            hidden = claude_ai._hidden_parts(path, names)
         if path.is_dir():  # read at its top only
             read = _parts_in_order([n for n in names if "/" not in n])
         elif path.suffix.lower() == ".json":
             read = [path.name]
         else:  # a ZIP: a member written twice is opened by name, so one copy is never read
             read = list(dict.fromkeys(_parts_in_order(names)))
-        claude_ai.refuse_unread_conversations(names, read)
+        claude_ai.refuse_unread_conversations(names, read, hidden=hidden)
     if complete and (gone := _missing_part(read)):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
@@ -339,7 +353,7 @@ def ingest(
             "file that holds them all is named conversations.json)"
         )
     result = claude_ai.ingest(
-        conversations=read_threads(export),
+        conversations=read_threads(export, strict=complete),
         dest=dest or default_dest(),
         href=HREF,
         meta_type=META_TYPE,
