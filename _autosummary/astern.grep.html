@@ -228,12 +228,20 @@ raw lines worth decoding, so it may over-match but must never under-match. In
 JSON a quote, a backslash and control characters are escaped (<code class="docutils literal notranslate"><span class="pre">\"</span></code>, <code class="docutils literal notranslate"><span class="pre">\\</span></code>,
 <code class="docutils literal notranslate"><span class="pre">\n</span></code>, <code class="docutils literal notranslate"><span class="pre">\u001b</span></code>), so every atom that could match one of those (<code class="docutils literal notranslate"><span class="pre">.</span></code>, <code class="docutils literal notranslate"><span class="pre">\s</span></code>,
 <code class="docutils literal notranslate"><span class="pre">\W</span></code>, <code class="docutils literal notranslate"><span class="pre">\S</span></code>, <code class="docutils literal notranslate"><span class="pre">\D</span></code>, a character class, a literal <code class="docutils literal notranslate"><span class="pre">"</span></code> or <code class="docutils literal notranslate"><span class="pre">\\</span></code>, a control
-escape) also accepts any JSON escape. Assertions that cannot hold inside a JSON
-string (<code class="docutils literal notranslate"><span class="pre">\b</span></code>, <code class="docutils literal notranslate"><span class="pre">\B</span></code>, <code class="docutils literal notranslate"><span class="pre">^</span></code>, <code class="docutils literal notranslate"><span class="pre">$</span></code>, <code class="docutils literal notranslate"><span class="pre">\A</span></code>, <code class="docutils literal notranslate"><span class="pre">\Z</span></code>) are dropped. Constructs
-<code class="docutils literal notranslate"><span class="pre">rg</span></code> cannot compile (lookarounds, backreferences) make the caller fall back to
-decoding every line.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">raw_prefilter_pattern</span><span class="p">(</span><span class="sa">r</span><span class="s1">'foo\s+bar'</span><span class="p">)</span>
-</span><span id="line-2"><span class="go">'foo(?:\\\\(?:u[0-9a-fA-F]{4}|[^u])|\\s)+bar'</span>
+escape) also accepts any JSON escape. An atom that could match a space also accepts
+all that one space of the text may stand for (<code class="xref py py-data docutils literal notranslate"><span class="pre">_GAP</span></code>), since a prompt is searched
+with its line breaks and tags turned into single spaces. Such a widened atom is repeated
+any number of times where the pattern counts (<code class="docutils literal notranslate"><span class="pre">.{0,80}</span></code>): <code class="docutils literal notranslate"><span class="pre">rg</span></code> compiles a copy of it
+for each time, which made such a pattern many times slower. Assertions that cannot hold
+inside a JSON string (<code class="docutils literal notranslate"><span class="pre">\b</span></code>, <code class="docutils literal notranslate"><span class="pre">\B</span></code>, <code class="docutils literal notranslate"><span class="pre">^</span></code>, <code class="docutils literal notranslate"><span class="pre">$</span></code>, <code class="docutils literal notranslate"><span class="pre">\A</span></code>, <code class="docutils literal notranslate"><span class="pre">\Z</span></code>) are dropped.
+Constructs <code class="docutils literal notranslate"><span class="pre">rg</span></code> cannot compile (lookarounds, backreferences) make the caller fall
+back to decoding every line, and so do the patterns <code class="xref py py-func docutils literal notranslate"><span class="pre">_prefilter_applies()</span></code> names.</p>
+<p>Known limits: a letter written as <code class="docutils literal notranslate"><span class="pre">\uXXXX</span></code> that only <code class="docutils literal notranslate"><span class="pre">\w</span></code> stands for; and,
+with the <code class="docutils literal notranslate"><span class="pre">tool</span></code> role, a wildcard for the brackets around a tool’s name
+(<code class="docutils literal notranslate"><span class="pre">Bash\W+git</span></code>), and a tool input of no known shape, which is searched as re-written
+JSON, whose key order and spaces the raw line need not have.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">raw_prefilter_pattern</span><span class="p">(</span><span class="s1">'foo bar'</span><span class="p">),</span> <span class="sa">r</span><span class="s1">'foo\n\n  bar'</span><span class="p">))</span>
+</span><span id="line-2"><span class="go">True</span>
 </span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">raw_prefilter_pattern</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^\bac\b$'</span><span class="p">)</span>
 </span><span id="line-4"><span class="go">'ac'</span>
 </span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">raw_prefilter_pattern</span><span class="p">(</span><span class="sa">r</span><span class="s1">'ab\d+'</span><span class="p">)</span>
@@ -266,7 +274,7 @@ decoding every line.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=5751785c"></script>
+<script src="../_static/documentation_options.js?v=f329fc45"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-25 21:27 UTC from df3dc2e (main) · astern 0.0.96. Details: build_info.json
+> built 2026-12-25 21:31 UTC from ca30b95 (main) · astern 0.0.97. Details: build_info.json
 
 # index.html.md
 
@@ -2037,14 +2037,23 @@ raw lines worth decoding, so it may over-match but must never under-match. In
 JSON a quote, a backslash and control characters are escaped (`\"`, `\\`,
 `\n`, `\u001b`), so every atom that could match one of those (`.`, `\s`,
 `\W`, `\S`, `\D`, a character class, a literal `"` or `\\`, a control
-escape) also accepts any JSON escape. Assertions that cannot hold inside a JSON
-string (`\b`, `\B`, `^`, `$`, `\A`, `\Z`) are dropped. Constructs
-`rg` cannot compile (lookarounds, backreferences) make the caller fall back to
-decoding every line.
+escape) also accepts any JSON escape. An atom that could match a space also accepts
+all that one space of the text may stand for (`_GAP`), since a prompt is searched
+with its line breaks and tags turned into single spaces. Such a widened atom is repeated
+any number of times where the pattern counts (`.{0,80}`): `rg` compiles a copy of it
+for each time, which made such a pattern many times slower. Assertions that cannot hold
+inside a JSON string (`\b`, `\B`, `^`, `$`, `\A`, `\Z`) are dropped.
+Constructs `rg` cannot compile (lookarounds, backreferences) make the caller fall
+back to decoding every line, and so do the patterns `_prefilter_applies()` names.
+
+Known limits: a letter written as `\uXXXX` that only `\w` stands for; and,
+with the `tool` role, a wildcard for the brackets around a tool’s name
+(`Bash\W+git`), and a tool input of no known shape, which is searched as re-written
+JSON, whose key order and spaces the raw line need not have.
 
 ```pycon
->>> raw_prefilter_pattern(r'foo\s+bar')
-'foo(?:\\\\(?:u[0-9a-fA-F]{4}|[^u])|\\s)+bar'
+>>> bool(re.search(raw_prefilter_pattern('foo bar'), r'foo\n\n  bar'))
+True
 >>> raw_prefilter_pattern(r'^\bac\b$')
 'ac'
 >>> raw_prefilter_pattern(r'ab\d+')
@@ -6086,18 +6095,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 21:27 UTC** from commit df3dc2e on branch main, for **astern 0.0.96** (from pyproject.toml).
+This documentation was built on **2026-12-25 21:31 UTC** from commit ca30b95 on branch main, for **astern 0.0.97** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.96) is behind the latest release on PyPI (0.0.97): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.97) is ahead of the latest release on PyPI (0.0.96): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | df3dc2e941efb0031c54789dfa6da5404daf4814 |
+| Commit              | ca30b9545d18c0e1ac526a21738b9f3c170b2c73 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6108,9 +6117,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51850207726                                                                   |
+| Run          | 51850708104                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | df3dc2e941efb0031c54789dfa6da5404daf4814 (in the history of the built commit) |
+| Event commit | ca30b9545d18c0e1ac526a21738b9f3c170b2c73 (in the history of the built commit) |
 
 ## Tools
 
@@ -6135,13 +6144,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.97, newer than the documented version (0.0.96).
+Latest release: 0.0.96, older than the documented version (0.0.97).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout df3dc2e941efb0031c54789dfa6da5404daf4814
+git checkout ca30b9545d18c0e1ac526a21738b9f3c170b2c73
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

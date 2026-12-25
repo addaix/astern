@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-25 21:27 UTC** from commit <a href="https://github.com/addaix/astern/commit/df3dc2e941efb0031c54789dfa6da5404daf4814"><code>df3dc2e</code></a> on branch <code>main</code>, for **astern 0.0.96** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-25 21:31 UTC** from commit <a href="https://github.com/addaix/astern/commit/ca30b9545d18c0e1ac526a21738b9f3c170b2c73"><code>ca30b95</code></a> on branch <code>main</code>, for **astern 0.0.97** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.96) is behind the latest release on PyPI (0.0.97): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.97) is ahead of the latest release on PyPI (0.0.96): these docs describe unreleased code.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/astern/commit/df3dc2e941efb0031c54789dfa6da5404daf4814"><code>df3dc2e941efb0031c54789dfa6da5404daf4814</code></a> |
+| Commit | <a href="https://github.com/addaix/astern/commit/ca30b9545d18c0e1ac526a21738b9f3c170b2c73"><code>ca30b9545d18c0e1ac526a21738b9f3c170b2c73</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/astern</code> |
-| Run | <a href="https://github.com/addaix/astern/actions/runs/51850207726">51850207726</a> |
+| Run | <a href="https://github.com/addaix/astern/actions/runs/51850708104">51850708104</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>df3dc2e941efb0031c54789dfa6da5404daf4814</code> (in the history of the built commit) |
+| Event commit | <code>ca30b9545d18c0e1ac526a21738b9f3c170b2c73</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +55,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.97/">0.0.97</a>, newer than the documented version (0.0.96).
+Latest release: <a href="https://pypi.org/project/astern/0.0.96/">0.0.96</a>, older than the documented version (0.0.97).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout df3dc2e941efb0031c54789dfa6da5404daf4814
+git checkout ca30b9545d18c0e1ac526a21738b9f3c170b2c73
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
