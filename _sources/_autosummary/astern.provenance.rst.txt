@@ -14,6 +14,7 @@ astern.provenance
       MIN_PATH_CHARS
       MIN_SUBJECT_CHARS
       COMMIT_SLACK_MINUTES
+      AFTER_COMMIT
       MIN_LOOSE_LETTERS
    
    .. rubric:: Functions
@@ -41,4 +42,5 @@ astern.provenance
       sessions_open_at
       store_span
       with_subagents
+      written_by_then
    

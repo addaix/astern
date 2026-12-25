@@ -200,7 +200,10 @@ around the commit.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.COMMIT_SLACK_MINUTES" title="astern.provenance.COMMIT_SLACK_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">COMMIT_SLACK_MINUTES</span></code></a></p></td>
 <td><p>A commit is dated within its session's records, give or take a clock.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.MIN_LOOSE_LETTERS" title="astern.provenance.MIN_LOOSE_LETTERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_LOOSE_LETTERS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.AFTER_COMMIT" title="astern.provenance.AFTER_COMMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AFTER_COMMIT</span></code></a></p></td>
+<td><p>A line is written before its commit, give or take a day (an author date can be older).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.MIN_LOOSE_LETTERS" title="astern.provenance.MIN_LOOSE_LETTERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_LOOSE_LETTERS</span></code></a></p></td>
 <td><p>How many letters a line needs for its digits to be safely ignored.</p></td>
 </tr>
 </tbody>
@@ -260,7 +263,7 @@ around the commit.</p>
 <td><p>Local session ids whose <code class="docutils literal notranslate"><span class="pre">bridge_session_id</span></code> is the trailer's claude.ai id.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.sessions_in_repo" title="astern.provenance.sessions_in_repo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_in_repo</span></code></a>(store, repo, *[, around, ...])</p></td>
-<td><p>Session ids whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside <code class="docutils literal notranslate"><span class="pre">repo</span></code>, optionally near a commit date.</p></td>
+<td><p>Session ids whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside <code class="docutils literal notranslate"><span class="pre">repo</span></code>, optionally near a commit date: those open at any time from <code class="docutils literal notranslate"><span class="pre">window_days</span></code> before it to a day after it, however long they went on.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.sessions_open_at" title="astern.provenance.sessions_open_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_open_at</span></code></a>(store, when, *[, slack_minutes])</p></td>
 <td><p>Sessions of any folder whose first and last records surround <code class="docutils literal notranslate"><span class="pre">when</span></code>.</p></td>
@@ -271,8 +274,16 @@ around the commit.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.with_subagents" title="astern.provenance.with_subagents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_subagents</span></code></a>(store, session_ids)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">session_ids</span></code> plus every stored transcript nested under one of them.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.written_by_then" title="astern.provenance.written_by_then"><code class="xref py py-obj docutils literal notranslate"><span class="pre">written_by_then</span></code></a>(hits, when)</p></td>
+<td><p>The hits that can have written a commit of <code class="docutils literal notranslate"><span class="pre">when</span></code>: not those of a later turn, which a session that went on after it holds too.</p></td>
+</tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.provenance.AFTER_COMMIT">
+<span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">AFTER_COMMIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">datetime.timedelta(days=1)</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.AFTER_COMMIT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.AFTER_COMMIT'">¶</a></dt>
+<dd><p>A line is written before its commit, give or take a day (an author date can be older).</p>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="astern.provenance.COMMIT_SLACK_MINUTES">
 <span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">COMMIT_SLACK_MINUTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.COMMIT_SLACK_MINUTES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.COMMIT_SLACK_MINUTES'">¶</a></dt>
@@ -540,7 +551,8 @@ issue. Ids, dates and paths stay: a file <em>named</em> after part of the text s
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.provenance.sessions_in_repo">
 <span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">sessions_in_repo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">around</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">14.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/provenance.html#sessions_in_repo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.sessions_in_repo" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.sessions_in_repo'">¶</a></dt>
-<dd><p>Session ids whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside <code class="docutils literal notranslate"><span class="pre">repo</span></code>, optionally near a commit date.</p>
+<dd><p>Session ids whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside <code class="docutils literal notranslate"><span class="pre">repo</span></code>, optionally near a commit date: those
+open at any time from <code class="docutils literal notranslate"><span class="pre">window_days</span></code> before it to a day after it, however long they went on.</p>
 <p>A worktree session’s <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is still under the repo root, so this keeps them;
 a session that edited the repo from somewhere else is what the date window and
 the whole-store scan are for.</p>
@@ -580,10 +592,28 @@ the whole-store scan are for.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="astern.provenance.written_by_then">
+<span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">written_by_then</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hits</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/provenance.html#written_by_then"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.written_by_then" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.written_by_then'">¶</a></dt>
+<dd><p>The hits that can have written a commit of <code class="docutils literal notranslate"><span class="pre">when</span></code>: not those of a later turn, which
+a session that went on after it holds too. One without a time stays.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">when</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="s2">"2026-11-10T10:00:00Z"</span><span class="p">)</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">hits</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">t</span><span class="p">}</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"2026-11-09T10:00:00Z"</span><span class="p">,</span> <span class="s2">"2026-12-19T10:00:00Z"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)]</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">h</span><span class="p">[</span><span class="s2">"timestamp"</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">written_by_then</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span> <span class="n">when</span><span class="p">)]</span>
+</span><span id="line-4"><span class="go">['2026-11-09T10:00:00Z', '']</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#astern.provenance.AFTER_COMMIT'" class="reference internal" href="#astern.provenance.AFTER_COMMIT"><code class="docutils literal notranslate"><span class="pre">AFTER_COMMIT</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.COMMIT_SLACK_MINUTES'" class="reference internal" href="#astern.provenance.COMMIT_SLACK_MINUTES"><code class="docutils literal notranslate"><span class="pre">COMMIT_SLACK_MINUTES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.MIN_LOOSE_LETTERS'" class="reference internal" href="#astern.provenance.MIN_LOOSE_LETTERS"><code class="docutils literal notranslate"><span class="pre">MIN_LOOSE_LETTERS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.MIN_NEEDLE_CHARS'" class="reference internal" href="#astern.provenance.MIN_NEEDLE_CHARS"><code class="docutils literal notranslate"><span class="pre">MIN_NEEDLE_CHARS</span></code></a></li>
@@ -612,6 +642,7 @@ the whole-store scan are for.</p>
 <li><a :data-current="activeSection === '#astern.provenance.sessions_open_at'" class="reference internal" href="#astern.provenance.sessions_open_at"><code class="docutils literal notranslate"><span class="pre">sessions_open_at()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.store_span'" class="reference internal" href="#astern.provenance.store_span"><code class="docutils literal notranslate"><span class="pre">store_span()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.with_subagents'" class="reference internal" href="#astern.provenance.with_subagents"><code class="docutils literal notranslate"><span class="pre">with_subagents()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.provenance.written_by_then'" class="reference internal" href="#astern.provenance.written_by_then"><code class="docutils literal notranslate"><span class="pre">written_by_then()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -625,7 +656,7 @@ the whole-store scan are for.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=c4d1762f"></script>
+<script src="../_static/documentation_options.js?v=60a9f236"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

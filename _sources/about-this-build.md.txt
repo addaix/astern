@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-25 21:09 UTC** from commit <a href="https://github.com/addaix/astern/commit/86bd387a8e18e8fdbb7364259dae6856e8ec26eb"><code>86bd387</code></a> on branch <code>main</code>, for **astern 0.0.94** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-25 21:21 UTC** from commit <a href="https://github.com/addaix/astern/commit/8e40e4accb07d3a462a1e3b93762a4260e80d575"><code>8e40e4a</code></a> on branch <code>main</code>, for **astern 0.0.95** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/astern/commit/86bd387a8e18e8fdbb7364259dae6856e8ec26eb"><code>86bd387a8e18e8fdbb7364259dae6856e8ec26eb</code></a> |
+| Commit | <a href="https://github.com/addaix/astern/commit/8e40e4accb07d3a462a1e3b93762a4260e80d575"><code>8e40e4accb07d3a462a1e3b93762a4260e80d575</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/astern</code> |
-| Run | <a href="https://github.com/addaix/astern/actions/runs/51848150553">51848150553</a> |
+| Run | <a href="https://github.com/addaix/astern/actions/runs/51849637700">51849637700</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>86bd387a8e18e8fdbb7364259dae6856e8ec26eb</code> (in the history of the built commit) |
+| Event commit | <code>8e40e4accb07d3a462a1e3b93762a4260e80d575</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/astern/0.0.94/">0.0.94</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/astern/0.0.95/">0.0.95</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 86bd387a8e18e8fdbb7364259dae6856e8ec26eb
+git checkout 8e40e4accb07d3a462a1e3b93762a4260e80d575
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
