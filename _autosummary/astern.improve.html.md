@@ -5,7 +5,8 @@
 `recurring` (cluster what keeps happening) → `propose` (triage, file at most a few
 issues) → `effect` (re-measure fixes that landed). Each step is guarded: a failure is
 recorded and the next step still runs, then the pass raises so the scheduler’s failure
-handling sees a non-zero exit. The steps are the plain functions of their own modules;
+handling sees a non-zero exit. `effect` goes on past an issue `gh` fails for and lists it
+in `errors`: that is a failure too. The steps are the plain functions of their own modules;
 this one only sequences them.
 
 ### Functions

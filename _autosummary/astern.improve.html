@@ -155,7 +155,8 @@
 <p><code class="docutils literal notranslate"><span class="pre">recurring</span></code> (cluster what keeps happening) → <code class="docutils literal notranslate"><span class="pre">propose</span></code> (triage, file at most a few
 issues) → <code class="docutils literal notranslate"><span class="pre">effect</span></code> (re-measure fixes that landed). Each step is guarded: a failure is
 recorded and the next step still runs, then the pass raises so the scheduler’s failure
-handling sees a non-zero exit. The steps are the plain functions of their own modules;
+handling sees a non-zero exit. <code class="docutils literal notranslate"><span class="pre">effect</span></code> goes on past an issue <code class="docutils literal notranslate"><span class="pre">gh</span></code> fails for and lists it
+in <code class="docutils literal notranslate"><span class="pre">errors</span></code>: that is a failure too. The steps are the plain functions of their own modules;
 this one only sequences them.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
@@ -208,7 +209,7 @@ this one only sequences them.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=60a9f236"></script>
+<script src="../_static/documentation_options.js?v=5751785c"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

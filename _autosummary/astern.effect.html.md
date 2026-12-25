@@ -10,7 +10,9 @@ Steps of one [`effect()`](#astern.effect.effect) run:
 
 1. **Sync issue state** for every `filed` candidate (`gh issue view`): closed as
    completed → `closed` (with `closed_at`); closed as not planned → `noise`;
-   reopened → back to `filed`.
+   reopened → back to `filed`. One whose issue was closed a second time is `closed`
+   again as of that date, so the second fix is measured too (`past_effects` keeps the
+   first verdict); so is a `recurred` one marked `closed` by hand.
 2. For each `closed` candidate with at least `min_sessions_after` sessions started
    since the close date (default 100), re-run its detector spec
    ([`astern.recurring.detect_many()`](astern.recurring.html.md#astern.recurring.detect_many)) on the window after the close and the
@@ -18,7 +20,9 @@ Steps of one [`effect()`](#astern.effect.effect) run:
 3. The verdict: `verified` when the rate fell by at least `min_drop` (default 50%),
    `recurred` when it did not, `inconclusive` when the before-rate was zero (a
    pattern that was not there to fall). One comment with the numbers on the issue;
-   `recurred` reopens it (reversible). Candidates keep the verdict in `effect`.
+   `recurred` reopens it (reversible). Candidates keep the verdict in `effect`. What
+   `gh` could not do for one issue is listed in `errors` and tried again by the next
+   run, unless the candidate was marked otherwise since; the other candidates go on.
 
 Pair every rate with its gaming counterpart: [`effect_report()`](#astern.effect.effect_report) also reports how many
 issues were filed against how many closed, and how many candidates a human marked noise.
@@ -39,7 +43,7 @@ Seams: `gh` (a callable `(args: list[str]) -> str`) and `now`.
 | [`effect`](#astern.effect.effect)(\*[, min_sessions_after, min_drop, ...])   | Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.   |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
 | [`effect_report`](#astern.effect.effect_report)(\*[, store])                        | Shares of closed candidates with a verdict and with a reduction; the gaming counterparts.          |
-| [`sync_issue_states`](#astern.effect.sync_issue_states)(store, \*[, gh])                | Move `filed`/`closed` candidates according to their GitHub issue's state.                          |
+| [`sync_issue_states`](#astern.effect.sync_issue_states)(store, \*[, gh])                | Move `filed`, `closed` and `recurred` candidates according to their GitHub issue's state.          |
 | `verdict`(\*, before, after[, min_drop])                                                           |                                                                                                    |
 
 ### astern.effect.effect(\*, min_sessions_after=100, min_drop=0.5, dry_run=False, sync_issues=True, store=None, gh=<function \_default_gh>, now=None)
@@ -47,7 +51,9 @@ Seams: `gh` (a callable `(args: list[str]) -> str`) and `now`.
 Give every closed candidate with enough later sessions a verdict; comment; reopen on recurrence.
 
 `dry_run` measures and returns the numbers but changes nothing (no comment, no
-reopen, no verdict stored).
+reopen, no verdict stored). `errors` lists the issues `gh` could not comment on or
+reopen: their verdict is stored, and the next run tries what is left again. A `gh` that
+cannot run at all is one error of its own.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -61,7 +67,9 @@ Shares of closed candidates with a verdict and with a reduction; the gaming coun
 
 ### astern.effect.sync_issue_states(store, \*, gh=<function \_default_gh>)
 
-Move `filed`/`closed` candidates according to their GitHub issue’s state.
+Move `filed`, `closed` and `recurred` candidates according to their GitHub
+issue’s state. `errors` counts the issues `gh` could not show; `gh_error` says why
+it could not run at all.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
