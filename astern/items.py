@@ -12,7 +12,8 @@ Deterministic, no model call. Three steps, each usable alone:
   matched**, strongest first: ``trailer`` (the merged commit's ``Claude-Session:`` id,
   through the bridge id), ``branch`` (the item's branch is the session's ``git_branch``),
   ``issue`` (the item's issue number is a token of the session's ``git_branch``). The
-  first rule that finds anything wins; weaker rules never widen a stronger match.
+  first rule that finds anything wins; weaker rules never widen a stronger match. With
+  the item's ``repo``, ``branch`` and ``issue`` look only at sessions that ran in it.
 - :func:`item_record` sums the matched sessions *and their subagents*: agent active
   seconds (consecutive turn starts, each gap capped at ``idle``, the time ledger's rule
   at turn grain), tokens by model, the owner's prompts and minutes (a prompt counts
@@ -22,8 +23,10 @@ Deterministic, no model call. Three steps, each usable alone:
   **refusing to print a percentile below a minimum n**.
 
 An *item* is a plain dict the caller supplies (from ``gh``, a fixture, anything):
-``{"id", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``. Nothing
-here talks to GitHub: the merge time and the trailer live there, not in transcripts.
+``{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``.
+Give ``repo`` (``owner/name``) when the store holds more than one repository: issue 12 and
+its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+there, not in transcripts.
 
 >>> join_rule_names()
 ('trailer', 'branch', 'issue')
@@ -101,15 +104,31 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
+    """The top-level sessions that ran in the item's ``repo`` (all of them without one): a
+    folder of their ``cwd`` has the repository's name, as a checkout or a worktree under it
+    has. A clone under another name is not found, so its item is reported unjoined."""
+    repo = str(item.get("repo") or "").strip().rstrip("/")
+    name = repo.rsplit("/", 1)[-1].removesuffix(".git").lower()
+
+    def inside(session: Mapping[str, Any]) -> bool:
+        return name in re.split(r"[\\/]", (session.get("cwd") or "").lower())
+
+    return [
+        sid
+        for sid in store.sessions
+        if not (s := store.sessions[sid]).get("parent_id") and (not name or inside(s))
+    ]
+
+
 def _by_branch(store: Store, item: Mapping[str, Any]) -> list[str]:
     want = (item.get("branch") or "").strip()
     if not want:
         return []
     return [
         sid
-        for sid in store.sessions
-        if not store.sessions[sid].get("parent_id")
-        and store.sessions[sid].get("git_branch") == want
+        for sid in _sessions_of(store, item)
+        if store.sessions[sid].get("git_branch") == want
     ]
 
 
@@ -119,9 +138,8 @@ def _by_issue(store: Store, item: Mapping[str, Any]) -> list[str]:
         return []
     return [
         sid
-        for sid in store.sessions
-        if not store.sessions[sid].get("parent_id")
-        and numbers & _branch_tokens(store.sessions[sid].get("git_branch") or "")
+        for sid in _sessions_of(store, item)
+        if numbers & _branch_tokens(store.sessions[sid].get("git_branch") or "")
     ]
 
 
