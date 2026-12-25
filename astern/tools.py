@@ -1261,8 +1261,9 @@ def _candidates(
     when,
     window_days: float,
     notes: list[str],
-) -> list[str]:
-    """The session ids to search, and the notes explaining how they were chosen."""
+) -> tuple[list[str], bool]:
+    """The session ids to search, whether they are only those that ran near the commit (no
+    trailer led to them), and the notes explaining how they were chosen."""
     base: list[str] = []
     if bridge_id:
         base = _prov.sessions_for_bridge(store, bridge_id)
@@ -1276,9 +1277,14 @@ def _candidates(
         base = _prov.sessions_in_repo(store, root, around=when, window_days=window_days)
         notes.append(
             f"scanned {len(base)} session(s) whose cwd is inside the repo"
-            + (f", within {window_days:g} days of the commit" if when else "")
+            + (
+                f", open at some time from {window_days:g} days before the commit to a "
+                "day after it"
+                if when
+                else ""
+            )
         )
-        return base
+        return base, True
     with_subs = _prov.with_subagents(store, base)
     if len(with_subs) == len(base):
         notes.append(
@@ -1286,7 +1292,7 @@ def _candidates(
             "that delegated wrote the line from a subagent transcript, so re-run "
             "`astern sync --kinds session,subagent`"
         )
-    return with_subs
+    return with_subs, False
 
 
 def _text_scope(target: str, repo: str | None) -> tuple[str, str]:
@@ -1428,8 +1434,12 @@ def why(
         if line_no is None:
             raise ValueError(f"{target!r} needs a line: <file>:<line>, or --line N")
         text = _prov.line_text(root, rel, line_no)
-        if not text:
-            notes.append(f"{rel}:{line_no} is not readable in the working tree")
+        if not text.strip():
+            text = ""
+            notes.append(
+                f"{rel}:{line_no} is blank or not there in the working tree, so there is no "
+                "text to look for in the transcripts"
+            )
         blame = _prov.commit_record(root, _prov.blame_commit(root, rel, line_no))
         introduced = _prov.commit_record(root, _prov.introducing_commit(root, rel, text))
         if blame and introduced and blame["sha"] != introduced["sha"]:
@@ -1442,14 +1452,16 @@ def why(
     if not bridge_id:
         notes.append("no Claude-Session trailer on the commit")
     when = _iso((carrier or {}).get("date") or "")
-    sids = _candidates(
-        store,
-        bridge_id=bridge_id,
-        root=root,
-        when=when,
-        window_days=window_days,
-        notes=notes,
-    )
+    sids, scanned = [], False
+    if text or needles or sha:
+        sids, scanned = _candidates(
+            store,
+            bridge_id=bridge_id,
+            root=root,
+            when=when,
+            window_days=window_days,
+            notes=notes,
+        )
     entire_result = None
     if entire and rel and line_no:
         entire_result = _prov.entire_why(root, rel, line_no)
@@ -1462,8 +1474,8 @@ def why(
             hits.extend(_prov.iter_hits(store, sids, line_[0]))
     elif text:
         hits.extend(_prov.iter_hits(store, sids, text))
-    else:
-        # No line to match, so match the commit's files against each call's digest.
+    elif sha:
+        # A commit was asked about, not a line: match its files against each call's digest.
         for path in _prov.changed_files(root, sha):
             hits.extend(
                 _prov.iter_hits(
@@ -1474,6 +1486,8 @@ def why(
                     min_chars=_prov.MIN_PATH_CHARS,
                 )
             )
+    if scanned:
+        hits = _prov.written_by_then(hits, when)
     if not hits and text:
         notes.append(
             "no tool call in those transcripts contains the line — it may predate "

@@ -63,6 +63,9 @@ MIN_SUBJECT_CHARS = 16
 #: A commit is dated within its session's records, give or take a clock.
 COMMIT_SLACK_MINUTES = 10.0
 
+#: A line is written before its commit, give or take a day (an author date can be older).
+AFTER_COMMIT = timedelta(days=1)
+
 #: How many letters a line needs for its digits to be safely ignored.
 MIN_LOOSE_LETTERS = 5
 
@@ -386,7 +389,8 @@ def with_subagents(store: Store, session_ids: Iterable[str]) -> list[str]:
 def sessions_in_repo(
     store: Store, repo: str, *, around: datetime | None = None, window_days: float = 14.0
 ) -> list[str]:
-    """Session ids whose ``cwd`` is inside ``repo``, optionally near a commit date.
+    """Session ids whose ``cwd`` is inside ``repo``, optionally near a commit date: those
+    open at any time from ``window_days`` before it to a day after it, however long they went on.
 
     A worktree session's ``cwd`` is still under the repo root, so this keeps them;
     a session that edited the repo from somewhere else is what the date window and
@@ -395,7 +399,7 @@ def sessions_in_repo(
     root = str(Path(repo).resolve())
     lo = hi = None
     if around is not None:
-        lo, hi = around - timedelta(days=window_days), around + timedelta(days=1)
+        lo, hi = around - timedelta(days=window_days), around + AFTER_COMMIT
     out = []
     for sid in store.sessions:
         s = store.sessions[sid]
@@ -403,11 +407,32 @@ def sessions_in_repo(
         if not cwd or not (cwd == root or cwd.startswith(root + os.sep)):
             continue
         if lo is not None:
-            when = _iso(s.get("ended_at") or "") or _iso(s.get("started_at") or "")
-            if when is None or not (lo <= when <= hi):
+            ends = [_iso(s.get(k) or "") for k in ("started_at", "ended_at")]
+            known = [t for t in ends if t is not None]
+            if not known or min(known) > hi or max(known) < lo:
                 continue
         out.append(sid)
     return out
+
+
+def written_by_then(
+    hits: Iterable[dict[str, Any]], when: datetime | None
+) -> list[dict[str, Any]]:
+    """The hits that can have written a commit of ``when``: not those of a later turn, which
+    a session that went on after it holds too. One without a time stays.
+
+    >>> when = _iso("2026-11-10T10:00:00Z")
+    >>> hits = [{"timestamp": t} for t in ("2026-11-09T10:00:00Z", "2026-12-19T10:00:00Z", "")]
+    >>> [h["timestamp"] for h in written_by_then(hits, when)]
+    ['2026-11-09T10:00:00Z', '']
+    """
+    return [
+        h
+        for h in hits
+        if when is None
+        or (at := _iso(h.get("timestamp") or "")) is None
+        or at <= when + AFTER_COMMIT
+    ]
 
 
 def _tool_rank(name: str) -> int:
