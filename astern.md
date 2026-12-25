@@ -1,4 +1,4 @@
-> built 2026-12-25 21:01 UTC from 7f6b3cc (main) · astern 0.0.93. Details: build_info.json
+> built 2026-12-25 21:09 UTC from 86bd387 (main) · astern 0.0.94. Details: build_info.json
 
 # index.html.md
 
@@ -2285,7 +2285,8 @@ Deterministic, no model call. Three steps, each usable alone:
   matched**, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
   through the bridge id), `branch` (the item’s branch is the session’s `git_branch`),
   `issue` (the item’s issue number is a token of the session’s `git_branch`). The
-  first rule that finds anything wins; weaker rules never widen a stronger match.
+  first rule that finds anything wins; weaker rules never widen a stronger match. With
+  the item’s `repo`, `branch` and `issue` look only at sessions that ran in it.
 - [`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) sums the matched sessions *and their subagents*: agent active
   seconds (consecutive turn starts, each gap capped at `idle`, the time ledger’s rule
   at turn grain), tokens by model, the owner’s prompts and minutes (a prompt counts
@@ -2295,8 +2296,10 @@ Deterministic, no model call. Three steps, each usable alone:
   **refusing to print a percentile below a minimum n**.
 
 An *item* is a plain dict the caller supplies (from `gh`, a fixture, anything):
-`{"id", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`. Nothing
-here talks to GitHub: the merge time and the trailer live there, not in transcripts.
+`{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`.
+Give `repo` (`owner/name`) when the store holds more than one repository: issue 12 and
+its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+there, not in transcripts.
 
 ```pycon
 >>> join_rule_names()
@@ -5136,10 +5139,11 @@ A group with fewer than `min_n` joined records prints its count and no percentil
 
 What each item of work cost in agent work: one record per item, each with its join rule.
 
-`items_file` is a JSON list of `{"id", "branch", "text", "merged_at",
+`items_file` is a JSON list of `{"id", "repo", "branch", "text", "merged_at",
 "trailer_sessions", "commit_messages", "kind": {...}}` (from `gh` or anywhere; nothing
 here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
-issue number in the branch; an item no rule matches is reported with `join_rule: null`.
+issue number in the branch, the last two only among sessions that ran in `repo`
+(`owner/name`) when it is given; an item no rule matches has `join_rule: null`.
 Run `sync` first: this reads the store, never the transcripts.
 
 * **Return type:**
@@ -6051,18 +6055,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 21:01 UTC** from commit 7f6b3cc on branch main, for **astern 0.0.93** (from pyproject.toml).
+This documentation was built on **2026-12-25 21:09 UTC** from commit 86bd387 on branch main, for **astern 0.0.94** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.93) is behind the latest release on PyPI (0.0.94): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7 |
+| Commit              | 86bd387a8e18e8fdbb7364259dae6856e8ec26eb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6073,9 +6075,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51847210496                                                                   |
+| Run          | 51848150553                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7 (in the history of the built commit) |
+| Event commit | 86bd387a8e18e8fdbb7364259dae6856e8ec26eb (in the history of the built commit) |
 
 ## Tools
 
@@ -6100,13 +6102,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.94, newer than the documented version (0.0.93).
+Latest release: 0.0.94, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7
+git checkout 86bd387a8e18e8fdbb7364259dae6856e8ec26eb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

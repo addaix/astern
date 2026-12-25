@@ -163,7 +163,8 @@ and spread.</p>
 matched</strong>, strongest first: <code class="docutils literal notranslate"><span class="pre">trailer</span></code> (the merged commit’s <code class="docutils literal notranslate"><span class="pre">Claude-Session:</span></code> id,
 through the bridge id), <code class="docutils literal notranslate"><span class="pre">branch</span></code> (the item’s branch is the session’s <code class="docutils literal notranslate"><span class="pre">git_branch</span></code>),
 <code class="docutils literal notranslate"><span class="pre">issue</span></code> (the item’s issue number is a token of the session’s <code class="docutils literal notranslate"><span class="pre">git_branch</span></code>). The
-first rule that finds anything wins; weaker rules never widen a stronger match.</p></li>
+first rule that finds anything wins; weaker rules never widen a stronger match. With
+the item’s <code class="docutils literal notranslate"><span class="pre">repo</span></code>, <code class="docutils literal notranslate"><span class="pre">branch</span></code> and <code class="docutils literal notranslate"><span class="pre">issue</span></code> look only at sessions that ran in it.</p></li>
 <li><p><a class="reference internal" href="#astern.items.item_record" title="astern.items.item_record"><code class="xref py py-func docutils literal notranslate"><span class="pre">item_record()</span></code></a> sums the matched sessions <em>and their subagents</em>: agent active
 seconds (consecutive turn starts, each gap capped at <code class="docutils literal notranslate"><span class="pre">idle</span></code>, the time ledger’s rule
 at turn grain), tokens by model, the owner’s prompts and minutes (a prompt counts
@@ -173,8 +174,10 @@ interval from the first turn to <code class="docutils literal notranslate"><span
 <strong>refusing to print a percentile below a minimum n</strong>.</p></li>
 </ul>
 <p>An <em>item</em> is a plain dict the caller supplies (from <code class="docutils literal notranslate"><span class="pre">gh</span></code>, a fixture, anything):
-<code class="docutils literal notranslate"><span class="pre">{"id",</span> <span class="pre">"branch",</span> <span class="pre">"text",</span> <span class="pre">"merged_at",</span> <span class="pre">"trailer_sessions",</span> <span class="pre">"kind":</span> <span class="pre">{...}}</span></code>. Nothing
-here talks to GitHub: the merge time and the trailer live there, not in transcripts.</p>
+<code class="docutils literal notranslate"><span class="pre">{"id",</span> <span class="pre">"repo",</span> <span class="pre">"branch",</span> <span class="pre">"text",</span> <span class="pre">"merged_at",</span> <span class="pre">"trailer_sessions",</span> <span class="pre">"kind":</span> <span class="pre">{...}}</span></code>.
+Give <code class="docutils literal notranslate"><span class="pre">repo</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>) when the store holds more than one repository: issue 12 and
+its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+there, not in transcripts.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">join_rule_names</span><span class="p">()</span>
 </span><span id="line-2"><span class="go">('trailer', 'branch', 'issue')</span>
 </span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">_issue_numbers</span><span class="p">(</span><span class="s2">"fix/issue-12-and-34"</span><span class="p">))</span>
@@ -331,7 +334,7 @@ percentile</strong>, because a percentile of three numbers is a story, not a mea
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=0f58e6e2"></script>
+<script src="../_static/documentation_options.js?v=c4d1762f"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

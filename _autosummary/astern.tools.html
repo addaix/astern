@@ -451,10 +451,11 @@ folders (default: the local Claude homes). See <a class="reference internal" hre
 <dt class="sig sig-object py" id="astern.tools.items">
 <span class="sig-prename descclassname"><span class="pre">astern.tools.</span></span><span class="sig-name descname"><span class="pre">items</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items_file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner_window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/tools.html#items"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.tools.items" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.tools.items'">¶</a></dt>
 <dd><p>What each item of work cost in agent work: one record per item, each with its join rule.</p>
-<p><code class="docutils literal notranslate"><span class="pre">items_file</span></code> is a JSON list of <code class="docutils literal notranslate"><span class="pre">{"id",</span> <span class="pre">"branch",</span> <span class="pre">"text",</span> <span class="pre">"merged_at",</span>
+<p><code class="docutils literal notranslate"><span class="pre">items_file</span></code> is a JSON list of <code class="docutils literal notranslate"><span class="pre">{"id",</span> <span class="pre">"repo",</span> <span class="pre">"branch",</span> <span class="pre">"text",</span> <span class="pre">"merged_at",</span>
 <span class="pre">"trailer_sessions",</span> <span class="pre">"commit_messages",</span> <span class="pre">"kind":</span> <span class="pre">{...}}</span></code> (from <code class="docutils literal notranslate"><span class="pre">gh</span></code> or anywhere; nothing
 here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
-issue number in the branch; an item no rule matches is reported with <code class="docutils literal notranslate"><span class="pre">join_rule:</span> <span class="pre">null</span></code>.
+issue number in the branch, the last two only among sessions that ran in <code class="docutils literal notranslate"><span class="pre">repo</span></code>
+(<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>) when it is given; an item no rule matches has <code class="docutils literal notranslate"><span class="pre">join_rule:</span> <span class="pre">null</span></code>.
 Run <code class="docutils literal notranslate"><span class="pre">sync</span></code> first: this reads the store, never the transcripts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -736,7 +737,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=0f58e6e2"></script>
+<script src="../_static/documentation_options.js?v=c4d1762f"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

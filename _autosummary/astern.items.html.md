@@ -14,7 +14,8 @@ Deterministic, no model call. Three steps, each usable alone:
   matched**, strongest first: `trailer` (the merged commit’s `Claude-Session:` id,
   through the bridge id), `branch` (the item’s branch is the session’s `git_branch`),
   `issue` (the item’s issue number is a token of the session’s `git_branch`). The
-  first rule that finds anything wins; weaker rules never widen a stronger match.
+  first rule that finds anything wins; weaker rules never widen a stronger match. With
+  the item’s `repo`, `branch` and `issue` look only at sessions that ran in it.
 - [`item_record()`](#astern.items.item_record) sums the matched sessions *and their subagents*: agent active
   seconds (consecutive turn starts, each gap capped at `idle`, the time ledger’s rule
   at turn grain), tokens by model, the owner’s prompts and minutes (a prompt counts
@@ -24,8 +25,10 @@ Deterministic, no model call. Three steps, each usable alone:
   **refusing to print a percentile below a minimum n**.
 
 An *item* is a plain dict the caller supplies (from `gh`, a fixture, anything):
-`{"id", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`. Nothing
-here talks to GitHub: the merge time and the trailer live there, not in transcripts.
+`{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`.
+Give `repo` (`owner/name`) when the store holds more than one repository: issue 12 and
+its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+there, not in transcripts.
 
 ```pycon
 >>> join_rule_names()

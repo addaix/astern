@@ -1904,282 +1904,283 @@
 </span><span id="line-1655"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 </span><span id="line-1656"><span class="w">    </span><span class="sd">"""What each item of work cost in agent work: one record per item, each with its join rule.</span>
 </span><span id="line-1657">
-</span><span id="line-1658"><span class="sd">    ``items_file`` is a JSON list of ``{"id", "branch", "text", "merged_at",</span>
+</span><span id="line-1658"><span class="sd">    ``items_file`` is a JSON list of ``{"id", "repo", "branch", "text", "merged_at",</span>
 </span><span id="line-1659"><span class="sd">    "trailer_sessions", "commit_messages", "kind": {...}}`` (from ``gh`` or anywhere; nothing</span>
 </span><span id="line-1660"><span class="sd">    here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an</span>
-</span><span id="line-1661"><span class="sd">    issue number in the branch; an item no rule matches is reported with ``join_rule: null``.</span>
-</span><span id="line-1662"><span class="sd">    Run ``sync`` first: this reads the store, never the transcripts.</span>
-</span><span id="line-1663"><span class="sd">    """</span>
-</span><span id="line-1664">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">items_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-1665">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-</span><span id="line-1666">    <span class="n">records</span> <span class="o">=</span> <span class="n">_items</span><span class="o">.</span><span class="n">item_records</span><span class="p">(</span>
-</span><span id="line-1667">        <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">found</span><span class="p">,</span> <span class="n">idle</span><span class="o">=</span><span class="n">idle</span><span class="p">,</span> <span class="n">owner_window</span><span class="o">=</span><span class="n">owner_window</span>
-</span><span id="line-1668">    <span class="p">)</span>
-</span><span id="line-1669">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="s2">"records"</span><span class="p">:</span> <span class="n">records</span><span class="p">}</span></div>
+</span><span id="line-1661"><span class="sd">    issue number in the branch, the last two only among sessions that ran in ``repo``</span>
+</span><span id="line-1662"><span class="sd">    (``owner/name``) when it is given; an item no rule matches has ``join_rule: null``.</span>
+</span><span id="line-1663"><span class="sd">    Run ``sync`` first: this reads the store, never the transcripts.</span>
+</span><span id="line-1664"><span class="sd">    """</span>
+</span><span id="line-1665">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">items_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-1666">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+</span><span id="line-1667">    <span class="n">records</span> <span class="o">=</span> <span class="n">_items</span><span class="o">.</span><span class="n">item_records</span><span class="p">(</span>
+</span><span id="line-1668">        <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">found</span><span class="p">,</span> <span class="n">idle</span><span class="o">=</span><span class="n">idle</span><span class="p">,</span> <span class="n">owner_window</span><span class="o">=</span><span class="n">owner_window</span>
+</span><span id="line-1669">    <span class="p">)</span>
+</span><span id="line-1670">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="s2">"records"</span><span class="p">:</span> <span class="n">records</span><span class="p">}</span></div>
 
-</span><span id="line-1670">
 </span><span id="line-1671">
+</span><span id="line-1672">
 <div class="viewcode-block" id="item_stats">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.item_stats">[docs]</a>
-</span><span id="line-1672"><span class="k">def</span><span class="w"> </span><span class="nf">item_stats</span><span class="p">(</span>
-</span><span id="line-1673">    <span class="n">records_file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-1674">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1675">    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1676">    <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"agent_seconds"</span><span class="p">,</span>
-</span><span id="line-1677">    <span class="n">min_n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_items</span><span class="o">.</span><span class="n">MIN_N</span><span class="p">,</span>
-</span><span id="line-1678"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1679"><span class="w">    </span><span class="sd">"""n, median and percentiles of ``metric`` per kind, from ``items`` output.</span>
-</span><span id="line-1680">
-</span><span id="line-1681"><span class="sd">    A group with fewer than ``min_n`` joined records prints its count and no percentile.</span>
-</span><span id="line-1682"><span class="sd">    ``metric``: ``agent_seconds``, ``owner_minutes``, ``elapsed_seconds`` or ``tokens``.</span>
-</span><span id="line-1683"><span class="sd">    """</span>
-</span><span id="line-1684">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">records_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-1685">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-</span><span id="line-1686">    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"records"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
-</span><span id="line-1687">    <span class="k">return</span> <span class="n">_items</span><span class="o">.</span><span class="n">distribution</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="n">metric</span><span class="p">,</span> <span class="n">min_n</span><span class="o">=</span><span class="n">min_n</span><span class="p">)</span></div>
+</span><span id="line-1673"><span class="k">def</span><span class="w"> </span><span class="nf">item_stats</span><span class="p">(</span>
+</span><span id="line-1674">    <span class="n">records_file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-1675">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1676">    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1677">    <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"agent_seconds"</span><span class="p">,</span>
+</span><span id="line-1678">    <span class="n">min_n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_items</span><span class="o">.</span><span class="n">MIN_N</span><span class="p">,</span>
+</span><span id="line-1679"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1680"><span class="w">    </span><span class="sd">"""n, median and percentiles of ``metric`` per kind, from ``items`` output.</span>
+</span><span id="line-1681">
+</span><span id="line-1682"><span class="sd">    A group with fewer than ``min_n`` joined records prints its count and no percentile.</span>
+</span><span id="line-1683"><span class="sd">    ``metric``: ``agent_seconds``, ``owner_minutes``, ``elapsed_seconds`` or ``tokens``.</span>
+</span><span id="line-1684"><span class="sd">    """</span>
+</span><span id="line-1685">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">records_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-1686">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+</span><span id="line-1687">    <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"records"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
+</span><span id="line-1688">    <span class="k">return</span> <span class="n">_items</span><span class="o">.</span><span class="n">distribution</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="n">metric</span><span class="p">,</span> <span class="n">min_n</span><span class="o">=</span><span class="n">min_n</span><span class="p">)</span></div>
 
-</span><span id="line-1688">
 </span><span id="line-1689">
+</span><span id="line-1690">
 <div class="viewcode-block" id="corrections">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.corrections">[docs]</a>
-</span><span id="line-1690"><span class="k">def</span><span class="w"> </span><span class="nf">corrections</span><span class="p">(</span>
-</span><span id="line-1691">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1692">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1693">    <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1694">    <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1695">    <span class="n">min_sessions</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
-</span><span id="line-1696">    <span class="n">rules</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1697">    <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">_corrections</span><span class="o">.</span><span class="n">DFLT_THRESHOLD</span><span class="p">,</span>
-</span><span id="line-1698"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1699"><span class="w">    </span><span class="sd">"""Themes the user corrected in two or more sessions: rules that did not stick.</span>
-</span><span id="line-1700">
-</span><span id="line-1701"><span class="sd">    Zero tokens, over the synced turn store (``astern sync`` first). ``rules``: markdown</span>
-</span><span id="line-1702"><span class="sd">    files or folders (comma-separated on the CLI); each theme is then matched to the rule</span>
-</span><span id="line-1703"><span class="sd">    covering it, the rule is dated from git, and ``recurred_after_rule`` says the</span>
-</span><span id="line-1704"><span class="sd">    correction came back after it. ``threshold``: cosine similarity that makes two</span>
-</span><span id="line-1705"><span class="sd">    corrections one theme (lower merges more).</span>
-</span><span id="line-1706"><span class="sd">    """</span>
-</span><span id="line-1707">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rules</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-1708">        <span class="n">rules</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rules</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span id="line-1709">    <span class="k">return</span> <span class="n">_corrections</span><span class="o">.</span><span class="n">corrections</span><span class="p">(</span>
-</span><span id="line-1710">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
-</span><span id="line-1711">        <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span>
-</span><span id="line-1712">        <span class="n">since_days</span><span class="o">=</span><span class="n">since_days</span><span class="p">,</span>
-</span><span id="line-1713">        <span class="n">min_sessions</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">min_sessions</span><span class="p">),</span>
-</span><span id="line-1714">        <span class="n">rules</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">rules</span><span class="p">)</span> <span class="k">if</span> <span class="n">rules</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1715">        <span class="n">threshold</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">threshold</span><span class="p">),</span>
-</span><span id="line-1716">    <span class="p">)</span></div>
+</span><span id="line-1691"><span class="k">def</span><span class="w"> </span><span class="nf">corrections</span><span class="p">(</span>
+</span><span id="line-1692">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1693">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1694">    <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1695">    <span class="n">since_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1696">    <span class="n">min_sessions</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+</span><span id="line-1697">    <span class="n">rules</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1698">    <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">_corrections</span><span class="o">.</span><span class="n">DFLT_THRESHOLD</span><span class="p">,</span>
+</span><span id="line-1699"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1700"><span class="w">    </span><span class="sd">"""Themes the user corrected in two or more sessions: rules that did not stick.</span>
+</span><span id="line-1701">
+</span><span id="line-1702"><span class="sd">    Zero tokens, over the synced turn store (``astern sync`` first). ``rules``: markdown</span>
+</span><span id="line-1703"><span class="sd">    files or folders (comma-separated on the CLI); each theme is then matched to the rule</span>
+</span><span id="line-1704"><span class="sd">    covering it, the rule is dated from git, and ``recurred_after_rule`` says the</span>
+</span><span id="line-1705"><span class="sd">    correction came back after it. ``threshold``: cosine similarity that makes two</span>
+</span><span id="line-1706"><span class="sd">    corrections one theme (lower merges more).</span>
+</span><span id="line-1707"><span class="sd">    """</span>
+</span><span id="line-1708">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rules</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-1709">        <span class="n">rules</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rules</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span id="line-1710">    <span class="k">return</span> <span class="n">_corrections</span><span class="o">.</span><span class="n">corrections</span><span class="p">(</span>
+</span><span id="line-1711">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span id="line-1712">        <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">,</span>
+</span><span id="line-1713">        <span class="n">since_days</span><span class="o">=</span><span class="n">since_days</span><span class="p">,</span>
+</span><span id="line-1714">        <span class="n">min_sessions</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">min_sessions</span><span class="p">),</span>
+</span><span id="line-1715">        <span class="n">rules</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">rules</span><span class="p">)</span> <span class="k">if</span> <span class="n">rules</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1716">        <span class="n">threshold</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">threshold</span><span class="p">),</span>
+</span><span id="line-1717">    <span class="p">)</span></div>
 
-</span><span id="line-1717">
 </span><span id="line-1718">
+</span><span id="line-1719">
 <div class="viewcode-block" id="claude_ai_import">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.claude_ai_import">[docs]</a>
-</span><span id="line-1719"><span class="k">def</span><span class="w"> </span><span class="nf">claude_ai_import</span><span class="p">(</span>
-</span><span id="line-1720">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">DFLT_FOLDER</span>
-</span><span id="line-1721"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1722"><span class="w">    </span><span class="sd">"""Make a claude.ai data export searchable as home ``claude-ai``.</span>
-</span><span id="line-1723">
-</span><span id="line-1724"><span class="sd">    ``export``: the ZIP from Settings → Privacy → Export data, a folder holding it, or</span>
-</span><span id="line-1725"><span class="sd">    ``conversations.json``; without one, the newest ``data-*.zip`` in ``folder``</span>
-</span><span id="line-1726"><span class="sd">    (``~/Downloads``). Idempotent: only conversations whose ``updated_at`` changed are</span>
-</span><span id="line-1727"><span class="sd">    rewritten. Then ``astern grep ... --home all`` and ``astern sync`` see the chats</span>
-</span><span id="line-1728"><span class="sd">    (``sync`` is what lets ``recall`` index them).</span>
-</span><span id="line-1729"><span class="sd">    """</span>
-</span><span id="line-1730">    <span class="k">return</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span></div>
+</span><span id="line-1720"><span class="k">def</span><span class="w"> </span><span class="nf">claude_ai_import</span><span class="p">(</span>
+</span><span id="line-1721">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">DFLT_FOLDER</span>
+</span><span id="line-1722"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1723"><span class="w">    </span><span class="sd">"""Make a claude.ai data export searchable as home ``claude-ai``.</span>
+</span><span id="line-1724">
+</span><span id="line-1725"><span class="sd">    ``export``: the ZIP from Settings → Privacy → Export data, a folder holding it, or</span>
+</span><span id="line-1726"><span class="sd">    ``conversations.json``; without one, the newest ``data-*.zip`` in ``folder``</span>
+</span><span id="line-1727"><span class="sd">    (``~/Downloads``). Idempotent: only conversations whose ``updated_at`` changed are</span>
+</span><span id="line-1728"><span class="sd">    rewritten. Then ``astern grep ... --home all`` and ``astern sync`` see the chats</span>
+</span><span id="line-1729"><span class="sd">    (``sync`` is what lets ``recall`` index them).</span>
+</span><span id="line-1730"><span class="sd">    """</span>
+</span><span id="line-1731">    <span class="k">return</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span></div>
 
-</span><span id="line-1731">
 </span><span id="line-1732">
+</span><span id="line-1733">
 <div class="viewcode-block" id="chatgpt_import">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.chatgpt_import">[docs]</a>
-</span><span id="line-1733"><span class="k">def</span><span class="w"> </span><span class="nf">chatgpt_import</span><span class="p">(</span>
-</span><span id="line-1734">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_chatgpt</span><span class="o">.</span><span class="n">DFLT_FOLDER</span>
-</span><span id="line-1735"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1736"><span class="w">    </span><span class="sd">"""Make a ChatGPT data export searchable as home ``chatgpt``.</span>
-</span><span id="line-1737">
-</span><span id="line-1738"><span class="sd">    ``export``: the ZIP from ChatGPT's Settings → Data controls → Export data, a folder</span>
-</span><span id="line-1739"><span class="sd">    holding its ``conversations.json`` (or numbered parts), or that file; without one,</span>
-</span><span id="line-1740"><span class="sd">    the newest ChatGPT export ZIP in ``folder`` (``~/Downloads``). Only the branch each</span>
-</span><span id="line-1741"><span class="sd">    conversation ended on is kept, and only what the user and the assistant wrote.</span>
-</span><span id="line-1742"><span class="sd">    Idempotent: only conversations whose ``update_time`` changed are rewritten. Then</span>
-</span><span id="line-1743"><span class="sd">    ``astern grep ... --home all`` and ``astern sync`` see the chats.</span>
-</span><span id="line-1744"><span class="sd">    """</span>
-</span><span id="line-1745">    <span class="k">return</span> <span class="n">_chatgpt</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span></div>
+</span><span id="line-1734"><span class="k">def</span><span class="w"> </span><span class="nf">chatgpt_import</span><span class="p">(</span>
+</span><span id="line-1735">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_chatgpt</span><span class="o">.</span><span class="n">DFLT_FOLDER</span>
+</span><span id="line-1736"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1737"><span class="w">    </span><span class="sd">"""Make a ChatGPT data export searchable as home ``chatgpt``.</span>
+</span><span id="line-1738">
+</span><span id="line-1739"><span class="sd">    ``export``: the ZIP from ChatGPT's Settings → Data controls → Export data, a folder</span>
+</span><span id="line-1740"><span class="sd">    holding its ``conversations.json`` (or numbered parts), or that file; without one,</span>
+</span><span id="line-1741"><span class="sd">    the newest ChatGPT export ZIP in ``folder`` (``~/Downloads``). Only the branch each</span>
+</span><span id="line-1742"><span class="sd">    conversation ended on is kept, and only what the user and the assistant wrote.</span>
+</span><span id="line-1743"><span class="sd">    Idempotent: only conversations whose ``update_time`` changed are rewritten. Then</span>
+</span><span id="line-1744"><span class="sd">    ``astern grep ... --home all`` and ``astern sync`` see the chats.</span>
+</span><span id="line-1745"><span class="sd">    """</span>
+</span><span id="line-1746">    <span class="k">return</span> <span class="n">_chatgpt</span><span class="o">.</span><span class="n">ingest</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span></div>
 
-</span><span id="line-1746">
 </span><span id="line-1747">
+</span><span id="line-1748">
 <div class="viewcode-block" id="spend">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.spend">[docs]</a>
-</span><span id="line-1748"><span class="k">def</span><span class="w"> </span><span class="nf">spend</span><span class="p">(</span>
-</span><span id="line-1749">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1750">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1751">    <span class="n">settings</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1752">    <span class="n">now</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1753">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-1754"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1755"><span class="w">    </span><span class="sd">"""Check recent sessions and projects against the spend thresholds (warn and hard).</span>
-</span><span id="line-1756">
-</span><span id="line-1757"><span class="sd">    Thresholds come from the ``spend`` section of the settings (``settings``: a JSON</span>
-</span><span id="line-1758"><span class="sd">    file; default ``$ASTERN_SETTINGS``, else ``~/.config/astern/settings.json``; see</span>
-</span><span id="line-1759"><span class="sd">    :mod:`astern.spend`). Each crossing writes one event under ``&lt;store&gt;/events/spend/``</span>
-</span><span id="line-1760"><span class="sd">    for a notifier to deliver, and is not repeated until its level clears.</span>
-</span><span id="line-1761"><span class="sd">    """</span>
-</span><span id="line-1762">    <span class="k">return</span> <span class="n">_spend</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span></div>
+</span><span id="line-1749"><span class="k">def</span><span class="w"> </span><span class="nf">spend</span><span class="p">(</span>
+</span><span id="line-1750">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1751">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1752">    <span class="n">settings</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1753">    <span class="n">now</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1754">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-1755"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1756"><span class="w">    </span><span class="sd">"""Check recent sessions and projects against the spend thresholds (warn and hard).</span>
+</span><span id="line-1757">
+</span><span id="line-1758"><span class="sd">    Thresholds come from the ``spend`` section of the settings (``settings``: a JSON</span>
+</span><span id="line-1759"><span class="sd">    file; default ``$ASTERN_SETTINGS``, else ``~/.config/astern/settings.json``; see</span>
+</span><span id="line-1760"><span class="sd">    :mod:`astern.spend`). Each crossing writes one event under ``&lt;store&gt;/events/spend/``</span>
+</span><span id="line-1761"><span class="sd">    for a notifier to deliver, and is not repeated until its level clears.</span>
+</span><span id="line-1762"><span class="sd">    """</span>
+</span><span id="line-1763">    <span class="k">return</span> <span class="n">_spend</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span></div>
 
-</span><span id="line-1763">
 </span><span id="line-1764">
+</span><span id="line-1765">
 <div class="viewcode-block" id="spend_events">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.spend_events">[docs]</a>
-</span><span id="line-1765"><span class="k">def</span><span class="w"> </span><span class="nf">spend_events</span><span class="p">(</span>
-</span><span id="line-1766">    <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span>
-</span><span id="line-1767"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1768"><span class="w">    </span><span class="sd">"""The spend events written so far, newest first (``since``: an ISO time)."""</span>
-</span><span id="line-1769">    <span class="n">out</span> <span class="o">=</span> <span class="n">_spend</span><span class="o">.</span><span class="n">events</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
-</span><span id="line-1770">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="s2">"events"</span><span class="p">:</span> <span class="n">out</span><span class="p">}</span></div>
+</span><span id="line-1766"><span class="k">def</span><span class="w"> </span><span class="nf">spend_events</span><span class="p">(</span>
+</span><span id="line-1767">    <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Store</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span>
+</span><span id="line-1768"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1769"><span class="w">    </span><span class="sd">"""The spend events written so far, newest first (``since``: an ISO time)."""</span>
+</span><span id="line-1770">    <span class="n">out</span> <span class="o">=</span> <span class="n">_spend</span><span class="o">.</span><span class="n">events</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+</span><span id="line-1771">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="s2">"events"</span><span class="p">:</span> <span class="n">out</span><span class="p">}</span></div>
 
-</span><span id="line-1771">
 </span><span id="line-1772">
+</span><span id="line-1773">
 <div class="viewcode-block" id="chat_import">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.chat_import">[docs]</a>
-</span><span id="line-1773"><span class="k">def</span><span class="w"> </span><span class="nf">chat_import</span><span class="p">(</span>
-</span><span id="line-1774">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1775">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1776">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1777">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">DFLT_FOLDER</span><span class="p">,</span>
-</span><span id="line-1778">    <span class="n">complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-1779"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1780"><span class="w">    </span><span class="sd">"""Make an assistant's chat export searchable as its home (``claude-ai``,</span>
-</span><span id="line-1781"><span class="sd">    ``chatgpt`` or ``gemini``): ``astern chat-import -e &lt;export&gt;``.</span>
-</span><span id="line-1782">
-</span><span id="line-1783"><span class="sd">    ``source`` names the assistant; without it, the export says which (claude.ai's</span>
-</span><span id="line-1784"><span class="sd">    ZIP, ChatGPT's with ``chat.html``, Google Takeout's with Gemini's</span>
-</span><span id="line-1785"><span class="sd">    ``MyActivity.json``); without ``export`` either, the newest export any of them</span>
-</span><span id="line-1786"><span class="sd">    finds in ``folder`` (``~/Downloads``). Idempotent: only what changed is rewritten.</span>
-</span><span id="line-1787"><span class="sd">    Then ``astern grep ... --home all`` and ``astern sync`` see the chats. Gemini's</span>
-</span><span id="line-1788"><span class="sd">    export has no conversations, so its turns are grouped into sessions by time.</span>
-</span><span id="line-1789">
-</span><span id="line-1790"><span class="sd">    A chat you deleted from claude.ai or ChatGPT stays here until you say an export is</span>
-</span><span id="line-1791"><span class="sd">    ``complete`` (one ZIP, of all time, and of the only account you import here: another</span>
-</span><span id="line-1792"><span class="sd">    account's chats would look deleted): an export can also cover a time range or come in</span>
-</span><span id="line-1793"><span class="sd">    several ZIPs, so a chat missing from it is only counted (``absent``). With ``complete``,</span>
-</span><span id="line-1794"><span class="sd">    those chats move to ``&lt;home&gt;/retired/`` and the next ``astern sync`` forgets them.</span>
-</span><span id="line-1795"><span class="sd">    """</span>
-</span><span id="line-1796">    <span class="k">return</span> <span class="n">_importers</span><span class="o">.</span><span class="n">chat_import</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">complete</span><span class="o">=</span><span class="n">complete</span><span class="p">)</span></div>
+</span><span id="line-1774"><span class="k">def</span><span class="w"> </span><span class="nf">chat_import</span><span class="p">(</span>
+</span><span id="line-1775">    <span class="n">export</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1776">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1777">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1778">    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_claude_ai</span><span class="o">.</span><span class="n">DFLT_FOLDER</span><span class="p">,</span>
+</span><span id="line-1779">    <span class="n">complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-1780"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1781"><span class="w">    </span><span class="sd">"""Make an assistant's chat export searchable as its home (``claude-ai``,</span>
+</span><span id="line-1782"><span class="sd">    ``chatgpt`` or ``gemini``): ``astern chat-import -e &lt;export&gt;``.</span>
+</span><span id="line-1783">
+</span><span id="line-1784"><span class="sd">    ``source`` names the assistant; without it, the export says which (claude.ai's</span>
+</span><span id="line-1785"><span class="sd">    ZIP, ChatGPT's with ``chat.html``, Google Takeout's with Gemini's</span>
+</span><span id="line-1786"><span class="sd">    ``MyActivity.json``); without ``export`` either, the newest export any of them</span>
+</span><span id="line-1787"><span class="sd">    finds in ``folder`` (``~/Downloads``). Idempotent: only what changed is rewritten.</span>
+</span><span id="line-1788"><span class="sd">    Then ``astern grep ... --home all`` and ``astern sync`` see the chats. Gemini's</span>
+</span><span id="line-1789"><span class="sd">    export has no conversations, so its turns are grouped into sessions by time.</span>
+</span><span id="line-1790">
+</span><span id="line-1791"><span class="sd">    A chat you deleted from claude.ai or ChatGPT stays here until you say an export is</span>
+</span><span id="line-1792"><span class="sd">    ``complete`` (one ZIP, of all time, and of the only account you import here: another</span>
+</span><span id="line-1793"><span class="sd">    account's chats would look deleted): an export can also cover a time range or come in</span>
+</span><span id="line-1794"><span class="sd">    several ZIPs, so a chat missing from it is only counted (``absent``). With ``complete``,</span>
+</span><span id="line-1795"><span class="sd">    those chats move to ``&lt;home&gt;/retired/`` and the next ``astern sync`` forgets them.</span>
+</span><span id="line-1796"><span class="sd">    """</span>
+</span><span id="line-1797">    <span class="k">return</span> <span class="n">_importers</span><span class="o">.</span><span class="n">chat_import</span><span class="p">(</span><span class="n">export</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">complete</span><span class="o">=</span><span class="n">complete</span><span class="p">)</span></div>
 
-</span><span id="line-1797">
 </span><span id="line-1798">
+</span><span id="line-1799">
 <div class="viewcode-block" id="topics">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.topics">[docs]</a>
-</span><span id="line-1799"><span class="k">def</span><span class="w"> </span><span class="nf">topics</span><span class="p">(</span>
-</span><span id="line-1800">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1801">    <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-1802">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1803">    <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1804">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1805"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1806"><span class="w">    </span><span class="sd">"""The topics past sessions (imported chats included) fall into, each with a living</span>
-</span><span id="line-1807"><span class="sd">    page: decisions, what may be open, sources. Zero tokens: it reads the ``synopsis``</span>
-</span><span id="line-1808"><span class="sd">    lens's judgments where there are some, titles and first prompts elsewhere.</span>
-</span><span id="line-1809">
-</span><span id="line-1810"><span class="sd">    ``refresh`` regroups first and rewrites the page of every topic that changed (the</span>
-</span><span id="line-1811"><span class="sd">    nightly ``astern refresh`` does this too); ``refresh=False`` lists what is stored.</span>
-</span><span id="line-1812"><span class="sd">    ``since`` (an ISO date) or ``threshold`` (mean tf-idf cosine, default 0.2) make it a</span>
-</span><span id="line-1813"><span class="sd">    preview: the grouping they give is returned and nothing is stored, so the stored</span>
-</span><span id="line-1814"><span class="sd">    topics keep following the nightly run. Pages are ``&lt;data_dir&gt;/pages/&lt;topic id&gt;.md``;</span>
-</span><span id="line-1815"><span class="sd">    ``astern topic-page &lt;id&gt;`` prints one.</span>
-</span><span id="line-1816"><span class="sd">    """</span>
-</span><span id="line-1817">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
-</span><span id="line-1818">
-</span><span id="line-1819">    <span class="n">st</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-1820">    <span class="n">preview</span> <span class="o">=</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">threshold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-1821">    <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-1822">    <span class="k">if</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="n">preview</span><span class="p">:</span>
-</span><span id="line-1823">        <span class="n">found</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">refresh_topics</span><span class="p">(</span>
-</span><span id="line-1824">            <span class="n">store</span><span class="o">=</span><span class="n">st</span><span class="p">,</span>
-</span><span id="line-1825">            <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span>
-</span><span id="line-1826">            <span class="n">threshold</span><span class="o">=</span><span class="n">_topics</span><span class="o">.</span><span class="n">DFLT_THRESHOLD</span> <span class="k">if</span> <span class="n">threshold</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">threshold</span><span class="p">,</span>
-</span><span id="line-1827">            <span class="n">dry_run</span><span class="o">=</span><span class="n">preview</span><span class="p">,</span>
-</span><span id="line-1828">        <span class="p">)</span>
-</span><span id="line-1829">    <span class="n">listed</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="k">if</span> <span class="n">preview</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">_topics</span><span class="o">.</span><span class="n">stored_topics</span><span class="p">(</span><span class="n">st</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
-</span><span id="line-1830">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-1831">        <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">"auto_name"</span><span class="p">,</span> <span class="s2">"terms"</span><span class="p">,</span> <span class="s2">"updated_at"</span><span class="p">)}</span>
-</span><span id="line-1832">        <span class="o">|</span> <span class="p">{</span><span class="s2">"n_sessions"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"members"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])}</span>
-</span><span id="line-1833">        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">listed</span>
-</span><span id="line-1834">        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"active"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
-</span><span id="line-1835">    <span class="p">]</span>
-</span><span id="line-1836">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"n_sessions"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
-</span><span id="line-1837">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n_topics"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="s2">"topics"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"preview"</span><span class="p">:</span> <span class="n">preview</span><span class="p">}</span></div>
+</span><span id="line-1800"><span class="k">def</span><span class="w"> </span><span class="nf">topics</span><span class="p">(</span>
+</span><span id="line-1801">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1802">    <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-1803">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1804">    <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1805">    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1806"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1807"><span class="w">    </span><span class="sd">"""The topics past sessions (imported chats included) fall into, each with a living</span>
+</span><span id="line-1808"><span class="sd">    page: decisions, what may be open, sources. Zero tokens: it reads the ``synopsis``</span>
+</span><span id="line-1809"><span class="sd">    lens's judgments where there are some, titles and first prompts elsewhere.</span>
+</span><span id="line-1810">
+</span><span id="line-1811"><span class="sd">    ``refresh`` regroups first and rewrites the page of every topic that changed (the</span>
+</span><span id="line-1812"><span class="sd">    nightly ``astern refresh`` does this too); ``refresh=False`` lists what is stored.</span>
+</span><span id="line-1813"><span class="sd">    ``since`` (an ISO date) or ``threshold`` (mean tf-idf cosine, default 0.2) make it a</span>
+</span><span id="line-1814"><span class="sd">    preview: the grouping they give is returned and nothing is stored, so the stored</span>
+</span><span id="line-1815"><span class="sd">    topics keep following the nightly run. Pages are ``&lt;data_dir&gt;/pages/&lt;topic id&gt;.md``;</span>
+</span><span id="line-1816"><span class="sd">    ``astern topic-page &lt;id&gt;`` prints one.</span>
+</span><span id="line-1817"><span class="sd">    """</span>
+</span><span id="line-1818">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
+</span><span id="line-1819">
+</span><span id="line-1820">    <span class="n">st</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-1821">    <span class="n">preview</span> <span class="o">=</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">threshold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-1822">    <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-1823">    <span class="k">if</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="n">preview</span><span class="p">:</span>
+</span><span id="line-1824">        <span class="n">found</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">refresh_topics</span><span class="p">(</span>
+</span><span id="line-1825">            <span class="n">store</span><span class="o">=</span><span class="n">st</span><span class="p">,</span>
+</span><span id="line-1826">            <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span>
+</span><span id="line-1827">            <span class="n">threshold</span><span class="o">=</span><span class="n">_topics</span><span class="o">.</span><span class="n">DFLT_THRESHOLD</span> <span class="k">if</span> <span class="n">threshold</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">threshold</span><span class="p">,</span>
+</span><span id="line-1828">            <span class="n">dry_run</span><span class="o">=</span><span class="n">preview</span><span class="p">,</span>
+</span><span id="line-1829">        <span class="p">)</span>
+</span><span id="line-1830">    <span class="n">listed</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"topics"</span><span class="p">]</span> <span class="k">if</span> <span class="n">preview</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">_topics</span><span class="o">.</span><span class="n">stored_topics</span><span class="p">(</span><span class="n">st</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span id="line-1831">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-1832">        <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">"auto_name"</span><span class="p">,</span> <span class="s2">"terms"</span><span class="p">,</span> <span class="s2">"updated_at"</span><span class="p">)}</span>
+</span><span id="line-1833">        <span class="o">|</span> <span class="p">{</span><span class="s2">"n_sessions"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"members"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])}</span>
+</span><span id="line-1834">        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">listed</span>
+</span><span id="line-1835">        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"active"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+</span><span id="line-1836">    <span class="p">]</span>
+</span><span id="line-1837">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"n_sessions"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
+</span><span id="line-1838">    <span class="k">return</span> <span class="p">{</span><span class="s2">"n_topics"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="s2">"topics"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"preview"</span><span class="p">:</span> <span class="n">preview</span><span class="p">}</span></div>
 
-</span><span id="line-1838">
 </span><span id="line-1839">
+</span><span id="line-1840">
 <div class="viewcode-block" id="topic_page">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.topic_page">[docs]</a>
-</span><span id="line-1840"><span class="k">def</span><span class="w"> </span><span class="nf">topic_page</span><span class="p">(</span><span class="n">topic_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1841"><span class="w">    </span><span class="sd">"""One topic's living page (markdown), by its id or a prefix of it."""</span>
-</span><span id="line-1842">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
-</span><span id="line-1843">
-</span><span id="line-1844">    <span class="n">st</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-</span><span id="line-1845">    <span class="n">known</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">stored_topics</span><span class="p">(</span><span class="n">st</span><span class="p">)</span>
-</span><span id="line-1846">    <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">topic_id</span><span class="p">)]</span>
-</span><span id="line-1847">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-1848">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> topics match </span><span class="si">{</span><span class="n">topic_id</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-1849">    <span class="n">t</span> <span class="o">=</span> <span class="n">known</span><span class="p">[</span><span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-</span><span id="line-1850">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"auto_name"</span><span class="p">),</span>
-</span><span id="line-1851">            <span class="s2">"markdown"</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">pages</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">""</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span></div>
+</span><span id="line-1841"><span class="k">def</span><span class="w"> </span><span class="nf">topic_page</span><span class="p">(</span><span class="n">topic_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1842"><span class="w">    </span><span class="sd">"""One topic's living page (markdown), by its id or a prefix of it."""</span>
+</span><span id="line-1843">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
+</span><span id="line-1844">
+</span><span id="line-1845">    <span class="n">st</span> <span class="o">=</span> <span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+</span><span id="line-1846">    <span class="n">known</span> <span class="o">=</span> <span class="n">_topics</span><span class="o">.</span><span class="n">stored_topics</span><span class="p">(</span><span class="n">st</span><span class="p">)</span>
+</span><span id="line-1847">    <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">topic_id</span><span class="p">)]</span>
+</span><span id="line-1848">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-1849">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> topics match </span><span class="si">{</span><span class="n">topic_id</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-1850">    <span class="n">t</span> <span class="o">=</span> <span class="n">known</span><span class="p">[</span><span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+</span><span id="line-1851">    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"auto_name"</span><span class="p">),</span>
+</span><span id="line-1852">            <span class="s2">"markdown"</span><span class="p">:</span> <span class="n">st</span><span class="o">.</span><span class="n">pages</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">""</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span></div>
 
-</span><span id="line-1852">
 </span><span id="line-1853">
+</span><span id="line-1854">
 <div class="viewcode-block" id="topic_rename">
 <a class="viewcode-back" href="../../_autosummary/astern.tools.html#astern.topic_rename">[docs]</a>
-</span><span id="line-1854"><span class="k">def</span><span class="w"> </span><span class="nf">topic_rename</span><span class="p">(</span><span class="n">topic_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-1855"><span class="w">    </span><span class="sd">"""Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). The page follows at the next ``astern topics`` or ``astern refresh``."""</span>
-</span><span id="line-1856">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
-</span><span id="line-1857">
-</span><span id="line-1858">    <span class="k">return</span> <span class="n">_topics</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">topic_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">))</span></div>
+</span><span id="line-1855"><span class="k">def</span><span class="w"> </span><span class="nf">topic_rename</span><span class="p">(</span><span class="n">topic_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-1856"><span class="w">    </span><span class="sd">"""Name a topic; the name stays with the topic while a group still holds at least half of its sessions and no closer match claims them; a dropped topic keeps it, and gets it back when it returns ('' returns to the automatic one). The page follows at the next ``astern topics`` or ``astern refresh``."""</span>
+</span><span id="line-1857">    <span class="kn">from</span><span class="w"> </span><span class="nn">astern</span><span class="w"> </span><span class="kn">import</span> <span class="n">topics</span> <span class="k">as</span> <span class="n">_topics</span>
+</span><span id="line-1858">
+</span><span id="line-1859">    <span class="k">return</span> <span class="n">_topics</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">topic_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">mk_store</span><span class="p">(</span><span class="n">store</span><span class="p">))</span></div>
 
-</span><span id="line-1859">
 </span><span id="line-1860">
-</span><span id="line-1861"><span class="n">_dispatch_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-1862">
-</span><span id="line-1863"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-1864">    <span class="n">sync</span><span class="p">,</span>
-</span><span id="line-1865">    <span class="n">topics</span><span class="p">,</span>
-</span><span id="line-1866">    <span class="n">topic_page</span><span class="p">,</span>
-</span><span id="line-1867">    <span class="n">topic_rename</span><span class="p">,</span>
-</span><span id="line-1868">    <span class="n">_refresh</span><span class="o">.</span><span class="n">refresh</span><span class="p">,</span>
-</span><span id="line-1869">    <span class="n">_refresh</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-</span><span id="line-1870">    <span class="n">_refresh</span><span class="o">.</span><span class="n">install_schedule</span><span class="p">,</span>
-</span><span id="line-1871">    <span class="n">_recurring</span><span class="o">.</span><span class="n">recurring</span><span class="p">,</span>
-</span><span id="line-1872">    <span class="n">_recurring</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span>
-</span><span id="line-1873">    <span class="n">_recurring</span><span class="o">.</span><span class="n">candidate_mark</span><span class="p">,</span>
-</span><span id="line-1874">    <span class="n">_propose</span><span class="o">.</span><span class="n">propose</span><span class="p">,</span>
-</span><span id="line-1875">    <span class="n">_effect</span><span class="o">.</span><span class="n">effect</span><span class="p">,</span>
-</span><span id="line-1876">    <span class="n">_effect</span><span class="o">.</span><span class="n">effect_report</span><span class="p">,</span>
-</span><span id="line-1877">    <span class="n">_improve</span><span class="o">.</span><span class="n">improve</span><span class="p">,</span>
-</span><span id="line-1878">    <span class="n">grep</span><span class="p">,</span>
-</span><span id="line-1879">    <span class="n">context_size</span><span class="p">,</span>
-</span><span id="line-1880">    <span class="n">sessions</span><span class="p">,</span>
-</span><span id="line-1881">    <span class="n">show</span><span class="p">,</span>
-</span><span id="line-1882">    <span class="n">lenses</span><span class="p">,</span>
-</span><span id="line-1883">    <span class="n">report</span><span class="p">,</span>
-</span><span id="line-1884">    <span class="n">time_ledger</span><span class="p">,</span>
-</span><span id="line-1885">    <span class="n">items</span><span class="p">,</span>
-</span><span id="line-1886">    <span class="n">item_stats</span><span class="p">,</span>
-</span><span id="line-1887">    <span class="n">corrections</span><span class="p">,</span>
-</span><span id="line-1888">    <span class="n">chat_import</span><span class="p">,</span>
-</span><span id="line-1889">    <span class="n">claude_ai_import</span><span class="p">,</span>
-</span><span id="line-1890">    <span class="n">chatgpt_import</span><span class="p">,</span>
-</span><span id="line-1891">    <span class="n">judge</span><span class="p">,</span>
-</span><span id="line-1892">    <span class="n">estimate</span><span class="p">,</span>
-</span><span id="line-1893">    <span class="n">index</span><span class="p">,</span>
-</span><span id="line-1894">    <span class="n">recall</span><span class="p">,</span>
-</span><span id="line-1895">    <span class="n">install_skills</span><span class="p">,</span>
-</span><span id="line-1896">    <span class="n">why</span><span class="p">,</span>
-</span><span id="line-1897">    <span class="n">instructions</span><span class="p">,</span>
-</span><span id="line-1898">    <span class="n">entire_enable</span><span class="p">,</span>
-</span><span id="line-1899">    <span class="n">entire_status</span><span class="p">,</span>
-</span><span id="line-1900">    <span class="n">spend</span><span class="p">,</span>
-</span><span id="line-1901">    <span class="n">spend_events</span><span class="p">,</span>
-</span><span id="line-1902"><span class="p">]</span>
+</span><span id="line-1861">
+</span><span id="line-1862"><span class="n">_dispatch_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-1863">
+</span><span id="line-1864"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-1865">    <span class="n">sync</span><span class="p">,</span>
+</span><span id="line-1866">    <span class="n">topics</span><span class="p">,</span>
+</span><span id="line-1867">    <span class="n">topic_page</span><span class="p">,</span>
+</span><span id="line-1868">    <span class="n">topic_rename</span><span class="p">,</span>
+</span><span id="line-1869">    <span class="n">_refresh</span><span class="o">.</span><span class="n">refresh</span><span class="p">,</span>
+</span><span id="line-1870">    <span class="n">_refresh</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+</span><span id="line-1871">    <span class="n">_refresh</span><span class="o">.</span><span class="n">install_schedule</span><span class="p">,</span>
+</span><span id="line-1872">    <span class="n">_recurring</span><span class="o">.</span><span class="n">recurring</span><span class="p">,</span>
+</span><span id="line-1873">    <span class="n">_recurring</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span>
+</span><span id="line-1874">    <span class="n">_recurring</span><span class="o">.</span><span class="n">candidate_mark</span><span class="p">,</span>
+</span><span id="line-1875">    <span class="n">_propose</span><span class="o">.</span><span class="n">propose</span><span class="p">,</span>
+</span><span id="line-1876">    <span class="n">_effect</span><span class="o">.</span><span class="n">effect</span><span class="p">,</span>
+</span><span id="line-1877">    <span class="n">_effect</span><span class="o">.</span><span class="n">effect_report</span><span class="p">,</span>
+</span><span id="line-1878">    <span class="n">_improve</span><span class="o">.</span><span class="n">improve</span><span class="p">,</span>
+</span><span id="line-1879">    <span class="n">grep</span><span class="p">,</span>
+</span><span id="line-1880">    <span class="n">context_size</span><span class="p">,</span>
+</span><span id="line-1881">    <span class="n">sessions</span><span class="p">,</span>
+</span><span id="line-1882">    <span class="n">show</span><span class="p">,</span>
+</span><span id="line-1883">    <span class="n">lenses</span><span class="p">,</span>
+</span><span id="line-1884">    <span class="n">report</span><span class="p">,</span>
+</span><span id="line-1885">    <span class="n">time_ledger</span><span class="p">,</span>
+</span><span id="line-1886">    <span class="n">items</span><span class="p">,</span>
+</span><span id="line-1887">    <span class="n">item_stats</span><span class="p">,</span>
+</span><span id="line-1888">    <span class="n">corrections</span><span class="p">,</span>
+</span><span id="line-1889">    <span class="n">chat_import</span><span class="p">,</span>
+</span><span id="line-1890">    <span class="n">claude_ai_import</span><span class="p">,</span>
+</span><span id="line-1891">    <span class="n">chatgpt_import</span><span class="p">,</span>
+</span><span id="line-1892">    <span class="n">judge</span><span class="p">,</span>
+</span><span id="line-1893">    <span class="n">estimate</span><span class="p">,</span>
+</span><span id="line-1894">    <span class="n">index</span><span class="p">,</span>
+</span><span id="line-1895">    <span class="n">recall</span><span class="p">,</span>
+</span><span id="line-1896">    <span class="n">install_skills</span><span class="p">,</span>
+</span><span id="line-1897">    <span class="n">why</span><span class="p">,</span>
+</span><span id="line-1898">    <span class="n">instructions</span><span class="p">,</span>
+</span><span id="line-1899">    <span class="n">entire_enable</span><span class="p">,</span>
+</span><span id="line-1900">    <span class="n">entire_status</span><span class="p">,</span>
+</span><span id="line-1901">    <span class="n">spend</span><span class="p">,</span>
+</span><span id="line-1902">    <span class="n">spend_events</span><span class="p">,</span>
+</span><span id="line-1903"><span class="p">]</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -2193,7 +2194,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
