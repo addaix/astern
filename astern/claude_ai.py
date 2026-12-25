@@ -38,6 +38,7 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app's ca
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import os
@@ -45,7 +46,9 @@ import re
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +73,23 @@ EXPORT_GLOB = "data-*.zip"
 _MANIFEST = ".manifest.json"
 _MEMBER = "conversations.json"
 
+#: A conversations file by its name: a part, a copy, or either still on its way
+#: (``.json.part``), but not another format (``.jsonl``), a backup, a checksum or a note.
+_CONVERSATIONS_RE = re.compile(
+    r"\.?conversations.*\.json(?![a-z0-9]|~|:zone\.identifier$"
+    r"|\.(?:bak\d*|old|orig|swp|md|md5|sha\d*(?:sums?)?|sig|minisig|asc)$)",
+    re.IGNORECASE,
+)
+
+#: How a browser, a download tool or iCloud names a file that is not all there.
+_UNFINISHED = (
+    ".crdownload", ".opdownload", ".download", ".part", ".partial", ".aria2", ".icloud",
+)  # fmt: skip
+
+#: How many ZIPs deep a complete import looks for conversations files; one deeper counts
+#: as unread.
+_MAX_ZIP_DEPTH = 3
+
 
 def default_dest() -> Path:
     """``<data_dir>/homes/claude-ai``: the synthetic home (follows ``$ASTERN_DATA_DIR``)."""
@@ -84,10 +104,13 @@ def find_exports(folder: str | Path = DFLT_FOLDER) -> list[Path]:
     return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
 
 
-def read_conversations(export: str | Path) -> list[dict[str, Any]]:
+def read_conversations(
+    export: str | Path, *, strict: bool = False
+) -> list[dict[str, Any]]:
     """The conversation list of an export: a ZIP, a folder, or ``conversations.json`` itself.
     An entry that is no conversation comes back as ``{}``: one without an id, which
-    :func:`ingest` counts as skipped."""
+    :func:`ingest` counts as skipped. An object that names no conversations counts as an
+    empty list; with ``strict`` it raises."""
     p = Path(export).expanduser()
     if p.is_dir():
         p = p / _MEMBER
@@ -102,7 +125,7 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
     else:
         data = json.loads(p.read_text(encoding="utf-8"))
     if isinstance(data, dict):  # tolerate {"conversations": [...]}
-        data = data.get("conversations", [])
+        data = data.get("conversations", None if strict else [])
     if not isinstance(data, list):
         raise ValueError(f"{p} holds no list of conversations")  # noqa: TRY004
     return [c if isinstance(c, dict) else {} for c in data]
@@ -110,24 +133,103 @@ def read_conversations(export: str | Path) -> list[dict[str, Any]]:
 
 def _names_in(export: Path) -> list[str]:
     """The file names an export holds, at any depth: a ZIP's members, or a folder's files
-    (as ``/`` paths under it)."""
+    (as ``/`` paths under it; a linked folder is followed once). A folder that cannot be
+    listed raises: what it holds would go unseen."""
     if export.is_dir():
-        # no stat: a file that cannot be examined still has a name to judge
-        return [
-            (Path(folder) / file).relative_to(export).as_posix()
-            for folder, _, files in os.walk(export)
-            for file in files
-        ]
+
+        def stop(error: OSError):
+            raise ValueError(
+                f"complete=True needs every chat to be read, and {error.filename} cannot "
+                f"be listed ({error.strerror})"
+            ) from error
+
+        names, seen = [], set()
+        for folder, below, files in os.walk(export, onerror=stop, followlinks=True):
+            if (real := os.path.realpath(folder)) in seen:
+                below.clear()
+                continue
+            seen.add(real)
+            # no stat: a file that cannot be examined still has a name to judge
+            names += [(Path(folder) / f).relative_to(export).as_posix() for f in files]
+        return names
     if export.suffix.lower() == ".zip":
         with zipfile.ZipFile(export) as z:
             return z.namelist()
     return []
 
 
-def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
-    """Raise if an export holds a ``conversations*.json`` file (any case) beyond those
-    *read*: the chats in it would pass for deleted ones in a complete import. A name
-    listed in *names* more often than in *read* counts as unread.
+def _names_beside(file: Path) -> list[str]:
+    """The names of the files in the folder of a loose *file*, itself included (a browser may
+    keep an unfinished download as a folder)."""
+    return [
+        f.name
+        for f in file.parent.iterdir()
+        if not f.is_dir() or f.name.lower().endswith(_UNFINISHED)
+    ]
+
+
+def _is_conversations(name: str) -> bool:
+    """Whether a file's name is that of a conversations file: any case, any number, also a
+    copy, a compressed one or an unfinished download.
+
+    >>> [_is_conversations(n) for n in ("a/Conversations-001.JSON", "conversations (1).json",
+    ...     "conversations.json.part2", "conversations.jsonl", "my-conversations.json")]
+    [True, True, True, False, False]
+    """
+    return bool(_CONVERSATIONS_RE.match(re.split(r"[\\/]", name)[-1]))
+
+
+def _is_attributes(name: str) -> bool:
+    """Whether a file only holds another's attributes: macOS keeps them in a ``._`` file of
+    the same name."""
+    return name.rsplit("/", 1)[-1].startswith("._")
+
+
+def _hidden_parts(export: Path, names: list[str]) -> list[str]:
+    """What an export (its files are *names*) may hold in a place no importer reads: the
+    conversations files of the ZIPs inside it, a ZIP that cannot be opened, and, in a folder,
+    a download that has not finished, whatever its name. Each with the reason. Archives of
+    another kind (``.7z``, ``.tar.gz``, a split ZIP) are not looked into."""
+
+    def inside(opened: Callable[[], Any], label: str, depth: int = 1) -> Iterator[str]:
+        try:
+            with opened() as file, zipfile.ZipFile(file) as z:
+                for name in z.namelist():
+                    if _is_attributes(name):
+                        continue
+                    nested = name.lower().endswith(".zip")
+                    if nested and depth < _MAX_ZIP_DEPTH:
+                        yield from inside(
+                            partial(z.open, name), f"{label}/{name}", depth + 1
+                        )
+                    elif nested or _is_conversations(name):
+                        yield f"{label}/{name} (inside another ZIP)"
+        except Exception:  # noqa: BLE001 - whatever stops the reading, its files are unseen
+            yield f"{label} (cannot be opened)"
+
+    own = [n for n in names if not _is_attributes(n)]
+    zips = [n for n in own if n.lower().endswith(".zip")]
+    if export.is_dir():
+        found = [
+            part for n in zips for part in inside(partial(open, export / n, "rb"), n)
+        ]
+        unfinished = [n for n in own if n.lower().endswith(_UNFINISHED)]
+        return found + [
+            f"{n} (not all there)" for n in unfinished if not _is_conversations(n)
+        ]
+    if not zips:
+        return []
+    with zipfile.ZipFile(export) as z:
+        return [part for n in zips for part in inside(partial(z.open, n), n)]
+
+
+def refuse_unread_conversations(
+    names: list[str], read: list[str], *, hidden: Iterable[str] = ()
+) -> None:
+    """Raise if an export holds a conversations file (``conversations*.json``, any case, also
+    one still downloading) beyond those *read*: the chats in it would pass for deleted ones
+    in a complete import. A name listed in *names* more often than in *read* counts as
+    unread; so does everything in *hidden*, whatever its name.
 
     >>> refuse_unread_conversations(["a/conversations.json"], ["a/conversations.json"])
     >>> refuse_unread_conversations(["Conversations-001.JSON"], [])
@@ -135,18 +237,67 @@ def refuse_unread_conversations(names: list[str], read: list[str]) -> None:
     ...
     ValueError: complete=True needs every chat to be read, and these were not: Conversations-001.JSON (remove duplicates, give the folder that holds them all, or import without complete=True)
     """
-
-    def is_conversations(name: str) -> bool:
-        base = re.split(r"[\\/]", name)[-1].lower()
-        return base.startswith("conversations") and base.endswith(".json")
-
-    unread = Counter(filter(is_conversations, names)) - Counter(read)
+    unread = Counter(filter(_is_conversations, names)) - Counter(read)
+    unread.update(hidden := list(hidden))
     if unread:
         raise ValueError(
             "complete=True needs every chat to be read, and these were not: "
             + ", ".join(sorted(unread.elements()))
             + " (remove duplicates, give the folder that holds them all, or import without complete=True)"
+            + ("; take out a file that is no part of the export" if hidden else "")
         )
+
+
+def _is_numbered(name: str) -> bool:
+    """Whether a loose file's name numbers it as one part of several; a date does not, in a
+    name the user chose.
+
+    >>> [_is_numbered(n) for n in ("conversations-001 (1).json", "chats-2.json",
+    ...     "claude-2026-11-01.json", "conversations.json")]
+    [True, True, False, False]
+    """
+    stem = Path(name).stem
+    if not _is_conversations(name):
+        stem = re.sub(r"\d{4}-\d\d-\d\d", "", stem)
+    return bool(re.search(r"-\d", stem))
+
+
+def _is_loose(export: Path) -> bool:
+    """Whether an export is one file, read as it is: neither a folder nor a ZIP."""
+    return not export.is_dir() and export.suffix.lower() != ".zip"
+
+
+def refuse_incomplete(
+    export: Path, *, reads: Callable[[list[str]], list[str]]
+) -> list[str]:
+    """Raise if *export* holds a conversations file that an importer does not read; else the
+    names of those it does. ``reads`` picks them from the names of a ZIP or a folder. A
+    loose file is judged by the files beside it and by its number; when it is a link, both
+    where the link is and where the file is."""
+    if not export.exists():
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(export))
+    if _is_loose(export):
+        for file in dict.fromkeys((export.absolute(), export.resolve())):
+            refuse_unread_conversations(_names_beside(file), [file.name])
+            if not _is_numbered(file.name):
+                continue
+            raise ValueError(
+                f"complete=True needs the whole export, and {file.name} is one part of "
+                "it: give the ZIP, or the folder that holds every part (a single file that "
+                "holds them all is named conversations.json)"
+            )
+        return [file.name]
+    names = _names_in(export)
+    read = reads(names)
+    refuse_unread_conversations(names, read, hidden=_hidden_parts(export, names))
+    return read
+
+
+def _read_here(export: Path) -> Callable[[list[str]], list[str]]:
+    """Which names :func:`read_conversations` reads: a folder's at its top, a ZIP's first."""
+    if export.is_dir():
+        return lambda names: [n for n in names if n == _MEMBER]
+    return lambda names: [n for n in names if n.rsplit("/", 1)[-1] == _MEMBER][:1]
 
 
 def _message_text(msg: dict[str, Any]) -> str:
@@ -298,61 +449,69 @@ def ingest(
                 raise FileNotFoundError(f"no {EXPORT_GLOB} in {folder}")
             export = found[0]
         if complete:
-            names = _names_in(Path(export).expanduser())
-            # a folder is read at its top only; a ZIP at the first member of that name
-            first = next(
-                (
-                    n
-                    for n in names
-                    if (
-                        n == _MEMBER
-                        if Path(export).expanduser().is_dir()
-                        else n.rsplit("/", 1)[-1] == _MEMBER
-                    )
-                ),
-                None,
-            )
-            refuse_unread_conversations(names, [first] if first else [])
-        conversations = read_conversations(export)
+            path = Path(export).expanduser()
+            refuse_incomplete(path, reads=_read_here(path))
+        conversations = read_conversations(export, strict=complete)
     home = Path(dest).expanduser() if dest else default_dest()
     pdir = home / "projects" / project_dir
     pdir.mkdir(parents=True, exist_ok=True)
     manifest_path = home / _MANIFEST
     manifest = read_manifest(home)
+
+    def save():
+        # beside it first: a full disk must not cost the manifest that is there
+        new = manifest_path.with_name(f"{_MANIFEST}.new")
+        try:
+            new.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+            new.replace(manifest_path)
+        finally:
+            new.unlink(missing_ok=True)
+
     written = unchanged = skipped = retired = 0
     absent = 0
     newest: float | None = None  # when this export's latest conversation changed
     seen: set[str] = set()
-    for conv in conversations:
-        uuid = conv.get("uuid") if isinstance(conv, dict) else None
-        if not (isinstance(uuid, str) and _SAFE_ID_RE.fullmatch(uuid)):
-            skipped += 1  # no id, or one that is no file name
-            continue
-        seen.add(conv["uuid"])
-        ts = _epoch(conv.get("updated_at"))
-        if ts is not None:
-            newest = ts if newest is None else max(newest, ts)
-        new = stamp(conv) if stamp else conv.get("updated_at") or ""
-        if (
-            manifest.get(conv["uuid"]) == new
-            and (pdir / f"{conv['uuid']}.jsonl").exists()
-        ):
-            unchanged += 1
-            continue
-        path = pdir / f"{conv['uuid']}.jsonl"
-        path.write_text(
-            "\n".join(
-                json.dumps(r, ensure_ascii=False)
-                for r in conversation_records(conv, href=href, meta_type=meta_type)
+    try:
+        for conv in conversations:
+            uuid = conv.get("uuid") if isinstance(conv, dict) else None
+            if not (isinstance(uuid, str) and _SAFE_ID_RE.fullmatch(uuid)):
+                skipped += 1  # no id, or one that is no file name
+                continue
+            seen.add(conv["uuid"])
+            ts = _epoch(conv.get("updated_at"))
+            if ts is not None:
+                newest = ts if newest is None else max(newest, ts)
+            new = stamp(conv) if stamp else conv.get("updated_at") or ""
+            if (
+                manifest.get(conv["uuid"]) == new
+                and (pdir / f"{conv['uuid']}.jsonl").exists()
+            ):
+                unchanged += 1
+                continue
+            path = pdir / f"{conv['uuid']}.jsonl"
+            path.write_text(
+                "\n".join(
+                    json.dumps(r, ensure_ascii=False)
+                    for r in conversation_records(conv, href=href, meta_type=meta_type)
+                )
+                + "\n",
+                encoding="utf-8",
+                errors="replace",  # a text cut inside an emoji
             )
-            + "\n",
-            encoding="utf-8",
-            errors="replace",  # a text cut inside an emoji
-        )
-        if ts is not None:
-            os.utime(path, (ts, ts))
-        manifest[conv["uuid"]] = new
-        written += 1
+            if ts is not None:
+                os.utime(path, (ts, ts))
+            manifest[conv["uuid"]] = new
+            written += 1
+    except BaseException:
+        # a part that cannot be read: what is written so far must be known to the next import.
+        # Not in a home without a manifest: one would mark this partial home as an imported
+        # one, and `sync` drops from the store the chats that such a home lacks.
+        if is_imported_home(home):
+            with suppress(
+                Exception
+            ):  # the error that stopped the import is the one to see
+                save()
+        raise
     gone = retire or _absent_from(newest)
     for uuid in [u for u in manifest if u not in seen]:
         if not gone(uuid, manifest[uuid]):
@@ -369,7 +528,7 @@ def ingest(
             old.replace(target)
         del manifest[uuid]
         retired += 1
-    manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+    save()
     return {
         "home": str(home),
         "export": str(export) if export else None,
