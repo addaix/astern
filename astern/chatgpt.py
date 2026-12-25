@@ -320,33 +320,16 @@ def ingest(
                 f"no ChatGPT export (a ZIP holding {_MARKER} and conversations.json) in {folder}"
             )
         export = found[0]
-    if (
-        complete
-        and Path(export).suffix.lower() == ".json"
-        and re.search(r"-\d", Path(export).stem)
-    ):
-        raise ValueError(
-            f"complete=True needs the whole export, and {Path(export).name} is one part of "
-            "it: give the ZIP, or the folder that holds every part"
-        )
-    read: list[str] = []
-    if complete:
-        hidden: list[str] = []
-        path = Path(export).expanduser()
-        # a loose file is one of the conversations files beside it: they must all be it
-        if path.is_file() and path.suffix.lower() == ".json":
-            names = claude_ai._names_beside(path)
-        else:
-            names = claude_ai._names_in(path)
-            hidden = claude_ai._hidden_parts(path, names)
+    path = Path(export).expanduser()
+
+    def reads(names: list[str]) -> list[str]:
         if path.is_dir():  # read at its top only
-            read = _parts_in_order([n for n in names if "/" not in n])
-        elif path.suffix.lower() == ".json":
-            read = [path.name]
-        else:  # a ZIP: a member written twice is opened by name, so one copy is never read
-            read = list(dict.fromkeys(_parts_in_order(names)))
-        claude_ai.refuse_unread_conversations(names, read, hidden=hidden)
-    if complete and (gone := _missing_part(read)):
+            return _parts_in_order([n for n in names if "/" not in n])
+        # a member written twice is opened by name, so one copy is never read
+        return list(dict.fromkeys(_parts_in_order(names)))
+
+    read = claude_ai.refuse_incomplete(path, reads=reads) if complete else []
+    if gone := _missing_part(read):
         raise ValueError(
             f"complete=True needs the whole export, and {Path(export).name} lacks {gone} of "
             "its conversations: the chats in there would be taken for deleted (a single "
