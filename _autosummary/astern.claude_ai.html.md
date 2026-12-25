@@ -57,9 +57,10 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`ingest`](#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                                                                                                                                                                                                        |
 | [`is_imported_home`](#astern.claude_ai.is_imported_home)(home)                              | `home` was written by an importer ([`ingest()`](#astern.claude_ai.ingest) keeps its manifest there), so its files are the only copy of the chats it holds: a session no imported home holds any more is gone from the source (retired by a re-import, or removed by hand). |
 | [`iter_messages`](#astern.claude_ai.iter_messages)(conv)                                 | `(who, text, message)` of each message of *conv* that says something, in order; `who` is `user` or `assistant`.                                                                                                                                                                               |
-| [`read_conversations`](#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
+| [`read_conversations`](#astern.claude_ai.read_conversations)(export, \*[, strict])            | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
 | [`read_manifest`](#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
-| [`refuse_unread_conversations`](#astern.claude_ai.refuse_unread_conversations)(names, read)            | Raise if an export holds a `conversations*.json` file (any case) beyond those *read*: the chats in it would pass for deleted ones in a complete import.                                                                                                                                       |
+| [`refuse_incomplete`](#astern.claude_ai.refuse_incomplete)(export, \*, reads)                | Raise if *export* holds a conversations file that an importer does not read; else the names of those it does.                                                                                                                                                                                 |
+| [`refuse_unread_conversations`](#astern.claude_ai.refuse_unread_conversations)(names, read, \*)        | Raise if an export holds a conversations file (`conversations*.json`, any case, also one still downloading) beyond those *read*: the chats in it would pass for deleted ones in a complete import.                                                                                            |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -147,11 +148,12 @@ more is gone from the source (retired by a re-import, or removed by hand).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
-### astern.claude_ai.read_conversations(export)
+### astern.claude_ai.read_conversations(export, `*`, strict=False)
 
 The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.
 An entry that is no conversation comes back as `{}`: one without an id, which
-[`ingest()`](#astern.claude_ai.ingest) counts as skipped.
+[`ingest()`](#astern.claude_ai.ingest) counts as skipped. An object that names no conversations counts as an
+empty list; with `strict` it raises.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -163,11 +165,22 @@ An entry that is no conversation comes back as `{}`: one without an id, which
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.claude_ai.refuse_unread_conversations(names, read)
+### astern.claude_ai.refuse_incomplete(export, `*`, reads)
 
-Raise if an export holds a `conversations*.json` file (any case) beyond those
-*read*: the chats in it would pass for deleted ones in a complete import. A name
-listed in *names* more often than in *read* counts as unread.
+Raise if *export* holds a conversations file that an importer does not read; else the
+names of those it does. `reads` picks them from the names of a ZIP or a folder. A
+loose file is judged by the files beside it and by its number; when it is a link, both
+where the link is and where the file is.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.claude_ai.refuse_unread_conversations(names, read, `*`, hidden=())
+
+Raise if an export holds a conversations file (`conversations*.json`, any case, also
+one still downloading) beyond those *read*: the chats in it would pass for deleted ones
+in a complete import. A name listed in *names* more often than in *read* counts as
+unread; so does everything in *hidden*, whatever its name.
 
 ```pycon
 >>> refuse_unread_conversations(["a/conversations.json"], ["a/conversations.json"])

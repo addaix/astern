@@ -26,5 +26,6 @@ astern.claude\_ai
       iter_messages
       read_conversations
       read_manifest
+      refuse_incomplete
       refuse_unread_conversations
    

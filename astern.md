@@ -1,4 +1,4 @@
-> built 2026-12-24 18:40 UTC from 5b38c87 (main) · astern 0.0.92. Details: build_info.json
+> built 2026-12-25 21:01 UTC from 7f6b3cc (main) · astern 0.0.93. Details: build_info.json
 
 # index.html.md
 
@@ -369,15 +369,15 @@ Not this: scraping the web app, its cookies or internal endpoints.
 
 ### Functions
 
-| [`default_dest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.default_dest)()                           | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                 |
-|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`find_exports`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.find_exports)([folder])                   | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).              |
-| [`ingest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.ingest)([export, folder, dest, complete]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                  |
-| [`iter_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)(export)               | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                       |
-| [`read_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_conversations)(export)               | Every conversation of an export, as a list ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)).                          |
-| [`read_threads`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_threads)(export)                     | Every conversation of an export, as [`to_claude_ai_shape()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape) gives it.                          |
-| [`thread`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.thread)(conv)                             | The messages of the branch the user ended on, oldest first.                                                                                  |
-| [`to_claude_ai_shape`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape)(conv)                 | One ChatGPT conversation in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from. |
+| [`default_dest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.default_dest)()                           | `<data_dir>/homes/chatgpt`: the synthetic home (follows `$ASTERN_DATA_DIR`).                                                                                                                |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`find_exports`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.find_exports)([folder])                   | ChatGPT export archives in `folder`, newest first: ZIPs that hold `chat.html` and `conversations.json` (or its numbered parts).                                                             |
+| [`ingest`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.ingest)([export, folder, dest, complete]) | Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.                                                                                                                 |
+| [`iter_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)(export, \*[, strict]) | Every conversation of an export, one part at a time: a ZIP, a folder, or a `conversations*.json` file.                                                                                      |
+| [`read_conversations`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_conversations)(export)               | Every conversation of an export, as a list ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)).                                                                         |
+| [`read_threads`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.read_threads)(export, \*[, strict])       | Every conversation of an export ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)), as [`to_claude_ai_shape()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape) gives it. |
+| [`thread`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.thread)(conv)                             | The messages of the branch the user ended on, oldest first.                                                                                                                                 |
+| [`to_claude_ai_shape`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape)(conv)                 | One ChatGPT conversation in the shape [`astern.claude_ai`](_autosummary/astern.claude_ai.html.md#module-astern.claude_ai) writes from.                                                |
 
 ### astern.chatgpt.DFLT_FOLDER *= '~/Downloads'*
 
@@ -423,16 +423,18 @@ Render a ChatGPT export into the `chatgpt` home; rewrite only what changed.
 newest ChatGPT export ZIP in `folder`. `complete=True` says that the export holds
 every chat of the account, so that one it lacks was deleted and leaves the home
 ([`astern.claude_ai.ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)); without it they are only counted (`absent`). It is
-refused when the numbers of the export’s parts show that one is missing.
+refused when the numbers of the export’s parts show that one is missing, or when a part
+was not read as a list of conversations.
 Returns counts and the home’s path.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### astern.chatgpt.iter_conversations(export)
+### astern.chatgpt.iter_conversations(export, `*`, strict=False)
 
 Every conversation of an export, one part at a time: a ZIP, a folder, or a
-`conversations*.json` file. Numbered parts are read in order.
+`conversations*.json` file. Numbered parts are read in order. A part that holds no
+list of conversations counts as empty; with `strict` it raises.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -444,9 +446,10 @@ Every conversation of an export, as a list ([`iter_conversations()`](_autosummar
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### astern.chatgpt.read_threads(export)
+### astern.chatgpt.read_threads(export, `*`, strict=False)
 
-Every conversation of an export, as [`to_claude_ai_shape()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape) gives it.
+Every conversation of an export ([`iter_conversations()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.iter_conversations)), as
+[`to_claude_ai_shape()`](_autosummary/astern.chatgpt.html.md#astern.chatgpt.to_claude_ai_shape) gives it.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -530,9 +533,10 @@ Not this: scraping cookies or internal endpoints, or mining the desktop app’s 
 | [`ingest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest)([export, folder, dest, ...])                 | Render an export into the `claude-ai` home; rewrite only what changed.                                                                                                                                                                                                                        |
 | [`is_imported_home`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.is_imported_home)(home)                              | `home` was written by an importer ([`ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest) keeps its manifest there), so its files are the only copy of the chats it holds: a session no imported home holds any more is gone from the source (retired by a re-import, or removed by hand). |
 | [`iter_messages`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.iter_messages)(conv)                                 | `(who, text, message)` of each message of *conv* that says something, in order; `who` is `user` or `assistant`.                                                                                                                                                                               |
-| [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export)                          | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
+| [`read_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_conversations)(export, \*[, strict])            | The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.                                                                                                                                                                                                          |
 | [`read_manifest`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.read_manifest)(home)                                 | `{conversation id: stamp}` of what was last written into `home` (empty if none).                                                                                                                                                                                                              |
-| [`refuse_unread_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.refuse_unread_conversations)(names, read)            | Raise if an export holds a `conversations*.json` file (any case) beyond those *read*: the chats in it would pass for deleted ones in a complete import.                                                                                                                                       |
+| [`refuse_incomplete`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.refuse_incomplete)(export, \*, reads)                | Raise if *export* holds a conversations file that an importer does not read; else the names of those it does.                                                                                                                                                                                 |
+| [`refuse_unread_conversations`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.refuse_unread_conversations)(names, read, \*)        | Raise if an export holds a conversations file (`conversations*.json`, any case, also one still downloading) beyond those *read*: the chats in it would pass for deleted ones in a complete import.                                                                                            |
 
 ### astern.claude_ai.DFLT_FOLDER *= '~/Downloads'*
 
@@ -620,11 +624,12 @@ more is gone from the source (retired by a re-import, or removed by hand).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
-### astern.claude_ai.read_conversations(export)
+### astern.claude_ai.read_conversations(export, `*`, strict=False)
 
 The conversation list of an export: a ZIP, a folder, or `conversations.json` itself.
 An entry that is no conversation comes back as `{}`: one without an id, which
-[`ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest) counts as skipped.
+[`ingest()`](_autosummary/astern.claude_ai.html.md#astern.claude_ai.ingest) counts as skipped. An object that names no conversations counts as an
+empty list; with `strict` it raises.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -636,11 +641,22 @@ An entry that is no conversation comes back as `{}`: one without an id, which
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### astern.claude_ai.refuse_unread_conversations(names, read)
+### astern.claude_ai.refuse_incomplete(export, `*`, reads)
 
-Raise if an export holds a `conversations*.json` file (any case) beyond those
-*read*: the chats in it would pass for deleted ones in a complete import. A name
-listed in *names* more often than in *read* counts as unread.
+Raise if *export* holds a conversations file that an importer does not read; else the
+names of those it does. `reads` picks them from the names of a ZIP or a folder. A
+loose file is judged by the files beside it and by its number; when it is a link, both
+where the link is and where the file is.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### astern.claude_ai.refuse_unread_conversations(names, read, `*`, hidden=())
+
+Raise if an export holds a conversations file (`conversations*.json`, any case, also
+one still downloading) beyond those *read*: the chats in it would pass for deleted ones
+in a complete import. A name listed in *names* more often than in *read* counts as
+unread; so does everything in *hidden*, whatever its name.
 
 ```pycon
 >>> refuse_unread_conversations(["a/conversations.json"], ["a/conversations.json"])
@@ -6035,18 +6051,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 18:40 UTC** from commit 5b38c87 on branch main, for **astern 0.0.92** (from pyproject.toml).
+This documentation was built on **2026-12-25 21:01 UTC** from commit 7f6b3cc on branch main, for **astern 0.0.93** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.93) is behind the latest release on PyPI (0.0.94): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5b38c872deff461c8f992f091980c30460f6c23c |
+| Commit              | 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6057,9 +6073,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51645408846                                                                   |
+| Run          | 51847210496                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5b38c872deff461c8f992f091980c30460f6c23c (in the history of the built commit) |
+| Event commit | 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7 (in the history of the built commit) |
 
 ## Tools
 
@@ -6084,13 +6100,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.93, newer than the documented version (0.0.92).
+Latest release: 0.0.94, newer than the documented version (0.0.93).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 5b38c872deff461c8f992f091980c30460f6c23c
+git checkout 7f6b3cc80faeeb7f00fb5db3cc7d4549aff9fee7
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
