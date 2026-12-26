@@ -242,7 +242,54 @@ def test_a_verdict_on_an_issue_that_could_not_be_read_waits_to_be_sent():
     gh = Issues({"5": _ts(10)}, broken={"view": ["5"]})
     out = _effect(st, gh)
     assert [v["verdict"] for v in out["verdicts"]] == ["recurred"]
+    again = _effect(st, gh)  # still not readable: nothing is sent, and it is said again
     assert not [call for call in gh.calls if call[0] != "view"]
+    for errors in (out["errors"], again["errors"]):
+        assert [e["id"] for e in errors] == [CID] and "could not be read" in str(errors)
     seen = Issues({"5": _ts(10)})
     _effect(st, seen)
     assert {call[0] for call in seen.calls} >= {"comment", "reopen"}
+
+
+def _judged_quietly(st, closed_days_ago):
+    """Closed by hand on an issue closed as not planned: kept here, not sent there."""
+    candidate_mark(CID, "closed", store=st)
+    st.candidates[CID] = {**st.candidates[CID], "closed_at": _ts(closed_days_ago)}
+    gh = Issues({"5": _ts(10)})
+    gh.reason = "NOT_PLANNED"
+    return gh
+
+
+@pytest.mark.parametrize("judged", [True, False])
+def test_an_issue_closed_again_as_done_is_sent_its_verdict(judged):
+    st = _store(5, 5)
+    gh = _judged_quietly(st, 9.5)
+    out = _effect(st, gh, min_sessions_after=5 if judged else 500)
+    assert bool(out["verdicts"]) is judged
+    done = Issues({"5": _ts(9)})  # reopened and closed as completed since
+    assert [v["verdict"] for v in _effect(st, done, min_sessions_after=1)["verdicts"]]
+    assert "comment" in {call[0] for call in done.calls}
+    assert "not_planned" not in st.candidates[CID]
+
+
+def test_an_unread_issue_that_turns_out_not_planned_is_no_noise_for_a_close_by_hand():
+    st = _store(5, 5)
+    gh = _judged_quietly(st, 9.5)
+    _effect(st, Issues({"5": _ts(10)}, broken={"view": ["5"]}))
+    assert _effect(st, gh)["errors"] == []
+    c = st.candidates[CID]
+    assert c["status"] == "recurred" and not c["effect"].get("to_send")
+    assert not [call for call in gh.calls if call[0] != "view"]
+
+
+def test_an_earlier_fix_counts_from_a_verdict_stored_without_its_date():
+    st = _long_ago(_store(0, 0), hits=20)
+    st.candidates[CID] = {
+        **st.candidates[CID],
+        "status": "filed",
+        "closed_at": _ts(25),
+        "effect": {"verdict": "verified", "checked_at": _ts(20)},
+    }
+    (v,) = _effect(st)["verdicts"]
+    assert (v["verdict"], v["baseline_since"]) == ("inconclusive", _ts(20))
+    assert st.candidates[CID]["past_effects"][0]["closed_at"] == _ts(25)

@@ -160,19 +160,19 @@ def sync_issue_states(
         # a closed one too: the issue may be closed anew while it waits for its sessions
         filed, judged = c["status"] == "filed", c.get("effect")
         again = not filed and _closed_again(c, d.get("closedAt"))
-        ruled_out = reason == "NOT_PLANNED" and (
-            _unsent(c)
-            # waiting for its sessions since this very close (not since a mark by hand)
-            or (
-                c["status"] == "closed"
-                and not judged
-                and _when(c.get("closed_at")) == _when(d.get("closedAt"))
-            )
+        # one marked filed by hand keeps the verdict of the close it was about
+        about = {"closed_at": c.get("closed_at"), **(judged or {})}
+        ruled_out = (
+            reason == "NOT_PLANNED"
+            # this very close, not a mark by hand since
+            and _when(about["closed_at"]) == _when(d.get("closedAt"))
+            and (_unsent(c) or (c["status"] == "closed" and not judged))
         )
+        changed = c.pop("not_planned", None)  # as this read says, not an earlier one
         if state == "CLOSED" and (filed or again or ruled_out):
-            # one marked filed by hand keeps the verdict of the close it was about
-            about = {"closed_at": c.get("closed_at"), **(judged or {})}
             if again or (filed and _closed_again(about, d.get("closedAt"))):
+                if judged:
+                    c["effect"] = about  # with its date, which older verdicts lack
                 _to_past(c)
             if reason == "NOT_PLANNED":
                 c["status"], c["note"] = "noise", "issue closed as not planned"
@@ -180,19 +180,17 @@ def sync_issue_states(
             else:
                 c["status"], c["closed_at"] = "closed", d.get("closedAt") or _iso(_now())
                 moved["closed"] += 1
-            store.candidates[cid] = c
-        elif state == "CLOSED" and (reason == "NOT_PLANNED") != bool(
-            c.get("not_planned")
-        ):
-            if not c.pop("not_planned", None):
-                c["not_planned"] = True
-            store.candidates[cid] = c
+            changed = True
+        elif state == "CLOSED" and reason == "NOT_PLANNED":
+            c["not_planned"] = changed = True
+            (judged or {}).pop("to_send", None)
         elif state == "OPEN" and c["status"] == "closed" and not c.get("effect"):
-            c.pop("not_planned", None)
             c["status"] = "filed"
             c.pop("closed_at", None)
-            store.candidates[cid] = c
+            changed = True
             moved["reopened"] += 1
+        if changed:
+            store.candidates[cid] = c
     return moved
 
 
@@ -214,10 +212,8 @@ def _found_since(c: dict[str, Any], *, store: Store) -> datetime | None:
 def _last_fixed(c: dict[str, Any]) -> datetime | None:
     """The latest close that a verdict found to have worked: what the pattern did before it
     says nothing about a later fix."""
-    verdicts = [*c.get("past_effects", []), c.get("effect") or {}]
-    fixed = [
-        _when(e.get("closed_at")) for e in verdicts if e.get("verdict") == "verified"
-    ]
+    past = c.get("past_effects", [])
+    fixed = [_when(e.get("closed_at")) for e in past if e.get("verdict") == "verified"]
     return max((f for f in fixed if f), default=None)
 
 
@@ -256,7 +252,10 @@ def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
             f"longer period it was found in, from {eff['baseline_since'][:10]} on."
         )
     elif eff["verdict"] == "recurred" and not b["n_sessions_hit"]:
-        note = "\n\nNo baseline: the pattern was seen after the fix and not before it."
+        note = (
+            "\n\nNo baseline: no session compared from before the fix, since "
+            f"{eff['baseline_since'][:10]}, had the pattern."
+        )
     return (
         f"Effect check by `astern effect` (candidate `{c['id']}`, detector re-run on later sessions).\n\n"
         f"| window | sessions | sessions with the pattern | per 100 sessions |\n|---|---|---|---|\n"
@@ -381,6 +380,10 @@ def effect(
         c["status"] = _STATUS[v]
         store.candidates[cid] = c
         if cid not in unseen and (error := _send(c, store=store, gh=gh)):
+            errors.append({"id": cid, "issue": c.get("issue"), "error": error})
+    for cid in unseen if not gh_error else ():
+        if _unsent(c := store.candidates[cid]):
+            error = "not sent: its issue could not be read"
             errors.append({"id": cid, "issue": c.get("issue"), "error": error})
     out.update(dry_run=dry_run, verdicts=results, waiting=waiting, errors=errors)
     return out
