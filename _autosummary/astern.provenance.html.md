@@ -45,29 +45,30 @@ around the commit.
 
 ### Functions
 
-| [`blame_commit`](#astern.provenance.blame_commit)(repo, rel_path, line)                 | The sha of the commit that last touched `line` (`''` when blame fails).                                                                                                    |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`bridge_key`](#astern.provenance.bridge_key)(raw)                                    | The comparable half of a bridge id: `cse_01AB` and `session_01AB` agree.                                                                                                   |
-| [`changed_files`](#astern.provenance.changed_files)(repo, sha)                           | The paths one commit touched.                                                                                                                                              |
-| [`commit_record`](#astern.provenance.commit_record)(repo, sha)                           | One commit as `{sha, short_sha, subject, author, date, session_id}`.                                                                                                       |
-| [`committed_by`](#astern.provenance.committed_by)(store, commit, session_ids)           | Shell calls that carry a commit's subject: who typed the commit, or its PR title.                                                                                          |
-| [`entire_available`](#astern.provenance.entire_available)(repo)                             | Is the `entire` binary on PATH *and* enabled in this repo?                                                                                                                 |
-| [`entire_why`](#astern.provenance.entire_why)(repo, rel_path, line, \*[, timeout])    | `entire why <file>:<line> --json`, verbatim; `None` when unavailable.                                                                                                      |
-| [`introducing_commit`](#astern.provenance.introducing_commit)(repo, rel_path, text)           | The oldest commit whose diff changed the count of `text` in `rel_path`.                                                                                                    |
-| [`iter_hits`](#astern.provenance.iter_hits)(store, session_ids, text, \*[, ...])     | Every tool call in those sessions whose input text contains `text`.                                                                                                        |
-| [`line_text`](#astern.provenance.line_text)(repo, rel_path, line)                    | Line `line` of the working-tree file (1-based), or `''`.                                                                                                                   |
-| [`loose`](#astern.provenance.loose)(text)                                        | [`normalize()`](#astern.provenance.normalize), then flatten quote style and every integer literal.                                                          |
-| [`normalize`](#astern.provenance.normalize)(text)                                    | Collapse every run of whitespace, so indentation and reflow stop mattering.                                                                                                |
-| [`rank_hits`](#astern.provenance.rank_hits)(hits)                                    | Best evidence first: an exact match, from a writing tool, earliest in time.                                                                                                |
-| [`redact`](#astern.provenance.redact)(result, \*[, forms])                        | `why`'s answer without the text, the subjects, the prompts or the prose.                                                                                                   |
-| [`repo_root`](#astern.provenance.repo_root)(path)                                    | The work tree containing `path` (a file or a directory), or `None`.                                                                                                        |
-| [`session_id_from_trailer`](#astern.provenance.session_id_from_trailer)(message)                   | The claude.ai session id in a commit message's `Claude-Session:` trailer.                                                                                                  |
-| [`sessions_for_bridge`](#astern.provenance.sessions_for_bridge)(store, bridge_id)              | Local session ids whose `bridge_session_id` is the trailer's claude.ai id.                                                                                                 |
-| [`sessions_in_repo`](#astern.provenance.sessions_in_repo)(store, repo, \*[, around, ...])   | Session ids whose `cwd` is inside `repo`, optionally near a commit date: those open at any time from `window_days` before it to a day after it, however long they went on. |
-| [`sessions_open_at`](#astern.provenance.sessions_open_at)(store, when, \*[, slack_minutes]) | Sessions of any folder whose first and last records surround `when`.                                                                                                       |
-| [`store_span`](#astern.provenance.store_span)(store)                                  | When the store's first session started and its last one ended (ISO, or `None`).                                                                                            |
-| [`with_subagents`](#astern.provenance.with_subagents)(store, session_ids)                 | `session_ids` plus every stored transcript nested under one of them.                                                                                                       |
-| [`written_by_then`](#astern.provenance.written_by_then)(hits, when)                        | The hits that can have written a commit of `when`: not those of a later turn, which a session that went on after it holds too.                                             |
+| [`blame_commit`](#astern.provenance.blame_commit)(repo, rel_path, line)                 | The sha of the commit that last touched `line` (`''` when blame fails).                                                                                                                          |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`bridge_key`](#astern.provenance.bridge_key)(raw)                                    | The comparable half of a bridge id: `cse_01AB` and `session_01AB` agree.                                                                                                                         |
+| [`changed_files`](#astern.provenance.changed_files)(repo, sha)                           | The paths one commit touched.                                                                                                                                                                    |
+| [`commit_record`](#astern.provenance.commit_record)(repo, sha)                           | One commit as `{sha, short_sha, subject, author, date, session_id}`.                                                                                                                             |
+| [`committed_by`](#astern.provenance.committed_by)(store, commit, session_ids)           | Shell calls that carry a commit's subject: who typed the commit, or its PR title.                                                                                                                |
+| [`entire_available`](#astern.provenance.entire_available)(repo)                             | Is the `entire` binary on PATH *and* enabled in this repo?                                                                                                                                       |
+| [`entire_why`](#astern.provenance.entire_why)(repo, rel_path, line, \*[, timeout])    | `entire why <file>:<line> --json`, verbatim; `None` when unavailable.                                                                                                                            |
+| [`introducing_commit`](#astern.provenance.introducing_commit)(repo, rel_path, text)           | The oldest commit whose diff changed the count of `text` in `rel_path`.                                                                                                                          |
+| [`iter_hits`](#astern.provenance.iter_hits)(store, session_ids, text, \*[, ...])     | Every tool call in those sessions whose input text contains `text`.                                                                                                                              |
+| [`line_text`](#astern.provenance.line_text)(repo, rel_path, line)                    | Line `line` of the working-tree file (1-based), or `''`.                                                                                                                                         |
+| [`loose`](#astern.provenance.loose)(text)                                        | [`normalize()`](#astern.provenance.normalize), then flatten quote style and every integer literal.                                                                                |
+| [`n_calls`](#astern.provenance.n_calls)(hits)                                      | How many tool calls the hits come from, at least: a call that matches several of the lines, or of the files, asked about is a hit for each, and two edits of one file in one turn look the same. |
+| [`normalize`](#astern.provenance.normalize)(text)                                    | Collapse every run of whitespace, so indentation and reflow stop mattering.                                                                                                                      |
+| [`rank_hits`](#astern.provenance.rank_hits)(hits)                                    | Best evidence first: an exact match, from a writing tool, earliest in time.                                                                                                                      |
+| [`redact`](#astern.provenance.redact)(result, \*[, forms])                        | `why`'s answer without the text, the subjects, the prompts or the prose.                                                                                                                         |
+| [`repo_root`](#astern.provenance.repo_root)(path)                                    | The work tree containing `path` (a file or a directory), or `None`.                                                                                                                              |
+| [`session_id_from_trailer`](#astern.provenance.session_id_from_trailer)(message)                   | The claude.ai session id in a commit message's `Claude-Session:` trailer.                                                                                                                        |
+| [`sessions_for_bridge`](#astern.provenance.sessions_for_bridge)(store, bridge_id)              | Local session ids whose `bridge_session_id` is the trailer's claude.ai id.                                                                                                                       |
+| [`sessions_in_repo`](#astern.provenance.sessions_in_repo)(store, repo, \*[, around, ...])   | Session ids whose `cwd` is inside `repo`, optionally near a commit date: those open at any time from `window_days` before it to a day after it, however long they went on.                       |
+| [`sessions_open_at`](#astern.provenance.sessions_open_at)(store, when, \*[, slack_minutes]) | Sessions of any folder whose first and last records surround `when`.                                                                                                                             |
+| [`store_span`](#astern.provenance.store_span)(store)                                  | When the store's first session started and its last one ended (ISO, or `None`).                                                                                                                  |
+| [`with_subagents`](#astern.provenance.with_subagents)(store, session_ids)                 | `session_ids` plus every stored transcript nested under one of them.                                                                                                                             |
+| [`written_by_then`](#astern.provenance.written_by_then)(hits, when)                        | The hits that can have written a commit of `when`: not those of a later turn, which a session that went on after it holds too.                                                                   |
 
 ### astern.provenance.AFTER_COMMIT *= datetime.timedelta(days=1)*
 
@@ -215,6 +216,21 @@ without either being a different line; this is the second pass that still finds 
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### astern.provenance.n_calls(hits)
+
+How many tool calls the hits come from, at least: a call that matches several of the
+lines, or of the files, asked about is a hit for each, and two edits of one file in one
+turn look the same.
+
+```pycon
+>>> hit = {"session_id": "s", "turn_index": 3, "tool": "Edit", "digest": "mod.py"}
+>>> n_calls([hit, hit, {**hit, "turn_index": 4}])
+2
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### astern.provenance.normalize(text)
 

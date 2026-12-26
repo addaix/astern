@@ -244,37 +244,40 @@ around the commit.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.loose" title="astern.provenance.loose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loose</span></code></a>(text)</p></td>
 <td><p><a class="reference internal" href="#astern.provenance.normalize" title="astern.provenance.normalize"><code class="xref py py-func docutils literal notranslate"><span class="pre">normalize()</span></code></a>, then flatten quote style and every integer literal.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.normalize" title="astern.provenance.normalize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.n_calls" title="astern.provenance.n_calls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">n_calls</span></code></a>(hits)</p></td>
+<td><p>How many tool calls the hits come from, at least: a call that matches several of the lines, or of the files, asked about is a hit for each, and two edits of one file in one turn look the same.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.normalize" title="astern.provenance.normalize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize</span></code></a>(text)</p></td>
 <td><p>Collapse every run of whitespace, so indentation and reflow stop mattering.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.rank_hits" title="astern.provenance.rank_hits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_hits</span></code></a>(hits)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.rank_hits" title="astern.provenance.rank_hits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_hits</span></code></a>(hits)</p></td>
 <td><p>Best evidence first: an exact match, from a writing tool, earliest in time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.redact" title="astern.provenance.redact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redact</span></code></a>(result, *[, forms])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.redact" title="astern.provenance.redact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redact</span></code></a>(result, *[, forms])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">why</span></code>'s answer without the text, the subjects, the prompts or the prose.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.repo_root" title="astern.provenance.repo_root"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_root</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.repo_root" title="astern.provenance.repo_root"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_root</span></code></a>(path)</p></td>
 <td><p>The work tree containing <code class="docutils literal notranslate"><span class="pre">path</span></code> (a file or a directory), or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.session_id_from_trailer" title="astern.provenance.session_id_from_trailer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_id_from_trailer</span></code></a>(message)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.session_id_from_trailer" title="astern.provenance.session_id_from_trailer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_id_from_trailer</span></code></a>(message)</p></td>
 <td><p>The claude.ai session id in a commit message's <code class="docutils literal notranslate"><span class="pre">Claude-Session:</span></code> trailer.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.sessions_for_bridge" title="astern.provenance.sessions_for_bridge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_for_bridge</span></code></a>(store, bridge_id)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.sessions_for_bridge" title="astern.provenance.sessions_for_bridge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_for_bridge</span></code></a>(store, bridge_id)</p></td>
 <td><p>Local session ids whose <code class="docutils literal notranslate"><span class="pre">bridge_session_id</span></code> is the trailer's claude.ai id.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.sessions_in_repo" title="astern.provenance.sessions_in_repo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_in_repo</span></code></a>(store, repo, *[, around, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.sessions_in_repo" title="astern.provenance.sessions_in_repo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_in_repo</span></code></a>(store, repo, *[, around, ...])</p></td>
 <td><p>Session ids whose <code class="docutils literal notranslate"><span class="pre">cwd</span></code> is inside <code class="docutils literal notranslate"><span class="pre">repo</span></code>, optionally near a commit date: those open at any time from <code class="docutils literal notranslate"><span class="pre">window_days</span></code> before it to a day after it, however long they went on.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.sessions_open_at" title="astern.provenance.sessions_open_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_open_at</span></code></a>(store, when, *[, slack_minutes])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.sessions_open_at" title="astern.provenance.sessions_open_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sessions_open_at</span></code></a>(store, when, *[, slack_minutes])</p></td>
 <td><p>Sessions of any folder whose first and last records surround <code class="docutils literal notranslate"><span class="pre">when</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.store_span" title="astern.provenance.store_span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_span</span></code></a>(store)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.store_span" title="astern.provenance.store_span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_span</span></code></a>(store)</p></td>
 <td><p>When the store's first session started and its last one ended (ISO, or <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.with_subagents" title="astern.provenance.with_subagents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_subagents</span></code></a>(store, session_ids)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.with_subagents" title="astern.provenance.with_subagents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_subagents</span></code></a>(store, session_ids)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">session_ids</span></code> plus every stored transcript nested under one of them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.provenance.written_by_then" title="astern.provenance.written_by_then"><code class="xref py py-obj docutils literal notranslate"><span class="pre">written_by_then</span></code></a>(hits, when)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.provenance.written_by_then" title="astern.provenance.written_by_then"><code class="xref py py-obj docutils literal notranslate"><span class="pre">written_by_then</span></code></a>(hits, when)</p></td>
 <td><p>The hits that can have written a commit of <code class="docutils literal notranslate"><span class="pre">when</span></code>: not those of a later turn, which a session that went on after it holds too.</p></td>
 </tr>
 </tbody>
@@ -459,6 +462,23 @@ without either being a different line; this is the second pass that still finds 
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="astern.provenance.n_calls">
+<span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">n_calls</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hits</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/provenance.html#n_calls"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.n_calls" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.n_calls'">¶</a></dt>
+<dd><p>How many tool calls the hits come from, at least: a call that matches several of the
+lines, or of the files, asked about is a hit for each, and two edits of one file in one
+turn look the same.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">hit</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"s"</span><span class="p">,</span> <span class="s2">"turn_index"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">"tool"</span><span class="p">:</span> <span class="s2">"Edit"</span><span class="p">,</span> <span class="s2">"digest"</span><span class="p">:</span> <span class="s2">"mod.py"</span><span class="p">}</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">n_calls</span><span class="p">([</span><span class="n">hit</span><span class="p">,</span> <span class="n">hit</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">hit</span><span class="p">,</span> <span class="s2">"turn_index"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}])</span>
+</span><span id="line-3"><span class="go">2</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="astern.provenance.normalize">
 <span class="sig-prename descclassname"><span class="pre">astern.provenance.</span></span><span class="sig-name descname"><span class="pre">normalize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/provenance.html#normalize"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.provenance.normalize" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.provenance.normalize'">¶</a></dt>
 <dd><p>Collapse every run of whitespace, so indentation and reflow stop mattering.</p>
@@ -632,6 +652,7 @@ a session that went on after it holds too. One without a time stays.</p>
 <li><a :data-current="activeSection === '#astern.provenance.iter_hits'" class="reference internal" href="#astern.provenance.iter_hits"><code class="docutils literal notranslate"><span class="pre">iter_hits()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.line_text'" class="reference internal" href="#astern.provenance.line_text"><code class="docutils literal notranslate"><span class="pre">line_text()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.loose'" class="reference internal" href="#astern.provenance.loose"><code class="docutils literal notranslate"><span class="pre">loose()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.provenance.n_calls'" class="reference internal" href="#astern.provenance.n_calls"><code class="docutils literal notranslate"><span class="pre">n_calls()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.normalize'" class="reference internal" href="#astern.provenance.normalize"><code class="docutils literal notranslate"><span class="pre">normalize()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.rank_hits'" class="reference internal" href="#astern.provenance.rank_hits"><code class="docutils literal notranslate"><span class="pre">rank_hits()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.provenance.redact'" class="reference internal" href="#astern.provenance.redact"><code class="docutils literal notranslate"><span class="pre">redact()</span></code></a></li>
@@ -656,7 +677,7 @@ a session that went on after it holds too. One without a time stays.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
+<script src="../_static/documentation_options.js?v=a02dbd69"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

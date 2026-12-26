@@ -72,12 +72,13 @@ JSON a quote, a backslash and control characters are escaped (`\"`, `\\`,
 `\W`, `\S`, `\D`, a character class, a literal `"` or `\\`, a control
 escape) also accepts any JSON escape. An atom that could match a space also accepts
 all that one space of the text may stand for (`_GAP`), since a prompt is searched
-with its line breaks and tags turned into single spaces. Such a widened atom is repeated
-any number of times where the pattern counts (`.{0,80}`): `rg` compiles a copy of it
-for each time, which made such a pattern many times slower. Assertions that cannot hold
-inside a JSON string (`\b`, `\B`, `^`, `$`, `\A`, `\Z`) are dropped.
-Constructs `rg` cannot compile (lookarounds, backreferences) make the caller fall
-back to decoding every line, and so do the patterns `_prefilter_applies()` names.
+with its line breaks and tags turned into single spaces. Such a widened atom, and a group
+that holds one, has no upper count, and a lower one of at most `_MAX_COPIES`, where
+the pattern counts (`.{0,80}`, `(a b){3}`): `rg` compiles a copy of it for each time,
+which made such a pattern many times slower. Assertions that cannot hold inside a JSON string
+(`\b`, `\B`, `^`, `$`, `\A`, `\Z`) are dropped. Constructs `rg` cannot compile
+(lookarounds, backreferences) make the caller fall back to decoding every line, and so do
+the patterns `_prefilter_applies()` names.
 
 Known limits: a letter written as `\uXXXX` that only `\w` stands for; and,
 with the `tool` role, a wildcard for the brackets around a tool’s name

@@ -32,6 +32,7 @@ astern.provenance
       iter_hits
       line_text
       loose
+      n_calls
       normalize
       rank_hits
       redact
