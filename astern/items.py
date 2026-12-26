@@ -24,9 +24,10 @@ Deterministic, no model call. Three steps, each usable alone:
 
 An *item* is a plain dict the caller supplies (from ``gh``, a fixture, anything):
 ``{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``.
-Give ``repo`` (``owner/name``) when the store holds more than one repository: issue 12 and
-its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
-there, not in transcripts.
+Give ``repo`` (``owner/name``, its address or its folder) when the store holds more than one
+repository: issue 12 and its branch exist in many. A session is in it when a folder of its
+path has the repository's name (:func:`_sessions_of` says what that cannot tell apart).
+Nothing here talks to GitHub: the merge time and the trailer live there, not in transcripts.
 
 >>> join_rule_names()
 ('trailer', 'branch', 'issue')
@@ -39,6 +40,7 @@ there, not in transcripts.
 from __future__ import annotations
 
 import itertools
+import os
 import re
 import statistics
 from collections import defaultdict
@@ -63,6 +65,12 @@ TOKEN_KEYS = (
 DFLT_OWNER_WINDOW_MIN = 5
 
 _NUMBER_RE = re.compile(r"\d+")
+#: The start of a local path.
+_PATH_RE = re.compile(r"[/~]|\.\.?[/\\]|[a-z]:[/\\]")
+#: The start of a GitHub web address, whose first two parts are the owner and the name.
+_GITHUB_RE = re.compile(
+    r"https?://(?:[^/@\s]*@)?(?:www\.)?github\.com(?::\d*)?(?:/|$)|(?:www\.)?github\.com/"
+)
 
 
 def turn_model(turn: Mapping[str, Any]) -> str:
@@ -104,12 +112,58 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _repo_name(repo: Any) -> str:
+    """The name, in lower case, in ``owner/name``, a bare ``name``, a repository's address, any
+    web page of it on github.com, or the path of a local folder; ``''`` for none. What cannot
+    be a name raises: it would join nothing, or every session, without a word. So does a name
+    with one of ``?#@:`` in it, unless it is a ``Path`` or starts as one (``/``, ``~``, ``./``,
+    ``C:\\``), and ``git@host:name``, which has no owner.
+
+    >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
+    ...     "git@github.com:acme/shop.git", "/home/x/shop", None)]
+    ['shop', 'shop', 'shop', 'shop', '']
+    """
+    if repo is None or repo == "":
+        return ""
+    is_path = isinstance(repo, os.PathLike)
+    text = os.fspath(repo).strip().lower() if is_path or isinstance(repo, str) else ""
+    if not is_path and (address := _GITHUB_RE.match(text)):
+        parts = re.split(r"[?#]", text[address.end() :])[0].split("/")
+        parts = [p for p in parts if p]
+        name = parts[1] if len(parts) > 1 and parts[0] not in ("orgs", "users") else ""
+    else:
+        name = re.split(r"[/\\]", text.rstrip("/\\"))[-1]
+    name = name.removesuffix(".git")
+    is_path = is_path or _PATH_RE.match(text)  # a folder's name may hold any sign
+    if (
+        name in ("", ".", "..", "~")
+        or name.endswith(":")
+        or not (is_path or re.fullmatch(r"[^?#@:]+", name))
+    ):
+        # not repeated here: an address may hold a password or a token
+        raise ValueError(
+            "its repo is not 'owner/name', a repository's address or its folder"
+        )
+    return name
+
+
 def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
     """The top-level sessions that ran in the item's ``repo`` (all of them without one): a
     folder of their ``cwd`` has the repository's name, as a checkout or a worktree under it
-    has. A clone under another name is not found, so its item is reported unjoined."""
-    repo = str(item.get("repo") or "").strip().rstrip("/")
-    name = repo.rsplit("/", 1)[-1].removesuffix(".git").lower()
+    has. The name is all there is to go by, the last part of what is given (on GitHub the
+    second), so these are not told apart:
+
+    - A clone under another name, and a worktree beside its clone (``../shop-issue-12``), are
+      not found: the item is reported unjoined, or with only the sessions that ran in
+      ``shop``.
+    - *Any* folder of the path counts: for ``acme/proj``, everything below a parent folder
+      called ``proj``, whatever repository it is in.
+    - A page on another host than GitHub is not known from a repository: the item is reported
+      unjoined, or joined to a folder of that page's name, or refused."""
+    try:
+        name = _repo_name(item.get("repo"))
+    except ValueError as error:
+        raise ValueError(f"item {item.get('id')!r}: {error}") from None
 
     def inside(session: Mapping[str, Any]) -> bool:
         return name in re.split(r"[\\/]", (session.get("cwd") or "").lower())
@@ -250,7 +304,8 @@ def item_record(
 def item_records(
     store: Store, items: Iterable[Mapping[str, Any]], **kw: Any
 ) -> list[dict[str, Any]]:
-    """:func:`item_record` for each item, in order."""
+    """:func:`item_record` for each item, in order. One whose ``repo`` is needed for its join
+    and cannot be read raises ``ValueError`` with its id, and no record is returned."""
     return [item_record(store, it, **kw) for it in items]
 
 
