@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `astern install-skills` places its skills with `skill.install_bundled`, the installer the other packages use. A second run where symbolic links do not work now reads `ok` (an identical copy), no longer `conflict`; a copy nobody edited is replaced when the package's skill changed; a link whose target is gone is replaced without `--force`.
 - `astern chat-import --complete` stops before it retires anything when a conversations file was not read as a list of chats (#164): one beside a loose claude.ai file, one inside another ZIP, one still downloading, a ChatGPT part that is valid JSON but no list, or a subfolder that cannot be listed. A loose file is judged by the files beside it; when it is a link, also by those beside the file it leads to. The chats read before the stop stay written, and the next import knows them (in a home that has had an import before). An import without `--complete` is unchanged.
 - An item of `astern items` may name its `repo` (`owner/name`): the branch and issue-number rules then join only sessions that ran in a folder of that name, so the same branch in another repository no longer adds to its cost. Without `repo` nothing changes.
 - `astern why` on a blank line, or one past the end of the file, answers with a note and what `git blame` knows instead of a traceback. Without a trailer it also searches the sessions that were open near the commit and went on for more than a day after it, up to a day after the commit.

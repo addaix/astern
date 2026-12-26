@@ -24,8 +24,9 @@ classifiers = [
 # `openloops` owns the reading of a transcript's *content* (which user line is a human
 # speaking, what a session's recap says) and the scrub-or-raise egress step; `dol` is
 # the store facade; `cw` builds the CLI from the same functions the library exposes.
+# `skill` installs the skills the package ships (openloops needs it anyway).
 # The LLM judge is the local `claude` CLI, run headless -- no API client is a dependency.
-dependencies = ["openloops>=0.1.9", "dol>=0.3", "cw>=0.1.1,<0.2"]
+dependencies = ["openloops>=0.1.9", "dol>=0.3", "cw>=0.1.1,<0.2", "skill>=0.1.33"]
 
 [project.scripts]
 astern = "astern.__main__:main"

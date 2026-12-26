@@ -176,7 +176,10 @@ def test_something_else_at_the_destination_is_a_conflict_until_forced(tmp_path):
 
 
 def test_a_copy_is_made_where_symlinks_are_unavailable(tmp_path, monkeypatch):
-    monkeypatch.setattr(skills, "_symlinks_work", lambda: False)
+    def refuse(*a, **kw):
+        raise OSError("no symlinks here")
+
+    monkeypatch.setattr(skills.os, "symlink", refuse)
     (row,) = skills.install_skills(target=tmp_path)["actions"]
     dest = tmp_path / "skills" / row["name"]
     assert row["method"] == "copy" and dest.is_dir() and not dest.is_symlink()
@@ -199,7 +202,7 @@ def test_only_selects_by_name_and_refuses_an_unknown_one(tmp_path):
         ]
         == 1
     )
-    with pytest.raises(ValueError, match="no bundled skill named nope"):
+    with pytest.raises(ValueError, match="no bundled .*nope"):
         skills.install_skills(target=tmp_path, only="nope")
 
 
@@ -212,13 +215,16 @@ def test_a_file_in_the_way_is_replaced_when_forced(tmp_path):
     assert (tmp_path / "skills" / name).is_dir()
 
 
-def test_symlink_probe_reports_a_platform_that_refuses(monkeypatch):
+def test_symlink_probe_reports_a_platform_that_refuses(monkeypatch, tmp_path):
     def refuse(*a, **kw):
         raise NotImplementedError
 
     monkeypatch.setattr(skills.os, "symlink", refuse)
-    assert skills._symlinks_work() is False
+    (row,) = skills.install_skills(target=tmp_path)["actions"]
+    assert (row["action"], row["method"]) == ("install", "copy")
 
 
 def test_points_here_is_false_for_a_plain_directory(tmp_path):
-    assert skills._points_here(tmp_path, tmp_path) is False
+    (name,) = [a.name for a in skills.bundled()]
+    (tmp_path / "skills" / name).mkdir(parents=True)
+    assert skills.install_skills(target=tmp_path)["counts"]["ok"] == 0
