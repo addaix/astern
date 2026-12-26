@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-26 07:42 UTC** from commit 31d6faa on branch main, for **astern 0.0.102** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:47 UTC** from commit 21857bc on branch main, for **astern 0.0.103** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.102) is behind the latest release on PyPI (0.0.103): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.103) is behind the latest release on PyPI (0.0.104): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 31d6faa209ddcbf784de7fb3158f258e0a063836 |
+| Commit              | 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51916869305                                                                   |
+| Run          | 51917279467                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 31d6faa209ddcbf784de7fb3158f258e0a063836 (in the history of the built commit) |
+| Event commit | 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.103, newer than the documented version (0.0.102).
+Latest release: 0.0.104, newer than the documented version (0.0.103).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 31d6faa209ddcbf784de7fb3158f258e0a063836
+git checkout 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

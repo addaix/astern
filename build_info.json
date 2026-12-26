@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T07:42:54Z",
+  "built_at": "2026-12-26T07:47:12Z",
   "package": {
     "name": "astern",
-    "version": "0.0.102",
+    "version": "0.0.103",
     "display_name": "astern",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "31d6faa209ddcbf784de7fb3158f258e0a063836",
-    "short_commit": "31d6faa",
+    "commit": "21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5",
+    "short_commit": "21857bc",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/astern",
-    "commit_url": "https://github.com/addaix/astern/commit/31d6faa209ddcbf784de7fb3158f258e0a063836",
+    "commit_url": "https://github.com/addaix/astern/commit/21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/astern",
-    "sha": "31d6faa209ddcbf784de7fb3158f258e0a063836",
+    "sha": "21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51916869305",
-    "run_url": "https://github.com/addaix/astern/actions/runs/51916869305",
+    "run_id": "51917279467",
+    "run_url": "https://github.com/addaix/astern/actions/runs/51917279467",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.103",
+    "latest": "0.0.104",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 31d6faa209ddcbf784de7fb3158f258e0a063836\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/astern && cd astern\ngit checkout 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.102) is behind the latest release on PyPI (0.0.103): `pip install astern` gives newer code than these docs describe."
+      "The documented version (0.0.103) is behind the latest release on PyPI (0.0.104): `pip install astern` gives newer code than these docs describe."
     ]
   }
 }

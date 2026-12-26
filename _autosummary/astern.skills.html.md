@@ -11,8 +11,10 @@ gets the same bridge from [`install_skills()`](#astern.skills.install_skills).
 Assets are **discovered from the directory**, never listed here: shipping a new
 skill is adding a directory. Installing one is a symlink, so upgrading the
 package upgrades the skill; where symlinks are unavailable, a copy, and the plan
-says which happened. Nothing already at a destination is overwritten — a foreign
-file of the same name reads `conflict` and stays as it was until `force`.
+says which happened. What somebody else put at a destination, or a copy somebody edited,
+reads `conflict` and stays as it was until `force`; our own unedited copy and a dead link
+are replaced. The placing itself is `skill.install_bundled()`, the one installer of
+bundled skills this package shares with the others; this module keeps the plan’s shape.
 
 ```pycon
 >>> [asset.name for asset in bundled()]
@@ -58,7 +60,9 @@ Make the bundled skills visible to Claude Code. Idempotent.
 Links each into `target` (default `$CLAUDE_CONFIG_DIR` or `~/.claude`).
 Returns the plan: one row per asset with its action — `install`, `ok`
 (already ours) or `conflict` (something else is there; left alone unless
-`force`).
+`force`). `only` names the skills to install; an unknown name raises
+`ValueError`. A skill that could not be looked at or placed raises `OSError`, once
+the others are placed (`dry_run` too).
 
 ```pycon
 >>> plan = install_skills(target='/nonexistent/host', dry_run=True)

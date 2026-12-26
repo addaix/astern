@@ -1,4 +1,4 @@
-> built 2026-12-26 07:42 UTC from 31d6faa (main) · astern 0.0.102. Details: build_info.json
+> built 2026-12-26 07:47 UTC from 21857bc (main) · astern 0.0.103. Details: build_info.json
 
 # index.html.md
 
@@ -4174,8 +4174,10 @@ gets the same bridge from [`install_skills()`](_autosummary/astern.skills.html.m
 Assets are **discovered from the directory**, never listed here: shipping a new
 skill is adding a directory. Installing one is a symlink, so upgrading the
 package upgrades the skill; where symlinks are unavailable, a copy, and the plan
-says which happened. Nothing already at a destination is overwritten — a foreign
-file of the same name reads `conflict` and stays as it was until `force`.
+says which happened. What somebody else put at a destination, or a copy somebody edited,
+reads `conflict` and stays as it was until `force`; our own unedited copy and a dead link
+are replaced. The placing itself is `skill.install_bundled()`, the one installer of
+bundled skills this package shares with the others; this module keeps the plan’s shape.
 
 ```pycon
 >>> [asset.name for asset in bundled()]
@@ -4221,7 +4223,9 @@ Make the bundled skills visible to Claude Code. Idempotent.
 Links each into `target` (default `$CLAUDE_CONFIG_DIR` or `~/.claude`).
 Returns the plan: one row per asset with its action — `install`, `ok`
 (already ours) or `conflict` (something else is there; left alone unless
-`force`).
+`force`). `only` names the skills to install; an unknown name raises
+`ValueError`. A skill that could not be looked at or placed raises `OSError`, once
+the others are placed (`dry_run` too).
 
 ```pycon
 >>> plan = install_skills(target='/nonexistent/host', dry_run=True)
@@ -6169,18 +6173,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 07:42 UTC** from commit 31d6faa on branch main, for **astern 0.0.102** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:47 UTC** from commit 21857bc on branch main, for **astern 0.0.103** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.102) is behind the latest release on PyPI (0.0.103): `pip install astern` gives newer code than these docs describe.
+- The documented version (0.0.103) is behind the latest release on PyPI (0.0.104): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 31d6faa209ddcbf784de7fb3158f258e0a063836 |
+| Commit              | 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6191,9 +6195,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51916869305                                                                   |
+| Run          | 51917279467                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 31d6faa209ddcbf784de7fb3158f258e0a063836 (in the history of the built commit) |
+| Event commit | 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5 (in the history of the built commit) |
 
 ## Tools
 
@@ -6218,13 +6222,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.103, newer than the documented version (0.0.102).
+Latest release: 0.0.104, newer than the documented version (0.0.103).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout 31d6faa209ddcbf784de7fb3158f258e0a063836
+git checkout 21857bcbf3393c4c9bd10b4329b7cd43b2d2ebd5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
