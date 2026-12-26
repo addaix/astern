@@ -24,8 +24,9 @@ Deterministic, no model call. Three steps, each usable alone:
 
 An *item* is a plain dict the caller supplies (from ``gh``, a fixture, anything):
 ``{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``.
-Give ``repo`` (``owner/name``) when the store holds more than one repository: issue 12 and
-its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+Give ``repo`` (``owner/name``, or its GitHub URL) when the store holds more than one
+repository: issue 12 and its branch exist in many. A session is in it when a folder of its
+path has the repository's name (:func:`_sessions_of` says what that cannot tell apart). Nothing here talks to GitHub: the merge time and the trailer live
 there, not in transcripts.
 
 >>> join_rule_names()
@@ -63,6 +64,12 @@ TOKEN_KEYS = (
 DFLT_OWNER_WINDOW_MIN = 5
 
 _NUMBER_RE = re.compile(r"\d+")
+#: A repository as an item may name it, in lower case.
+_REPO_RE = re.compile(r"(?:[\w.-]+/)?(?P<name>[\w.-]+?)(?:\.git)?")
+_GITHUB_URL_RE = re.compile(
+    r"(?:\w+://)?(?:[^/@\s]+@)?(?:www\.)?github\.com[/:]"
+    r"[\w.-]+/(?P<name>[\w.-]+?)(?:\.git)?(?:[/?#].*)?"
+)
 
 
 def turn_model(turn: Mapping[str, Any]) -> str:
@@ -104,12 +111,37 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _repo_name(repo: Any) -> str:
+    """The name, in lower case, in ``owner/name``, a bare ``name`` or a GitHub URL (of the
+    repository, or of a page in it); ``''`` for none. Anything else raises: it would join
+    nothing without a word.
+
+    >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
+    ...     "git@github.com:acme/shop.git", None)]
+    ['shop', 'shop', 'shop', '']
+    """
+    if repo is None or repo == "":
+        return ""
+    text = repo.strip().rstrip("/").lower() if isinstance(repo, str) else ""
+    found = _GITHUB_URL_RE.fullmatch(text) or _REPO_RE.fullmatch(text)
+    if not found:
+        raise ValueError(
+            f"an item's repo is 'owner/name' or a GitHub URL of it, not {repo!r}"
+        )
+    return found["name"]
+
+
 def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
     """The top-level sessions that ran in the item's ``repo`` (all of them without one): a
     folder of their ``cwd`` has the repository's name, as a checkout or a worktree under it
-    has. A clone under another name is not found, so its item is reported unjoined."""
-    repo = str(item.get("repo") or "").strip().rstrip("/")
-    name = repo.rsplit("/", 1)[-1].removesuffix(".git").lower()
+    has. The name is all there is to go by, so two things are not told apart:
+
+    - A clone under another name, and a worktree beside its clone (``../shop-issue-12``), are
+      not found: the item is reported unjoined, or with only the sessions that ran in
+      ``shop``.
+    - *Any* folder of the path counts: for ``acme/proj``, everything below a parent folder
+      called ``proj``, whatever repository it is in."""
+    name = _repo_name(item.get("repo"))
 
     def inside(session: Mapping[str, Any]) -> bool:
         return name in re.split(r"[\\/]", (session.get("cwd") or "").lower())

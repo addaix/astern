@@ -139,9 +139,10 @@ def raw_prefilter_pattern(pattern: str) -> str:
     ``\W``, ``\S``, ``\D``, a character class, a literal ``"`` or ``\\``, a control
     escape) also accepts any JSON escape. An atom that could match a space also accepts
     all that one space of the text may stand for (:data:`_GAP`), since a prompt is searched
-    with its line breaks and tags turned into single spaces. Such a widened atom is repeated
-    any number of times where the pattern counts (``.{0,80}``): ``rg`` compiles a copy of it
-    for each time, which made such a pattern many times slower. Assertions that cannot hold
+    with its line breaks and tags turned into single spaces. Such a widened atom, and a group
+    that holds one, is repeated any number of times where the pattern counts (``.{0,80}``,
+    ``(a b){3}``): ``rg`` compiles a copy of it for each time, which made such a pattern many
+    times slower. Assertions that cannot hold
     inside a JSON string (``\b``, ``\B``, ``^``, ``$``, ``\A``, ``\Z``) are dropped.
     Constructs ``rg`` cannot compile (lookarounds, backreferences) make the caller fall
     back to decoding every line, and so do the patterns :func:`_prefilter_applies` names.
@@ -162,6 +163,10 @@ def raw_prefilter_pattern(pattern: str) -> str:
     i, n = 0, len(pattern)
     space = f"(?:{_GAP})"
     widened = {space}
+    opened: list[int] = []  # where each open group starts in `out`
+    wide_group = (
+        0  # how long `out` was after the last closed group that holds a widened atom
+    )
 
     def wrap(atom: str) -> str:
         gap = f"|{_GAP}" if _matches(atom, " ", unsure=True) else ""
@@ -170,7 +175,8 @@ def raw_prefilter_pattern(pattern: str) -> str:
 
     while i < n:
         c = pattern[i]
-        if out and out[-1] in widened and (count := _COUNT_RE.match(pattern, i)):
+        wide = out and (out[-1] in widened or len(out) == wide_group)
+        if wide and (count := _COUNT_RE.match(pattern, i)):
             out.append("*")
             i = count.end()
             continue
@@ -222,13 +228,18 @@ def raw_prefilter_pattern(pattern: str) -> str:
             flags = pattern[i + 2 : j]
             if ":" in flags:  # (?i:...) scoped flags: keep the opener only
                 k = pattern.index(":", i)
+                opened.append(len(out))
                 out.append(pattern[i : k + 1])
                 i = k + 1
             else:
                 out.append(pattern[i : j + 1])
                 i = j + 1
         else:
+            if c == "(":
+                opened.append(len(out))
             out.append(c)
+            if c == ")" and opened and not widened.isdisjoint(out[opened.pop() :]):
+                wide_group = len(out)
             i += 1
     return "".join(out)
 
