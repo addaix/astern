@@ -18,9 +18,9 @@ Steps of one :func:`effect` run:
    When that window before has no hit, the baseline is the whole period since the pattern
    was mined, up to the close (``baseline`` says which of the two it was).
 3. The verdict: ``verified`` when the rate fell by at least ``min_drop`` (default 50%),
-   ``recurred`` when it did not, or when the pattern is there after the fix and was never
-   seen before it, ``inconclusive`` when it was on neither side. One comment with the
-   numbers on the issue;
+   ``recurred`` when it did not, or when the pattern is there after the fix and in none of
+   the sessions before it, ``inconclusive`` when it was on neither side, or no session was
+   there to look at. One comment with the numbers on the issue;
    ``recurred`` reopens it (reversible). Candidates keep the verdict in ``effect``. What
    ``gh`` could not do for one issue is listed in ``errors`` and tried again by the next
    run, unless the candidate was marked otherwise since; the other candidates go on.
@@ -36,8 +36,8 @@ Seams: ``gh`` (a callable ``(args: list[str]) -> str``) and ``now``.
 'recurred'
 >>> verdict(before=0.0, after=0.0)
 'inconclusive'
->>> verdict(before=0.0, after=2.0)
-'recurred'
+>>> verdict(before=0.0, after=2.0), verdict(before=None, after=2.0)
+('recurred', 'inconclusive')
 """
 
 from __future__ import annotations
@@ -46,10 +46,10 @@ import json
 import re
 import subprocess
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
-from astern.recurring import DFLT_WINDOW_DAYS, STATUSES, _iso, _now, detect_union
+from astern.recurring import STATUSES, _iso, _now, detect_union, mined_since
 from astern.store import Store, mk_store
 
 DFLT_MIN_SESSIONS_AFTER = 100
@@ -67,8 +67,10 @@ _GH_ERRORS = (RuntimeError, OSError, ValueError, subprocess.SubprocessError)
 def verdict(
     *, before: float | None, after: float | None, min_drop: float = DFLT_MIN_DROP
 ) -> str:
-    if after is None or not (before or after):
-        return "inconclusive"
+    if after is None or before is None or not (before or after):
+        return (
+            "inconclusive"  # nothing was measured on one side, or nothing found on both
+        )
     if not before:
         return "recurred"  # there after its fix, whatever it was before
     return "verified" if after <= before * (1 - min_drop) else "recurred"
@@ -95,9 +97,11 @@ def _closed_again(c: dict[str, Any], closed_at: str | None) -> bool:
 def _when(iso: str | None) -> datetime | None:
     try:
         at = datetime.fromisoformat(str(iso or "").replace("Z", "+00:00"))
-    except ValueError:
+        return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(
+            timezone.utc
+        )
+    except (ValueError, OverflowError):
         return None
-    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
 def _unsent(c: dict[str, Any]) -> bool:
@@ -122,8 +126,10 @@ def sync_issue_states(
     store: Store, *, gh: Callable[..., Any] = _default_gh
 ) -> dict[str, Any]:
     """Move ``filed``, ``closed`` and ``recurred`` candidates, and any whose verdict is still
-    to be sent, according to their GitHub issue's state. ``errors`` counts the issues ``gh`` could not show; ``gh_error`` says why
-    it could not run at all."""
+    to be sent, according to their GitHub issue's state. ``errors`` counts the issues ``gh``
+    could not show, ``unseen`` names their candidates, and ``gh_error`` says why it could not
+    run at all. ``not_planned`` marks a candidate closed by hand on an issue that was closed as
+    not planned: its verdict is kept here and not sent there."""
     moved: dict[str, Any] = {"closed": 0, "noise": 0, "reopened": 0, "errors": 0}
     for cid in list(store.candidates):
         c = store.candidates[cid]
@@ -146,6 +152,7 @@ def sync_issue_states(
             )
         except _GH_ERRORS as e:
             moved["errors"] += 1
+            moved.setdefault("unseen", []).append(cid)
             if isinstance(e, OSError):
                 moved["gh_error"] = f"{type(e).__name__}: {e}"[:300]
             continue
@@ -154,7 +161,7 @@ def sync_issue_states(
         filed, judged = c["status"] == "filed", c.get("effect")
         again = not filed and _closed_again(c, d.get("closedAt"))
         ruled_out = reason == "NOT_PLANNED" and (
-            (judged or {}).get("to_send")
+            _unsent(c)
             # waiting for its sessions since this very close (not since a mark by hand)
             or (
                 c["status"] == "closed"
@@ -174,7 +181,14 @@ def sync_issue_states(
                 c["status"], c["closed_at"] = "closed", d.get("closedAt") or _iso(_now())
                 moved["closed"] += 1
             store.candidates[cid] = c
+        elif state == "CLOSED" and (reason == "NOT_PLANNED") != bool(
+            c.get("not_planned")
+        ):
+            if not c.pop("not_planned", None):
+                c["not_planned"] = True
+            store.candidates[cid] = c
         elif state == "OPEN" and c["status"] == "closed" and not c.get("effect"):
+            c.pop("not_planned", None)
             c["status"] = "filed"
             c.pop("closed_at", None)
             store.candidates[cid] = c
@@ -182,21 +196,29 @@ def sync_issue_states(
     return moved
 
 
-def _windows(closed: datetime, now: datetime) -> tuple[tuple[str, str], tuple[str, str]]:
-    span = now - closed
-    return (_iso(closed - span), _iso(closed)), (_iso(closed), _iso(now))
+def _windows(closed_at: str, now: datetime) -> tuple[tuple[str, str], tuple[str, str]]:
+    if (c := _when(closed_at)) is None:
+        raise ValueError(f"no date: {closed_at!r}")
+    span = now - c
+    return (_iso(c - span), _iso(c)), (_iso(c), _iso(now))
 
 
-def _mined_since(c: dict[str, Any], closed: datetime) -> str | None:
-    """Where the period a candidate was mined over starts: the window that ended when it was
-    first stored, or its oldest evidence if that is older. None if nothing of it lies before
-    the close."""
-    dates = [_when(e.get("at")) for e in c.get("evidence") or []]
-    if first := _when(c.get("first_seen")):
-        days = float(c.get("window_days") or DFLT_WINDOW_DAYS)
-        dates.append(first - timedelta(days=days))
-    start = min((d for d in dates if d and d < closed), default=None)
-    return start and _iso(start)
+def _found_since(c: dict[str, Any], *, store: Store) -> datetime | None:
+    """Where the period a candidate was mined over starts, or the earliest one among the
+    candidates merged into it."""
+    group = [m for m in store.candidates.values() if m.get("merged_into") == c["id"]]
+    starts = [_when(mined_since(m)) for m in (c, *group)]
+    return min((s for s in starts if s), default=None)
+
+
+def _last_fixed(c: dict[str, Any]) -> datetime | None:
+    """The latest close that a verdict found to have worked: what the pattern did before it
+    says nothing about a later fix."""
+    verdicts = [*c.get("past_effects", []), c.get("effect") or {}]
+    fixed = [
+        _when(e.get("closed_at")) for e in verdicts if e.get("verdict") == "verified"
+    ]
+    return max((f for f in fixed if f), default=None)
 
 
 def _before(
@@ -207,15 +229,22 @@ def _before(
     store: Store,
 ) -> dict[str, Any]:
     """The pattern's rate before the fix, and which ``baseline`` that is: the ``window`` just
-    before it or, when that has no hit, the period since the pattern was ``mined``."""
-    since, until = window
-    row = detect_union(specs, since=since, until=until, store=store)
-    mined = _mined_since(c, _when(until))
-    if not row["n_sessions_hit"] and mined and mined < since:
-        longer = detect_union(specs, since=mined, until=until, store=store)
-        if longer["n_sessions_hit"]:
-            return {"before": longer, "baseline": "mined", "baseline_since": mined}
-    return {"before": row, "baseline": "window", "baseline_since": since}
+    before it or, when that has no hit, the period since the pattern was ``mined``. Neither
+    reaches back before an earlier fix that worked."""
+    start, until = window
+    fixed = _last_fixed(c)
+
+    def since(at: str) -> dict[str, Any]:
+        at = max(at, _iso(fixed)) if fixed else at
+        row = detect_union(specs, since=at, until=until, store=store)
+        return {"before": row, "baseline_since": at}
+
+    near = {**since(start), "baseline": "window"}
+    found = _found_since(c, store=store)
+    if near["before"]["rate_per_100"] or not found or _iso(found) >= start:
+        return near
+    longer = {**since(_iso(found)), "baseline": "mined"}
+    return longer if longer["before"]["rate_per_100"] else near
 
 
 def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
@@ -223,8 +252,8 @@ def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
     note = ""
     if eff.get("baseline") == "mined":
         note = (
-            "\n\nThe pattern was not seen in the time just before the fix, so the baseline is "
-            f"the whole period since it was found, from {eff['baseline_since'][:10]}."
+            "\n\nNo session just before the fix had the pattern, so the baseline is the "
+            f"longer period it was found in, from {eff['baseline_since'][:10]} on."
         )
     elif eff["verdict"] == "recurred" and not b["n_sessions_hit"]:
         note = "\n\nNo baseline: the pattern was seen after the fix and not before it."
@@ -236,7 +265,8 @@ def _comment(c: dict[str, Any], eff: dict[str, Any]) -> str:
         f"Verdict: **{eff['verdict']}** (needs a drop of at least {int(eff['min_drop'] * 100)}%)."
         + note
         + (
-            "\n\nThe pattern did not fall, so this issue is reopened."
+            f"\n\nThe pattern {'did not fall' if b['n_sessions_hit'] else 'is there'}, "
+            "so this issue is reopened."
             if eff["verdict"] == "recurred"
             else ""
         )
@@ -291,12 +321,16 @@ def effect(
         "synced": sync_issue_states(store, gh=gh) if sync_issues and not dry_run else None
     }
     results, waiting, errors = [], [], []
+    # nobody knows whether these are still planned: what there is to send waits for a next run
+    unseen = (out["synced"] or {}).get("unseen", [])
     if gh_error := (out["synced"] or {}).get("gh_error"):
         errors.append({"error": gh_error})
     for cid in list(store.candidates):
         c = store.candidates[cid]
         judged = c.get("effect") or {}
-        left = judged.get("to_send") and not dry_run  # by an earlier run
+        left = (
+            judged.get("to_send") and not dry_run and cid not in unseen
+        )  # by an earlier run
         if left and (error := _send(c, store=store, gh=gh)):
             errors.append({"id": cid, "issue": c.get("issue"), "error": error})
         # a recurred one was marked closed by hand since: that close is measured too
@@ -305,11 +339,12 @@ def effect(
         )
         if c.get("status") != "closed" or measured or not c.get("closed_at"):
             continue
-        if not (closed := _when(c["closed_at"])):
-            error = f"closed_at is no date: {c['closed_at']!r}"[:300]
+        try:
+            window, (a0, a1) = _windows(c["closed_at"], now)
+        except (ValueError, OverflowError):
+            error = f"closed_at is no usable date: {c['closed_at']!r}"[:300]
             errors.append({"id": cid, "issue": c.get("issue"), "error": error})
             continue
-        window, (a0, a1) = _windows(closed, now)
         specs = c.get("detectors") or [c["detector"]]  # a merged group: all its members
         after = detect_union(specs, since=a0, until=a1, store=store)
         if after["n_sessions"] < min_sessions_after:
@@ -340,12 +375,12 @@ def effect(
             continue
         _to_past(c)
         c["effect"] = eff
-        if _parse_issue(c.get("issue")):
+        if _parse_issue(c.get("issue")) and not c.get("not_planned"):
             eff["issue"] = c["issue"]
             eff["to_send"] = ["comment", *(["reopen"] if v == "recurred" else [])]
         c["status"] = _STATUS[v]
         store.candidates[cid] = c
-        if error := _send(c, store=store, gh=gh):
+        if cid not in unseen and (error := _send(c, store=store, gh=gh)):
             errors.append({"id": cid, "issue": c.get("issue"), "error": error})
     out.update(dry_run=dry_run, verdicts=results, waiting=waiting, errors=errors)
     return out

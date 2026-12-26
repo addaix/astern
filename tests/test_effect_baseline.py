@@ -49,7 +49,7 @@ def test_the_baseline_is_the_mined_period_when_the_window_before_has_no_hit():
     # 40 old sessions and the 10 of the window before the close, 6 of them with the pattern
     assert (v["before"]["n_sessions"], v["before"]["n_sessions_hit"]) == (50, 6)
     assert v["baseline_since"] == _ts(90)  # 30 days before it was first stored
-    assert "whole period since it was found, from 2026-09-05" in bodies[0]
+    assert "the longer period it was found in, from 2026-09-05 on" in bodies[0]
 
 
 def test_a_window_with_hits_stays_the_baseline():
@@ -71,11 +71,66 @@ def test_a_pattern_never_seen_before_its_fix_recurs_and_says_so():
     assert "No baseline" in E._comment(st.candidates[CID], v)
 
 
-def test_evidence_after_the_close_starts_no_baseline():
-    st = _store(0, 0)
-    st.candidates[CID] = {**st.candidates[CID], "evidence": [{"at": _ts(5)}, {}]}
+def test_the_mined_period_is_the_one_of_the_first_run():
+    """A later run over a shorter window does not shorten it."""
+    st = _long_ago(_store(0, 1), hits=20)
+    st.candidates[CID] = {
+        **st.candidates[CID], "mined_since": _ts(70), "first_seen": _ts(40), "window_days": 7,
+    }  # fmt: skip
     (v,) = _effect(st)["verdicts"]
+    assert (v["verdict"], v["baseline_since"]) == ("verified", _ts(70))
+
+
+def test_a_merged_group_was_found_when_its_first_member_was():
+    st = _long_ago(_store(0, 1), hits=20)
+    first = {**st.candidates[CID], "id": "member", "status": "merged"}
+    st.candidates["member"] = {**first, "merged_into": CID, "issue": None}
+    st.candidates[CID] = {**st.candidates[CID], "first_seen": _ts(12), "window_days": 1}
+    (v,) = _effect(st)["verdicts"]
+    assert (v["verdict"], v["baseline"]) == ("verified", "mined")
+
+
+def test_a_mined_period_without_a_hit_is_no_baseline():
+    (v,) = _effect(_long_ago(_store(0, 0), hits=0))["verdicts"]
     assert (v["verdict"], v["baseline"]) == ("inconclusive", "window")
+    assert v["baseline_since"] == _ts(20)
+
+
+@pytest.mark.parametrize("after, verdict", [(1, "recurred"), (0, "inconclusive")])
+def test_what_an_earlier_fix_removed_is_no_baseline_for_a_later_one(after, verdict):
+    """Many hits long ago, a fix that worked, none until a second close, then ``after``."""
+    st = _long_ago(_store(0, after), hits=20)
+    worked = {"verdict": "verified", "closed_at": _ts(25)}
+    st.candidates[CID] = {**st.candidates[CID], "past_effects": [worked]}
+    (v,) = _effect(st)["verdicts"]
+    assert v["verdict"] == verdict
+    st = _long_ago(_store(0, after), hits=20)
+    failed = {"verdict": "recurred", "closed_at": _ts(25)}  # it removed nothing
+    st.candidates[CID] = {**st.candidates[CID], "past_effects": [failed]}
+    assert _effect(st)["verdicts"][0]["verdict"] == "verified"
+
+
+def test_the_window_before_a_later_fix_starts_at_the_earlier_one():
+    st = _store(6, 1)  # the hits before are 15 to 16.5 days old
+    worked = {"verdict": "verified", "closed_at": _ts(14)}
+    st.candidates[CID] = {**st.candidates[CID], "past_effects": [worked]}
+    st.sessions["between"] = {"session_id": "b", "kind": "session", "started_at": _ts(12)}
+    (v,) = _effect(st)["verdicts"]
+    assert v["baseline_since"] == _ts(14) and v["before"]["n_sessions"] == 1
+    assert v["verdict"] == "recurred"
+
+
+@pytest.mark.parametrize("mined", [True, False])
+def test_a_hit_with_no_session_to_count_it_by_is_no_rate(mined):
+    """Its session started before the window, and none started in it."""
+    st = _store(1, 1)
+    for k in range(10):
+        st.sessions[f"before{k}"] = {**st.sessions[f"before{k}"], "started_at": _ts(200)}
+    if mined:
+        _long_ago(st, hits=20)
+    (v,) = _effect(st)["verdicts"]
+    wanted = ("verified", "mined") if mined else ("inconclusive", "window")
+    assert (v["verdict"], v["baseline"]) == wanted
 
 
 @pytest.mark.parametrize("hits, status", [((6, 1), "verified"), ((0, 0), "closed")])
@@ -138,7 +193,25 @@ def test_one_marked_closed_by_hand_is_measured_though_its_issue_was_not_planned(
     assert [v["verdict"] for v in _effect(st, gh)["verdicts"]] == ["recurred"]
 
 
-@pytest.mark.parametrize("closed_at", ["soon", 12])
+def test_one_marked_closed_by_hand_with_an_unsent_verdict_is_not_ruled_out():
+    st = _comment_failed(5, 5)
+    candidate_mark(CID, "closed", store=st)
+    st.candidates[CID] = {**st.candidates[CID], "closed_at": _ts(9.5)}
+    gh = Issues({"5": _ts(10)})
+    gh.reason = "NOT_PLANNED"
+    assert [v["verdict"] for v in _effect(st, gh)["verdicts"]] == ["recurred"]
+
+
+def test_an_inconclusive_verdict_stays_when_its_issue_is_ruled_out_later():
+    st = _store(0, 0)
+    _effect(st)
+    gh = Issues({"5": _ts(10)})
+    gh.reason = "NOT_PLANNED"
+    assert _effect(st, gh)["synced"]["noise"] == 0
+    assert st.candidates[CID]["effect"]["verdict"] == "inconclusive"
+
+
+@pytest.mark.parametrize("closed_at", ["soon", 12, "0001-01-01", "9999-12-31"])
 def test_a_close_date_that_is_none_is_an_error_of_its_own(closed_at):
     st = _store(5, 5)
     good = st.candidates[CID]
@@ -148,3 +221,28 @@ def test_a_close_date_that_is_none_is_an_error_of_its_own(closed_at):
     assert [e["id"] for e in out["errors"]] == ["a-bad"]
     assert "closed_at" in out["errors"][0]["error"]
     assert [v["id"] for v in out["verdicts"]] == [CID]
+
+
+def test_a_hand_closed_candidate_on_an_issue_not_planned_is_judged_and_nothing_is_sent():
+    st = _store(5, 5)
+    candidate_mark(CID, "closed", store=st)
+    st.candidates[CID] = {**st.candidates[CID], "closed_at": _ts(9.5)}
+    gh = Issues({"5": _ts(10)})
+    gh.reason = "NOT_PLANNED"
+    assert [v["verdict"] for v in _effect(st, gh)["verdicts"]] == ["recurred"]
+    assert not [call for call in gh.calls if call[0] != "view"]
+    assert not st.candidates[CID]["effect"].get("to_send")
+
+
+def test_a_verdict_on_an_issue_that_could_not_be_read_waits_to_be_sent():
+    """It may be ruled out by now: the next run that can read it decides."""
+    st = _store(5, 5)
+    candidate_mark(CID, "closed", store=st)
+    st.candidates[CID] = {**st.candidates[CID], "closed_at": _ts(10)}
+    gh = Issues({"5": _ts(10)}, broken={"view": ["5"]})
+    out = _effect(st, gh)
+    assert [v["verdict"] for v in out["verdicts"]] == ["recurred"]
+    assert not [call for call in gh.calls if call[0] != "view"]
+    seen = Issues({"5": _ts(10)})
+    _effect(st, seen)
+    assert {call[0] for call in seen.calls} >= {"comment", "reopen"}
