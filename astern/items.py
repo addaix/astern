@@ -26,8 +26,8 @@ An *item* is a plain dict the caller supplies (from ``gh``, a fixture, anything)
 ``{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``.
 Give ``repo`` (``owner/name``, its address or its folder) when the store holds more than one
 repository: issue 12 and its branch exist in many. A session is in it when a folder of its
-path has the repository's name (:func:`_sessions_of` says what that cannot tell apart). Nothing here talks to GitHub: the merge time and the trailer live
-there, not in transcripts.
+path has the repository's name (:func:`_sessions_of` says what that cannot tell apart).
+Nothing here talks to GitHub: the merge time and the trailer live there, not in transcripts.
 
 >>> join_rule_names()
 ('trailer', 'branch', 'issue')
@@ -67,14 +67,10 @@ DFLT_OWNER_WINDOW_MIN = 5
 _NUMBER_RE = re.compile(r"\d+")
 #: The start of a local path.
 _PATH_RE = re.compile(r"[/~]|\.\.?[/\\]|[a-z]:[/\\]")
-#: The start of a repository's address, up to its path: of a URL, or of what ``git clone``
-#: takes (``git@host:``). A number after the host is a port when an owner and a name follow.
-_ADDRESS_RE = re.compile(
-    r"(?:[\w+]+://(?:[^/@\s]*@)?(?P<url>[^/:]*)(?::\d*(?=/|$))?"
-    r"|(?:[^/@\s]+@(?P<clone>[^/:]+)|(?P<bare>(?:[\w-]+\.)?github\.com))"
-    r"(?::\d+(?=/[^/]+/[^/])|:|(?=/|$)))"
+#: The start of a GitHub web address, whose first two parts are the owner and the name.
+_GITHUB_RE = re.compile(
+    r"https?://(?:[^/@\s]*@)?(?:www\.)?github\.com(?::\d*)?(?:/|$)|(?:www\.)?github\.com/"
 )
-_GITHUB_HOST_RE = re.compile(r"(?:.*\.)?github\.com(?:-.*)?")  # github.com-work: an alias
 
 
 def turn_model(turn: Mapping[str, Any]) -> str:
@@ -117,9 +113,9 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
 
 
 def _repo_name(repo: Any) -> str:
-    """The name, in lower case, in ``owner/name``, a bare ``name``, the address of a
-    repository or of a page in it (on GitHub or elsewhere), or the path of a local folder;
-    ``''`` for none. What holds no name raises: it would join nothing without a word.
+    """The name, in lower case, in ``owner/name``, a bare ``name``, a repository's address, any
+    page of it on GitHub, or the path of a local folder; ``''`` for none. What cannot be a
+    name raises: it would join nothing without a word.
 
     >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
     ...     "git@github.com:acme/shop.git", "/home/x/shop", None)]
@@ -127,49 +123,41 @@ def _repo_name(repo: Any) -> str:
     """
     if repo is None or repo == "":
         return ""
-    if not isinstance(repo, (str, os.PathLike)):
-        raise ValueError(f"{_REPO_FORMS}, not a {type(repo).__name__}")  # noqa: TRY004 - one error for all
-    text = os.fspath(repo).strip().lower()
-    if isinstance(repo, os.PathLike) or _PATH_RE.match(text):  # any folder name will do
-        name = re.split(r"[/\\]", text.rstrip("/\\"))[-1]
+    is_path = isinstance(repo, os.PathLike)
+    text = os.fspath(repo).strip().lower() if is_path or isinstance(repo, str) else ""
+    if address := _GITHUB_RE.match(text):
+        parts = re.split(r"[?#]", text[address.end() :])[0].split("/")
+        parts = [p for p in parts if p]
+        name = parts[1] if len(parts) > 1 and parts[0] not in ("orgs", "users") else ""
     else:
-        name = _name_in_address(text)
-        name = name if re.fullmatch(r"[\w.-]+", name) else ""
-    if name in ("", ".", "..", ".git"):
-        # an address may hold a password or a token
-        shown = re.sub(r"(?<=://)[^/@\s]*@|^[^/@\s]*:[^/@\s]*@", "", str(repo))
-        shown = re.split(r"[?#]", shown)[0] if _ADDRESS_RE.match(text) else shown
-        raise ValueError(f"{_REPO_FORMS}, not {shown!r}")
-    return name.removesuffix(".git") or name
-
-
-_REPO_FORMS = "an item's repo is 'owner/name', its address or its folder"
-
-
-def _name_in_address(text: str) -> str:
-    """The part of a repository's address, or of ``owner/name``, that should be its name."""
-    host = ""
-    if address := _ADDRESS_RE.match(text):
-        host = address["url"] or address["clone"] or address["bare"] or ""
-        text = re.split(r"[?#]", text[address.end() :])[0]
-    parts = [p for p in text.split("/") if p]
-    if _GITHUB_HOST_RE.fullmatch(host):
-        parts = parts[1:] if parts[:1] == ["repos"] else parts  # the API's addresses
-        return parts[1] if len(parts) > 1 and parts[0] not in ("orgs", "users") else ""
-    # elsewhere the last part, as any folder may be above it; GitLab marks its pages by "-"
-    return "/".join(parts).partition("/-/")[0].rpartition("/")[2]
+        name = re.split(r"[/\\]", text.rstrip("/\\"))[-1]
+    name = name.removesuffix(".git")
+    is_path = is_path or _PATH_RE.match(text)  # a folder's name may hold any sign
+    if (
+        name in ("", ".", "..", "~")
+        or name.endswith(":")
+        or not (is_path or re.fullmatch(r"[^?#@:]+", name))
+    ):
+        # not repeated here: an address may hold a password or a token
+        raise ValueError(
+            "its repo is not 'owner/name', a repository's address or its folder"
+        )
+    return name
 
 
 def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
     """The top-level sessions that ran in the item's ``repo`` (all of them without one): a
     folder of their ``cwd`` has the repository's name, as a checkout or a worktree under it
-    has. The name is all there is to go by, so two things are not told apart:
+    has. The name is all there is to go by, the last part of what is given (on GitHub the
+    second), so these are not told apart:
 
     - A clone under another name, and a worktree beside its clone (``../shop-issue-12``), are
       not found: the item is reported unjoined, or with only the sessions that ran in
       ``shop``.
     - *Any* folder of the path counts: for ``acme/proj``, everything below a parent folder
-      called ``proj``, whatever repository it is in."""
+      called ``proj``, whatever repository it is in.
+    - A page on another host than GitHub is not known from a repository: the item is reported
+      unjoined, or joined to a folder of that page's name."""
     try:
         name = _repo_name(item.get("repo"))
     except ValueError as error:
@@ -314,7 +302,8 @@ def item_record(
 def item_records(
     store: Store, items: Iterable[Mapping[str, Any]], **kw: Any
 ) -> list[dict[str, Any]]:
-    """:func:`item_record` for each item, in order."""
+    """:func:`item_record` for each item, in order. One whose ``repo`` is needed for its join
+    and cannot be read raises ``ValueError`` with its id, and no record is returned."""
     return [item_record(store, it, **kw) for it in items]
 
 

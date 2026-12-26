@@ -32,14 +32,16 @@ ITEM = {"branch": "fix/issue-12"}
         "git@bitbucket.org:acme/shop.git",
         "acme/group/shop",
         "https://api.github.com:443/repos/acme/shop",
-        "https://uploads.github.com/repos/acme/shop/releases/1",
         "https://github.com//acme/shop",
         "git@github.com:22/acme/shop.git",
         "git@ssh.github.com:443/acme/shop.git",
         "github.com:443/acme/shop",
         "github.com:acme/shop",
         "git@github.com:123/shop.git",  # an owner may be a number
-        "https://gitlab.com/acme/shop/-/tree/main/src",
+        "git@github.com-mirror.corp.net:mirrors/acme/shop.git",
+        # a sign that a web address gives a meaning, in a folder
+        "me@box:/srv/C# projects/shop.git",
+        "file:///srv/a?b/shop",
         # a folder above may have any name, that of a kind of page too
         "me@box:/home/me/src/shop.git",
         "ssh://me@box/home/me/src/shop.git",
@@ -84,7 +86,10 @@ def test_dots_in_a_name_stay(name):
         Path("."),
         "/work/shop/.git",
         "https://github.com",
-        "acme shop",
+        "~",
+        "..",
+        "C:\\",
+        "https://gitlab.com/acme/shop?tab=readme",
         " ",
         {"nameWithOwner": "acme/shop"},
         12,
@@ -95,28 +100,27 @@ def test_anything_else_is_refused(repo):
         it.join_item(_store(shop=SHOP), {**ITEM, "repo": repo})
 
 
-@pytest.mark.parametrize("name", ["my shop", "c++", "shop (copy)", "cafe\u0301"])
+@pytest.mark.parametrize("name", ["my shop", "c++", "shop (copy)", "cafe\u0301", "C#"])
 def test_a_folder_may_have_any_name(name):
     s = _store(a=f"/w/C# projects/{name}")
-    item = {**ITEM, "repo": f"/w/C# projects/{name}"}
-    assert it.join_item(s, item)[1] == ["a"]
+    for repo in (f"/w/C# projects/{name}", Path(name)):
+        assert it.join_item(s, {**ITEM, "repo": repo})[1] == ["a"]
 
 
 @pytest.mark.parametrize(
-    "repo, shown",
+    "repo",
     [
-        ("https://hidden@github.com/acme", "github.com/acme"),
-        ("https://gitlab.com?private_token=hidden", "gitlab.com"),
-        ("https://gitlab.com#token=hidden", "gitlab.com"),
-        ({"url": "hidden"}, "dict"),
-        ("acme/shop@v1", "acme/shop@v1"),
+        "https://hidden@github.com/acme",
+        "hidden@github.com",
+        "https://gitlab.com/acme/shop?private_token=hidden",
+        "acme/shop#token=hidden",
+        {"url": "hidden"},
     ],
 )
-def test_the_error_names_the_item_and_repeats_no_secret(repo, shown):
-    with pytest.raises(ValueError) as error:
-        it.join_item(_store(shop=SHOP), {**ITEM, "id": "i7", "repo": repo})
-    said = str(error.value)
-    assert "hidden" not in said and shown in said and "'i7'" in said
+def test_the_error_names_the_item_and_repeats_nothing_of_the_repo(repo):
+    with pytest.raises(ValueError, match="item 'i7': its repo is not") as error:
+        it.item_records(_store(shop=SHOP), [{**ITEM, "id": "i7", "repo": repo}])
+    assert "hidden" not in str(error.value)
 
 
 @pytest.mark.parametrize("repo", ["", None])

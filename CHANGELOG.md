@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- An item's `repo` may be any address of the repository or of a page in it, or its local folder (`astern items`); what holds no name is an error that names the item, no longer an item that joins nothing. The docstring names the folders the join cannot tell apart (#168).
+- An item's `repo` may also be the address of a page on GitHub, a Windows path, or end in `.GIT` (`astern items`); what cannot be a repository's name is an error that names the item, no longer an item that joins nothing. The docstring names the folders the join cannot tell apart (#168).
 - `astern why` says how many matching tool calls, at least, it left out because they were made more than a day after the commit's author date (an amended commit keeps its first date), instead of saying that no call contains the line (#167). On Windows a session's folder is found whatever its case.
 - `astern grep` no longer takes long to start for a counted group with spaces in it, such as `(a b ){0,200}`: its `rg` prefilter repeats the group freely instead of compiling a copy for each time (#172).
 - `astern chat-import --complete` follows a linked file one link at a time and judges each folder on the way, also for a link inside a folder it is given; before, only the first and the last place counted. `chats-20261101.json` and `claude-2026-11.json` are read as dated files, no longer as one part of several. A path typed in another case than the folder lists is the same file. A manifest that is a link stays one, and keeps its permissions (#165).
