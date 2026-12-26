@@ -36,7 +36,7 @@ tools.py     SSOT of verbs (sync, sessions, show, lenses, report, items, item_st
 
 - Python ≥ 3.10, keyword-only args from the 2nd or 3rd position, small helpers (`_prefixed` when module-private, inner when single-caller). Functional over OOP; dataclasses for data.
 - Every module has a docstring with a doctest that runs (`pytest --doctest-modules astern`). Tests in `tests/`, on fixture transcripts under `tests/fixtures/` (small, synthetic, secret-free — never copy a real transcript into the repo).
-- Dependencies: `openloops`, `dol`, `cw` only. `ir` is an optional extra (`astern[recall]`) for clustering *and* for `index`/`recall` — import it lazily, never at module scope; `aix` is not a dependency (the judge is the `claude` CLI).
+- Dependencies: `openloops`, `dol`, `cw`, `skill` (the installer of bundled skills, which `openloops` needs anyway) only. `ir` is an optional extra (`astern[recall]`) for clustering *and* for `index`/`recall` — import it lazily, never at module scope; `aix` is not a dependency (the judge is the `claude` CLI).
 - **astern is the record source, not a search engine.** Indexing and retrieval belong to `ir` (add what is missing *there*, as `from_records` was); the multi-hop search loop belongs to `raglab`. `astern.recall` is the seam between them and holds no ranking logic of its own.
 - Commit messages: Conventional Commits, no AI attribution.
 - `$ASTERN_DATA_DIR` overrides the store for experiments; `$ASTERN_HOME` overrides the transcript home.
