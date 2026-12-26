@@ -440,7 +440,10 @@ def fast_loads(line: str) -> Any:
 
 
 def load_records(
-    path: str | Path, *, loads: Callable[[str], object] | None = None
+    path: str | Path,
+    *,
+    loads: Callable[[str], object] | None = None,
+    strict: bool = False,
 ) -> list[dict[str, Any]]:
     """Parse one JSONL transcript, tolerating blank and malformed lines.
 
@@ -449,6 +452,8 @@ def load_records(
 
     ``loads`` decodes one stripped, non-empty line (default: :func:`fast_loads`);
     a line it rejects with ``ValueError`` is skipped, as is any non-object value.
+    A file that cannot be read has no records, unless ``strict``: then the ``OSError`` is
+    raised, for a caller that would store "nothing" over what it holds.
 
     >>> import json, tempfile
     >>> with tempfile.TemporaryDirectory() as d:
@@ -462,6 +467,8 @@ def load_records(
     try:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:
+        if strict:
+            raise
         return out
     # split on "\n" only: str.splitlines() also breaks at U+2028/U+2029/\x85/\x0c,
     # which JSON writers leave raw inside strings, and would drop that record.

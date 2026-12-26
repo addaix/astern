@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - `astern install-skills` places its skills with `skill.install_bundled`, the installer the other packages use. A second run where symbolic links do not work now reads `ok` (an identical copy), no longer `conflict`; a copy nobody edited is replaced when the package's skill changed; a link whose target is gone is replaced without `--force`. `--force` leaves an identical copy as it is, and refuses a `skills` folder that is a link into a package's own files, or into a git checkout that has a skill of that name. A copy holds a small `.skill-install.json`, by which the next run knows it.
+- `astern sync` skips a transcript it cannot read or parse and names it in `unreadable`, with the reason, instead of stopping there; what the store holds of it stays, also when the file cannot be opened. `astern refresh` ends with an error when it could read none of those written since the last sync; one bad file does so once and is only named after that (#150).
+- `astern refresh` takes the subagent transcripts of a session quiet for 30 days (or for the spend window, if longer) out of the spend check's own store, which used to keep every one (#150).
+- `astern propose` takes an issue for a candidate's own only when the candidate's marker starts a line outside a code block, so an issue that quotes one is not mistaken for it (#150).
 - `astern why` says how many matching tool calls, at least, it left out because they were made more than a day after the commit's author date (an amended commit keeps its first date), instead of saying that no call contains the line (#167). On Windows a session's folder is found whatever its case.
 - `astern grep` no longer takes long to start for a counted group with spaces in it, such as `(a b ){0,200}`: its `rg` prefilter repeats the group freely instead of compiling a copy for each time (#172).
 - `astern chat-import --complete` follows a linked file one link at a time and judges each folder on the way, also for a link inside a folder it is given; before, only the first and the last place counted. `chats-20261101.json` and `claude-2026-11.json` are read as dated files, no longer as one part of several. A path typed in another case than the folder lists is the same file. A manifest that is a link stays one, and keeps its permissions (#165).
@@ -49,6 +52,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so while each grain has hits to give every third slot is an episode (the 3rd and 6th at the default k=8; a grain that runs dry gives its slots to the others); a machine that has not built `episodes` searches the other two and says so.
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
+
+## [0.0.101] - 2026-12-26
+
+### Fixed
+
+- fix(why, grep): name the calls left out, repeat a widened group freely ([#176](https://github.com/addaix/astern/pull/176))
 
 ## [0.0.100] - 2026-12-26
 
