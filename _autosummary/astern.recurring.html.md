@@ -48,15 +48,16 @@ True
 
 ### Functions
 
-| `candidate_id`(signal, signature)                                                                   |                                                                                        |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`candidate_mark`](#astern.recurring.candidate_mark)(id, status, \*[, issue, note, ...]) | Set a candidate's `status` (and optionally its `issue` link and `note`).               |
-| [`candidates`](#astern.recurring.candidates)(\*[, status, top, signal, store])       | Stored candidates, highest score first; `status` and `signal` filter.                  |
-| [`detect`](#astern.recurring.detect)(spec, \*\*kw)                               | [`detect_many()`](#astern.recurring.detect_many) for one spec.           |
-| [`detect_many`](#astern.recurring.detect_many)(specs, \*[, since, until, store, ...]) | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen. |
-| [`detect_union`](#astern.recurring.detect_union)(specs, \*\*kw)                        | One row for a pattern that several specs describe: their sessions, counted once.       |
-| [`recurring`](#astern.recurring.recurring)(\*[, window_days, min_sessions, ...])    | Cluster findings across sessions into scored candidates; store them; return the top.   |
-| [`scan`](#astern.recurring.scan)(store, \*[, signals, since, until])           | Every hit of the finding-based signals whose timestamp is in `[since, until)`.         |
+| `candidate_id`(signal, signature)                                                                   |                                                                                                  |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`candidate_mark`](#astern.recurring.candidate_mark)(id, status, \*[, issue, note, ...]) | Set a candidate's `status` (and optionally its `issue` link and `note`).                         |
+| [`candidates`](#astern.recurring.candidates)(\*[, status, top, signal, store])       | Stored candidates, highest score first; `status` and `signal` filter.                            |
+| [`detect`](#astern.recurring.detect)(spec, \*\*kw)                               | [`detect_many()`](#astern.recurring.detect_many) for one spec.                     |
+| [`detect_many`](#astern.recurring.detect_many)(specs, \*[, since, until, store, ...]) | Re-run detector specs on a window `[since, until)`: hits, sessions hit, sessions seen.           |
+| [`detect_union`](#astern.recurring.detect_union)(specs, \*\*kw)                        | One row for a pattern that several specs describe: their sessions, counted once.                 |
+| [`mined_since`](#astern.recurring.mined_since)(c)                                     | Where the period a candidate was found in starts: `mined_since`, noted when it was first stored. |
+| [`recurring`](#astern.recurring.recurring)(\*[, window_days, min_sessions, ...])    | Cluster findings across sessions into scored candidates; store them; return the top.             |
+| [`scan`](#astern.recurring.scan)(store, \*[, signals, since, until])           | Every hit of the finding-based signals whose timestamp is in `[since, until)`.                   |
 
 ### astern.recurring.MAX_EVIDENCE *= 5*
 
@@ -108,6 +109,20 @@ One row for a pattern that several specs describe: their sessions, counted once.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### astern.recurring.mined_since(c)
+
+Where the period a candidate was found in starts: `mined_since`, noted when it was
+first stored. A record from before that was noted gives its `first_seen` less the
+window of its last run, the nearest there is.
+
+```pycon
+>>> mined_since({"first_seen": "2026-11-10T00:00:00+00:00", "window_days": 9})
+'2026-11-01T00:00:00+00:00'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### astern.recurring.recurring(`*`, window_days=30, min_sessions=3, signals='rewrite,error,retry,correction', top=20, store=None)
 

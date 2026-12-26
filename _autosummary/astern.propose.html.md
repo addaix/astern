@@ -36,10 +36,11 @@ Filing is a separate step through `ge file-batch`: one batch per repository, lab
 (so a lost map file cannot file a pattern twice). At most `max_issues` per run; the
 remaining candidates stay `new` for the next run.
 
-**Privacy.** Target repositories may be public. For a public (or unverifiable)
-repository the body carries only the judge’s generic description, the scores and
-`candidate <id>`: no session ids, no paths, no raw snippet. For a private repository it
-also carries `astern show` pointers and the signature. Every body passes
+**Privacy.** Target repositories may be public. [`propose()`](#astern.propose.propose) sends a public, an
+unverifiable or an outside repository nothing: what is meant for one is filed in
+`private_repo` instead, titled `[owner/repo] ...`, for a human to promote. A body
+carries `astern show` pointers and the signature because it stays private
+([`render_issue()`](#astern.propose.render_issue) with `private=False` leaves them out), and every body passes
 `openloops.egress.scrub` (home paths rewritten, credentials raise).
 
 Seams (keyword arguments): `judge`, `file` (a callable `(repo, records) -> {key: url}`),

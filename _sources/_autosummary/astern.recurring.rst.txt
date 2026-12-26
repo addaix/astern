@@ -21,6 +21,7 @@ astern.recurring
       detect
       detect_many
       detect_union
+      mined_since
       recurring
       scan
    

@@ -217,10 +217,13 @@ stored candidate whose theme terms overlap ≥ <a class="reference internal" hre
 <tr class="row-even"><td><p><a class="reference internal" href="#astern.recurring.detect_union" title="astern.recurring.detect_union"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect_union</span></code></a>(specs, **kw)</p></td>
 <td><p>One row for a pattern that several specs describe: their sessions, counted once.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.recurring.recurring" title="astern.recurring.recurring"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recurring</span></code></a>(*[, window_days, min_sessions, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.recurring.mined_since" title="astern.recurring.mined_since"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mined_since</span></code></a>(c)</p></td>
+<td><p>Where the period a candidate was found in starts: <code class="docutils literal notranslate"><span class="pre">mined_since</span></code>, noted when it was first stored.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.recurring.recurring" title="astern.recurring.recurring"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recurring</span></code></a>(*[, window_days, min_sessions, ...])</p></td>
 <td><p>Cluster findings across sessions into scored candidates; store them; return the top.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.recurring.scan" title="astern.recurring.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(store, *[, signals, since, until])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.recurring.scan" title="astern.recurring.scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scan</span></code></a>(store, *[, signals, since, until])</p></td>
 <td><p>Every hit of the finding-based signals whose timestamp is in <code class="docutils literal notranslate"><span class="pre">[since,</span> <span class="pre">until)</span></code>.</p></td>
 </tr>
 </tbody>
@@ -291,6 +294,22 @@ unit <code class="docutils literal notranslate"><span class="pre">effect</span><
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="astern.recurring.mined_since">
+<span class="sig-prename descclassname"><span class="pre">astern.recurring.</span></span><span class="sig-name descname"><span class="pre">mined_since</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">c</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/recurring.html#mined_since"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.recurring.mined_since" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.recurring.mined_since'">¶</a></dt>
+<dd><p>Where the period a candidate was found in starts: <code class="docutils literal notranslate"><span class="pre">mined_since</span></code>, noted when it was
+first stored. A record from before that was noted gives its <code class="docutils literal notranslate"><span class="pre">first_seen</span></code> less the
+window of its last run, the nearest there is.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">mined_since</span><span class="p">({</span><span class="s2">"first_seen"</span><span class="p">:</span> <span class="s2">"2026-11-10T00:00:00+00:00"</span><span class="p">,</span> <span class="s2">"window_days"</span><span class="p">:</span> <span class="mi">9</span><span class="p">})</span>
+</span><span id="line-2"><span class="go">'2026-11-01T00:00:00+00:00'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="astern.recurring.recurring">
 <span class="sig-prename descclassname"><span class="pre">astern.recurring.</span></span><span class="sig-name descname"><span class="pre">recurring</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">window_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'rewrite,error,retry,correction'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/recurring.html#recurring"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.recurring.recurring" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.recurring.recurring'">¶</a></dt>
 <dd><p>Cluster findings across sessions into scored candidates; store them; return the top.</p>
@@ -324,6 +343,7 @@ stay as they were (a pattern that fell silent is information, not garbage).</p>
 <li><a :data-current="activeSection === '#astern.recurring.detect'" class="reference internal" href="#astern.recurring.detect"><code class="docutils literal notranslate"><span class="pre">detect()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recurring.detect_many'" class="reference internal" href="#astern.recurring.detect_many"><code class="docutils literal notranslate"><span class="pre">detect_many()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recurring.detect_union'" class="reference internal" href="#astern.recurring.detect_union"><code class="docutils literal notranslate"><span class="pre">detect_union()</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.recurring.mined_since'" class="reference internal" href="#astern.recurring.mined_since"><code class="docutils literal notranslate"><span class="pre">mined_since()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recurring.recurring'" class="reference internal" href="#astern.recurring.recurring"><code class="docutils literal notranslate"><span class="pre">recurring()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.recurring.scan'" class="reference internal" href="#astern.recurring.scan"><code class="docutils literal notranslate"><span class="pre">scan()</span></code></a></li>
 </ul>
@@ -339,7 +359,7 @@ stay as they were (a pattern that fell silent is information, not garbage).</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f329fc45"></script>
+<script src="../_static/documentation_options.js?v=1b335f87"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

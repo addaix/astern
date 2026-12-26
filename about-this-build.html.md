@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-25 21:31 UTC** from commit ca30b95 on branch main, for **astern 0.0.97** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:08 UTC** from commit ed4a191 on branch main, for **astern 0.0.98** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.97) is ahead of the latest release on PyPI (0.0.96): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ca30b9545d18c0e1ac526a21738b9f3c170b2c73 |
+| Commit              | ed4a1918f9e69e31d52545182d015d2cf1524d04 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51850708104                                                                   |
+| Run          | 51913269312                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ca30b9545d18c0e1ac526a21738b9f3c170b2c73 (in the history of the built commit) |
+| Event commit | ed4a1918f9e69e31d52545182d015d2cf1524d04 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.96, older than the documented version (0.0.97).
+Latest release: 0.0.98, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout ca30b9545d18c0e1ac526a21738b9f3c170b2c73
+git checkout ed4a1918f9e69e31d52545182d015d2cf1524d04
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

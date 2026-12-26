@@ -4,6 +4,12 @@ astern.effect
 .. automodule:: astern.effect
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SHARES_NOTE
+   
    .. rubric:: Functions
 
    .. autosummary::
