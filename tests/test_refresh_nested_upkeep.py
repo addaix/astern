@@ -4,6 +4,7 @@ import json
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from test_refresh import _settings
@@ -43,12 +44,11 @@ def test_only_the_transcripts_of_quiet_sessions_leave_the_nested_store(tmp_path)
         "d": ("c", 2),  # a subagent's own subagent, active: the whole family stays
         "e": ("gone", 60),  # its session is not in the store
         "f": ("gone-too", 3),
-        "g": ("quiet", None),
     }
     st, own = _stores(tmp_path, main, nested)
     since = datetime(2000, 1, 1, tzinfo=timezone.utc)
     whole = spend.totals(spend._with_nested(st), since=since)["session"]["resumed"]
-    assert sorted(spend._drop_quiet(st, before=BEFORE)) == ["a", "e", "g"]
+    assert sorted(spend._drop_quiet(st, before=BEFORE)) == ["a", "e"]
     for kind in (own.sessions, own.turns, own.ledger):
         assert sorted(kind) == ["b", "c", "d", "f"]
     assert sorted(st.sessions) == sorted(st.turns) == ["old", "quiet", "resumed"]
@@ -61,6 +61,38 @@ def test_a_session_that_cannot_be_read_keeps_its_subagents(tmp_path, damage):
     st, own = _stores(tmp_path, {"s": (None, 60)}, {"a": ("s", 60)})
     (st.root / "sessions" / "s.json").write_bytes(damage)
     assert spend._drop_quiet(st, before=BEFORE) == [] and list(own.sessions) == ["a"]
+
+
+@pytest.mark.parametrize(
+    "nested",
+    [
+        {"a": ("s", 60), "b": ("s", None)},  # one has no date: nobody knows how old it is
+        {"a": ("b", 60), "b": ("a", 60)},  # each is the other's parent
+    ],
+)
+def test_a_family_of_unknown_activity_stays(tmp_path, nested):
+    st, own = _stores(tmp_path, {"s": (None, 60)}, nested)
+    assert spend._drop_quiet(st, before=BEFORE) == [] and sorted(own.sessions) == [
+        "a",
+        "b",
+    ]
+
+
+def test_a_damaged_member_keeps_its_whole_family(tmp_path):
+    st, own = _stores(tmp_path, {"s": (None, 60)}, {"a": ("s", 60), "b": ("s", None)})
+    (own.root / "turns" / "b.json").write_bytes(b"{")
+    assert spend._drop_quiet(st, before=BEFORE) == [] and sorted(own.sessions) == [
+        "a",
+        "b",
+    ]
+
+
+@pytest.mark.parametrize("unread", ["s", "a", "b"])
+def test_a_family_the_sync_could_not_read_stays(tmp_path, unread):
+    """What is stored of it is old, so it only looks quiet."""
+    st, _ = _stores(tmp_path, {"s": (None, 60)}, {"a": ("s", 60), "b": ("s", 60)})
+    assert spend._drop_quiet(st, before=BEFORE, unread=[unread]) == []
+    assert sorted(spend._drop_quiet(st, before=BEFORE, unread=["other"])) == ["a", "b"]
 
 
 def test_a_store_in_memory_or_without_a_nested_one_has_nothing_to_drop(tmp_path):
@@ -125,6 +157,37 @@ def test_what_the_store_holds_of_an_unreadable_transcript_stays(delegating_home)
     out = tools.sync(store=delegating_home)
     assert [u["session_id"] for u in out["unreadable"]] == ["s1"] and out["seen"] == 1
     assert st.turns["s1"] == kept and out["dropped"] == []
+
+
+def test_a_transcript_that_cannot_be_opened_keeps_its_turns(delegating_home, monkeypatch):
+    tools.sync(store=delegating_home)
+    st = mk_store(delegating_home)
+    kept = st.turns["s1"]
+    path = next(tools.homes("all")[0].path.rglob("s1.jsonl"))
+    os.utime(path, (time.time() + 5,) * 2)
+    read = Path.read_text
+
+    def denied(self, *a, **k):
+        if self.name == "s1.jsonl":
+            raise PermissionError(13, "Permission denied")
+        return read(self, *a, **k)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_text", denied)
+        out = tools.sync(store=delegating_home)
+    assert "PermissionError" in out["unreadable"][0]["error"] and st.turns["s1"] == kept
+    assert tools.sync(store=delegating_home)["read"] == 1  # readable again: read again
+
+
+def test_refresh_fails_when_no_new_transcript_could_be_read(delegating_home, monkeypatch):
+    """As after a change of format: a fresh status alone would hide it."""
+
+    def changed(records):
+        raise KeyError("message")
+
+    monkeypatch.setattr(tools, "iter_turns", changed)
+    with pytest.raises(ValueError, match="none of the 1 new or changed transcripts"):
+        r.refresh(store=delegating_home, spend=False, topics=False)
 
 
 def test_a_store_that_cannot_be_written_still_stops_the_sync(

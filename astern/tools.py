@@ -246,7 +246,7 @@ def sync(
                 store.sessions[sf.session_id] = session
         else:
             try:
-                records = load_records(sf.path)
+                records = load_records(sf.path, strict=True)
                 session = _session_record(sf, records)
                 turns = list(iter_turns(records))
             except Exception as e:  # noqa: BLE001 - one bad file does not stop the others
@@ -283,8 +283,7 @@ def sync(
                 agg["ran"] += 1
                 agg["findings"] += r["n_findings"]
     in_scope = homes(home)
-    held = {*session_ids, *(u["session_id"] for u in unreadable)}
-    dropped = _drop_gone_imports(store, in_scope, seen=held)
+    dropped = _drop_gone_imports(store, in_scope, seen=set(session_ids))
     _refresh.stamp("synced_at", store=store)
     return {
         "homes": [h.name for h in in_scope],

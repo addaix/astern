@@ -8,9 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `astern sync` skips a transcript it cannot read or parse and names it in `unreadable`, with the reason, instead of stopping there; what the store holds of it stays (#150).
+- `astern sync` skips a transcript it cannot read or parse and names it in `unreadable`, with the reason, instead of stopping there; what the store holds of it stays, also when the file cannot be opened. `astern refresh` ends with an error when it could read none of the new ones (#150).
 - `astern refresh` takes the subagent transcripts of a session quiet for 30 days (or for the spend window, if longer) out of the spend check's own store, which used to keep every one (#150).
-- `astern propose` takes an issue for a candidate's own only when the candidate's marker stands on a line of its own outside a code block, so an issue that quotes one is not mistaken for it (#150).
+- `astern propose` takes an issue for a candidate's own only when the candidate's marker starts a line outside a code block, so an issue that quotes one is not mistaken for it (#150).
 - `astern chat-import --complete` stops before it retires anything when a conversations file was not read as a list of chats (#164): one beside a loose claude.ai file, one inside another ZIP, one still downloading, a ChatGPT part that is valid JSON but no list, or a subfolder that cannot be listed. A loose file is judged by the files beside it; when it is a link, also by those beside the file it leads to. The chats read before the stop stay written, and the next import knows them (in a home that has had an import before). An import without `--complete` is unchanged.
 - An item of `astern items` may name its `repo` (`owner/name`): the branch and issue-number rules then join only sessions that ran in a folder of that name, so the same branch in another repository no longer adds to its cost. Without `repo` nothing changes.
 - `astern why` on a blank line, or one past the end of the file, answers with a note and what `git blame` knows instead of a traceback. Without a trailer it also searches the sessions that were open near the commit and went on for more than a day after it, up to a day after the commit.

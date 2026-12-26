@@ -512,16 +512,23 @@ def _forget(nested: Store, sids: Iterable[str]) -> None:
                 del kind[sid]
 
 
-def _drop_quiet(store: Store, *, before: datetime) -> list[str]:
+def _drop_quiet(
+    store: Store, *, before: datetime, unread: Iterable[str] = ()
+) -> list[str]:
     """Take out of the :func:`_nested_store` of ``store`` the transcripts of each session
     that neither it nor any of its subagents was active in since ``before``, and return
     their ids. They are copies: the transcripts stay, and so does ``store`` itself. A session
-    whose record cannot be read is not known to be quiet, so its transcripts stay."""
+    is not known to be quiet, so its transcripts stay, when a record of it cannot be read or
+    has no date, when it is its own ancestor, or when ``unread`` names one of its transcripts
+    (the last sync could not read it: what is stored of it is old)."""
     if (both := _with_nested(store)) is store:
         return []
     unreadable: list[str] = []
-    _, roots, active = _families(both, before, unreadable)
-    keep = active | {u.partition("/")[2] for u in unreadable}
+    metas, roots, active = _families(both, before, unreadable)
+    unsure = {*unread, *(u.partition("/")[2] for u in unreadable)}
+    unsure |= {s for s, m in metas.items() if _last_active(both, s, m) is None}
+    circular = {r for r in roots.values() if (metas.get(r) or {}).get("parent_id")}
+    keep = active | circular | {roots.get(s, s) for s in unsure}
     nested = _nested_store(store)
     quiet = [s for s in nested.sessions if s in roots and roots[s] not in keep]
     _forget(nested, quiet)
@@ -617,7 +624,9 @@ def totals(
     """Running figures of recent sessions and of each project's window.
 
     ``session``: each top-level session that it or any of its subagents was active in
-    since ``since``, with its *whole* total (subagents included). A turn several
+    since ``since``, with its *whole* total (subagents included, as far back as the store
+    holds them: ``refresh`` keeps those of a session quiet for :data:`NESTED_KEEP_DAYS` no
+    longer). A turn several
     transcripts of it hold, as a fork repeats its parent's, counts once, with
     the work each adds to it (:func:`_uncounted`). ``project``: per
     project, every turn timestamped at or after ``since`` and, given ``until`` (a

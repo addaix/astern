@@ -1,11 +1,14 @@
 """An issue is a candidate's own only when it holds the marker as ``propose`` writes it."""
 
+import time
+
 import pytest
 
 from astern import propose as P
 
 ID, OTHER = "rewrite-0123456789", "error-0123456789"
 M = P.marker(ID)
+BY = "_Filed by `astern propose` (component gap): why_"
 
 
 @pytest.mark.parametrize(
@@ -26,6 +29,15 @@ M = P.marker(ID)
         (f"```\r\n{M}\r\n```\r\n", False),
         (f"~~~\n```\n{M}\n~~~", False),
         (f"````\n```\n{M}\n````", False),
+        # edited by hand: half a fence above our lines, and a block added below them
+        (f"do\n```py\nx\n\n{BY}\n{M}\n\n```\nlog\n```", True),
+        (f"{BY}\n{M} still happens", True),
+        (f"{BY}\n   {M}", True),
+        (f"{BY} {M}", True),
+        # quoted whole in a block, alone or before another block
+        (f"see\n```\n{BY}\n{M}\n```", False),
+        (f"see\n```\n{BY}\n{M}\n```\n```\nlog\n```", False),
+        (f"see\n~~~ `a`\n{BY}\n{M}\n~~~", False),
         (P.marker(OTHER), False),
         ("", False),
     ],
@@ -37,6 +49,14 @@ def test_a_marker_counts_on_a_line_of_its_own_outside_code(monkeypatch, body, ow
     assert lines == ([f"#7 T {ID}"] if own else ["#7 T"])
     url = "https://github.com/o/r/issues/7"
     assert P._issue_of(ID, "o/r", lines) == (url if own else None)
+
+
+@pytest.mark.parametrize("line", ["```a ", "~", "~~~", "`" * 9])
+def test_a_long_body_of_open_fences_is_read_fast(line):
+    body = "\n".join([line] * (65_000 // len(line))) + f"\n{M}"
+    start = time.perf_counter()
+    P._has_marker(body, ID)
+    assert time.perf_counter() - start < 2
 
 
 def test_a_filed_issue_holds_its_own_marker_and_those_merged_into_it():
