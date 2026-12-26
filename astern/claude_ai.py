@@ -203,17 +203,27 @@ def _listed_name(file: Path, beside: list[str]) -> str:
     return next(same, file.name)
 
 
+def _file_id(file: Path) -> tuple[int, int] | None:
+    """What two names of one file share (a path may be written in two ways: a link's target on
+    Windows starts with a prefix of its own), or ``None`` if it cannot be examined."""
+    try:
+        found = file.stat()
+    except OSError:
+        return None
+    return found.st_dev, found.st_ino
+
+
 def _refuse_unread_beside(files: list[Path]) -> None:
     """Raise if a conversations file lies beside one of the *files* read, or beside a link on
     the way to it, and is not read as well (another link to a file that is counts as read)."""
-    known = {os.path.realpath(file) for file in files}
+    known = {_file_id(file) for file in files} - {None}
     read: dict[Path, set[str]] = {}
     beside: dict[Path, list[str]] = {}
     for step in (s for file in files for s in _on_the_way(file)):
         folder = step.parent.resolve()
         if folder not in beside:
             beside[folder] = names = _names_beside(step)
-            read[folder] = {n for n in names if os.path.realpath(folder / n) in known}
+            read[folder] = {n for n in names if _file_id(folder / n) in known}
         read[folder].add(_listed_name(step, beside[folder]))
     for folder, names in beside.items():
         refuse_unread_conversations(names, sorted(read[folder]))
