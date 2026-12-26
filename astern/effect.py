@@ -389,8 +389,20 @@ def effect(
     return out
 
 
+#: Beside the shares of :func:`effect_report`: a change in how they are counted is no progress.
+SHARES_NOTE = (
+    "share_with_verdict and share_reduced are not comparable with those of astern 0.0.98 or "
+    "earlier: since then a fix is also judged by the longer period its pattern was found in, "
+    "so more fixes get a verdict"
+)
+
+
 def effect_report(*, store: str | Store | None = None) -> dict[str, Any]:
-    """Shares of closed candidates with a verdict and with a reduction; the gaming counterparts."""
+    """Shares of closed candidates with a verdict and with a reduction; the gaming counterparts.
+
+    ``note`` says since when the two shares are counted this way: do not compare them with
+    those of an earlier version.
+    """
     store = mk_store(store)
     rows = [store.candidates[k] for k in store.candidates]
     by = {s: sum(1 for r in rows if r.get("status") == s) for s in STATUSES}
@@ -404,6 +416,7 @@ def effect_report(*, store: str | Store | None = None) -> dict[str, Any]:
         "closed_total": closed_all,
         "share_with_verdict": round(len(judged) / closed_all, 2) if closed_all else None,
         "share_reduced": round(by["verified"] / len(judged), 2) if judged else None,
+        "note": SHARES_NOTE,
         # gaming counterparts: filing volume against what humans accepted, noise a human declared
         "filed_total": by["filed"] + closed_all,
         "noise_after_filing": sum(

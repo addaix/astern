@@ -293,3 +293,8 @@ def test_an_earlier_fix_counts_from_a_verdict_stored_without_its_date():
     (v,) = _effect(st)["verdicts"]
     assert (v["verdict"], v["baseline_since"]) == ("inconclusive", _ts(20))
     assert st.candidates[CID]["past_effects"][0]["closed_at"] == _ts(25)
+
+
+def test_the_report_says_its_shares_are_counted_otherwise_than_before():
+    report = E.effect_report(store=_store(0, 0))
+    assert "not comparable" in report["note"] and "0.0.98" in report["note"]
