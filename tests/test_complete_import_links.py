@@ -101,7 +101,7 @@ def test_a_path_typed_in_another_case_is_the_same_file(
 
 
 @both
-@pytest.mark.parametrize("date", ["20261101", "2026-11", "2026-10-01-2026-11-01"])
+@pytest.mark.parametrize("date", ["20261101", "2026-11", "20261001-20261101"])
 def test_a_date_in_a_name_is_no_part_number(tmp_path, home, importer, date):
     folder = _put(tmp_path / "in", {f"chats-{date}.json": _one(importer)})
     given = folder / f"chats-{date}.json"
@@ -229,12 +229,48 @@ def test_a_link_to_the_whole_beside_it_and_a_numbered_name_in_between(
 
 
 @both
-def test_a_folder_may_link_to_a_dated_export(tmp_path, home, importer):
-    name = "conversations-2026-11-01.json"
+@pytest.mark.parametrize(
+    "name",
+    [
+        "conversations-2026-11-01.json",
+        "conversations-2026-11-01-093000.json",
+        "conversations-1793491200.json",
+        "conversations-000.json",
+        "run-3.json",
+    ],
+)
+def test_a_folder_may_link_to_what_is_no_later_part(tmp_path, home, importer, name):
     store = _put(tmp_path / "store", {name: _one(importer)})
     folder = _put(tmp_path / "in", {"chat.html": ""})
     _link(folder / "conversations.json", store / name)
     assert importer.ingest(folder, dest=home, complete=True)["retired"] == 1
+
+
+@both
+def test_a_dated_name_in_between_is_no_part(tmp_path, home, importer):
+    store = _put(tmp_path / "store", {"x": _one(importer)})
+    dated = _link(tmp_path / "b" / "conversations-2026-11-01.json", store / "x")
+    given = _link(tmp_path / "a" / "latest.json", dated)
+    assert importer.ingest(given, dest=home, complete=True)["retired"] == 1
+
+
+@both
+def test_an_unread_part_is_seen_where_files_have_no_number(
+    tmp_path, home, importer, monkeypatch
+):
+    """Some drives give every file the number 0: that does not make them one file."""
+    parts = {"conversations.json": _one(importer), "conversations-001.json": "[]"}
+    folder = _put(tmp_path / "in", parts)
+    stat = Path.stat
+
+    def without_number(self, **kwargs):
+        fields = list(stat(self, **kwargs))
+        fields[1] = 0
+        return os.stat_result(fields)
+
+    monkeypatch.setattr(Path, "stat", without_number)
+    refused = _refused(importer, folder / "conversations.json", home)
+    assert "conversations-001.json" in refused
 
 
 def test_parts_named_otherwise_than_their_links_are_whole(tmp_path, home):

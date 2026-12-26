@@ -205,12 +205,13 @@ def _listed_name(file: Path, beside: list[str]) -> str:
 
 def _file_id(file: Path) -> tuple[int, int] | None:
     """What two names of one file share (a path may be written in two ways: a link's target on
-    Windows starts with a prefix of its own), or ``None`` if it cannot be examined."""
+    Windows starts with a prefix of its own), or ``None`` if it cannot be examined, or lies
+    where every file has the number 0."""
     try:
         found = file.stat()
     except OSError:
         return None
-    return found.st_dev, found.st_ino
+    return (found.st_dev, found.st_ino) if found.st_ino else None
 
 
 def _refuse_unread_beside(files: list[Path]) -> None:
@@ -326,6 +327,19 @@ def _is_numbered(name: str) -> bool:
     return bool(re.search(r"-\d", stem))
 
 
+def _is_later_part(name: str) -> bool:
+    """Whether the name of a link's target says that parts come before it. A first part does
+    not (it may be the only one), nor does a date or a time.
+
+    >>> [_is_later_part(n) for n in ("conversations-003.json", "conversations-000.json",
+    ...     "conversations-2026-11-01-093000.json", "run-3.json")]
+    [True, False, False, False]
+    """
+    stem = _DATE_RE.sub("", Path(name).stem)
+    later = re.search(r"-0*[1-9]\d{0,3}(?!\d)", stem)
+    return _is_conversations(name) and bool(later)
+
+
 def _refuse_one_part(file: Path) -> None:
     raise ValueError(
         f"complete=True needs the whole export, and {file.name} is one part of "
@@ -351,9 +365,9 @@ def refuse_incomplete(
     if _is_loose(export):
         _refuse_unread_beside([export])
         first, *between, last = _on_the_way(export)
-        for file in (first, *filter(lambda f: _is_conversations(f.name), between), last):
-            if _is_numbered(file.name):
-                _refuse_one_part(file)
+        parts = [f for f in (first, last) if _is_numbered(f.name)]
+        for file in parts + [f for f in between if _is_later_part(f.name)]:
+            _refuse_one_part(file)
         return [export.resolve().name]
     names = _names_in(export)
     read = reads(names)
@@ -363,12 +377,7 @@ def refuse_incomplete(
         _refuse_unread_beside(files)
         # several parts stand for each other; the only file must not link to one part of more
         for step in _on_the_way(files[0]) if len(files) == 1 else ():
-            undated = _DATE_RE.sub("", step.name)
-            if (
-                step.name != files[0].name
-                and _is_conversations(step.name)
-                and _is_numbered(undated)
-            ):
+            if step.name != files[0].name and _is_later_part(step.name):
                 _refuse_one_part(step)
     return read
 
