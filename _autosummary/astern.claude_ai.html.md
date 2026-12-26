@@ -169,8 +169,8 @@ empty list; with `strict` it raises.
 
 Raise if *export* holds a conversations file that an importer does not read; else the
 names of those it does. `reads` picks them from the names of a ZIP or a folder. A
-loose file is judged by the files beside it and by its number; when it is a link, both
-where the link is and where the file is.
+loose file is judged by the files beside it and by its number; when it is a link, where
+the link is, where the file is, and at each link in between. So is a link in a folder.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

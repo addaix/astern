@@ -1,4 +1,4 @@
-> built 2026-12-26 07:08 UTC from ed4a191 (main) · astern 0.0.98. Details: build_info.json
+> built 2026-12-26 07:18 UTC from 3422f5c (main) · astern 0.0.99. Details: build_info.json
 
 # index.html.md
 
@@ -645,8 +645,8 @@ empty list; with `strict` it raises.
 
 Raise if *export* holds a conversations file that an importer does not read; else the
 names of those it does. `reads` picks them from the names of a ZIP or a folder. A
-loose file is judged by the files beside it and by its number; when it is a link, both
-where the link is and where the file is.
+loose file is judged by the files beside it and by its number; when it is a link, where
+the link is, where the file is, and at each link in between. So is a link in a folder.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -6134,16 +6134,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 07:08 UTC** from commit ed4a191 on branch main, for **astern 0.0.98** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:18 UTC** from commit 3422f5c on branch main, for **astern 0.0.99** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.99) is behind the latest release on PyPI (0.0.100): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ed4a1918f9e69e31d52545182d015d2cf1524d04 |
+| Commit              | 3422f5c47d1ba73ce41de82855b6e0613f822a44 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6154,9 +6156,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51913269312                                                                   |
+| Run          | 51914357415                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ed4a1918f9e69e31d52545182d015d2cf1524d04 (in the history of the built commit) |
+| Event commit | 3422f5c47d1ba73ce41de82855b6e0613f822a44 (in the history of the built commit) |
 
 ## Tools
 
@@ -6181,13 +6183,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.98, the same as the documented version.
+Latest release: 0.0.100, newer than the documented version (0.0.99).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout ed4a1918f9e69e31d52545182d015d2cf1524d04
+git checkout 3422f5c47d1ba73ce41de82855b6e0613f822a44
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
