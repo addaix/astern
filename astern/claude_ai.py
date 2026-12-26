@@ -43,6 +43,7 @@ import io
 import json
 import os
 import re
+import shutil
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -79,6 +80,11 @@ _CONVERSATIONS_RE = re.compile(
     r"\.?conversations.*\.json(?![a-z0-9]|~|:zone\.identifier$"
     r"|\.(?:bak\d*|old|orig|swp|md|md5|sha\d*(?:sums?)?|sig|minisig|asc)$)",
     re.IGNORECASE,
+)
+
+#: A date in a file's name: ``2026-11-01``, ``20261101``, or a month, ``2026-11``.
+_DATE_RE = re.compile(
+    r"(?<!\d)(?:19|20)\d\d(-?)(?:0[1-9]|1[0-2])(?:\1(?:0[1-9]|[12]\d|3[01]))?(?!\d)"
 )
 
 #: How a browser, a download tool or iCloud names a file that is not all there.
@@ -168,6 +174,40 @@ def _names_beside(file: Path) -> list[str]:
     ]
 
 
+def _on_the_way(file: Path) -> list[Path]:
+    """The places a *file* is found at: its own path, each link in between, and the file
+    itself. One that is not there (a broken link) has its own path only."""
+    steps = [file.absolute()]
+    if not file.exists():
+        return steps
+    while steps[-1].is_symlink():
+        steps.append(steps[-1].parent / os.readlink(steps[-1]))
+    return [*steps, file.resolve()]
+
+
+def _listed_name(file: Path, beside: list[str]) -> str:
+    """The name *file* has among those *beside* it: where case does not count, the one it was
+    asked by may be written otherwise."""
+    if file.name in beside:
+        return file.name
+    same = (n for n in beside if n.lower() == file.name.lower())
+    return next(same, file.name)
+
+
+def _refuse_unread_beside(files: Iterable[Path]) -> None:
+    """Raise if a conversations file lies beside one of the *files* read, or beside a link on
+    the way to it, and is not read as well."""
+    beside: dict[Path, list[str]] = {}
+    read: dict[Path, set[str]] = {}
+    for step in (s for file in files for s in _on_the_way(file)):
+        folder = step.parent.resolve()
+        if folder not in beside:
+            beside[folder], read[folder] = _names_beside(step), set()
+        read[folder].add(_listed_name(step, beside[folder]))
+    for folder, names in beside.items():
+        refuse_unread_conversations(names, sorted(read[folder]))
+
+
 def _is_conversations(name: str) -> bool:
     """Whether a file's name is that of a conversations file: any case, any number, also a
     copy, a compressed one or an unfinished download.
@@ -255,11 +295,22 @@ def _is_numbered(name: str) -> bool:
     >>> [_is_numbered(n) for n in ("conversations-001 (1).json", "chats-2.json",
     ...     "claude-2026-11-01.json", "conversations.json")]
     [True, True, False, False]
+    >>> [_is_numbered(n) for n in ("chats-20261101.json", "claude-2026-11.json",
+    ...     "claude-2026-11-2.json", "conversations-2026-11-01.json")]
+    [False, False, True, True]
     """
     stem = Path(name).stem
     if not _is_conversations(name):
-        stem = re.sub(r"\d{4}-\d\d-\d\d", "", stem)
+        stem = _DATE_RE.sub("", stem)
     return bool(re.search(r"-\d", stem))
+
+
+def _refuse_one_part(file: Path) -> None:
+    raise ValueError(
+        f"complete=True needs the whole export, and {file.name} is one part of "
+        "it: give the ZIP, or the folder that holds every part (a single file that "
+        "holds them all is named conversations.json)"
+    )
 
 
 def _is_loose(export: Path) -> bool:
@@ -272,24 +323,26 @@ def refuse_incomplete(
 ) -> list[str]:
     """Raise if *export* holds a conversations file that an importer does not read; else the
     names of those it does. ``reads`` picks them from the names of a ZIP or a folder. A
-    loose file is judged by the files beside it and by its number; when it is a link, both
-    where the link is and where the file is."""
+    loose file is judged by the files beside it and by its number; when it is a link, where
+    the link is, where the file is, and at each link in between. So is a link in a folder."""
     if not export.exists():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(export))
     if _is_loose(export):
-        for file in dict.fromkeys((export.absolute(), export.resolve())):
-            refuse_unread_conversations(_names_beside(file), [file.name])
-            if not _is_numbered(file.name):
-                continue
-            raise ValueError(
-                f"complete=True needs the whole export, and {file.name} is one part of "
-                "it: give the ZIP, or the folder that holds every part (a single file that "
-                "holds them all is named conversations.json)"
-            )
-        return [file.name]
+        _refuse_unread_beside([export])
+        for file in _on_the_way(export):
+            if _is_numbered(file.name):
+                _refuse_one_part(file)
+        return [export.resolve().name]
     names = _names_in(export)
     read = reads(names)
     refuse_unread_conversations(names, read, hidden=_hidden_parts(export, names))
+    if export.is_dir():
+        files = [export / n for n in read]
+        _refuse_unread_beside(files)
+        # a folder may number its parts; what it names as the whole must not link to a part
+        for file in (s for f in files if not _is_numbered(f.name) for s in _on_the_way(f)):
+            if _is_conversations(file.name) and _is_numbered(file.name):
+                _refuse_one_part(file)
     return read
 
 
@@ -459,11 +512,17 @@ def ingest(
     manifest = read_manifest(home)
 
     def save():
-        # beside it first: a full disk must not cost the manifest that is there
-        new = manifest_path.with_name(f"{_MANIFEST}.new")
+        # beside it first: a full disk must not cost the manifest that is there. One that is
+        # a link stays one, and the file keeps its permissions.
+        there = manifest_path.exists()
+        target = manifest_path.resolve() if there else manifest_path
+        new = target.with_name(f"{target.name}.new")
         try:
             new.write_text(json.dumps(manifest, indent=0, sort_keys=True))
-            new.replace(manifest_path)
+            if there:
+                with suppress(OSError):  # a file system without permissions
+                    shutil.copymode(target, new)
+            new.replace(target)
         finally:
             new.unlink(missing_ok=True)
 
