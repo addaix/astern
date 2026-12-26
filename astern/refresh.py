@@ -36,8 +36,8 @@ import json
 import shutil
 import subprocess
 import sys
-from collections.abc import Mapping
-from datetime import datetime, timezone
+from collections.abc import Iterable, Mapping
+from datetime import datetime, timedelta, timezone
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -147,18 +147,24 @@ def refresh(
     synced just before it, into a store of the check's own that no other verb reads.
     It runs after the sync and the index and cannot stop them: a bad settings file is raised only
     after the status has been checked. ``topics`` regroups the sessions into topics and
-    rewrites the page of each topic whose sessions changed (zero tokens).
+    rewrites the page of each topic whose sessions changed (zero tokens). When not one of the
+    transcripts written since the last sync could be read, that is raised last; one that
+    stays unreadable is named in ``unreadable`` each time, and raised only the first.
     """
     from astern import spend as _spend
     from astern import tools
 
+    last_sync = _read(mk_store(store)).get("synced_at")
     out = {"sync": _summarize(tools.sync(store=store))}
+    unread = out["sync"].get("unreadable") or []
     if index:
         out["index"] = tools.index(store=store)
     spend_error = nested_error = None
     if spend:
         try:
-            if nested := _sync_nested(settings, store=store):
+            if nested := _sync_nested(
+                settings, store=store, unread=[u["session_id"] for u in unread]
+            ):
                 out["sync_nested"] = nested
         except Exception as e:  # noqa: BLE001 - reported, then raised after the status
             nested_error = e
@@ -190,11 +196,29 @@ def refresh(
         raise nested_error
     if topics_error is not None:
         raise topics_error
+    new = [u for u in unread if _written_since(u["path"], last_sync)]
+    if new and not out["sync"]["read"]:  # the format may have changed
+        raise ValueError(
+            f"none of the {len(new)} new or changed transcripts could be read; the first, "
+            f"{new[0]['path']}: {new[0]['error']}"
+        )
     return out
 
 
+def _written_since(path: str, iso: str | None) -> bool:
+    """Whether a file was written at or after a time; ``None`` is before any file."""
+    try:
+        written = Path(path).stat().st_mtime
+    except OSError:  # gone meanwhile
+        return False
+    return iso is None or written >= datetime.fromisoformat(iso).timestamp()
+
+
 def _sync_nested(
-    settings: Mapping[str, Any] | str | Path | None, *, store: str | Store | None
+    settings: Mapping[str, Any] | str | Path | None,
+    *,
+    store: str | Store | None,
+    unread: Iterable[str] = (),
 ) -> dict[str, Any] | None:
     """Sync the subagent and workflow transcripts written inside the spend window, which
     the spend check counts; ``None`` when no threshold is set.
@@ -202,6 +226,9 @@ def _sync_nested(
     Only those: every nested transcript of a machine is many times its sessions. They go
     into the spend check's own store (:func:`astern.spend._nested_store`), so no other verb
     starts to list, index or judge them. The mirrors were pulled by the sync before this one.
+    Those of a session quiet for :data:`astern.spend.NESTED_KEEP_DAYS` leave that store
+    (``dropped``), but not of one the sync before could not read (``unread``); a transcript
+    that could not be read is named in ``unreadable``.
     """
     from astern import spend, tools
 
@@ -218,7 +245,13 @@ def _sync_nested(
         offline=True,
         store=nested,
     )
-    return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
+    keep = max(timedelta(days=spend.NESTED_KEEP_DAYS), timedelta(hours=hours))
+    out = {k: synced.get(k) for k in ("seen", "read", "unchanged")}
+    if failed := synced.get("unreadable"):
+        out["unreadable"] = failed
+        unread = [*unread, *(u["session_id"] for u in failed)]
+    dropped = spend._drop_quiet(mk_store(store), before=_now() - keep, unread=unread)
+    return {**out, "dropped": len(dropped)} if dropped else out
 
 
 def _summarize(sync_result: dict[str, Any]) -> dict[str, Any]:

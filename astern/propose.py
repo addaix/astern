@@ -135,6 +135,60 @@ def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
 
+#: The opening line of a fenced code block (in a list item too), and how :func:`render_issue` starts the line
+#: above the markers.
+_FENCE_RE = re.compile(
+    r"(?: {0,3}(?:[-*+]|\d+[.)])(?= ))* {0,3}(?P<fence>`{3,}(?=[^`]*$)|~{3,})"
+)
+_FILED_BY = "_Filed by `astern propose`"
+
+
+def _outside_code(lines: list[str]) -> tuple[list[str], bool]:
+    """The lines outside fenced code blocks, and whether every fence that opens is closed.
+    One that never closes is no block: its lines count as text."""
+    out, never_closed = [], {}
+    i = 0
+    while i < len(lines):
+        if opened := _FENCE_RE.match(lines[i]):
+            fence = opened["fence"]
+            closing = re.compile(rf" {{0,3}}{fence}{fence[0]}*\s*")
+            if len(fence) < never_closed.get(fence[0], len(fence) + 1):
+                after = range(i + 1, len(lines))
+                end = next((j for j in after if closing.fullmatch(lines[j])), None)
+                if end is not None:
+                    i = end + 1
+                    continue
+                never_closed[fence[0]] = len(fence)
+        out.append(lines[i])
+        i += 1
+    return out, not never_closed
+
+
+def _has_marker(body: str, candidate_id: str) -> bool:
+    """Whether an issue was filed for a candidate: a line outside a code block starts with
+    its marker, as :func:`render_issue` writes it, or with other markers before it. One quoted in a sentence or a code block is
+    not it. Half a fence in the text above our own lines hides nothing below them.
+
+    >>> m = marker("rewrite-abc")
+    >>> bodies = (f"text\\n{m}", f"see {m}", f"```\\n{m}\\n```", f"```\\nhalf\\n{m}")
+    >>> [_has_marker(b, "rewrite-abc") for b in bodies]
+    [True, False, False, True]
+    """
+    others = r"(?:<!-- astern-candidate:\S+ -->\s*)*"
+    own = re.compile(
+        rf"(?: {{0,3}}{others}|{re.escape(_FILED_BY)}.*){re.escape(marker(candidate_id))}"
+    )
+    lines = body.split("\n")
+    if any(own.match(line) for line in _outside_code(lines)[0]):
+        return True
+    filed = [n for n, line in enumerate(lines) if line.startswith(_FILED_BY)]
+    if not filed:
+        return False
+    # an issue quoted whole in a block leaves the end of that block here, a fence of its own
+    below, whole = _outside_code(lines[filed[-1] :])
+    return whole and any(own.match(line) for line in below)
+
+
 def _matching_calls(cand: dict[str, Any], turn: dict[str, Any], chars: int) -> list[str]:
     """The turn's tool calls that actually carry the pattern (else its first three)."""
     from astern.lenses.commands import fingerprint, heredoc_body
@@ -235,7 +289,7 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
     # a candidate id lives in the body's hidden marker, not in the title: show it, last
     lines = []
     for i in d or []:
-        marked = [t for t in terms if marker(t) in (i.get("body") or "")]
+        marked = [t for t in terms if _has_marker(i.get("body") or "", t)]
         line = f"#{i['number']} {i['title']}"
         if not marked and any(_ID.fullmatch(t) and line.endswith(t) for t in terms):
             line += " (in the title only)"
@@ -427,7 +481,7 @@ def render_issue(
         ]
     lines += [
         "",
-        f"_Filed by `astern propose` ({verdict['kind'].replace('_', ' ')}): {verdict.get('reason', '')}_",
+        f"{_FILED_BY} ({verdict['kind'].replace('_', ' ')}): {verdict.get('reason', '')}_",
         marker(cand["id"]),
         *(marker(m["id"]) for m in merged or []),
     ]
