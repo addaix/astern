@@ -95,6 +95,9 @@ _VERBOSE_RE = re.compile(r"\(\?[A-Za-z]*x")
 #: A counted repetition: ``{3}``, ``{2,}``, ``{,5}``, ``{2,5}``.
 _COUNT_RE = re.compile(r"\{(?:\d+(?:,\d*)?|,\d*)\}")
 
+#: How many times a widened group is asked for at least, whatever the pattern's count.
+_MAX_COPIES = 8
+
 #: One atom of a pattern: an escape, a character class, any other character.
 _ATOM_RE = re.compile(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.", re.DOTALL)
 
@@ -139,12 +142,13 @@ def raw_prefilter_pattern(pattern: str) -> str:
     ``\W``, ``\S``, ``\D``, a character class, a literal ``"`` or ``\\``, a control
     escape) also accepts any JSON escape. An atom that could match a space also accepts
     all that one space of the text may stand for (:data:`_GAP`), since a prompt is searched
-    with its line breaks and tags turned into single spaces. Such a widened atom is repeated
-    any number of times where the pattern counts (``.{0,80}``): ``rg`` compiles a copy of it
-    for each time, which made such a pattern many times slower. Assertions that cannot hold
-    inside a JSON string (``\b``, ``\B``, ``^``, ``$``, ``\A``, ``\Z``) are dropped.
-    Constructs ``rg`` cannot compile (lookarounds, backreferences) make the caller fall
-    back to decoding every line, and so do the patterns :func:`_prefilter_applies` names.
+    with its line breaks and tags turned into single spaces. Such a widened atom, and a group
+    that holds one, has no upper count, and a lower one of at most :data:`_MAX_COPIES`, where
+    the pattern counts (``.{0,80}``, ``(a b){3}``): ``rg`` compiles a copy of it for each time,
+    which made such a pattern many times slower. Assertions that cannot hold inside a JSON string
+    (``\b``, ``\B``, ``^``, ``$``, ``\A``, ``\Z``) are dropped. Constructs ``rg`` cannot compile
+    (lookarounds, backreferences) make the caller fall back to decoding every line, and so do
+    the patterns :func:`_prefilter_applies` names.
 
     Known limits: a letter written as ``\uXXXX`` that only ``\w`` stands for; and,
     with the ``tool`` role, a wildcard for the brackets around a tool's name
@@ -162,6 +166,9 @@ def raw_prefilter_pattern(pattern: str) -> str:
     i, n = 0, len(pattern)
     space = f"(?:{_GAP})"
     widened = {space}
+    opened: list[int] = []  # where each open group starts in `out`
+    # how long `out` was after the last closed group that holds a widened atom
+    wide_group = 0
 
     def wrap(atom: str) -> str:
         gap = f"|{_GAP}" if _matches(atom, " ", unsure=True) else ""
@@ -170,8 +177,14 @@ def raw_prefilter_pattern(pattern: str) -> str:
 
     while i < n:
         c = pattern[i]
-        if out and out[-1] in widened and (count := _COUNT_RE.match(pattern, i)):
-            out.append("*")
+        wide = out and (out[-1] in widened or len(out) == wide_group)
+        if wide and (count := _COUNT_RE.match(pattern, i)):
+            # some of the least count stays: without it a common group is on every line
+            least = int(re.match(r"\{(\d*)", count[0])[1] or 0)
+            if least > 1 and len(out) == wide_group:
+                out.append(f"{{{min(least, _MAX_COPIES)},}}")
+            else:
+                out.append("+" if least else "*")
             i = count.end()
             continue
         if c == "\\" and i + 1 < n:
@@ -222,13 +235,18 @@ def raw_prefilter_pattern(pattern: str) -> str:
             flags = pattern[i + 2 : j]
             if ":" in flags:  # (?i:...) scoped flags: keep the opener only
                 k = pattern.index(":", i)
+                opened.append(len(out))
                 out.append(pattern[i : k + 1])
                 i = k + 1
             else:
                 out.append(pattern[i : j + 1])
                 i = j + 1
         else:
+            if c == "(":
+                opened.append(len(out))
             out.append(c)
+            if c == ")" and opened and not widened.isdisjoint(out[opened.pop() :]):
+                wide_group = len(out)
             i += 1
     return "".join(out)
 
