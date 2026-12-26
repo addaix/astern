@@ -34,6 +34,11 @@ BY = "_Filed by `astern propose` (component gap): why_"
         (f"{BY}\n{M} still happens", True),
         (f"{BY}\n   {M}", True),
         (f"{BY} {M}", True),
+        (f"{BY}\n{P.marker(OTHER)} {M}", True),
+        # a block that a list item opens
+        (f"- ```\n  {M}\n  ```", False),
+        (f"1. ```\n   {BY}\n   {M}\n   ```\nmore", False),
+        (f"- a point\n- ```\n  code\n  ```\n{BY}\n{M}", True),
         # quoted whole in a block, alone or before another block
         (f"see\n```\n{BY}\n{M}\n```", False),
         (f"see\n```\n{BY}\n{M}\n```\n```\nlog\n```", False),
@@ -51,7 +56,7 @@ def test_a_marker_counts_on_a_line_of_its_own_outside_code(monkeypatch, body, ow
     assert P._issue_of(ID, "o/r", lines) == (url if own else None)
 
 
-@pytest.mark.parametrize("line", ["```a ", "~", "~~~", "`" * 9])
+@pytest.mark.parametrize("line", ["```a ", "~", "~~~", "`" * 9, "- " * 99])
 def test_a_long_body_of_open_fences_is_read_fast(line):
     body = "\n".join([line] * (65_000 // len(line))) + f"\n{M}"
     start = time.perf_counter()

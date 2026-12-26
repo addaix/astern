@@ -135,9 +135,11 @@ def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
 
-#: The opening line of a fenced code block, and how :func:`render_issue` starts the line
+#: The opening line of a fenced code block (in a list item too), and how :func:`render_issue` starts the line
 #: above the markers.
-_FENCE_RE = re.compile(r" {0,3}(?P<fence>`{3,}(?=[^`]*$)|~{3,})")
+_FENCE_RE = re.compile(
+    r"(?: {0,3}(?:[-*+]|\d+[.)])(?= ))* {0,3}(?P<fence>`{3,}(?=[^`]*$)|~{3,})"
+)
 _FILED_BY = "_Filed by `astern propose`"
 
 
@@ -164,7 +166,7 @@ def _outside_code(lines: list[str]) -> tuple[list[str], bool]:
 
 def _has_marker(body: str, candidate_id: str) -> bool:
     """Whether an issue was filed for a candidate: a line outside a code block starts with
-    its marker, as :func:`render_issue` writes it. One quoted in a sentence or a code block is
+    its marker, as :func:`render_issue` writes it, or with other markers before it. One quoted in a sentence or a code block is
     not it. Half a fence in the text above our own lines hides nothing below them.
 
     >>> m = marker("rewrite-abc")
@@ -172,8 +174,9 @@ def _has_marker(body: str, candidate_id: str) -> bool:
     >>> [_has_marker(b, "rewrite-abc") for b in bodies]
     [True, False, False, True]
     """
+    others = r"(?:<!-- astern-candidate:\S+ -->\s*)*"
     own = re.compile(
-        rf"(?: {{0,3}}|{re.escape(_FILED_BY)}.*){re.escape(marker(candidate_id))}"
+        rf"(?: {{0,3}}{others}|{re.escape(_FILED_BY)}.*){re.escape(marker(candidate_id))}"
     )
     lines = body.split("\n")
     if any(own.match(line) for line in _outside_code(lines)[0]):

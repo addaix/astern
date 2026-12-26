@@ -148,11 +148,13 @@ def refresh(
     It runs after the sync and the index and cannot stop them: a bad settings file is raised only
     after the status has been checked. ``topics`` regroups the sessions into topics and
     rewrites the page of each topic whose sessions changed (zero tokens). When not one of the
-    new or changed transcripts could be read, that is raised last.
+    transcripts written since the last sync could be read, that is raised last; one that
+    stays unreadable is named in ``unreadable`` each time, and raised only the first.
     """
     from astern import spend as _spend
     from astern import tools
 
+    last_sync = _read(mk_store(store)).get("synced_at")
     out = {"sync": _summarize(tools.sync(store=store))}
     unread = out["sync"].get("unreadable") or []
     if index:
@@ -194,14 +196,22 @@ def refresh(
         raise nested_error
     if topics_error is not None:
         raise topics_error
-    if (
-        unread and not out["sync"]["read"]
-    ):  # not one bad file: the format may have changed
+    new = [u for u in unread if _written_since(u["path"], last_sync)]
+    if new and not out["sync"]["read"]:  # the format may have changed
         raise ValueError(
-            f"none of the {len(unread)} new or changed transcripts could be read; the first, "
-            f"{unread[0]['path']}: {unread[0]['error']}"
+            f"none of the {len(new)} new or changed transcripts could be read; the first, "
+            f"{new[0]['path']}: {new[0]['error']}"
         )
     return out
+
+
+def _written_since(path: str, iso: str | None) -> bool:
+    """Whether a file was written at or after a time; ``None`` is before any file."""
+    try:
+        written = Path(path).stat().st_mtime
+    except OSError:  # gone meanwhile
+        return False
+    return iso is None or written >= datetime.fromisoformat(iso).timestamp()
 
 
 def _sync_nested(

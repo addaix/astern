@@ -520,7 +520,8 @@ def _drop_quiet(
     their ids. They are copies: the transcripts stay, and so does ``store`` itself. A session
     is not known to be quiet, so its transcripts stay, when a record of it cannot be read or
     has no date, when it is its own ancestor, or when ``unread`` names one of its transcripts
-    (the last sync could not read it: what is stored of it is old)."""
+    (the last sync could not read it: what is stored of it is old). A subagent's record that
+    cannot be read does not say whose it is; ``refresh`` takes those out before it syncs."""
     if (both := _with_nested(store)) is store:
         return []
     unreadable: list[str] = []

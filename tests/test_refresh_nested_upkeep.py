@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -188,6 +189,45 @@ def test_refresh_fails_when_no_new_transcript_could_be_read(delegating_home, mon
     monkeypatch.setattr(tools, "iter_turns", changed)
     with pytest.raises(ValueError, match="none of the 1 new or changed transcripts"):
         r.refresh(store=delegating_home, spend=False, topics=False)
+
+
+def test_one_file_that_stays_unreadable_fails_only_the_first_refresh(delegating_home):
+    """On a quiet night nothing new is read either, and that is no fault."""
+
+    def refresh():
+        return r.refresh(store=delegating_home, spend=False, topics=False)
+
+    refresh()
+    bad = _bad(tools.homes("all")[0].path, "s0.jsonl", like="s1.jsonl")
+    os.utime(bad, (time.time() + 1,) * 2)
+    with pytest.raises(ValueError, match="none of the 1 new or changed transcripts"):
+        refresh()
+    os.utime(bad, (time.time() - 86400,) * 2)
+    out = refresh()["sync"]
+    assert out["read"] == 0 and [u["session_id"] for u in out["unreadable"]] == ["s0"]
+
+
+@pytest.mark.parametrize("bad", ["s1.jsonl", "agent-x.jsonl"])
+def test_refresh_keeps_the_family_of_a_transcript_it_cannot_read(
+    delegating_home, tmp_path, bad
+):
+    """The stored records are old, but one of its transcripts is being written right now."""
+    st = mk_store(delegating_home)
+    own = spend._nested_store(st)
+    settings = _settings(tmp_path, WARN)
+    r.refresh(store=st, settings=settings, topics=False)
+    ended = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
+    for kind, sid in ((st.sessions, "s1"), (own.sessions, "agent-x")):
+        kind[sid] = {**kind[sid], "started_at": ended, "ended_at": ended}
+    own.sessions["agent-ancient"] = {"parent_id": "s1", "ended_at": ended}
+    own.turns["agent-ancient"], own.ledger["agent-ancient"] = [], {}
+    home = tools.homes("all")[0].path
+    path = next(home.rglob(bad))
+    path.write_text('{"type": "user", "message": "only a text"}\n' + path.read_text())
+    os.utime(path, (time.time() + 5,) * 2)
+    with suppress(ValueError):  # it read nothing else that is new
+        r.refresh(store=st, settings=settings, topics=False)
+    assert {"agent-ancient", "agent-x"} <= set(own.sessions)
 
 
 def test_a_store_that_cannot_be_written_still_stops_the_sync(
