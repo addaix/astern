@@ -43,14 +43,14 @@ def _notes(out, words):
 def test_calls_later_than_the_commit_are_counted(tmp_path, store):
     out = _why(tmp_path, store, 7, 8)
     assert out["hits"] == []
-    assert _notes(out, "left out 2 matching tool call(s)")
+    assert _notes(out, "left out at least 2 matching tool call(s)")
     assert not _notes(out, "contains the line")
 
 
 def test_with_a_hit_the_later_calls_are_still_named(tmp_path, store):
     out = _why(tmp_path, store, -1, 8)
     assert len(out["hits"]) == 1
-    assert _notes(out, "left out 1 matching tool call(s)")
+    assert _notes(out, "left out at least 1 matching tool call(s)")
 
 
 def test_a_line_in_no_call_at_all_is_said_so(tmp_path, store):
@@ -65,12 +65,12 @@ def test_a_call_that_wrote_several_of_the_lines_counts_once(tmp_path, store):
     out = _why(
         tmp_path, store, 7, target="", input_text=f"{LINE}\n{other}", text_file=str(asked)
     )
-    assert _notes(out, "left out 1 matching tool call(s)")
+    assert _notes(out, "left out at least 1 matching tool call(s)")
 
 
 def test_a_commit_asked_about_names_them_too(tmp_path, store):
     out = _why(tmp_path, store, 7, target="HEAD", commit=True)
-    assert out["hits"] == [] and _notes(out, "left out 1 matching tool call(s)")
+    assert out["hits"] == [] and _notes(out, "left out at least 1 matching tool call(s)")
 
 
 def test_a_folder_in_another_case_is_the_repository_on_windows(

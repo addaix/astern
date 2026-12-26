@@ -1492,8 +1492,8 @@ def why(
         late = _prov.n_calls(found) - _prov.n_calls(hits)
     if late:
         notes.append(
-            f"left out {late} matching tool call(s) made more than a day after the commit's "
-            "author date: a commit amended or rebased later keeps its first date, so one of "
+            f"left out at least {late} matching tool call(s) made more than a day after the "
+            "commit's author date: a commit amended or rebased later keeps its first date, so one of "
             "them may still have written it"
         )
     if not hits and text and not late:

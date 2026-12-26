@@ -450,8 +450,9 @@ def written_by_then(
 
 
 def n_calls(hits: Iterable[dict[str, Any]]) -> int:
-    """How many tool calls the hits come from: a call that matches several of the lines, or
-    of the files, asked about is a hit for each.
+    """How many tool calls the hits come from, at least: a call that matches several of the
+    lines, or of the files, asked about is a hit for each, and two edits of one file in one
+    turn look the same.
 
     >>> hit = {"session_id": "s", "turn_index": 3, "tool": "Edit", "digest": "mod.py"}
     >>> n_calls([hit, hit, {**hit, "turn_index": 4}])

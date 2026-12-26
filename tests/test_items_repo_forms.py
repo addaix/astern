@@ -18,6 +18,19 @@ ITEM = {"branch": "fix/issue-12"}
         "github.com/acme/shop",
         "git@github.com:acme/shop.git",
         "ssh://git@github.com/acme/shop.GIT",
+        "ssh://git@github.com:22/acme/shop.git",
+        "ssh://git@ssh.github.com:443/acme/shop.git",
+        "https://github.com:443/acme/shop",
+        "https://api.github.com/repos/acme/shop",
+        "git@github.com-work:acme/shop.git",
+        "git@github.com:/acme/shop.git",
+        "git+https://github.com/acme/shop.git",
+        "https://github.example.com/acme/shop",
+        "https://gitlab.com/acme/group/shop.git",
+        "git@bitbucket.org:acme/shop.git",
+        "acme/group/shop",
+        "/home/x/my proj/shop",
+        r"C:\x\proj\shop",
         "acme/shop.GIT",
         " Acme/Shop ",
     ],
@@ -42,7 +55,8 @@ def test_dots_in_a_name_stay(name):
         "acme/shop#12",
         "git@github.com:shop",
         "https://github.com/acme",
-        "/home/x/proj/shop",
+        "https://github.com:443/acme",
+        "https://github.com",
         "acme shop",
         " ",
         {"nameWithOwner": "acme/shop"},
@@ -52,6 +66,12 @@ def test_dots_in_a_name_stay(name):
 def test_anything_else_is_refused(repo):
     with pytest.raises(ValueError, match="owner/name"):
         it.join_item(_store(shop=SHOP), {**ITEM, "repo": repo})
+
+
+def test_the_error_does_not_repeat_who_signs_in():
+    with pytest.raises(ValueError) as error:
+        it._repo_name("https://hidden@github.com/acme")
+    assert "hidden" not in str(error.value) and "github.com/acme" in str(error.value)
 
 
 @pytest.mark.parametrize("repo", ["", None])

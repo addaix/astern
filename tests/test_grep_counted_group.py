@@ -36,6 +36,22 @@ def test_a_group_with_nothing_widened_keeps_its_count(pattern):
     assert raw_prefilter_pattern(pattern) == pattern
 
 
+@pytest.mark.parametrize(
+    "pattern, empty",
+    [
+        ("(a b ){2}", False),
+        ("(a b ?){1,2}", False),
+        (r"(\w+ b ){02,}", False),
+        (".{3}", False),
+        ("(a b ){0,2}", True),
+        ("(a b ){,2}", True),
+        ("(a b ){00}", True),
+    ],
+)
+def test_a_group_wanted_at_least_once_does_not_keep_every_line(pattern, empty):
+    assert bool(re.search(raw_prefilter_pattern(pattern), "")) is empty
+
+
 @pytest.mark.parametrize("pattern", ["a b){3}", "(a b", ")", "(", "a{2}"])
 def test_half_a_group_is_left_to_the_real_pattern(pattern):
     assert isinstance(raw_prefilter_pattern(pattern), str)

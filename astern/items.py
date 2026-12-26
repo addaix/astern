@@ -64,12 +64,17 @@ TOKEN_KEYS = (
 DFLT_OWNER_WINDOW_MIN = 5
 
 _NUMBER_RE = re.compile(r"\d+")
-#: A repository as an item may name it, in lower case.
-_REPO_RE = re.compile(r"(?:[\w.-]+/)?(?P<name>[\w.-]+?)(?:\.git)?")
-_GITHUB_URL_RE = re.compile(
-    r"(?:\w+://)?(?:[^/@\s]+@)?(?:www\.)?github\.com[/:]"
-    r"[\w.-]+/(?P<name>[\w.-]+?)(?:\.git)?(?:[/?#].*)?"
+#: A repository as an item may name it, in lower case: the last part of ``owner/name``, of a
+#: path, or of an address of it elsewhere than on GitHub.
+_REPO_RE = re.compile(r"(?:[^#?]*[/:\\])?(?P<name>[\w.-]+?)(?:\.git)?")
+#: The start of an address on GitHub, up to the owner: a URL, or what ``git clone`` takes
+#: (``git@github.com:``, where a host alias such as ``github.com-work`` may stand).
+_GITHUB_RE = re.compile(
+    r"(?:[\w+]+://(?:[^/@\s]+@)?(?:[\w-]+\.)?github\.com(?::\d+)?(?:/|$)"
+    r"|(?:[^/@\s]+@)?(?:[\w-]+\.)?github\.com(?:-[\w.-]+)?(?:[/:]/?|$))"
+    r"(?:(?<=api\.github\.com/)repos/)?"
 )
+_GITHUB_PAGE_RE = re.compile(r"[\w.-]+/(?P<name>[\w.-]+?)(?:\.git)?(?:[/?#].*)?")
 
 
 def turn_model(turn: Mapping[str, Any]) -> str:
@@ -112,9 +117,9 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
 
 
 def _repo_name(repo: Any) -> str:
-    """The name, in lower case, in ``owner/name``, a bare ``name`` or a GitHub URL (of the
-    repository, or of a page in it); ``''`` for none. Anything else raises: it would join
-    nothing without a word.
+    """The name, in lower case, in ``owner/name``, a bare ``name``, a GitHub URL (of the
+    repository, or of a page in it), or a path or other address that ends with it; ``''`` for
+    none. What holds no name raises: it would join nothing without a word.
 
     >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
     ...     "git@github.com:acme/shop.git", None)]
@@ -123,10 +128,15 @@ def _repo_name(repo: Any) -> str:
     if repo is None or repo == "":
         return ""
     text = repo.strip().rstrip("/").lower() if isinstance(repo, str) else ""
-    found = _GITHUB_URL_RE.fullmatch(text) or _REPO_RE.fullmatch(text)
+    if on_github := _GITHUB_RE.match(text):
+        found = _GITHUB_PAGE_RE.fullmatch(text, on_github.end())
+    else:
+        found = _REPO_RE.fullmatch(text)
     if not found:
+        # an address may hold a password
+        shown = re.sub(r"[^/@\s]+@", "", repo) if isinstance(repo, str) else repo
         raise ValueError(
-            f"an item's repo is 'owner/name' or a GitHub URL of it, not {repo!r}"
+            f"an item's repo is 'owner/name' or a GitHub URL of it, not {shown!r}"
         )
     return found["name"]
 
