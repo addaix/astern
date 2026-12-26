@@ -53,6 +53,18 @@ def test_a_skill_that_cannot_be_placed_is_an_error(tmp_path):
     assert (tmp_path / "skills").read_text() == "a file where the folder should be\n"
 
 
+@pytest.mark.filterwarnings("ignore:.*not installed at")
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_an_error_row_raises_in_a_dry_run_too(tmp_path, monkeypatch, dry_run):
+    import skill
+
+    row = dict.fromkeys(skills._ROW_KEYS, "") | {"name": "x", "reason": "no access"}
+    rows = [{**row, "action": "error"}, {**row, "action": "ok"}]
+    monkeypatch.setattr(skill, "install_bundled", lambda *a, **kw: rows)
+    with pytest.raises(OSError, match="^x not installed: no access$"):
+        skills.install_skills(target=tmp_path, dry_run=dry_run)
+
+
 def test_a_link_whose_target_is_gone_is_replaced(tmp_path):
     (name,) = [a.name for a in skills.bundled()]
     dead = tmp_path / "skills" / name
