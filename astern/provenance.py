@@ -386,6 +386,20 @@ def with_subagents(store: Store, session_ids: Iterable[str]) -> list[str]:
     return out
 
 
+def _is_inside(folder: str, root: str, *, path: Any = os.path) -> bool:
+    """Whether ``folder`` is ``root`` or lies below it, compared as the system compares paths:
+    without regard to case on Windows (``path`` is the module of path rules).
+
+    >>> import ntpath, posixpath
+    >>> _is_inside(r"c:\\users\\x\\Proj\\src", r"C:\\Users\\x\\proj", path=ntpath)
+    True
+    >>> [_is_inside(f, "/w/proj", path=posixpath) for f in ("/w/proj", "/w/Proj", "/w/proj2")]
+    [True, False, False]
+    """
+    folder, root = path.normcase(folder), path.normcase(root)
+    return folder == root or folder.startswith(root.rstrip(path.sep) + path.sep)
+
+
 def sessions_in_repo(
     store: Store, repo: str, *, around: datetime | None = None, window_days: float = 14.0
 ) -> list[str]:
@@ -404,7 +418,7 @@ def sessions_in_repo(
     for sid in store.sessions:
         s = store.sessions[sid]
         cwd = str(s.get("cwd") or "")
-        if not cwd or not (cwd == root or cwd.startswith(root + os.sep)):
+        if not cwd or not _is_inside(cwd, root):
             continue
         if lo is not None:
             ends = [_iso(s.get(k) or "") for k in ("started_at", "ended_at")]
@@ -433,6 +447,19 @@ def written_by_then(
         or (at := _iso(h.get("timestamp") or "")) is None
         or at <= when + AFTER_COMMIT
     ]
+
+
+def n_calls(hits: Iterable[dict[str, Any]]) -> int:
+    """How many tool calls the hits come from, at least: a call that matches several of the
+    lines, or of the files, asked about is a hit for each, and two edits of one file in one
+    turn look the same.
+
+    >>> hit = {"session_id": "s", "turn_index": 3, "tool": "Edit", "digest": "mod.py"}
+    >>> n_calls([hit, hit, {**hit, "turn_index": 4}])
+    2
+    """
+    keys = ("session_id", "turn_index", "tool", "digest")
+    return len({tuple(h.get(k) for k in keys) for h in hits})
 
 
 def _tool_rank(name: str) -> int:

@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - `astern install-skills` places its skills with `skill.install_bundled`, the installer the other packages use. A second run where symbolic links do not work now reads `ok` (an identical copy), no longer `conflict`; a copy nobody edited is replaced when the package's skill changed; a link whose target is gone is replaced without `--force`. `--force` leaves an identical copy as it is, and refuses a `skills` folder that is a link into a package's own files, or into a git checkout that has a skill of that name. A copy holds a small `.skill-install.json`, by which the next run knows it.
+- `astern why` says how many matching tool calls, at least, it left out because they were made more than a day after the commit's author date (an amended commit keeps its first date), instead of saying that no call contains the line (#167). On Windows a session's folder is found whatever its case.
+- `astern grep` no longer takes long to start for a counted group with spaces in it, such as `(a b ){0,200}`: its `rg` prefilter repeats the group freely instead of compiling a copy for each time (#172).
+- `astern chat-import --complete` follows a linked file one link at a time and judges each folder on the way, also for a link inside a folder it is given; before, only the first and the last place counted. `chats-20261101.json` and `claude-2026-11.json` are read as dated files, no longer as one part of several. A path typed in another case than the folder lists is the same file. A manifest that is a link stays one, and keeps its permissions (#165).
 - `astern effect` reaches a verdict for a pattern whose hits lie further back than the time just before its fix: with no hit there, the baseline is the longer period the pattern was found in (`mined_since`, now noted on each candidate), up to the close (`baseline`, `baseline_since`, and a line in the comment). A baseline does not reach back before an earlier fix that worked. A pattern found after its fix and in no session before it is `recurred`, with "No baseline" in the comment, instead of `inconclusive`. A verdict stored before stays as it is. The two shares of `astern effect-report` are not comparable with those of 0.0.98 or earlier, and its output says so in `note` (#151).
 - `astern effect` around a second close (#171): a candidate marked `filed` by hand is measured again once its issue closes anew; an issue closed as not planned gets no comment and no measurement, also when the verdict was not sent yet or the close date is the same; a candidate marked `closed` by hand on such an issue is measured, and nothing is sent; what could not be sent because the issue could not be read is listed in `errors` and sent by a later run; a `closed_at` that is no date is listed in `errors` and the run goes on.
 - `astern chat-import --complete` stops before it retires anything when a conversations file was not read as a list of chats (#164): one beside a loose claude.ai file, one inside another ZIP, one still downloading, a ChatGPT part that is valid JSON but no list, or a subfolder that cannot be listed. A loose file is judged by the files beside it; when it is a link, also by those beside the file it leads to. The chats read before the stop stay written, and the next import knows them (in a home that has had an import before). An import without `--complete` is unchanged.
@@ -46,6 +49,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `astern recall` searches the `episodes` grain by default, beside `session_synopses` and `session_turns` (#55). The grains are fused rank by rank, so while each grain has hits to give every third slot is an episode (the 3rd and 6th at the default k=8; a grain that runs dry gives its slots to the others); a machine that has not built `episodes` searches the other two and says so.
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
+
+## [0.0.100] - 2026-12-26
+
+### Fixed
+
+- fix(chat-import): judge every link on the way to an export, read dates in names, keep a linked manifest ([#179](https://github.com/addaix/astern/pull/179))
 
 ## [0.0.99] - 2026-12-26
 
