@@ -1498,9 +1498,17 @@ def why(
                     min_chars=_prov.MIN_PATH_CHARS,
                 )
             )
+    late = 0
     if scanned:
-        hits = _prov.written_by_then(hits, when)
-    if not hits and text:
+        found, hits = hits, _prov.written_by_then(hits, when)
+        late = _prov.n_calls(found) - _prov.n_calls(hits)
+    if late:
+        notes.append(
+            f"left out at least {late} matching tool call(s) made more than a day after the "
+            "commit's author date: a commit amended or rebased later keeps its first date, so one of "
+            "them may still have written it"
+        )
+    if not hits and text and not late:
         notes.append(
             "no tool call in those transcripts contains the line — it may predate "
             "the corpus, or have been written on another machine"

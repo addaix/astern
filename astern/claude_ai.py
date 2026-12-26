@@ -43,6 +43,7 @@ import io
 import json
 import os
 import re
+import shutil
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -79,6 +80,13 @@ _CONVERSATIONS_RE = re.compile(
     r"\.?conversations.*\.json(?![a-z0-9]|~|:zone\.identifier$"
     r"|\.(?:bak\d*|old|orig|swp|md|md5|sha\d*(?:sums?)?|sig|minisig|asc)$)",
     re.IGNORECASE,
+)
+
+#: A date in a file's name: ``2026-11-01``, ``20261101``, or a month, ``2026-11``.
+_DATE_RE = re.compile(
+    r"\d{4}-\d\d-\d\d"
+    r"|(?<!\d)(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2])"
+    r"|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)"
 )
 
 #: How a browser, a download tool or iCloud names a file that is not all there.
@@ -131,20 +139,22 @@ def read_conversations(
     return [c if isinstance(c, dict) else {} for c in data]
 
 
+def _cannot_list(error: OSError):
+    raise ValueError(
+        f"complete=True needs every chat to be read, and {error.filename} cannot "
+        f"be listed ({error.strerror})"
+    ) from error
+
+
 def _names_in(export: Path) -> list[str]:
     """The file names an export holds, at any depth: a ZIP's members, or a folder's files
     (as ``/`` paths under it; a linked folder is followed once). A folder that cannot be
     listed raises: what it holds would go unseen."""
     if export.is_dir():
-
-        def stop(error: OSError):
-            raise ValueError(
-                f"complete=True needs every chat to be read, and {error.filename} cannot "
-                f"be listed ({error.strerror})"
-            ) from error
-
         names, seen = [], set()
-        for folder, below, files in os.walk(export, onerror=stop, followlinks=True):
+        for folder, below, files in os.walk(
+            export, onerror=_cannot_list, followlinks=True
+        ):
             if (real := os.path.realpath(folder)) in seen:
                 below.clear()
                 continue
@@ -161,11 +171,63 @@ def _names_in(export: Path) -> list[str]:
 def _names_beside(file: Path) -> list[str]:
     """The names of the files in the folder of a loose *file*, itself included (a browser may
     keep an unfinished download as a folder)."""
+    try:
+        names = os.listdir(file.parent)
+    except OSError as error:
+        _cannot_list(error)
     return [
-        f.name
-        for f in file.parent.iterdir()
-        if not f.is_dir() or f.name.lower().endswith(_UNFINISHED)
+        name
+        for name in names
+        # `os.path.isdir`: a file that cannot be examined still has a name to judge
+        if not os.path.isdir(file.parent / name) or name.lower().endswith(_UNFINISHED)
     ]
+
+
+def _on_the_way(file: Path) -> list[Path]:
+    """The places a *file* is found at: its own path, each link in between, and the file
+    itself. One that is not there (a broken link) has its own path only."""
+    steps = [file.absolute()]
+    if not file.exists():
+        return steps
+    while steps[-1].is_symlink():
+        steps.append(steps[-1].parent / os.readlink(steps[-1]))
+    return [*steps, file.resolve()]
+
+
+def _listed_name(file: Path, beside: list[str]) -> str:
+    """The name *file* has among those *beside* it: where case does not count, the one it was
+    asked by may be written otherwise."""
+    if file.name in beside:
+        return file.name
+    same = (n for n in beside if n.lower() == file.name.lower())
+    return next(same, file.name)
+
+
+def _file_id(file: Path) -> tuple[int, int] | None:
+    """What two names of one file share (a path may be written in two ways: a link's target on
+    Windows starts with a prefix of its own), or ``None`` if it cannot be examined, or lies
+    where every file has the number 0."""
+    try:
+        found = file.stat()
+    except OSError:
+        return None
+    return (found.st_dev, found.st_ino) if found.st_ino else None
+
+
+def _refuse_unread_beside(files: list[Path]) -> None:
+    """Raise if a conversations file lies beside one of the *files* read, or beside a link on
+    the way to it, and is not read as well (another link to a file that is counts as read)."""
+    known = {_file_id(file) for file in files} - {None}
+    read: dict[Path, set[str]] = {}
+    beside: dict[Path, list[str]] = {}
+    for step in (s for file in files for s in _on_the_way(file)):
+        folder = step.parent.resolve()
+        if folder not in beside:
+            beside[folder] = names = _names_beside(step)
+            read[folder] = {n for n in names if _file_id(folder / n) in known}
+        read[folder].add(_listed_name(step, beside[folder]))
+    for folder, names in beside.items():
+        refuse_unread_conversations(names, sorted(read[folder]))
 
 
 def _is_conversations(name: str) -> bool:
@@ -255,11 +317,35 @@ def _is_numbered(name: str) -> bool:
     >>> [_is_numbered(n) for n in ("conversations-001 (1).json", "chats-2.json",
     ...     "claude-2026-11-01.json", "conversations.json")]
     [True, True, False, False]
+    >>> [_is_numbered(n) for n in ("chats-20261101.json", "claude-2026-11.json",
+    ...     "claude-2026-11-2.json", "conversations-2026-11-01.json")]
+    [False, False, True, True]
     """
     stem = Path(name).stem
     if not _is_conversations(name):
-        stem = re.sub(r"\d{4}-\d\d-\d\d", "", stem)
+        stem = _DATE_RE.sub("", stem)
     return bool(re.search(r"-\d", stem))
+
+
+def _is_later_part(name: str) -> bool:
+    """Whether the name of a link's target says that parts come before it. A first part does
+    not (it may be the only one), nor does a date or a time.
+
+    >>> [_is_later_part(n) for n in ("conversations-003.json", "conversations-000.json",
+    ...     "conversations-2026-11-01-093000.json", "run-3.json")]
+    [True, False, False, False]
+    """
+    stem = _DATE_RE.sub("", Path(name).stem)
+    later = re.search(r"-0*[1-9]\d{0,3}(?!\d)", stem)
+    return _is_conversations(name) and bool(later)
+
+
+def _refuse_one_part(file: Path) -> None:
+    raise ValueError(
+        f"complete=True needs the whole export, and {file.name} is one part of "
+        "it: give the ZIP, or the folder that holds every part (a single file that "
+        "holds them all is named conversations.json)"
+    )
 
 
 def _is_loose(export: Path) -> bool:
@@ -272,24 +358,27 @@ def refuse_incomplete(
 ) -> list[str]:
     """Raise if *export* holds a conversations file that an importer does not read; else the
     names of those it does. ``reads`` picks them from the names of a ZIP or a folder. A
-    loose file is judged by the files beside it and by its number; when it is a link, both
-    where the link is and where the file is."""
+    loose file is judged by the files beside it and by its number; when it is a link, where
+    the link is, where the file is, and at each link in between. So is a link in a folder."""
     if not export.exists():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(export))
     if _is_loose(export):
-        for file in dict.fromkeys((export.absolute(), export.resolve())):
-            refuse_unread_conversations(_names_beside(file), [file.name])
-            if not _is_numbered(file.name):
-                continue
-            raise ValueError(
-                f"complete=True needs the whole export, and {file.name} is one part of "
-                "it: give the ZIP, or the folder that holds every part (a single file that "
-                "holds them all is named conversations.json)"
-            )
-        return [file.name]
+        _refuse_unread_beside([export])
+        first, *between, last = _on_the_way(export)
+        parts = [f for f in (first, last) if _is_numbered(f.name)]
+        for file in parts + [f for f in between if _is_later_part(f.name)]:
+            _refuse_one_part(file)
+        return [export.resolve().name]
     names = _names_in(export)
     read = reads(names)
     refuse_unread_conversations(names, read, hidden=_hidden_parts(export, names))
+    if export.is_dir():
+        files = [export / n for n in read]
+        _refuse_unread_beside(files)
+        # several parts stand for each other; the only file must not link to one part of more
+        for step in _on_the_way(files[0]) if len(files) == 1 else ():
+            if step.name != files[0].name and _is_later_part(step.name):
+                _refuse_one_part(step)
     return read
 
 
@@ -413,6 +502,20 @@ def _epoch(iso: str | None) -> float | None:
         return None
 
 
+def _replace_text(path: Path, text: str) -> None:
+    """Write *text* to *path*, beside it first: a full disk must not cost the file that is
+    there. It keeps its permissions."""
+    new = path.with_name(f"{path.name}.new")
+    try:
+        new.write_text(text)
+        with suppress(OSError):  # no file yet, or a file system without permissions
+            shutil.copymode(path, new)
+        new.replace(path)
+    finally:
+        with suppress(OSError):  # the error that stopped the writing is the one to see
+            new.unlink(missing_ok=True)
+
+
 def ingest(
     export: str | Path | None = None,
     *,
@@ -459,13 +562,14 @@ def ingest(
     manifest = read_manifest(home)
 
     def save():
-        # beside it first: a full disk must not cost the manifest that is there
-        new = manifest_path.with_name(f"{_MANIFEST}.new")
-        try:
-            new.write_text(json.dumps(manifest, indent=0, sort_keys=True))
-            new.replace(manifest_path)
-        finally:
-            new.unlink(missing_ok=True)
+        text = json.dumps(manifest, indent=0, sort_keys=True)
+        try:  # a manifest that is a link stays one
+            _replace_text(manifest_path.resolve(), text)
+        except (
+            OSError,
+            RuntimeError,
+        ):  # a link to nowhere, or to a folder it cannot write
+            _replace_text(manifest_path, text)
 
     written = unchanged = skipped = retired = 0
     absent = 0
