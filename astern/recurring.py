@@ -274,6 +274,7 @@ def recurring(
             "signature": hs[0].get("label", ""),
             "detector": _spec(signal, key),
             "window_days": window_days,
+            "mined_since": mined_since(prev) if prev else since,
             "n_sessions": len(units),
             "n_hits": len(hs),
             "mean_tokens": round(mean_tokens),
@@ -298,6 +299,23 @@ def recurring(
         "n_new": n_new,
         "top": candidates(top=top, store=store),
     }
+
+
+def mined_since(c: dict[str, Any]) -> str | None:
+    """Where the period a candidate was found in starts: ``mined_since``, noted when it was
+    first stored. A record from before that was noted gives its ``first_seen`` less the
+    window of its last run, the nearest there is.
+
+    >>> mined_since({"first_seen": "2026-11-10T00:00:00+00:00", "window_days": 9})
+    '2026-11-01T00:00:00+00:00'
+    """
+    if known := c.get("mined_since"):
+        return known
+    try:
+        first = datetime.fromisoformat(str(c.get("first_seen")).replace("Z", "+00:00"))
+        return _iso(first - timedelta(days=c.get("window_days") or DFLT_WINDOW_DAYS))
+    except (ValueError, TypeError, OverflowError):
+        return None
 
 
 def _stable_id(signal: str, key: str, stored: dict[str, dict[str, Any]]) -> str:
