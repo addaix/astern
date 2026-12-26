@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- An item's `repo` may also be the address of a page on GitHub, a Windows path, or end in `.GIT` (`astern items`); what cannot be a repository's name is an error that names the item, no longer an item that joins nothing. The docstring names the folders the join cannot tell apart (#168).
+- An item's `repo` may also be the address of a web page on github.com, a Windows path, or end in `.GIT` (`astern items`); what cannot be a repository's name is an error that names the item, no longer an item that joins nothing, or every session. The docstring names the folders the join cannot tell apart (#168).
 - `astern sync` skips a transcript it cannot read or parse and names it in `unreadable`, with the reason, instead of stopping there; what the store holds of it stays, also when the file cannot be opened. `astern refresh` ends with an error when it could read none of those written since the last sync; one bad file does so once and is only named after that (#150).
 - `astern refresh` takes the subagent transcripts of a session quiet for 30 days (or for the spend window, if longer) out of the spend check's own store, which used to keep every one (#150).
 - `astern propose` takes an issue for a candidate's own only when the candidate's marker starts a line outside a code block, so an issue that quotes one is not mistaken for it (#150).

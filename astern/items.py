@@ -114,8 +114,10 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
 
 def _repo_name(repo: Any) -> str:
     """The name, in lower case, in ``owner/name``, a bare ``name``, a repository's address, any
-    page of it on GitHub, or the path of a local folder; ``''`` for none. What cannot be a
-    name raises: it would join nothing without a word.
+    web page of it on github.com, or the path of a local folder; ``''`` for none. What cannot
+    be a name raises: it would join nothing, or every session, without a word. So does a name
+    with one of ``?#@:`` in it, unless it is a ``Path`` or starts as one (``/``, ``~``, ``./``,
+    ``C:\\``), and ``git@host:name``, which has no owner.
 
     >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
     ...     "git@github.com:acme/shop.git", "/home/x/shop", None)]
@@ -125,7 +127,7 @@ def _repo_name(repo: Any) -> str:
         return ""
     is_path = isinstance(repo, os.PathLike)
     text = os.fspath(repo).strip().lower() if is_path or isinstance(repo, str) else ""
-    if address := _GITHUB_RE.match(text):
+    if not is_path and (address := _GITHUB_RE.match(text)):
         parts = re.split(r"[?#]", text[address.end() :])[0].split("/")
         parts = [p for p in parts if p]
         name = parts[1] if len(parts) > 1 and parts[0] not in ("orgs", "users") else ""
@@ -157,7 +159,7 @@ def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
     - *Any* folder of the path counts: for ``acme/proj``, everything below a parent folder
       called ``proj``, whatever repository it is in.
     - A page on another host than GitHub is not known from a repository: the item is reported
-      unjoined, or joined to a folder of that page's name."""
+      unjoined, or joined to a folder of that page's name, or refused."""
     try:
         name = _repo_name(item.get("repo"))
     except ValueError as error:

@@ -15,6 +15,10 @@ ITEM = {"branch": "fix/issue-12"}
     [
         "https://github.com/acme/shop/issues/12",
         "https://github.com/acme/shop/pull/12/files#diff-1",
+        "http://github.com/acme/shop/issues/12",
+        "https://github.com:/acme/shop/issues/12",
+        "github.com/acme/shop/issues/12",
+        "www.github.com/acme/shop/pull/3",
         "https://www.github.com/Acme/Shop?tab=readme",
         "http://token@github.com/acme/shop.git/",
         "github.com/acme/shop",
@@ -81,6 +85,7 @@ def test_dots_in_a_name_stay(name):
         "https://github.com/acme",
         "https://github.com:443/acme",
         "https://github.com/orgs/acme/projects/3",
+        "https://github.com/users/acme/projects/3",
         "acme/shop:main",
         ".",
         Path("."),
@@ -123,7 +128,20 @@ def test_the_error_names_the_item_and_repeats_nothing_of_the_repo(repo):
     assert "hidden" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "repo", ["/w/C#", "~/C#", "./C#", "../C#", "C:\\w\\C#", "C:/w/C#"]
+)
+def test_a_path_may_end_in_a_sign_an_address_gives_a_meaning(repo):
+    assert it.join_item(_store(a="/w/C#"), {**ITEM, "repo": repo})[1] == ["a"]
+
+
 @pytest.mark.parametrize("repo", ["", None])
 def test_no_repository_is_no_limit(repo):
     s = _store(shop=SHOP, blog="/w/blog")
     assert it.join_item(s, {**ITEM, "repo": repo})[1] == ["shop", "blog", "sub"]
+
+
+def test_a_path_is_never_read_as_an_address():
+    s = _store(shop=SHOP, api="/go/src/github.com/acme/shop/cmd/api")
+    folder = Path("github.com/acme/shop/cmd/api")
+    assert it.join_item(s, {**ITEM, "repo": folder})[1] == ["api"]
