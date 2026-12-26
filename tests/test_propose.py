@@ -332,7 +332,7 @@ def test_a_partial_filing_marks_nothing_it_did_not_file():
 
 
 def test_open_issues_shows_the_marker_of_a_candidate_filed_earlier(monkeypatch):
-    body = f"text {P.marker('rewrite-abc')}"
+    body = f"text\n{P.marker('rewrite-abc')}"
     monkeypatch.setattr(
         P, "_gh_json", lambda *a: [{"number": 7, "title": "T", "body": body}]
     )

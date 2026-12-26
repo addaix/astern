@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `astern sync` skips a transcript it cannot read or parse and names it in `unreadable`, with the reason, instead of stopping there; what the store holds of it stays, also when the file cannot be opened. `astern refresh` ends with an error when it could read none of those written since the last sync; one bad file does so once and is only named after that (#150).
+- `astern refresh` takes the subagent transcripts of a session quiet for 30 days (or for the spend window, if longer) out of the spend check's own store, which used to keep every one (#150).
+- `astern propose` takes an issue for a candidate's own only when the candidate's marker starts a line outside a code block, so an issue that quotes one is not mistaken for it (#150).
 - `astern why` says how many matching tool calls, at least, it left out because they were made more than a day after the commit's author date (an amended commit keeps its first date), instead of saying that no call contains the line (#167). On Windows a session's folder is found whatever its case.
 - `astern grep` no longer takes long to start for a counted group with spaces in it, such as `(a b ){0,200}`: its `rg` prefilter repeats the group freely instead of compiling a copy for each time (#172).
 - `astern chat-import --complete` follows a linked file one link at a time and judges each folder on the way, also for a link inside a folder it is given; before, only the first and the last place counted. `chats-20261101.json` and `claude-2026-11.json` are read as dated files, no longer as one part of several. A path typed in another case than the folder lists is the same file. A manifest that is a link stays one, and keeps its permissions (#165).
