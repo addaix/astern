@@ -1,5 +1,7 @@
 """How an item may write its repository: what is read, and what is refused."""
 
+from pathlib import Path
+
 import pytest
 from test_items_repo import SHOP, _store
 
@@ -29,6 +31,20 @@ ITEM = {"branch": "fix/issue-12"}
         "https://gitlab.com/acme/group/shop.git",
         "git@bitbucket.org:acme/shop.git",
         "acme/group/shop",
+        "https://api.github.com:443/repos/acme/shop",
+        "https://uploads.github.com/repos/acme/shop/releases/1",
+        "https://github.com//acme/shop",
+        "git@github.com:22/acme/shop.git",
+        "git@ssh.github.com:443/acme/shop.git",
+        "github.com:443/acme/shop",
+        "github.com:acme/shop",
+        "git@github.com:123/shop.git",  # an owner may be a number
+        "https://github.example.com/acme/shop/issues/12",
+        "https://gitlab.com/acme/shop/-/tree/main/src",
+        "acme/shop/issues/12",
+        Path("/home/x/shop"),
+        "~/shop/",
+        "../shop",
         "/home/x/my proj/shop",
         r"C:\x\proj\shop",
         "acme/shop.GIT",
@@ -56,6 +72,8 @@ def test_dots_in_a_name_stay(name):
         "git@github.com:shop",
         "https://github.com/acme",
         "https://github.com:443/acme",
+        "https://github.com/orgs/acme/projects/3",
+        "acme/shop:main",
         "https://github.com",
         "acme shop",
         " ",
@@ -68,10 +86,27 @@ def test_anything_else_is_refused(repo):
         it.join_item(_store(shop=SHOP), {**ITEM, "repo": repo})
 
 
-def test_the_error_does_not_repeat_who_signs_in():
+@pytest.mark.parametrize("name", ["my shop", "c++", "shop (copy)", "cafe\u0301"])
+def test_a_folder_may_have_any_name(name):
+    s = _store(a=f"/w/C# projects/{name}")
+    item = {**ITEM, "repo": f"/w/C# projects/{name}"}
+    assert it.join_item(s, item)[1] == ["a"]
+
+
+@pytest.mark.parametrize(
+    "repo, shown",
+    [
+        ("https://hidden@github.com/acme", "github.com/acme"),
+        ("https://gitlab.com?private_token=hidden", "gitlab.com"),
+        ({"url": "hidden"}, "dict"),
+        ("acme/shop@v1", "acme/shop@v1"),
+    ],
+)
+def test_the_error_names_the_item_and_repeats_no_secret(repo, shown):
     with pytest.raises(ValueError) as error:
-        it._repo_name("https://hidden@github.com/acme")
-    assert "hidden" not in str(error.value) and "github.com/acme" in str(error.value)
+        it.join_item(_store(shop=SHOP), {**ITEM, "id": "i7", "repo": repo})
+    said = str(error.value)
+    assert "hidden" not in said and shown in said and "'i7'" in said
 
 
 @pytest.mark.parametrize("repo", ["", None])

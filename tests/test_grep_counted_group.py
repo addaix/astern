@@ -22,11 +22,12 @@ from astern.grep import raw_prefilter_pattern
         ("([)] ){2}z", ") ) z"),
     ],
 )
-def test_a_counted_group_with_a_space_has_no_count_left(pattern, text):
+def test_a_counted_group_with_a_space_has_no_upper_count(pattern, text):
     raw = raw_prefilter_pattern(pattern)
     assert re.search(pattern, text) and re.search(raw, text)
     counts = re.findall(r"\)(\{\d*,?\d*\})", raw)
-    assert counts == (["{2}"] if pattern.startswith("(ab)") else [])
+    counts.remove("{2}") if pattern.startswith("(ab)") else None  # nothing widened in it
+    assert set(counts) <= {"{2,}", "{3,}"}
 
 
 @pytest.mark.parametrize(
@@ -34,6 +35,19 @@ def test_a_counted_group_with_a_space_has_no_count_left(pattern, text):
 )
 def test_a_group_with_nothing_widened_keeps_its_count(pattern):
     assert raw_prefilter_pattern(pattern) == pattern
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [r"(\w ){8}", "(. ){15}", "( ){8}", r"(\d+ ){6}", "(the ){3}", "(x ){3,9}"],
+)
+def test_a_line_with_fewer_times_the_group_is_not_kept(pattern):
+    raw = raw_prefilter_pattern(pattern)
+    assert not re.search(raw, "the x is on the line, a 1 too")
+
+
+def test_a_high_least_count_is_cut():
+    assert raw_prefilter_pattern("(a b ){200}").endswith("){8,}")
 
 
 @pytest.mark.parametrize(
