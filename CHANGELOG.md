@@ -52,6 +52,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `sources.load_records` decodes with orjson when it is installed (`pip install astern[fast]`), falling back to `json.loads` for any line orjson rejects (`NaN`/`Infinity`, lone surrogate escapes) and any line with a run of 19+ digits (orjson turns huge ints into floats). Results are identical either way. New keyword-only `loads=` argument injects a decoder; `fast_loads` is the default.
 
+## [0.0.102] - 2026-12-26
+
+### Fixed
+
+- fix(spend, sync, propose): old copies leave the spend store, an unreadable transcript is named, a quoted marker is no marker ([#177](https://github.com/addaix/astern/pull/177))
+
 ## [0.0.101] - 2026-12-26
 
 ### Fixed
