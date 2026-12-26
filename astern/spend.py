@@ -75,6 +75,9 @@ LEVELS = ("warn", "hard")  # in rising order
 METRICS = ("tokens", "cost_usd")
 SCOPES = ("session", "project")
 DFLT_WINDOW_HOURS = 24.0
+#: How long ``refresh`` keeps the subagent transcripts of a session gone quiet (or the window,
+#: if longer): a session resumed later still counts what its earlier subagents spent.
+NESTED_KEEP_DAYS = 30.0
 PRICE_UNIT = 1_000_000  # prices are USD per this many tokens
 EVENT_KIND = "spend_threshold"
 _SETTING_KEYS = {"window_hours", "token_keys", "prices", "projects", *SCOPES}
@@ -498,10 +501,31 @@ def _drop_unreadable(store: Store) -> None:
                     bad.add(sid)
             except _UNREADABLE:
                 bad.add(sid)
-    for sid in bad:
-        for kind in (store.sessions, store.turns, store.ledger):
+    _forget(store, bad)
+
+
+def _forget(nested: Store, sids: Iterable[str]) -> None:
+    """Take transcripts out of a :func:`_nested_store`."""
+    for sid in sids:
+        for kind in (nested.sessions, nested.turns, nested.ledger):
             with suppress(*_UNREADABLE):
                 del kind[sid]
+
+
+def _drop_quiet(store: Store, *, before: datetime) -> list[str]:
+    """Take out of the :func:`_nested_store` of ``store`` the transcripts of each session
+    that neither it nor any of its subagents was active in since ``before``, and return
+    their ids. They are copies: the transcripts stay, and so does ``store`` itself. A session
+    whose record cannot be read is not known to be quiet, so its transcripts stay."""
+    if (both := _with_nested(store)) is store:
+        return []
+    unreadable: list[str] = []
+    _, roots, active = _families(both, before, unreadable)
+    keep = active | {u.partition("/")[2] for u in unreadable}
+    nested = _nested_store(store)
+    quiet = [s for s in nested.sessions if s in roots and roots[s] not in keep]
+    _forget(nested, quiet)
+    return quiet
 
 
 def _root(sid: str, parents: Mapping[str, str | None]) -> str:
@@ -522,6 +546,39 @@ def _last_active(
         return when
     stamps = [_when(t.get("timestamp")) for t in _turns_of(store, sid, unreadable)]
     return max((w for w in stamps if w is not None), default=None)
+
+
+def _families(
+    store: Store, since: datetime, unreadable: list[str] | None = None
+) -> tuple[dict[str, Mapping[str, Any]], dict[str, str], set[str]]:
+    """The session records that can be read, the top of each one's parent chain, and the
+    tops of the families with a member active since ``since``. What cannot be read is noted
+    in ``unreadable``."""
+    metas = {}
+    for sid in store.sessions:
+        try:
+            m = store.sessions[sid]
+        except _UNREADABLE:  # not valid JSON, not decodable, not a file
+            m = None
+        if isinstance(m, Mapping):
+            metas[sid] = m
+        elif unreadable is not None:
+            unreadable.append(f"sessions/{sid}")
+    parents = {}
+    for sid, m in metas.items():
+        parent = m.get("parent_id")
+        if parent is not None and not isinstance(parent, str):
+            if unreadable is not None:
+                unreadable.append(f"sessions/{sid}")
+            parent = None
+        parents[sid] = parent
+    roots = {sid: _root(sid, parents) for sid in metas}
+    recent = set()
+    for sid, m in metas.items():
+        when = _last_active(store, sid, m, unreadable)
+        if when is not None and when >= since:
+            recent.add(roots[sid])
+    return metas, roots, recent
 
 
 def _uncounted(turn: Mapping[str, Any], seen: dict[str, Any]) -> Mapping[str, Any]:
@@ -569,30 +626,7 @@ def totals(
     turn list or turn is left out: each noted in ``unreadable``.
     """
     prices = prices or {}
-    metas = {}
-    for sid in store.sessions:
-        try:
-            m = store.sessions[sid]
-        except _UNREADABLE:  # not valid JSON, not decodable, not a file
-            m = None
-        if isinstance(m, Mapping):
-            metas[sid] = m
-        elif unreadable is not None:
-            unreadable.append(f"sessions/{sid}")
-    parents = {}
-    for sid, m in metas.items():
-        parent = m.get("parent_id")
-        if parent is not None and not isinstance(parent, str):
-            if unreadable is not None:
-                unreadable.append(f"sessions/{sid}")
-            parent = None
-        parents[sid] = parent
-    roots = {sid: _root(sid, parents) for sid in metas}
-    recent = set()
-    for sid, m in metas.items():
-        when = _last_active(store, sid, m, unreadable)
-        if when is not None and when >= since:
-            recent.add(roots[sid])
+    metas, roots, recent = _families(store, since, unreadable)
     sessions: dict[str, _Tally] = {}
     projects: dict[str, _Tally] = {}
     counted: dict[str, dict[str, dict]] = defaultdict(dict)  # root -> turn -> its usage

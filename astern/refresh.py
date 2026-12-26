@@ -37,7 +37,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -202,6 +202,8 @@ def _sync_nested(
     Only those: every nested transcript of a machine is many times its sessions. They go
     into the spend check's own store (:func:`astern.spend._nested_store`), so no other verb
     starts to list, index or judge them. The mirrors were pulled by the sync before this one.
+    Those of a session quiet for :data:`astern.spend.NESTED_KEEP_DAYS` leave that store
+    (``dropped``); a transcript that could not be read is named in ``unreadable``.
     """
     from astern import spend, tools
 
@@ -218,7 +220,12 @@ def _sync_nested(
         offline=True,
         store=nested,
     )
-    return {k: synced.get(k) for k in ("seen", "read", "unchanged")}
+    keep = max(timedelta(days=spend.NESTED_KEEP_DAYS), timedelta(hours=hours))
+    dropped = spend._drop_quiet(mk_store(store), before=_now() - keep)
+    out = {k: synced.get(k) for k in ("seen", "read", "unchanged")}
+    if synced.get("unreadable"):
+        out["unreadable"] = synced["unreadable"]
+    return {**out, "dropped": len(dropped)} if dropped else out
 
 
 def _summarize(sync_result: dict[str, Any]) -> dict[str, Any]:

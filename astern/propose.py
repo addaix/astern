@@ -134,6 +134,27 @@ def marker(candidate_id: str) -> str:
     return f"<!-- astern-candidate:{candidate_id} -->"
 
 
+#: A fenced code block, from its opening line to its closing one. One that is never closed is
+#: no block: the text before our own marker may hold half a fence.
+_CODE_BLOCK_RE = re.compile(
+    r"^ {0,3}(?P<fence>`{3,}|~{3,})[^`\n]*\n(?:.*?\n)?? {0,3}(?P=fence)[`~]*[ \t\r]*$",
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def _has_marker(body: str, candidate_id: str) -> bool:
+    """Whether an issue was filed for a candidate: its marker is on a line of its own, as
+    :func:`render_issue` writes it. One quoted in a sentence or a code block is not it.
+
+    >>> m = marker("rewrite-abc")
+    >>> bodies = (f"text\\n{m}", f"see {m}", f"```\\n{m}\\n```", f"```\\nhalf\\n{m}")
+    >>> [_has_marker(b, "rewrite-abc") for b in bodies]
+    [True, False, False, True]
+    """
+    text = _CODE_BLOCK_RE.sub("", body)
+    return any(line.rstrip() == marker(candidate_id) for line in text.split("\n"))
+
+
 def _matching_calls(cand: dict[str, Any], turn: dict[str, Any], chars: int) -> list[str]:
     """The turn's tool calls that actually carry the pattern (else its first three)."""
     from astern.lenses.commands import fingerprint, heredoc_body
@@ -234,7 +255,7 @@ def default_open_issues(repo: str, terms: list[str]) -> list[str]:
     # a candidate id lives in the body's hidden marker, not in the title: show it, last
     lines = []
     for i in d or []:
-        marked = [t for t in terms if marker(t) in (i.get("body") or "")]
+        marked = [t for t in terms if _has_marker(i.get("body") or "", t)]
         line = f"#{i['number']} {i['title']}"
         if not marked and any(_ID.fullmatch(t) and line.endswith(t) for t in terms):
             line += " (in the title only)"

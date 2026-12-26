@@ -189,6 +189,9 @@ def sync(
     refreshed first (``xa sync``, a no-op without ``xa``; ``offline`` skips it), so a
     session on another machine is in the store after one command.
 
+    A transcript that cannot be read or parsed is skipped and named in ``unreadable``, with
+    the reason; what the store holds of it stays, and the next sync tries it again.
+
     Idempotent: a transcript whose size and mtime the ledger already knows is not
     re-read; a lens that already covered every turn is not re-run (``force`` re-runs
     the lenses, never the LLM ones — those go through :func:`judge`). ``lenses`` is
@@ -216,6 +219,7 @@ def sync(
     seen = read = skipped = 0
     per_lens: dict[str, dict[str, Any]] = {}
     session_ids: list[str] = []
+    unreadable: list[dict[str, str]] = []
     for sf in iter_session_files(
         home,
         since_days=since_days,
@@ -241,15 +245,22 @@ def sync(
                 session = {**session, "spawned_by": spawn}
                 store.sessions[sf.session_id] = session
         else:
-            records = load_records(sf.path)
-            session = _session_record(sf, records)
+            try:
+                records = load_records(sf.path)
+                session = _session_record(sf, records)
+                turns = list(iter_turns(records))
+            except Exception as e:  # noqa: BLE001 - one bad file does not stop the others
+                error = f"{type(e).__name__}: {e}"[:300]
+                unreadable.append(
+                    {"session_id": sf.session_id, "path": str(sf.path), "error": error}
+                )
+                continue
             if (  # another home's copy may have no meta file: what was read stays
                 sf.kind != "session"
                 and "spawned_by" not in session
                 and (spawn := _stored_spawned_by(store, sf.session_id))
             ):
                 session["spawned_by"] = spawn
-            turns = list(iter_turns(records))
             store.sessions[sf.session_id] = session
             store.turns[sf.session_id] = turns
             _ledger.touch_source(
@@ -272,7 +283,8 @@ def sync(
                 agg["ran"] += 1
                 agg["findings"] += r["n_findings"]
     in_scope = homes(home)
-    dropped = _drop_gone_imports(store, in_scope, seen=set(session_ids))
+    held = {*session_ids, *(u["session_id"] for u in unreadable)}
+    dropped = _drop_gone_imports(store, in_scope, seen=held)
     _refresh.stamp("synced_at", store=store)
     return {
         "homes": [h.name for h in in_scope],
@@ -281,6 +293,7 @@ def sync(
         "seen": seen,
         "read": read,
         "unchanged": skipped,
+        "unreadable": unreadable,
         "dropped": dropped,
         "lenses": per_lens,
         "session_ids": session_ids,
