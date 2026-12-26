@@ -84,7 +84,9 @@ _CONVERSATIONS_RE = re.compile(
 
 #: A date in a file's name: ``2026-11-01``, ``20261101``, or a month, ``2026-11``.
 _DATE_RE = re.compile(
-    r"(?<!\d)(?:19|20)\d\d(-?)(?:0[1-9]|1[0-2])(?:\1(?:0[1-9]|[12]\d|3[01]))?(?!\d)"
+    r"\d{4}-\d\d-\d\d"
+    r"|(?<!\d)(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2])"
+    r"|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)"
 )
 
 #: How a browser, a download tool or iCloud names a file that is not all there.
@@ -137,20 +139,22 @@ def read_conversations(
     return [c if isinstance(c, dict) else {} for c in data]
 
 
+def _cannot_list(error: OSError):
+    raise ValueError(
+        f"complete=True needs every chat to be read, and {error.filename} cannot "
+        f"be listed ({error.strerror})"
+    ) from error
+
+
 def _names_in(export: Path) -> list[str]:
     """The file names an export holds, at any depth: a ZIP's members, or a folder's files
     (as ``/`` paths under it; a linked folder is followed once). A folder that cannot be
     listed raises: what it holds would go unseen."""
     if export.is_dir():
-
-        def stop(error: OSError):
-            raise ValueError(
-                f"complete=True needs every chat to be read, and {error.filename} cannot "
-                f"be listed ({error.strerror})"
-            ) from error
-
         names, seen = [], set()
-        for folder, below, files in os.walk(export, onerror=stop, followlinks=True):
+        for folder, below, files in os.walk(
+            export, onerror=_cannot_list, followlinks=True
+        ):
             if (real := os.path.realpath(folder)) in seen:
                 below.clear()
                 continue
@@ -167,10 +171,15 @@ def _names_in(export: Path) -> list[str]:
 def _names_beside(file: Path) -> list[str]:
     """The names of the files in the folder of a loose *file*, itself included (a browser may
     keep an unfinished download as a folder)."""
+    try:
+        names = os.listdir(file.parent)
+    except OSError as error:
+        _cannot_list(error)
     return [
-        f.name
-        for f in file.parent.iterdir()
-        if not f.is_dir() or f.name.lower().endswith(_UNFINISHED)
+        name
+        for name in names
+        # `os.path.isdir`: a file that cannot be examined still has a name to judge
+        if not os.path.isdir(file.parent / name) or name.lower().endswith(_UNFINISHED)
     ]
 
 
@@ -194,15 +203,17 @@ def _listed_name(file: Path, beside: list[str]) -> str:
     return next(same, file.name)
 
 
-def _refuse_unread_beside(files: Iterable[Path]) -> None:
+def _refuse_unread_beside(files: list[Path]) -> None:
     """Raise if a conversations file lies beside one of the *files* read, or beside a link on
-    the way to it, and is not read as well."""
-    beside: dict[Path, list[str]] = {}
+    the way to it, and is not read as well (another link to a file that is counts as read)."""
+    known = {os.path.realpath(file) for file in files}
     read: dict[Path, set[str]] = {}
+    beside: dict[Path, list[str]] = {}
     for step in (s for file in files for s in _on_the_way(file)):
         folder = step.parent.resolve()
         if folder not in beside:
-            beside[folder], read[folder] = _names_beside(step), set()
+            beside[folder] = names = _names_beside(step)
+            read[folder] = {n for n in names if os.path.realpath(folder / n) in known}
         read[folder].add(_listed_name(step, beside[folder]))
     for folder, names in beside.items():
         refuse_unread_conversations(names, sorted(read[folder]))
@@ -329,7 +340,8 @@ def refuse_incomplete(
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(export))
     if _is_loose(export):
         _refuse_unread_beside([export])
-        for file in _on_the_way(export):
+        first, *between, last = _on_the_way(export)
+        for file in (first, *filter(lambda f: _is_conversations(f.name), between), last):
             if _is_numbered(file.name):
                 _refuse_one_part(file)
         return [export.resolve().name]
@@ -339,12 +351,15 @@ def refuse_incomplete(
     if export.is_dir():
         files = [export / n for n in read]
         _refuse_unread_beside(files)
-        # a folder may number its parts; what it names as the whole must not link to a part
-        for file in (
-            s for f in files if not _is_numbered(f.name) for s in _on_the_way(f)
-        ):
-            if _is_conversations(file.name) and _is_numbered(file.name):
-                _refuse_one_part(file)
+        # several parts stand for each other; the only file must not link to one part of more
+        for step in _on_the_way(files[0]) if len(files) == 1 else ():
+            undated = _DATE_RE.sub("", step.name)
+            if (
+                step.name != files[0].name
+                and _is_conversations(step.name)
+                and _is_numbered(undated)
+            ):
+                _refuse_one_part(step)
     return read
 
 
@@ -468,6 +483,20 @@ def _epoch(iso: str | None) -> float | None:
         return None
 
 
+def _replace_text(path: Path, text: str) -> None:
+    """Write *text* to *path*, beside it first: a full disk must not cost the file that is
+    there. It keeps its permissions."""
+    new = path.with_name(f"{path.name}.new")
+    try:
+        new.write_text(text)
+        with suppress(OSError):  # no file yet, or a file system without permissions
+            shutil.copymode(path, new)
+        new.replace(path)
+    finally:
+        with suppress(OSError):  # the error that stopped the writing is the one to see
+            new.unlink(missing_ok=True)
+
+
 def ingest(
     export: str | Path | None = None,
     *,
@@ -514,19 +543,14 @@ def ingest(
     manifest = read_manifest(home)
 
     def save():
-        # beside it first: a full disk must not cost the manifest that is there. One that is
-        # a link stays one, and the file keeps its permissions.
-        there = manifest_path.exists()
-        target = manifest_path.resolve() if there else manifest_path
-        new = target.with_name(f"{target.name}.new")
-        try:
-            new.write_text(json.dumps(manifest, indent=0, sort_keys=True))
-            if there:
-                with suppress(OSError):  # a file system without permissions
-                    shutil.copymode(target, new)
-            new.replace(target)
-        finally:
-            new.unlink(missing_ok=True)
+        text = json.dumps(manifest, indent=0, sort_keys=True)
+        try:  # a manifest that is a link stays one
+            _replace_text(manifest_path.resolve(), text)
+        except (
+            OSError,
+            RuntimeError,
+        ):  # a link to nowhere, or to a folder it cannot write
+            _replace_text(manifest_path, text)
 
     written = unchanged = skipped = retired = 0
     absent = 0

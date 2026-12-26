@@ -119,6 +119,8 @@ def test_a_date_in_a_name_is_no_part_number(tmp_path, home, importer, date):
         "chats-20261301.json",
         "chats-2026-111.json",
         "chats-12026-11.json",
+        "chats-2026-1101.json",
+        "chats-18991101.json",
     ],
 )
 def test_a_number_that_is_no_date_is_a_part_number(tmp_path, home, importer, name):
@@ -141,9 +143,114 @@ def test_a_linked_manifest_stays_a_link(tmp_path, home):
     assert os.listdir(kept.parent) == ["manifest.json"]
 
 
-def test_a_manifest_whose_link_leads_nowhere_is_written_anew(tmp_path, home):
+@pytest.mark.parametrize("target", ["gone/manifest.json", "home/.manifest.json"])
+def test_a_manifest_whose_link_leads_nowhere_is_written_anew(tmp_path, home, target):
     manifest = home / ".manifest.json"
     manifest.unlink()
-    _link(manifest, tmp_path / "gone" / "manifest.json")
+    _link(manifest, tmp_path / target)  # a folder that is not there, or itself
     claude_ai.ingest(conversations=[{"uuid": "c1"}], dest=home)
     assert claude_ai.read_manifest(home).keys() == {"c1"}
+
+
+def test_a_manifest_linked_to_where_nothing_can_be_written_becomes_a_file(
+    tmp_path, home, monkeypatch
+):
+    kept = tmp_path / "kept" / "manifest.json"
+    kept.parent.mkdir()
+    manifest = home / ".manifest.json"
+    manifest.replace(kept)
+    _link(manifest, kept)
+    write = Path.write_text
+
+    def refused(self, *args, **kwargs):
+        if self.parent == kept.parent:
+            raise PermissionError(13, "Permission denied")
+        return write(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", refused)
+    claude_ai.ingest(conversations=[{"uuid": "c1"}], dest=home)
+    assert not manifest.is_symlink()
+    assert claude_ai.read_manifest(home).keys() == {"old", "c1"}
+
+
+@both
+def test_a_file_that_cannot_be_examined_stops_nothing(tmp_path, home, importer):
+    """A stray link with a target too long for the system, beside the file and its target."""
+    store = _put(tmp_path / "store", {"conversations.json": _one(importer)})
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations.json", store / "conversations.json")
+    for place in (store, folder):
+        _link(place / "lock", "x" * 300)
+    assert importer.ingest(folder, dest=home, complete=True)["retired"] == 1
+
+
+@both
+def test_a_folder_on_the_way_that_cannot_be_listed_is_refused(
+    tmp_path, home, importer, monkeypatch
+):
+    store = _put(tmp_path / "store", {"conversations.json": _one(importer)})
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations.json", store / "conversations.json")
+    listdir = os.listdir
+
+    def closed(path="."):
+        if Path(path) == store:
+            raise PermissionError(13, "Permission denied", str(path))
+        return listdir(path)
+
+    monkeypatch.setattr(os, "listdir", closed)
+    assert "cannot be listed" in _refused(importer, folder, home)
+
+
+@both
+@pytest.mark.parametrize("alias", ["conversations-latest.json", "conversations (1).json"])
+def test_another_link_to_a_file_that_is_read_is_no_unread_part(
+    tmp_path, home, importer, alias
+):
+    store = _put(tmp_path / "store", {"conversations.json": _one(importer)})
+    _link(store / alias, "conversations.json")
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations.json", store / "conversations.json")
+    for given in (folder, store / "conversations.json"):
+        importer.ingest(given, dest=home, complete=True)
+    assert "old" not in claude_ai.read_manifest(home)
+
+
+@both
+def test_a_link_to_the_whole_beside_it_and_a_numbered_name_in_between(
+    tmp_path, home, importer
+):
+    """Neither the link's own name nor a run's number says that there are more parts."""
+    _put(tmp_path, {"store/x": _one(importer)})
+    middle = _link(tmp_path / "b" / "run-3.json", tmp_path / "store" / "x")
+    whole = _link(tmp_path / "b" / "conversations.json", middle)
+    given = _link(tmp_path / "b" / "latest.json", whole)
+    assert importer.ingest(given, dest=home, complete=True)["retired"] == 1
+
+
+@both
+def test_a_folder_may_link_to_a_dated_export(tmp_path, home, importer):
+    name = "conversations-2026-11-01.json"
+    store = _put(tmp_path / "store", {name: _one(importer)})
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations.json", store / name)
+    assert importer.ingest(folder, dest=home, complete=True)["retired"] == 1
+
+
+def test_parts_named_otherwise_than_their_links_are_whole(tmp_path, home):
+    names = ("conversations-000.json", "conversations-001.json")
+    texts = [json.dumps([_gpt("g1")]), json.dumps([_gpt("g2")])]
+    store = _put(tmp_path / "store", dict(zip(names, texts, strict=True)))
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations.json", store / names[0])
+    _link(folder / "conversations-001.json", store / names[1])
+    result = chatgpt.ingest(folder, dest=home, complete=True)
+    assert (result["written"], result["retired"]) == (2, 1)
+
+
+def test_a_first_part_that_links_to_a_later_one_is_refused(tmp_path, home):
+    text = json.dumps([_gpt("g1")])
+    store = _put(tmp_path / "store", {"conversations-003.json": text})
+    folder = _put(tmp_path / "in", {"chat.html": ""})
+    _link(folder / "conversations-000.json", store / "conversations-003.json")
+    assert "one part" in _refused(chatgpt, folder, home)
