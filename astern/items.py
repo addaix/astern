@@ -24,8 +24,9 @@ Deterministic, no model call. Three steps, each usable alone:
 
 An *item* is a plain dict the caller supplies (from ``gh``, a fixture, anything):
 ``{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}``.
-Give ``repo`` (``owner/name``) when the store holds more than one repository: issue 12 and
-its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
+Give ``repo`` (``owner/name``, its address or its folder) when the store holds more than one
+repository: issue 12 and its branch exist in many. A session is in it when a folder of its
+path has the repository's name (:func:`_sessions_of` says what that cannot tell apart). Nothing here talks to GitHub: the merge time and the trailer live
 there, not in transcripts.
 
 >>> join_rule_names()
@@ -39,6 +40,7 @@ there, not in transcripts.
 from __future__ import annotations
 
 import itertools
+import os
 import re
 import statistics
 from collections import defaultdict
@@ -63,6 +65,16 @@ TOKEN_KEYS = (
 DFLT_OWNER_WINDOW_MIN = 5
 
 _NUMBER_RE = re.compile(r"\d+")
+#: The start of a local path.
+_PATH_RE = re.compile(r"[/~]|\.\.?[/\\]|[a-z]:[/\\]")
+#: The start of a repository's address, up to its path: of a URL, or of what ``git clone``
+#: takes (``git@host:``). A number after the host is a port when an owner and a name follow.
+_ADDRESS_RE = re.compile(
+    r"(?:[\w+]+://(?:[^/@\s]*@)?(?P<url>[^/:]*)(?::\d*(?=/|$))?"
+    r"|(?:[^/@\s]+@(?P<clone>[^/:]+)|(?P<bare>(?:[\w-]+\.)?github\.com))"
+    r"(?::\d+(?=/[^/]+/[^/])|:|(?=/|$)))"
+)
+_GITHUB_HOST_RE = re.compile(r"(?:.*\.)?github\.com(?:-.*)?")  # github.com-work: an alias
 
 
 def turn_model(turn: Mapping[str, Any]) -> str:
@@ -104,12 +116,64 @@ def _by_trailer(store: Store, item: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _repo_name(repo: Any) -> str:
+    """The name, in lower case, in ``owner/name``, a bare ``name``, the address of a
+    repository or of a page in it (on GitHub or elsewhere), or the path of a local folder;
+    ``''`` for none. What holds no name raises: it would join nothing without a word.
+
+    >>> [_repo_name(r) for r in ("Acme/Shop.GIT", "https://github.com/acme/shop/issues/12",
+    ...     "git@github.com:acme/shop.git", "/home/x/shop", None)]
+    ['shop', 'shop', 'shop', 'shop', '']
+    """
+    if repo is None or repo == "":
+        return ""
+    if not isinstance(repo, (str, os.PathLike)):
+        raise ValueError(f"{_REPO_FORMS}, not a {type(repo).__name__}")  # noqa: TRY004 - one error for all
+    text = os.fspath(repo).strip().lower()
+    if isinstance(repo, os.PathLike) or _PATH_RE.match(text):  # any folder name will do
+        name = re.split(r"[/\\]", text.rstrip("/\\"))[-1]
+    else:
+        name = _name_in_address(text)
+        name = name if re.fullmatch(r"[\w.-]+", name) else ""
+    if name in ("", ".", "..", ".git"):
+        # an address may hold a password or a token
+        shown = re.sub(r"(?<=://)[^/@\s]*@|^[^/@\s]*:[^/@\s]*@", "", str(repo))
+        shown = re.split(r"[?#]", shown)[0] if _ADDRESS_RE.match(text) else shown
+        raise ValueError(f"{_REPO_FORMS}, not {shown!r}")
+    return name.removesuffix(".git") or name
+
+
+_REPO_FORMS = "an item's repo is 'owner/name', its address or its folder"
+
+
+def _name_in_address(text: str) -> str:
+    """The part of a repository's address, or of ``owner/name``, that should be its name."""
+    host = ""
+    if address := _ADDRESS_RE.match(text):
+        host = address["url"] or address["clone"] or address["bare"] or ""
+        text = re.split(r"[?#]", text[address.end() :])[0]
+    parts = [p for p in text.split("/") if p]
+    if _GITHUB_HOST_RE.fullmatch(host):
+        parts = parts[1:] if parts[:1] == ["repos"] else parts  # the API's addresses
+        return parts[1] if len(parts) > 1 and parts[0] not in ("orgs", "users") else ""
+    # elsewhere the last part, as any folder may be above it; GitLab marks its pages by "-"
+    return "/".join(parts).partition("/-/")[0].rpartition("/")[2]
+
+
 def _sessions_of(store: Store, item: Mapping[str, Any]) -> list[str]:
     """The top-level sessions that ran in the item's ``repo`` (all of them without one): a
     folder of their ``cwd`` has the repository's name, as a checkout or a worktree under it
-    has. A clone under another name is not found, so its item is reported unjoined."""
-    repo = str(item.get("repo") or "").strip().rstrip("/")
-    name = repo.rsplit("/", 1)[-1].removesuffix(".git").lower()
+    has. The name is all there is to go by, so two things are not told apart:
+
+    - A clone under another name, and a worktree beside its clone (``../shop-issue-12``), are
+      not found: the item is reported unjoined, or with only the sessions that ran in
+      ``shop``.
+    - *Any* folder of the path counts: for ``acme/proj``, everything below a parent folder
+      called ``proj``, whatever repository it is in."""
+    try:
+        name = _repo_name(item.get("repo"))
+    except ValueError as error:
+        raise ValueError(f"item {item.get('id')!r}: {error}") from None
 
     def inside(session: Mapping[str, Any]) -> bool:
         return name in re.split(r"[\\/]", (session.get("cwd") or "").lower())
