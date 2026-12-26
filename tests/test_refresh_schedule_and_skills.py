@@ -150,10 +150,7 @@ def test_install_links_then_is_idempotent(tmp_path):
     assert row["method"] in {"symlink", "copy"}
     assert (tmp_path / "skills" / row["name"] / "SKILL.md").is_file()
     again = skills.install_skills(target=tmp_path)
-    if row["method"] == "symlink":
-        assert again["counts"] == {"install": 0, "ok": 1, "conflict": 0}
-    else:  # a copy is not "ours" by link: it reads as something else already there
-        assert again["counts"]["install"] == 0
+    assert again["counts"] == {"install": 0, "ok": 1, "conflict": 0}
 
 
 def test_a_dry_run_changes_nothing(tmp_path):
@@ -226,5 +223,8 @@ def test_symlink_probe_reports_a_platform_that_refuses(monkeypatch, tmp_path):
 
 def test_points_here_is_false_for_a_plain_directory(tmp_path):
     (name,) = [a.name for a in skills.bundled()]
-    (tmp_path / "skills" / name).mkdir(parents=True)
-    assert skills.install_skills(target=tmp_path)["counts"]["ok"] == 0
+    mine = tmp_path / "skills" / name
+    mine.mkdir(parents=True)
+    counts = skills.install_skills(target=tmp_path)["counts"]
+    assert counts == {"install": 0, "ok": 0, "conflict": 1}
+    assert mine.is_dir() and not mine.is_symlink() and not list(mine.iterdir())

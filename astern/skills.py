@@ -47,9 +47,6 @@ class Asset:
     name: str
     source: Path
 
-    def destination(self, host: Path) -> Path:
-        return host / "skills" / self.name
-
 
 def bundled() -> list[Asset]:
     """Every skill this package ships, discovered from ``astern/data/skills``."""
@@ -79,7 +76,7 @@ def install_skills(
     Returns the plan: one row per asset with its action — ``install``, ``ok``
     (already ours) or ``conflict`` (something else is there; left alone unless
     ``force``). ``only`` names the skills to install; an unknown name raises
-    ``ValueError``.
+    ``ValueError``. A skill that could not be placed raises ``OSError``, once the others are.
 
     >>> plan = install_skills(target='/nonexistent/host', dry_run=True)
     >>> plan['counts']
@@ -92,7 +89,11 @@ def install_skills(
     rows = install_bundled(
         _DATA_DIR, homes=[host], force=force, dry_run=dry_run, only=wanted
     )
-    rows = [{k: row.get(k, "") for k in _ROW_KEYS} for row in rows]
+    rows = [{k: row[k] for k in _ROW_KEYS} for row in rows]
+    if failed := [r for r in rows if r["action"] == "error"]:
+        raise OSError(
+            "; ".join(f"{r['name']} not installed: {r['reason']}" for r in failed)
+        )
     counts = install_counts(rows)
     return {"target": str(host), "dry_run": dry_run, "actions": rows, "counts": counts}
 

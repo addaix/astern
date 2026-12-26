@@ -31,6 +31,28 @@ def test_a_copy_somebody_edited_is_a_conflict(tmp_path, no_links):
     assert mine.read_text() == "my own words\n"
 
 
+def test_a_copy_nobody_edited_follows_the_package(tmp_path, no_links, monkeypatch):
+    source = tmp_path / "package" / "data" / "skills" / "astern-recall" / "SKILL.md"
+    source.parent.mkdir(parents=True)
+    (tmp_path / "package" / "__init__.py").touch()
+    source.write_text("---\nname: astern-recall\ndescription: d\n---\nold\n")
+    monkeypatch.setattr(skills, "_DATA_DIR", tmp_path / "package" / "data")
+    host = tmp_path / "host"
+    assert _install(host)["method"] == "copy"
+    source.write_text(source.read_text().replace("old", "new"))
+    assert _install(host)["action"] == "install"
+    placed = host / "skills" / "astern-recall" / "SKILL.md"
+    assert placed.read_text() == source.read_text()
+
+
+@pytest.mark.filterwarnings("ignore:.*not installed at")
+def test_a_skill_that_cannot_be_placed_is_an_error(tmp_path):
+    (tmp_path / "skills").write_text("a file where the folder should be\n")
+    with pytest.raises(OSError, match="astern-recall not installed: ."):
+        skills.install_skills(target=tmp_path)
+    assert (tmp_path / "skills").read_text() == "a file where the folder should be\n"
+
+
 def test_a_link_whose_target_is_gone_is_replaced(tmp_path):
     (name,) = [a.name for a in skills.bundled()]
     dead = tmp_path / "skills" / name
