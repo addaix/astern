@@ -81,6 +81,7 @@ def test_a_folder_in_another_case_is_the_repository_on_windows(
         "session_id": "s",
         "cwd": str(tmp_path.resolve() / "Src").upper(),
     }
-    assert prov.sessions_in_repo(store, str(tmp_path)) == []
+    here = ["s"] if prov.os.name == "nt" else []
+    assert prov.sessions_in_repo(store, str(tmp_path)) == here
     monkeypatch.setattr(prov.os.path, "normcase", str.lower)
     assert prov.sessions_in_repo(store, str(tmp_path)) == ["s"]
