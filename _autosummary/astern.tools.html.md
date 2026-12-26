@@ -227,7 +227,8 @@ What each item of work cost in agent work: one record per item, each with its jo
 "trailer_sessions", "commit_messages", "kind": {...}}` (from `gh` or anywhere; nothing
 here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
 issue number in the branch, the last two only among sessions that ran in `repo`
-(`owner/name`) when it is given; an item no rule matches has `join_rule: null`.
+(`owner/name`, its address or its folder) when it is given; a `repo` that is none of
+these is an error when the join needs it. An item no rule matches has `join_rule: null`.
 Run `sync` first: this reads the store, never the transcripts.
 
 * **Return type:**

@@ -1,4 +1,4 @@
-> built 2026-12-26 07:36 UTC from d34f8bb (main) · astern 0.0.101. Details: build_info.json
+> built 2026-12-26 07:42 UTC from 31d6faa (main) · astern 0.0.102. Details: build_info.json
 
 # index.html.md
 
@@ -2339,9 +2339,10 @@ Deterministic, no model call. Three steps, each usable alone:
 
 An *item* is a plain dict the caller supplies (from `gh`, a fixture, anything):
 `{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`.
-Give `repo` (`owner/name`) when the store holds more than one repository: issue 12 and
-its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
-there, not in transcripts.
+Give `repo` (`owner/name`, its address or its folder) when the store holds more than one
+repository: issue 12 and its branch exist in many. A session is in it when a folder of its
+path has the repository’s name (`_sessions_of()` says what that cannot tell apart).
+Nothing here talks to GitHub: the merge time and the trailer live there, not in transcripts.
 
 ```pycon
 >>> join_rule_names()
@@ -2413,7 +2414,8 @@ The measured cost of one item: see the module docstring for each field’s rule.
 
 ### astern.items.item_records(store, items, \*\*kw)
 
-[`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) for each item, in order.
+[`item_record()`](_autosummary/astern.items.html.md#astern.items.item_record) for each item, in order. One whose `repo` is needed for its join
+and cannot be read raises `ValueError` with its id, and no record is returned.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -5251,7 +5253,8 @@ What each item of work cost in agent work: one record per item, each with its jo
 "trailer_sessions", "commit_messages", "kind": {...}}` (from `gh` or anywhere; nothing
 here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
 issue number in the branch, the last two only among sessions that ran in `repo`
-(`owner/name`) when it is given; an item no rule matches has `join_rule: null`.
+(`owner/name`, its address or its folder) when it is given; a `repo` that is none of
+these is an error when the join needs it. An item no rule matches has `join_rule: null`.
 Run `sync` first: this reads the store, never the transcripts.
 
 * **Return type:**
@@ -6166,16 +6169,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 07:36 UTC** from commit d34f8bb on branch main, for **astern 0.0.101** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:42 UTC** from commit 31d6faa on branch main, for **astern 0.0.102** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.102) is behind the latest release on PyPI (0.0.103): `pip install astern` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d34f8bb7cd93052fe6a8a08d65ea5f75020d4939 |
+| Commit              | 31d6faa209ddcbf784de7fb3158f258e0a063836 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6186,9 +6191,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51916182689                                                                   |
+| Run          | 51916869305                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d34f8bb7cd93052fe6a8a08d65ea5f75020d4939 (in the history of the built commit) |
+| Event commit | 31d6faa209ddcbf784de7fb3158f258e0a063836 (in the history of the built commit) |
 
 ## Tools
 
@@ -6213,13 +6218,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.101, the same as the documented version.
+Latest release: 0.0.103, newer than the documented version (0.0.102).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout d34f8bb7cd93052fe6a8a08d65ea5f75020d4939
+git checkout 31d6faa209ddcbf784de7fb3158f258e0a063836
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

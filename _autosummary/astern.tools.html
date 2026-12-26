@@ -455,7 +455,8 @@ folders (default: the local Claude homes). See <a class="reference internal" hre
 <span class="pre">"trailer_sessions",</span> <span class="pre">"commit_messages",</span> <span class="pre">"kind":</span> <span class="pre">{...}}</span></code> (from <code class="docutils literal notranslate"><span class="pre">gh</span></code> or anywhere; nothing
 here calls GitHub). Sessions are joined by the commit trailer, then the branch, then an
 issue number in the branch, the last two only among sessions that ran in <code class="docutils literal notranslate"><span class="pre">repo</span></code>
-(<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>) when it is given; an item no rule matches has <code class="docutils literal notranslate"><span class="pre">join_rule:</span> <span class="pre">null</span></code>.
+(<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>, its address or its folder) when it is given; a <code class="docutils literal notranslate"><span class="pre">repo</span></code> that is none of
+these is an error when the join needs it. An item no rule matches has <code class="docutils literal notranslate"><span class="pre">join_rule:</span> <span class="pre">null</span></code>.
 Run <code class="docutils literal notranslate"><span class="pre">sync</span></code> first: this reads the store, never the transcripts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -739,7 +740,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=04553970"></script>
+<script src="../_static/documentation_options.js?v=33adb31a"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

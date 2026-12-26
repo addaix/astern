@@ -26,9 +26,10 @@ Deterministic, no model call. Three steps, each usable alone:
 
 An *item* is a plain dict the caller supplies (from `gh`, a fixture, anything):
 `{"id", "repo", "branch", "text", "merged_at", "trailer_sessions", "kind": {...}}`.
-Give `repo` (`owner/name`) when the store holds more than one repository: issue 12 and
-its branch exist in many. Nothing here talks to GitHub: the merge time and the trailer live
-there, not in transcripts.
+Give `repo` (`owner/name`, its address or its folder) when the store holds more than one
+repository: issue 12 and its branch exist in many. A session is in it when a folder of its
+path has the repository’s name (`_sessions_of()` says what that cannot tell apart).
+Nothing here talks to GitHub: the merge time and the trailer live there, not in transcripts.
 
 ```pycon
 >>> join_rule_names()
@@ -100,7 +101,8 @@ The measured cost of one item: see the module docstring for each field’s rule.
 
 ### astern.items.item_records(store, items, \*\*kw)
 
-[`item_record()`](#astern.items.item_record) for each item, in order.
+[`item_record()`](#astern.items.item_record) for each item, in order. One whose `repo` is needed for its join
+and cannot be read raises `ValueError` with its id, and no record is returned.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
