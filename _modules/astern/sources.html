@@ -674,42 +674,49 @@
 <div class="viewcode-block" id="load_records">
 <a class="viewcode-back" href="../../_autosummary/astern.sources.html#astern.sources.load_records">[docs]</a>
 </span><span id="line-442"><span class="k">def</span><span class="w"> </span><span class="nf">load_records</span><span class="p">(</span>
-</span><span id="line-443">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">loads</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-444"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-445"><span class="w">    </span><span class="sd">"""Parse one JSONL transcript, tolerating blank and malformed lines.</span>
-</span><span id="line-446">
-</span><span id="line-447"><span class="sd">    Unknown record types are kept as-is: the format drifts between Claude Code</span>
-</span><span id="line-448"><span class="sd">    versions and a parser that drops what it does not recognise loses data silently.</span>
+</span><span id="line-443">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span id="line-444">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-445">    <span class="n">loads</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-446">    <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-447"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-448"><span class="w">    </span><span class="sd">"""Parse one JSONL transcript, tolerating blank and malformed lines.</span>
 </span><span id="line-449">
-</span><span id="line-450"><span class="sd">    ``loads`` decodes one stripped, non-empty line (default: :func:`fast_loads`);</span>
-</span><span id="line-451"><span class="sd">    a line it rejects with ``ValueError`` is skipped, as is any non-object value.</span>
+</span><span id="line-450"><span class="sd">    Unknown record types are kept as-is: the format drifts between Claude Code</span>
+</span><span id="line-451"><span class="sd">    versions and a parser that drops what it does not recognise loses data silently.</span>
 </span><span id="line-452">
-</span><span id="line-453"><span class="sd">    &gt;&gt;&gt; import json, tempfile</span>
-</span><span id="line-454"><span class="sd">    &gt;&gt;&gt; with tempfile.TemporaryDirectory() as d:</span>
-</span><span id="line-455"><span class="sd">    ...     p = Path(d) / "t.jsonl"</span>
-</span><span id="line-456"><span class="sd">    ...     _ = p.write_text('{"type": "x"}\\n\\noops\\n[1]\\n')</span>
-</span><span id="line-457"><span class="sd">    ...     load_records(p, loads=json.loads)</span>
-</span><span id="line-458"><span class="sd">    [{'type': 'x'}]</span>
-</span><span id="line-459"><span class="sd">    """</span>
-</span><span id="line-460">    <span class="n">loads</span> <span class="o">=</span> <span class="n">loads</span> <span class="ow">or</span> <span class="n">fast_loads</span>
-</span><span id="line-461">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-462">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-463">        <span class="n">text</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
-</span><span id="line-464">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span id="line-465">        <span class="k">return</span> <span class="n">out</span>
-</span><span id="line-466">    <span class="c1"># split on "\n" only: str.splitlines() also breaks at U+2028/U+2029/\x85/\x0c,</span>
-</span><span id="line-467">    <span class="c1"># which JSON writers leave raw inside strings, and would drop that record.</span>
-</span><span id="line-468">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
-</span><span id="line-469">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-470">        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
-</span><span id="line-471">            <span class="k">continue</span>
-</span><span id="line-472">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-473">            <span class="n">obj</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span id="line-474">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-475">            <span class="k">continue</span>
-</span><span id="line-476">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-477">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
-</span><span id="line-478">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span id="line-453"><span class="sd">    ``loads`` decodes one stripped, non-empty line (default: :func:`fast_loads`);</span>
+</span><span id="line-454"><span class="sd">    a line it rejects with ``ValueError`` is skipped, as is any non-object value.</span>
+</span><span id="line-455"><span class="sd">    A file that cannot be read has no records, unless ``strict``: then the ``OSError`` is</span>
+</span><span id="line-456"><span class="sd">    raised, for a caller that would store "nothing" over what it holds.</span>
+</span><span id="line-457">
+</span><span id="line-458"><span class="sd">    &gt;&gt;&gt; import json, tempfile</span>
+</span><span id="line-459"><span class="sd">    &gt;&gt;&gt; with tempfile.TemporaryDirectory() as d:</span>
+</span><span id="line-460"><span class="sd">    ...     p = Path(d) / "t.jsonl"</span>
+</span><span id="line-461"><span class="sd">    ...     _ = p.write_text('{"type": "x"}\\n\\noops\\n[1]\\n')</span>
+</span><span id="line-462"><span class="sd">    ...     load_records(p, loads=json.loads)</span>
+</span><span id="line-463"><span class="sd">    [{'type': 'x'}]</span>
+</span><span id="line-464"><span class="sd">    """</span>
+</span><span id="line-465">    <span class="n">loads</span> <span class="o">=</span> <span class="n">loads</span> <span class="ow">or</span> <span class="n">fast_loads</span>
+</span><span id="line-466">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-467">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-468">        <span class="n">text</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
+</span><span id="line-469">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-470">        <span class="k">if</span> <span class="n">strict</span><span class="p">:</span>
+</span><span id="line-471">            <span class="k">raise</span>
+</span><span id="line-472">        <span class="k">return</span> <span class="n">out</span>
+</span><span id="line-473">    <span class="c1"># split on "\n" only: str.splitlines() also breaks at U+2028/U+2029/\x85/\x0c,</span>
+</span><span id="line-474">    <span class="c1"># which JSON writers leave raw inside strings, and would drop that record.</span>
+</span><span id="line-475">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
+</span><span id="line-476">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-477">        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+</span><span id="line-478">            <span class="k">continue</span>
+</span><span id="line-479">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-480">            <span class="n">obj</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span id="line-481">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-482">            <span class="k">continue</span>
+</span><span id="line-483">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-484">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+</span><span id="line-485">    <span class="k">return</span> <span class="n">out</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -724,7 +731,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=a02dbd69"></script>
+    <script src="../../_static/documentation_options.js?v=04553970"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

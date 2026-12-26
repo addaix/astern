@@ -204,13 +204,16 @@ window clears its level.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.MAX_TOKEN_COUNT" title="astern.spend.MAX_TOKEN_COUNT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_TOKEN_COUNT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.NESTED_KEEP_DAYS" title="astern.spend.NESTED_KEEP_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NESTED_KEEP_DAYS</span></code></a></p></td>
+<td><p>How long <code class="docutils literal notranslate"><span class="pre">refresh</span></code> keeps the subagent transcripts of a session gone quiet (or the window, if longer): a session resumed later still counts what its earlier subagents spent.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.spend.MAX_TOKEN_COUNT" title="astern.spend.MAX_TOKEN_COUNT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_TOKEN_COUNT</span></code></a></p></td>
 <td><p>A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#astern.spend.EVENT_WRITE_TRIES" title="astern.spend.EVENT_WRITE_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_WRITE_TRIES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.EVENT_WRITE_TRIES" title="astern.spend.EVENT_WRITE_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_WRITE_TRIES</span></code></a></p></td>
 <td><p>How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#astern.spend.EVENT_MAX_SUFFIX" title="astern.spend.EVENT_MAX_SUFFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_MAX_SUFFIX</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#astern.spend.EVENT_MAX_SUFFIX" title="astern.spend.EVENT_MAX_SUFFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_MAX_SUFFIX</span></code></a></p></td>
 <td><p>The most suffixes an event looks through for a free key (crossings in one second).</p></td>
 </tr>
 </tbody>
@@ -257,6 +260,12 @@ before it is named unreadable instead.</p>
 <span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">MAX_TOKEN_COUNT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000000000000000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.MAX_TOKEN_COUNT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.MAX_TOKEN_COUNT'">¶</a></dt>
 <dd><p>A stored token count above this is damage, not use, and counts as 0 (a far larger one
 would not even convert to a float for the cost).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="astern.spend.NESTED_KEEP_DAYS">
+<span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">NESTED_KEEP_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">30.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.NESTED_KEEP_DAYS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.NESTED_KEEP_DAYS'">¶</a></dt>
+<dd><p>How long <code class="docutils literal notranslate"><span class="pre">refresh</span></code> keeps the subagent transcripts of a session gone quiet (or the window,
+if longer): a session resumed later still counts what its earlier subagents spent.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="astern.spend.check">
@@ -353,7 +362,9 @@ know is an error (a typo must not pass for “no thresholds”).</p>
 <span class="sig-prename descclassname"><span class="pre">astern.spend.</span></span><span class="sig-name descname"><span class="pre">totals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('input_tokens',</span> <span class="pre">'output_tokens',</span> <span class="pre">'cache_creation_input_tokens',</span> <span class="pre">'cache_read_input_tokens')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prices</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unreadable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/astern/spend.html#totals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#astern.spend.totals" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#astern.spend.totals'">¶</a></dt>
 <dd><p>Running figures of recent sessions and of each project’s window.</p>
 <p><code class="docutils literal notranslate"><span class="pre">session</span></code>: each top-level session that it or any of its subagents was active in
-since <code class="docutils literal notranslate"><span class="pre">since</span></code>, with its <em>whole</em> total (subagents included). A turn several
+since <code class="docutils literal notranslate"><span class="pre">since</span></code>, with its <em>whole</em> total (subagents included, as far back as the store
+holds them: <code class="docutils literal notranslate"><span class="pre">refresh</span></code> keeps those of a session quiet for <a class="reference internal" href="#astern.spend.NESTED_KEEP_DAYS" title="astern.spend.NESTED_KEEP_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NESTED_KEEP_DAYS</span></code></a> no
+longer). A turn several
 transcripts of it hold, as a fork repeats its parent’s, counts once, with
 the work each adds to it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_uncounted()</span></code>). <code class="docutils literal notranslate"><span class="pre">project</span></code>: per
 project, every turn timestamped at or after <code class="docutils literal notranslate"><span class="pre">since</span></code> and, given <code class="docutils literal notranslate"><span class="pre">until</span></code> (a
@@ -373,6 +384,7 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 <li><a :data-current="activeSection === '#astern.spend.EVENT_MAX_SUFFIX'" class="reference internal" href="#astern.spend.EVENT_MAX_SUFFIX"><code class="docutils literal notranslate"><span class="pre">EVENT_MAX_SUFFIX</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.EVENT_WRITE_TRIES'" class="reference internal" href="#astern.spend.EVENT_WRITE_TRIES"><code class="docutils literal notranslate"><span class="pre">EVENT_WRITE_TRIES</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.MAX_TOKEN_COUNT'" class="reference internal" href="#astern.spend.MAX_TOKEN_COUNT"><code class="docutils literal notranslate"><span class="pre">MAX_TOKEN_COUNT</span></code></a></li>
+<li><a :data-current="activeSection === '#astern.spend.NESTED_KEEP_DAYS'" class="reference internal" href="#astern.spend.NESTED_KEEP_DAYS"><code class="docutils literal notranslate"><span class="pre">NESTED_KEEP_DAYS</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.check'" class="reference internal" href="#astern.spend.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.configured'" class="reference internal" href="#astern.spend.configured"><code class="docutils literal notranslate"><span class="pre">configured()</span></code></a></li>
 <li><a :data-current="activeSection === '#astern.spend.events'" class="reference internal" href="#astern.spend.events"><code class="docutils literal notranslate"><span class="pre">events()</span></code></a></li>
@@ -393,7 +405,7 @@ turn list or turn is left out: each noted in <code class="docutils literal notra
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a02dbd69"></script>
+<script src="../_static/documentation_options.js?v=04553970"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

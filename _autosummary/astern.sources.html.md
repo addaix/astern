@@ -29,7 +29,7 @@ that is [`astern.turns`](astern.turns.html.md#module-astern.turns) (turn pairs) 
 | [`homes`](#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](#astern.sources.Home).                                                                                                                                |
 | [`imported_homes_dir`](#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
 | [`iter_session_files`](#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
-| [`load_records`](#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`load_records`](#astern.sources.load_records)(path, \*[, loads, strict])          | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
 | [`local_homes`](#astern.sources.local_homes)()                                    | The accounts of this machine: a mirror or an import holds transcripts, not setup.                                                                                                                                           |
 | [`mirrors_dir`](#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
 | [`pull_mirrors`](#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
@@ -170,7 +170,7 @@ A transcript present in several homes is yielded once, from its newest copy.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`SessionFile`](#astern.sources.SessionFile)]
 
-### astern.sources.load_records(path, `*`, loads=None)
+### astern.sources.load_records(path, `*`, loads=None, strict=False)
 
 Parse one JSONL transcript, tolerating blank and malformed lines.
 
@@ -179,6 +179,8 @@ versions and a parser that drops what it does not recognise loses data silently.
 
 `loads` decodes one stripped, non-empty line (default: [`fast_loads()`](#astern.sources.fast_loads));
 a line it rejects with `ValueError` is skipped, as is any non-object value.
+A file that cannot be read has no records, unless `strict`: then the `OSError` is
+raised, for a caller that would store “nothing” over what it holds.
 
 ```pycon
 >>> import json, tempfile

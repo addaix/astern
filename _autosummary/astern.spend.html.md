@@ -59,10 +59,11 @@ window clears its level.
 
 ### Module Attributes
 
-| [`MAX_TOKEN_COUNT`](#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
-|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| [`EVENT_WRITE_TRIES`](#astern.spend.EVENT_WRITE_TRIES) | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                  |
-| [`EVENT_MAX_SUFFIX`](#astern.spend.EVENT_MAX_SUFFIX)  | The most suffixes an event looks through for a free key (crossings in one second).                                                       |
+| [`NESTED_KEEP_DAYS`](#astern.spend.NESTED_KEEP_DAYS)   | How long `refresh` keeps the subagent transcripts of a session gone quiet (or the window, if longer): a session resumed later still counts what its earlier subagents spent.   |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_TOKEN_COUNT`](#astern.spend.MAX_TOKEN_COUNT)    | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).                                         |
+| [`EVENT_WRITE_TRIES`](#astern.spend.EVENT_WRITE_TRIES)  | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                                                        |
+| [`EVENT_MAX_SUFFIX`](#astern.spend.EVENT_MAX_SUFFIX)   | The most suffixes an event looks through for a free key (crossings in one second).                                                                                             |
 
 ### Functions
 
@@ -88,6 +89,11 @@ before it is named unreadable instead.
 
 A stored token count above this is damage, not use, and counts as 0 (a far larger one
 would not even convert to a float for the cost).
+
+### astern.spend.NESTED_KEEP_DAYS *= 30.0*
+
+How long `refresh` keeps the subagent transcripts of a session gone quiet (or the window,
+if longer): a session resumed later still counts what its earlier subagents spent.
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
@@ -170,7 +176,9 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
-since `since`, with its *whole* total (subagents included). A turn several
+since `since`, with its *whole* total (subagents included, as far back as the store
+holds them: `refresh` keeps those of a session quiet for [`NESTED_KEEP_DAYS`](#astern.spend.NESTED_KEEP_DAYS) no
+longer). A turn several
 transcripts of it hold, as a fork repeats its parent’s, counts once, with
 the work each adds to it (`_uncounted()`). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a

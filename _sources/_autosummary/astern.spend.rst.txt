@@ -8,6 +8,7 @@ astern.spend
 
    .. autosummary::
    
+      NESTED_KEEP_DAYS
       MAX_TOKEN_COUNT
       EVENT_WRITE_TRIES
       EVENT_MAX_SUFFIX

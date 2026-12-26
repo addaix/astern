@@ -1,4 +1,4 @@
-> built 2026-12-26 07:24 UTC from b525456 (main) · astern 0.0.100. Details: build_info.json
+> built 2026-12-26 07:36 UTC from d34f8bb (main) · astern 0.0.101. Details: build_info.json
 
 # index.html.md
 
@@ -4069,7 +4069,9 @@ includes its subagents, so their transcripts written inside the spend window are
 synced just before it, into a store of the check’s own that no other verb reads.
 It runs after the sync and the index and cannot stop them: a bad settings file is raised only
 after the status has been checked. `topics` regroups the sessions into topics and
-rewrites the page of each topic whose sessions changed (zero tokens).
+rewrites the page of each topic whose sessions changed (zero tokens). When not one of the
+transcripts written since the last sync could be read, that is raised last; one that
+stays unreadable is named in `unreadable` each time, and raised only the first.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4262,7 +4264,7 @@ that is [`astern.turns`](_autosummary/astern.turns.html.md#module-astern.turns) 
 | [`homes`](_autosummary/astern.sources.html.md#astern.sources.homes)([home])                                    | Resolve the `home=` seam to a list of [`Home`](_autosummary/astern.sources.html.md#astern.sources.Home).                                                                                                                                |
 | [`imported_homes_dir`](_autosummary/astern.sources.html.md#astern.sources.imported_homes_dir)()                             | Where synthetic homes built from other sources live: `<data_dir>/homes/<name>/`.                                                                                                                                            |
 | [`iter_session_files`](_autosummary/astern.sources.html.md#astern.sources.iter_session_files)([home, since_days, ...])      | Yield transcript files across the given homes, newest first.                                                                                                                                                                |
-| [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads])                  | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
+| [`load_records`](_autosummary/astern.sources.html.md#astern.sources.load_records)(path, \*[, loads, strict])          | Parse one JSONL transcript, tolerating blank and malformed lines.                                                                                                                                                           |
 | [`local_homes`](_autosummary/astern.sources.html.md#astern.sources.local_homes)()                                    | The accounts of this machine: a mirror or an import holds transcripts, not setup.                                                                                                                                           |
 | [`mirrors_dir`](_autosummary/astern.sources.html.md#astern.sources.mirrors_dir)()                                    | The directory holding mirrors of other machines' homes, one subdir per host.                                                                                                                                                |
 | [`pull_mirrors`](_autosummary/astern.sources.html.md#astern.sources.pull_mirrors)(\*[, force, timeout, min_interval]) | Refresh the mirrors of other machines' homes (`xa sync`), best effort.                                                                                                                                                      |
@@ -4403,7 +4405,7 @@ A transcript present in several homes is yielded once, from its newest copy.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`SessionFile`](_autosummary/astern.sources.html.md#astern.sources.SessionFile)]
 
-### astern.sources.load_records(path, `*`, loads=None)
+### astern.sources.load_records(path, `*`, loads=None, strict=False)
 
 Parse one JSONL transcript, tolerating blank and malformed lines.
 
@@ -4412,6 +4414,8 @@ versions and a parser that drops what it does not recognise loses data silently.
 
 `loads` decodes one stripped, non-empty line (default: [`fast_loads()`](_autosummary/astern.sources.html.md#astern.sources.fast_loads));
 a line it rejects with `ValueError` is skipped, as is any non-object value.
+A file that cannot be read has no records, unless `strict`: then the `OSError` is
+raised, for a caller that would store “nothing” over what it holds.
 
 ```pycon
 >>> import json, tempfile
@@ -4532,10 +4536,11 @@ window clears its level.
 
 ### Module Attributes
 
-| [`MAX_TOKEN_COUNT`](_autosummary/astern.spend.html.md#astern.spend.MAX_TOKEN_COUNT)   | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).   |
-|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| [`EVENT_WRITE_TRIES`](_autosummary/astern.spend.html.md#astern.spend.EVENT_WRITE_TRIES) | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                  |
-| [`EVENT_MAX_SUFFIX`](_autosummary/astern.spend.html.md#astern.spend.EVENT_MAX_SUFFIX)  | The most suffixes an event looks through for a free key (crossings in one second).                                                       |
+| [`NESTED_KEEP_DAYS`](_autosummary/astern.spend.html.md#astern.spend.NESTED_KEEP_DAYS)   | How long `refresh` keeps the subagent transcripts of a session gone quiet (or the window, if longer): a session resumed later still counts what its earlier subagents spent.   |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_TOKEN_COUNT`](_autosummary/astern.spend.html.md#astern.spend.MAX_TOKEN_COUNT)    | A stored token count above this is damage, not use, and counts as 0 (a far larger one would not even convert to a float for the cost).                                         |
+| [`EVENT_WRITE_TRIES`](_autosummary/astern.spend.html.md#astern.spend.EVENT_WRITE_TRIES)  | How many keys an event tries when its own is blocked (a directory in its place), before it is named unreadable instead.                                                        |
+| [`EVENT_MAX_SUFFIX`](_autosummary/astern.spend.html.md#astern.spend.EVENT_MAX_SUFFIX)   | The most suffixes an event looks through for a free key (crossings in one second).                                                                                             |
 
 ### Functions
 
@@ -4561,6 +4566,11 @@ before it is named unreadable instead.
 
 A stored token count above this is damage, not use, and counts as 0 (a far larger one
 would not even convert to a float for the cost).
+
+### astern.spend.NESTED_KEEP_DAYS *= 30.0*
+
+How long `refresh` keeps the subagent transcripts of a session gone quiet (or the window,
+if longer): a session resumed later still counts what its earlier subagents spent.
 
 ### astern.spend.check(`*`, store=None, settings=None, notify=None, now=None, dry_run=False)
 
@@ -4643,7 +4653,9 @@ ValueError: spend.session.warn: unknown metric 'tokn' (known: tokens, cost_usd)
 Running figures of recent sessions and of each project’s window.
 
 `session`: each top-level session that it or any of its subagents was active in
-since `since`, with its *whole* total (subagents included). A turn several
+since `since`, with its *whole* total (subagents included, as far back as the store
+holds them: `refresh` keeps those of a session quiet for [`NESTED_KEEP_DAYS`](_autosummary/astern.spend.html.md#astern.spend.NESTED_KEEP_DAYS) no
+longer). A turn several
 transcripts of it hold, as a fork repeats its parent’s, counts once, with
 the work each adds to it (`_uncounted()`). `project`: per
 project, every turn timestamped at or after `since` and, given `until` (a
@@ -5349,6 +5361,9 @@ Read new or changed transcripts into the store and run the heuristic lenses.
 and the mirrors of other machines’ homes. With `home='all'` the mirrors are
 refreshed first (`xa sync`, a no-op without `xa`; `offline` skips it), so a
 session on another machine is in the store after one command.
+
+A transcript that cannot be read or parsed is skipped and named in `unreadable`, with
+the reason; what the store holds of it stays, and the next sync tries it again.
 
 Idempotent: a transcript whose size and mtime the ledger already knows is not
 re-read; a lens that already covered every turn is not re-run (`force` re-runs
@@ -6151,18 +6166,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 07:24 UTC** from commit b525456 on branch main, for **astern 0.0.100** (from pyproject.toml).
+This documentation was built on **2026-12-26 07:36 UTC** from commit d34f8bb on branch main, for **astern 0.0.101** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.100) is behind the latest release on PyPI (0.0.101): `pip install astern` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b52545634403cae4a5c91527d1c69b28a13f70c1 |
+| Commit              | d34f8bb7cd93052fe6a8a08d65ea5f75020d4939 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -6173,9 +6186,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/astern                                                                 |
-| Run          | 51914958912                                                                   |
+| Run          | 51916182689                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b52545634403cae4a5c91527d1c69b28a13f70c1 (in the history of the built commit) |
+| Event commit | d34f8bb7cd93052fe6a8a08d65ea5f75020d4939 (in the history of the built commit) |
 
 ## Tools
 
@@ -6200,13 +6213,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.101, newer than the documented version (0.0.100).
+Latest release: 0.0.101, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/astern && cd astern
-git checkout b52545634403cae4a5c91527d1c69b28a13f70c1
+git checkout d34f8bb7cd93052fe6a8a08d65ea5f75020d4939
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

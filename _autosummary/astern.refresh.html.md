@@ -79,7 +79,9 @@ includes its subagents, so their transcripts written inside the spend window are
 synced just before it, into a store of the check’s own that no other verb reads.
 It runs after the sync and the index and cannot stop them: a bad settings file is raised only
 after the status has been checked. `topics` regroups the sessions into topics and
-rewrites the page of each topic whose sessions changed (zero tokens).
+rewrites the page of each topic whose sessions changed (zero tokens). When not one of the
+transcripts written since the last sync could be read, that is raised last; one that
+stays unreadable is named in `unreadable` each time, and raised only the first.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

@@ -338,6 +338,9 @@ and the mirrors of other machines’ homes. With `home='all'` the mirrors are
 refreshed first (`xa sync`, a no-op without `xa`; `offline` skips it), so a
 session on another machine is in the store after one command.
 
+A transcript that cannot be read or parsed is skipped and named in `unreadable`, with
+the reason; what the store holds of it stays, and the next sync tries it again.
+
 Idempotent: a transcript whose size and mtime the ledger already knows is not
 re-read; a lens that already covered every turn is not re-run (`force` re-runs
 the lenses, never the LLM ones — those go through [`judge()`](#astern.tools.judge)). `lenses` is

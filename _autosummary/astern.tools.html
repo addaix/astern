@@ -582,6 +582,8 @@ for a notifier to deliver, and is not repeated until its level clears.</p>
 and the mirrors of other machines’ homes. With <code class="docutils literal notranslate"><span class="pre">home='all'</span></code> the mirrors are
 refreshed first (<code class="docutils literal notranslate"><span class="pre">xa</span> <span class="pre">sync</span></code>, a no-op without <code class="docutils literal notranslate"><span class="pre">xa</span></code>; <code class="docutils literal notranslate"><span class="pre">offline</span></code> skips it), so a
 session on another machine is in the store after one command.</p>
+<p>A transcript that cannot be read or parsed is skipped and named in <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>, with
+the reason; what the store holds of it stays, and the next sync tries it again.</p>
 <p>Idempotent: a transcript whose size and mtime the ledger already knows is not
 re-read; a lens that already covered every turn is not re-run (<code class="docutils literal notranslate"><span class="pre">force</span></code> re-runs
 the lenses, never the LLM ones — those go through <a class="reference internal" href="#astern.tools.judge" title="astern.tools.judge"><code class="xref py py-func docutils literal notranslate"><span class="pre">judge()</span></code></a>). <code class="docutils literal notranslate"><span class="pre">lenses</span></code> is
@@ -737,7 +739,7 @@ either way, because Entire only speaks for work done after it was enabled.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a02dbd69"></script>
+<script src="../_static/documentation_options.js?v=04553970"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
