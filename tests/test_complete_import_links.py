@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from test_complete_import_hidden_parts import PARTS, _gpt, _one, _put, _refused, both
-from test_complete_import_hidden_parts import home as home
+from test_complete_import_hidden_parts import home as home  # noqa: PLC0414
 
 from astern import chatgpt, claude_ai
 

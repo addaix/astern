@@ -340,7 +340,9 @@ def refuse_incomplete(
         files = [export / n for n in read]
         _refuse_unread_beside(files)
         # a folder may number its parts; what it names as the whole must not link to a part
-        for file in (s for f in files if not _is_numbered(f.name) for s in _on_the_way(f)):
+        for file in (
+            s for f in files if not _is_numbered(f.name) for s in _on_the_way(f)
+        ):
             if _is_conversations(file.name) and _is_numbered(file.name):
                 _refuse_one_part(file)
     return read
